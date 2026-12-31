@@ -856,4 +856,20 @@ fn forgetting_the_default_is_not_undone_by_ok() {
     style.stroke.width = 3.0;
     dialog.set_style(style);
     assert!(dialog.has_new_look());
+    assert!(
+        !dialog.cancel_restores_look(),
+        "Cancel does not set it again"
+    );
+}
+
+#[test]
+fn cancel_after_making_the_default_leaves_it() {
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut style = dialog.style();
+    style.stroke.width = 4.0;
+    dialog.set_style(style);
+    assert!(dialog.cancel_restores_look());
+    dialog.make_default(&mut store).expect("set");
+    assert!(!dialog.cancel_restores_look());
 }

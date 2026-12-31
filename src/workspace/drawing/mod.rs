@@ -434,21 +434,39 @@ impl ChartWorkspace {
         }
         match outcome {
             properties::Outcome::Open => self.tools.properties = Some(dialog),
-            properties::Outcome::Cancel => {}
-            properties::Outcome::Apply(drawing) => {
-                // Moving an anchor or editing the text leaves the tool's default alone.
-                if dialog.has_new_look() {
-                    self.remember_restyle([&*drawing]);
+            properties::Outcome::Cancel => {
+                if dialog.cancel_restores_look() {
+                    self.remember_stored_look(chart_id, drawing_id);
                 }
-                self.apply_drawing_commands(
-                    chart_id,
-                    vec![DrawingCommand::Replace {
+            }
+            properties::Outcome::Apply(drawing) => {
+                let drawing = *drawing;
+                // Moving an anchor or editing the text leaves the tool's default alone.
+                let command = if dialog.has_new_look() {
+                    DrawingCommand::Style {
                         id: drawing_id,
-                        drawing: *drawing,
-                    }],
-                );
+                        drawing,
+                    }
+                } else {
+                    DrawingCommand::Replace {
+                        id: drawing_id,
+                        drawing,
+                    }
+                };
+                self.apply_drawing_commands(chart_id, vec![command]);
             }
         }
+    }
+
+    /// Makes the look the drawing has on the chart its tool's next default.
+    fn remember_stored_look(&mut self, chart_id: u64, drawing_id: u64) {
+        let stored = self
+            .charts
+            .iter()
+            .find(|chart| chart.id == chart_id)
+            .and_then(|chart| chart.drawings.iter().find(|d| d.id() == drawing_id))
+            .cloned();
+        self.remember_restyle(&stored);
     }
 
     /// Whether any chart has a drawing to lock, and whether every one of them is locked.
@@ -501,6 +519,8 @@ mod move_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Tool;
+    use crate::model::drawings::template::style_for;
     use crate::workspace::PersistedWorkspace;
     use crate::workspace::test_support::{
         candle, chart_with_drawings, drawing_ids, empty_workspace, rectangle, unreadable,
@@ -767,6 +787,61 @@ mod tests {
         empty.set_all_locked(true);
         assert!(!empty.history.can_undo());
         assert_eq!(empty.drawing_lock_state(), (false, false));
+    }
+
+    /// Cancel takes back a look the chart showed, which on TradingView makes the drawing's own
+    /// look the tool's next default.
+    #[test]
+    fn the_dialogs_cancel_and_ok_set_the_default_to_the_look_the_drawing_is_left_with() {
+        let mut workspace = empty_workspace(17);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
+        let ctx = egui::Context::default();
+        let original = *rectangle(1, 100).style().expect("style");
+        let mut thick = original;
+        thick.stroke.width = 8.0;
+        let close_with = |workspace: &mut ChartWorkspace, key: Option<egui::Key>| {
+            workspace.open_drawing_properties(chart, 1);
+            let dialog = workspace.tools.properties.as_mut().expect("dialog");
+            if let Some(key) = key {
+                dialog.set_draft_style_for_test(thick);
+                let press = egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                };
+                for events in [Vec::new(), vec![press]] {
+                    let input = egui::RawInput {
+                        events,
+                        ..Default::default()
+                    };
+                    let mut output = ctx.run_ui(input, |ui| {
+                        workspace.show_drawing_properties(ui.ctx());
+                    });
+                    output.textures_delta.clear();
+                }
+                assert!(workspace.tools.properties.is_none(), "{key:?} closes it");
+            }
+        };
+        // Another drawing of the tool made its own look the default.
+        let mut other = original;
+        other.stroke.width = 3.0;
+        workspace
+            .drawing_templates()
+            .remember(Tool::Rectangle, &other)
+            .expect("saved");
+
+        close_with(&mut workspace, Some(egui::Key::Escape));
+        let defaults = workspace.drawing_templates().defaults().clone();
+        assert_eq!(style_for(Tool::Rectangle, &defaults), original);
+
+        close_with(&mut workspace, Some(egui::Key::Enter));
+        let defaults = workspace.drawing_templates().defaults().clone();
+        assert_eq!(style_for(Tool::Rectangle, &defaults), thick);
+        workspace.undo(&ctx);
+        let defaults = workspace.drawing_templates().defaults().clone();
+        assert_eq!(style_for(Tool::Rectangle, &defaults), original);
     }
 
     #[test]

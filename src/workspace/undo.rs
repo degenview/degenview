@@ -15,7 +15,7 @@ use crate::ui::{ViewMove, ViewStep};
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::market::session::SessionMode;
 use eframe::egui;
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 /// The most steps Undo keeps: past it the oldest is dropped.
@@ -432,11 +432,13 @@ impl ChartWorkspace {
         }
         // The chart has to know the tab's layout and show what others shared before it edits.
         self.follow_shared_drawings();
-        // The toolbar's restyle (and Paste style) sets what the tool's next drawing looks like.
-        self.remember_restyle(commands.iter().filter_map(|command| match command {
+        // A restyle sets what the tool's next drawing looks like.
+        let chosen = commands.iter().filter_map(|command| match command {
             DrawingCommand::Style { drawing, .. } => Some(drawing),
             _ => None,
-        }));
+        });
+        let restyles: HashSet<u64> = chosen.clone().map(Drawing::stored_id).collect();
+        self.remember_restyle(chosen);
         let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
             return;
         };
@@ -460,8 +462,11 @@ impl ChartWorkspace {
                 }
                 None
             } else {
-                DrawingPatch::between(&before, &chart.drawings.without_rulers())
-                    .map(|step| step.moving(moved).renumbering(shared.renumbered.clone()))
+                DrawingPatch::between(&before, &chart.drawings.without_rulers()).map(|step| {
+                    step.moving(moved)
+                        .restyling(restyles)
+                        .renumbering(shared.renumbered.clone())
+                })
             };
             self.history.record_drawing_edit(
                 chart_id,
@@ -606,6 +611,10 @@ impl ChartWorkspace {
                 if changes_market {
                     reloads.push(chart_id);
                 }
+                // A look taken back or repeated is the last one the drawing was given.
+                if let Snapshot::Drawings(step) = &after {
+                    self.remember_restyle(step.restyled());
+                }
                 inverse.push((chart_id, after));
                 self.publish_shared(shared);
             }
@@ -665,6 +674,7 @@ impl Chart {
 mod tests {
     use super::*;
     use crate::model::Tool;
+    use crate::model::drawings::template::style_for;
     use crate::model::pine::command::NewScript;
     use crate::model::pine::instance::PineInstance;
     use crate::workspace::test_support::{
@@ -1012,6 +1022,74 @@ mod tests {
             }],
         );
         assert!(other.drawing_templates().defaults().is_empty());
+    }
+
+    /// The thickness a tool's next drawing starts with.
+    fn next_width(workspace: &mut ChartWorkspace, tool: Tool) -> f32 {
+        let defaults = workspace.drawing_templates().defaults().clone();
+        style_for(tool, &defaults).stroke.width
+    }
+
+    fn thick(id: u64, width: f32) -> Drawing {
+        let mut drawing = rectangle(id, id as i64 * 100);
+        let mut style = *drawing.style().expect("style");
+        style.stroke.width = width;
+        drawing.set_style(style);
+        drawing
+    }
+
+    /// Measured on TradingView: a restyle that is undone or redone gives the tool's next drawing
+    /// the look it put back on the drawing, which need not be the default from before.
+    #[test]
+    fn undoing_and_redoing_a_restyle_takes_the_tools_default_along() {
+        let mut workspace = empty_workspace(15);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
+        let ctx = egui::Context::default();
+        let restyle = |workspace: &mut ChartWorkspace, id: u64, width: f32| {
+            workspace.history.end_restyle_run();
+            let drawing = thick(id, width);
+            workspace.apply_drawing_commands(chart, vec![DrawingCommand::Style { id, drawing }]);
+        };
+
+        restyle(&mut workspace, 1, 4.0);
+        restyle(&mut workspace, 2, 1.0);
+        restyle(&mut workspace, 1, 6.0);
+        assert_eq!(next_width(&mut workspace, Tool::Rectangle), 6.0);
+        workspace.undo(&ctx);
+        assert_eq!(next_width(&mut workspace, Tool::Rectangle), 4.0);
+        workspace.redo(&ctx);
+        assert_eq!(next_width(&mut workspace, Tool::Rectangle), 6.0);
+
+        // A burst is one step, and undoing it puts back the look from before all of it.
+        restyle(&mut workspace, 2, 3.0);
+        let drawing = thick(2, 5.0);
+        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Style { id: 2, drawing }]);
+        workspace.undo(&ctx);
+        assert_eq!(next_width(&mut workspace, Tool::Rectangle), 1.0);
+    }
+
+    #[test]
+    fn undoing_anything_but_a_restyle_leaves_the_tools_default() {
+        let mut workspace = empty_workspace(16);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
+        let ctx = egui::Context::default();
+        let drawing = thick(1, 4.0);
+        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Style { id: 1, drawing }]);
+
+        // An edit that is no restyle (an MCP client's) may change the look all the same.
+        let drawing = thick(2, 8.0);
+        for command in [
+            DrawingCommand::Replace { id: 2, drawing },
+            DrawingCommand::Add(rectangle(3, 300)),
+            DrawingCommand::Remove(2),
+        ] {
+            workspace.apply_drawing_commands(chart, vec![command]);
+            workspace.undo(&ctx);
+            assert_eq!(next_width(&mut workspace, Tool::Rectangle), 4.0);
+            workspace.redo(&ctx);
+            assert_eq!(next_width(&mut workspace, Tool::Rectangle), 4.0);
+            workspace.undo(&ctx);
+        }
     }
 
     // MARK: Zoom steps
