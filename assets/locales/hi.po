@@ -28318,3 +28318,16 @@ msgstr "मध्यम महत्व की घोषणाएँ"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "एम्बर रंग में दिखती हैं; महत्वपूर्ण वाली लाल में।"
+
+#: src/ui/drawing/properties/mod.rs
+msgid "Pin window"
+msgstr "विंडो पिन करें"
+
+#: src/ui/drawing/properties/mod.rs
+#: src/ui/drawing/properties/mod.rs
+msgid "Keep open"
+msgstr "खुला रखें"
+
+#: src/ui/drawing/properties/mod.rs
+msgid "Tap outside closes"
+msgstr "बाहर टैप करने पर बंद करें"

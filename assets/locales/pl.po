@@ -30789,3 +30789,16 @@ msgstr "Publikacje o średnim znaczeniu"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "Oznaczane na bursztynowo; te ważne na czerwono."
+
+#: src/ui/drawing/properties/mod.rs
+msgid "Pin window"
+msgstr "Przypnij okno"
+
+#: src/ui/drawing/properties/mod.rs
+#: src/ui/drawing/properties/mod.rs
+msgid "Keep open"
+msgstr "Pozostaw otwarte"
+
+#: src/ui/drawing/properties/mod.rs
+msgid "Tap outside closes"
+msgstr "Kliknięcie outside zamyka"

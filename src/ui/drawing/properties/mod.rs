@@ -147,6 +147,9 @@ pub struct DrawingProperties {
     preview: Option<(String, egui::TextureHandle)>,
     /// A new picture was asked for; the workspace takes the request and runs the picker.
     replace_requested: bool,
+    /// Whether clicking outside the dialog applies and closes it, or leaves it open. Remembered
+    /// across openings via `drawing.prefs.keep_drawing_settings_open`.
+    pinned: bool,
 }
 
 /// Whether a Fibonacci or Gann tool has a list of levels to edit (the spiral has none).
@@ -196,8 +199,8 @@ fn has_inputs_page(caps: Caps) -> bool {
 
 impl DrawingProperties {
     /// A dialog for `drawing`; `None` for a ruler or a row this version cannot read, which
-    /// have no properties.
-    pub fn new(chart_id: u64, drawing: &Drawing) -> Option<Self> {
+    /// have no properties. `pinned` is whether the dialog stays open when clicking outside it.
+    pub fn new(chart_id: u64, drawing: &Drawing, pinned: bool) -> Option<Self> {
         let tool = drawing.tool()?;
         if drawing.is_ruler() {
             return None;
@@ -217,6 +220,7 @@ impl DrawingProperties {
             width: WIDTH,
             preview: None,
             replace_requested: false,
+            pinned,
         };
         dialog.tab = dialog.tabs()[0];
         dialog.reset_coordinate_text();
@@ -253,6 +257,11 @@ impl DrawingProperties {
     /// Whether the user asked for another picture since this was last called.
     pub fn take_replace_request(&mut self) -> bool {
         std::mem::take(&mut self.replace_requested)
+    }
+
+    /// Whether the dialog stays open when clicking outside it.
+    pub fn pinned(&self) -> bool {
+        self.pinned
     }
 
     /// Hands the dialog the picture a replacement stored, so the draft shows it and keeps the
@@ -358,7 +367,7 @@ impl DrawingProperties {
         let pressed_outside = !opening
             && !other_modal
             && shown.is_some_and(|shown| self.press_outside(ctx, shown.response.rect, own_popup));
-        if matches!(outcome, Outcome::Open) && pressed_outside {
+        if matches!(outcome, Outcome::Open) && pressed_outside && !self.pinned {
             outcome = Outcome::Apply(Box::new(self.draft.clone()));
         }
         if matches!(outcome, Outcome::Open) && !calendar_open {
@@ -500,14 +509,34 @@ impl DrawingProperties {
             self.template_bar(ui, templates);
         }
         let mut outcome = Outcome::Open;
-        sheet::footer(ui, |ui| {
-            if kit::sheet_button(ui, tr!("OK"), true, true).clicked() {
-                outcome = Outcome::Apply(Box::new(self.draft.clone()));
-            }
-            if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
-                outcome = Outcome::Cancel;
-            }
-        });
+        sheet::footer_split(
+            ui,
+            |ui| {
+                ui.horizontal(|ui| {
+                    kit::switch(ui, &mut self.pinned, tr!("Pin window"));
+                    ui.add_space(8.0);
+                    let note = if self.pinned {
+                        tr!("Keep open")
+                    } else {
+                        tr!("Tap outside closes")
+                    };
+                    ui.label(kit::text(
+                        note,
+                        kit::size::SUBHEADLINE,
+                        kit::REGULAR,
+                        theme::text_secondary(),
+                    ));
+                });
+            },
+            |ui| {
+                if kit::sheet_button(ui, tr!("OK"), true, true).clicked() {
+                    outcome = Outcome::Apply(Box::new(self.draft.clone()));
+                }
+                if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
+                    outcome = Outcome::Cancel;
+                }
+            },
+        );
         outcome
     }
 

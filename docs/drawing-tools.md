@@ -521,6 +521,14 @@ a drawing; off returns to the crosshair. Magnet, keep drawing and the grouped ti
 It is stored as `keep_tool` in `drawing.prefs`: the `keep_drawing` of older builds defaulted to on
 and was saved with any other option, so it is not read, and everyone started from off once.
 
+Keep drawing settings open (off by default) keeps a drawing's properties dialog open when the
+user clicks outside it; off, clicking the chart applies the edit and closes the dialog, as before.
+It lives as a switch at the bottom-left of the properties dialog ("Pin window", shown as
+"Keep open" when on, "Tap outside closes" when off) and the choice is remembered as the default
+for the next dialog opened. It is stored as `keep_drawing_settings_open` in `drawing.prefs`, a
+separate option from `keep_drawing` (which keeps the drawing tool in hand). With it on, Escape
+still cancels and OK / Return still applies and closes.
+
 The ruler is read after it is placed, so with Keep drawing off it stays armed and on screen until
 the next click or drag on a plot, of its own card or another of the tab, which puts the tool down and
 takes the measurement with it (`ends_measurement` in the layer, told of the other cards by
