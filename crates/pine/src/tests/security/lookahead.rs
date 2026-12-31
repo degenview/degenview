@@ -255,7 +255,7 @@ fn rising_periods(periods: i64) -> Vec<Kline> {
 fn a_strategy_that_reads_the_completed_period_trades_on_it() {
     let source = format!(
         "//@version=6
-strategy(\"Period\", overlay = true)
+strategy(\"Period\", overlay = true, default_qty_type = strategy.fixed, default_qty_value = 1)
 periodOpen = {open}
 periodClose = {close}
 if bar_index % 4 == 0 and periodClose > periodOpen

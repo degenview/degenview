@@ -1062,7 +1062,7 @@ mod tests {
     fn a_fill_on_the_failing_bar_is_not_in_the_strategy_report() {
         // The order bar 2 places fills at the open of bar 3, before the script runs there and fails.
         let source = "//@version=6\nstrategy(\"S\")\n\
-            if bar_index == 2\n    strategy.entry(\"L\", strategy.long)\n\
+            if bar_index == 2\n    strategy.entry(\"L\", strategy.long, qty = 1)\n\
             if bar_index == 3\n    runtime.error(\"boom\")\n\
             plot(close)";
         let mut controller = controller(source);

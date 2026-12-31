@@ -66,8 +66,11 @@ change them. Do not write the script before that.
 left to pay the fee, so the tester closes tiny slivers as margin calls and counts them as \
 trades. Offer 99% of equity; keep 100% if the user wants it.
 - Write exactly the confirmed rules as a new `strategy()` script with `initial_capital`, \
-`commission_value` and `slippage` set, compile it, add it to a chart of that market and timeframe \
-and read degenview_get_pine_report. Say which dates and how many trades the result covers.
+`default_qty_type`, `default_qty_value`, `commission_value` and `slippage` set, compile it, add it \
+to a chart of that market and timeframe and read degenview_get_pine_report. Say which dates and \
+how many trades the result covers.
+- Always set both size arguments. Left out, they are 100% of equity, and `default_qty_value = 1` \
+alone is 1% of equity: one contract is `default_qty_type = strategy.fixed, default_qty_value = 1`.
 - Report what the figures say, the bad ones too: net profit, the largest drawdown and how it \
 compares with just holding the market. A handful of trades proves little; say so. A backtest is \
 not a promise.
@@ -106,6 +109,7 @@ mod tests {
                 "{text}"
             );
             assert!(text.contains("`commission_value` and `slippage`"));
+            assert!(text.contains("`default_qty_type`, `default_qty_value`"));
         }
     }
 

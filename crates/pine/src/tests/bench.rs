@@ -404,7 +404,8 @@ plot(htf)
 ";
 
 pub(crate) const STRATEGY: &str = "//@version=6
-strategy(\"Cross\", overlay = true)
+strategy(\"Cross\", overlay = true, default_qty_type = strategy.fixed, \
+    default_qty_value = 1)
 fast = ta.sma(close, 10)
 slow = ta.sma(close, 30)
 if ta.crossover(fast, slow)
@@ -416,7 +417,8 @@ plot(fast)
 
 /// An entry and an exit placed on the same bar with no position guard, as many scripts do.
 pub(crate) const STRATEGY_ENTRY_EXIT: &str = "//@version=6
-strategy(\"EntryExit\", overlay = true)
+strategy(\"EntryExit\", overlay = true, default_qty_type = strategy.fixed, \
+    default_qty_value = 1)
 fast = ta.sma(close, 10)
 slow = ta.sma(close, 30)
 if ta.crossover(fast, slow) or ta.crossunder(fast, slow)
@@ -427,7 +429,8 @@ plot(fast)
 
 /// `STRATEGY` re-run on every realtime tick, so each tick rolls back and replays the broker.
 pub(crate) const STRATEGY_TICKS: &str = "//@version=6
-strategy(\"Ticks\", overlay = true, calc_on_every_tick = true)
+strategy(\"Ticks\", overlay = true, calc_on_every_tick = true, default_qty_type = strategy.fixed, \
+    default_qty_value = 1)
 fast = ta.sma(close, 10)
 slow = ta.sma(close, 30)
 if ta.crossover(fast, slow)

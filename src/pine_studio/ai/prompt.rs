@@ -188,7 +188,11 @@ fn push_reference(prompt: &mut String) {
         symbol_catalog::UNIMPLEMENTED_VARIABLES.join(", "),
     ));
     prompt.push_str(
-        "\nPrefer plain, well-known Pine over clever Pine.\n\nTwo scripts that run correctly here, for style:\n",
+        "\nA strategy() that names no order size trades 100% of its equity an order, and \
+`default_qty_value` alone is a percentage of equity too. In a new strategy set both \
+`default_qty_type` and `default_qty_value`; one contract is `default_qty_type = strategy.fixed, \
+default_qty_value = 1`. In an existing one, leave the size as it is unless asked.\n\n\
+Prefer plain, well-known Pine over clever Pine.\n\nTwo scripts that run correctly here, for style:\n",
     );
     for name in ["RSI Zones", "EMA Cross Strategy"] {
         if let Some(demo) = BUNDLED.iter().find(|demo| demo.name == name) {
@@ -426,6 +430,8 @@ mod tests {
         // Both examples are bundled scripts that compile with no diagnostics (a repo rule).
         assert!(prompt.contains("indicator(\"RSI Zones\""));
         assert!(prompt.contains("strategy("));
+        // A size the model leaves out is not one contract.
+        assert!(prompt.contains("default_qty_type = strategy.fixed"));
     }
 
     #[test]

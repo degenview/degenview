@@ -175,7 +175,7 @@ fn many_sessions_at_once_each_answer_for_themselves() {
 fn a_script_with_alerts_and_orders_runs_under_the_debugger_without_leaking_either() {
     let body = "strategy(\"S\", overlay = true)
 if bar_index % 5 == 0
-    strategy.entry(\"L\", strategy.long)
+    strategy.entry(\"L\", strategy.long, qty = 1)
 if bar_index % 5 == 3
     strategy.close(\"L\")
 alert(\"tick\", alert.freq_once_per_bar)
