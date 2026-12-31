@@ -44,6 +44,150 @@ fn reload_takes_what_another_writer_stored_instead_of_undoing_it() {
     assert!(stored.iter().any(|l| l.name == "From another Mac"));
 }
 
+/// Two connections to one database, each with the lists as they were when it opened: the app
+/// started twice.
+fn opened_twice(tag: &str) -> (WatchlistStore, WatchlistStore, std::path::PathBuf) {
+    let path = crate::store::other_writer::database(tag);
+    let open = || {
+        let store = Store::open(&path).expect("open");
+        WatchlistStore::new(SharedStore::new(std::sync::Mutex::new(store)))
+    };
+    let (first, second) = (open(), open());
+    (first, second, path)
+}
+
+fn symbols(store: &WatchlistStore, list: EntryId) -> Vec<String> {
+    store
+        .lists()
+        .iter()
+        .find(|candidate| candidate.id == list)
+        .expect("the list")
+        .instruments()
+        .map(|item| item.instrument.symbol.clone())
+        .collect()
+}
+
+#[test]
+fn a_change_in_one_running_copy_keeps_the_symbols_added_in_another() {
+    let (mut first, mut second, path) = opened_twice("watchlist-two-copies");
+    let favorites = first.favorites();
+    assert_eq!(second.favorites(), favorites);
+    first.add_to_list(favorites, item("BTCUSDT")).unwrap();
+    let majors = first.create_list("Majors", Some(item("ETHUSDT"))).unwrap();
+
+    // The second copy opened before all that. Neither a change of how a list is shown, nor an
+    // edit, nor a list of its own may take it back.
+    let shows = second.lists()[0].display.shows_chart;
+    second.set_shows_chart(favorites, !shows).unwrap();
+    assert_eq!(symbols(&second, favorites), ["BTCUSDT"], "it shows them");
+    first.add_to_list(majors, item("BNBUSDT")).unwrap();
+    second.add_to_list(favorites, item("SOLUSDT")).unwrap();
+    first.add_to_list(majors, item("XRPUSDT")).unwrap();
+    let memes = second.create_list("Memes", Some(item("DOGEUSDT"))).unwrap();
+    // Removed in one copy, a symbol does not come back from the other.
+    first
+        .remove_from_list(
+            favorites,
+            &InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+        )
+        .unwrap();
+    second.rename_list(memes, "Dogs").unwrap();
+
+    let restarted = WatchlistStore::new(SharedStore::new(std::sync::Mutex::new(
+        Store::open(&path).expect("open"),
+    )));
+    assert_eq!(symbols(&restarted, favorites), ["SOLUSDT"]);
+    assert_eq!(
+        symbols(&restarted, majors),
+        ["ETHUSDT", "BNBUSDT", "XRPUSDT"]
+    );
+    assert_eq!(symbols(&restarted, memes), ["DOGEUSDT"]);
+}
+
+#[test]
+fn flags_and_symbol_displays_set_in_two_running_copies_are_both_kept() {
+    let (mut first, mut second, path) = opened_twice("watchlist-two-flags");
+    let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+    let eth = InstrumentId::new(DataSource::Binance, "ETHUSDT");
+    let favorites = first.favorites();
+    let majors = first.create_list("Majors", None).unwrap();
+    first.set_flag(&btc, Some(WatchlistFlag::Blue));
+    second.set_flag(&eth, Some(WatchlistFlag::Red));
+    first
+        .set_symbol_display(majors, WatchlistSymbolDisplay::Ticker)
+        .unwrap();
+    // The next change of any list takes the other copy's display in with the lists.
+    second.create_list("Later", None).unwrap();
+    let display = |store: &WatchlistStore, id: EntryId| {
+        let list = store.lists().iter().find(|list| list.id == id);
+        list.map(|list| list.display.symbol_display)
+    };
+    assert_eq!(
+        display(&second, majors),
+        Some(WatchlistSymbolDisplay::Ticker)
+    );
+    second
+        .set_symbol_display(
+            second.lists().last().unwrap().id,
+            WatchlistSymbolDisplay::Ticker,
+        )
+        .unwrap();
+    second
+        .set_symbol_display(favorites, WatchlistSymbolDisplay::Ticker)
+        .unwrap();
+
+    let restarted = WatchlistStore::new(SharedStore::new(std::sync::Mutex::new(
+        Store::open(&path).expect("open"),
+    )));
+    assert_eq!(
+        restarted.flags().get(&btc.key()),
+        Some(&WatchlistFlag::Blue)
+    );
+    assert_eq!(restarted.flags().get(&eth.key()), Some(&WatchlistFlag::Red));
+    assert!(
+        restarted
+            .lists()
+            .iter()
+            .all(|list| list.display.symbol_display == WatchlistSymbolDisplay::Ticker)
+    );
+}
+
+#[test]
+fn a_change_that_waited_for_another_writer_is_made_to_what_it_wrote() {
+    use crate::store::other_writer::while_another_writes;
+    let (mut store, _, path) = opened_twice("watchlist-late-writer");
+    let favorites = store.favorites();
+    let renamed = r#"UPDATE watchlist
+        SET payload = replace(payload, '"name":"Favorites"', '"name":"Mine"')"#;
+    while_another_writes(&path, renamed, || {
+        store.add_to_list(favorites, item("BTCUSDT"))
+    })
+    .unwrap();
+    assert_eq!(store.lists()[0].name, "Mine");
+    assert_eq!(symbols(&store, favorites), ["BTCUSDT"]);
+}
+
+/// Choosing another Apple Account's data clears the table and tells nobody.
+#[test]
+fn an_edit_does_not_bring_back_lists_the_database_no_longer_holds() {
+    let (mut store, favorites, shared) = seeded();
+    store.add_to_list(favorites, item("BTCUSDT")).unwrap();
+    let old = store.create_list("Old", Some(item("ETHUSDT"))).unwrap();
+    shared
+        .lock()
+        .unwrap()
+        .replace_documents::<Watchlist>("watchlist", &[])
+        .unwrap();
+    // Favorites is always there, so its star works, on a list that is empty by now.
+    store.add_to_list(favorites, item("SOLUSDT")).unwrap();
+    assert_eq!(symbols(&store, favorites), ["SOLUSDT"]);
+    assert_eq!(
+        store.add_to_list(old, item("XRPUSDT")),
+        Err(WatchlistError::NotFound)
+    );
+    assert_eq!(WatchlistStore::new(shared).lists().len(), 1);
+}
+
 #[test]
 fn reload_recreates_a_missing_favorites_list_and_recovers_from_a_bad_row() {
     let shared = SharedStore::new(std::sync::Mutex::new(
@@ -543,12 +687,16 @@ fn names_are_cleaned_and_bounded() {
 
 #[test]
 fn only_an_edit_of_the_content_moves_the_timestamp() {
-    let (mut store, favorites, _) = seeded();
+    let (mut store, favorites, shared) = seeded();
     let stamp = |store: &WatchlistStore| store.lists()[0].updated_at_ms;
-    store
-        .lists
-        .iter_mut()
-        .for_each(|list| list.updated_at_ms = 1);
+    let mut old = store.lists().to_vec();
+    old.iter_mut().for_each(|list| list.updated_at_ms = 1);
+    shared
+        .lock()
+        .unwrap()
+        .replace_documents("watchlist", &old)
+        .unwrap();
+    store.reload();
     store
         .set_sort(favorites, crate::model::watchlist::WatchlistSort::default())
         .unwrap();
@@ -907,6 +1055,8 @@ fn a_resolved_company_is_neither_saved_nor_an_edit_of_the_list() {
     assert_eq!(store.lists()[0].updated_at_ms, edited_at);
     // A change made afterwards still saves, and the company is not part of it.
     store.add_to_list(favorites, item("BTCUSDT")).unwrap();
+    let row = store.lists()[0].instruments().next().unwrap();
+    assert_eq!(row.shown_name(), "Anthropic, PBC Class A", "still shown");
     let saved = stored(&shared);
     assert!(
         saved[0]
