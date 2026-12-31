@@ -15,6 +15,8 @@ mod live_tests;
 mod login;
 pub(in crate::service) mod provider;
 pub(in crate::service) mod quote_stream;
+#[cfg(test)]
+mod tests;
 
 pub use book::WatchlistQuoteBook;
 use degenview_market_core::lock::lock;
@@ -74,7 +76,26 @@ pub struct QuoteAccess {
 impl WatchlistQuoteCoordinator {
     /// Starts the background loop. `repaint` is called (from that thread) whenever a
     /// quote changed.
+    #[cfg(not(test))]
     pub fn new(book: WatchlistQuoteBook, repaint: Arc<dyn Fn() + Send + Sync>) -> Self {
+        Self::live(book, repaint)
+    }
+
+    /// In a test the loop runs but asks for nothing and opens no socket: a provider's answer would
+    /// replace the quotes a test put in the book, whenever the network brought it. A test of the
+    /// quotes themselves hands over a provider of its own.
+    #[cfg(test)]
+    pub fn new(book: WatchlistQuoteBook, repaint: Arc<dyn Fn() + Send + Sync>) -> Self {
+        Self::with_provider(
+            book,
+            repaint,
+            Arc::new(tests::Unasked),
+            tests::never_polled(),
+        )
+    }
+
+    /// The feed on the real venues.
+    fn live(book: WatchlistQuoteBook, repaint: Arc<dyn Fn() + Send + Sync>) -> Self {
         Self::with_provider(
             book,
             repaint,

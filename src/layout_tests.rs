@@ -1676,6 +1676,36 @@ fn views_start_no_background_work_of_their_own() {
     );
 }
 
+/// What asks a provider for candles. A workspace does so in one file, which leaves the requests of
+/// tests unanswered: an answer from the network would replace the candles a test put on a chart.
+#[test]
+fn a_workspace_asks_for_candles_in_one_place() {
+    const ONLY: &str = "workspace/chart/requests.rs";
+    const ASKING: &[&str] = &[
+        "submit_for_market",
+        "submit_for_older",
+        "start_for_market",
+        "start_for_older",
+        "candle_stream()",
+        "LiveFeed::connect",
+    ];
+    let mut offenders = Vec::new();
+    for (file, text) in module_sources("workspace") {
+        if file == ONLY {
+            continue;
+        }
+        let code = production_code(&text);
+        for call in ASKING.iter().filter(|call| code.contains(**call)) {
+            offenders.push(format!("{file} names `{call}`"));
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "ask through `{ONLY}`, so a test's requests stay off the network:\n{}",
+        offenders.join("\n")
+    );
+}
+
 /// The `metatrader5` crate can sign in, start the terminal and place orders; the app only reads.
 /// One file names it, so what it may call is checked in one place.
 #[test]

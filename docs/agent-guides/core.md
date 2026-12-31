@@ -37,6 +37,11 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   `host::settings::notify(ctx)`. A test waits for a job with
   `work_queue::wait_until` (or `recv_timeout(JOB_DEADLINE)`), never a fixed number of tries: every
   test shares these queues, so a job that takes no time can still wait its turn for seconds.
+  In tests the requests a workspace makes for candles stay unanswered and open no socket
+  (`workspace/chart/requests.rs`): a provider's answer would replace the test's own candles. Ask
+  for candles in a workspace through that module only, and hand the chart an answer when a test
+  needs one. `WatchlistQuoteCoordinator::new` asks for no quotes in tests either; a test about
+  quotes uses `with_provider`.
 - **Errors.** Each layer owns typed errors. Branch on variants and reserve string errors for
   display at the edge. Most `thiserror` messages are display text. Market venues classify HTTP
   statuses and response envelopes once, at the endpoint, as `ProviderError { venue, via, kind }`.

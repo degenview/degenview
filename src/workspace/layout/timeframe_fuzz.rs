@@ -1,8 +1,8 @@
 //! Random sequences of what a person can do to a tab whose charts are on different timeframes,
 //! checking after each step what must always hold. Deterministic: a failure names its seed.
 //!
-//! The markets are Tiingo's, which without a key fail before any request: nothing here reaches the
-//! network, and the candles are planted, each marked with the timeframe it was planted for.
+//! Nothing here reaches the network, as a test's requests stay unanswered (`chart::requests`): the
+//! candles are planted, each marked with the timeframe it was planted for.
 
 use crate::model::portfolio::card::{CardKind, PortfolioCard};
 use crate::model::tab::link::{LinkColor, LinkSignal};

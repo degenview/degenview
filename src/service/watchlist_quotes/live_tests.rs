@@ -27,7 +27,7 @@ fn live_biquote_quotes_read_live_only_for_the_markets_it_says_are_open() {
         .into();
 
     let book = WatchlistQuoteBook::default();
-    let coordinator = WatchlistQuoteCoordinator::new(book.clone(), Arc::new(|| {}));
+    let coordinator = WatchlistQuoteCoordinator::live(book.clone(), Arc::new(|| {}));
     // The way a chart's countdown asks.
     coordinator.set_sidebar_demand(1 << 57, markets.clone(), true);
 
@@ -65,7 +65,7 @@ fn live_bitstamp_rows_have_a_trade_time_only_where_something_traded() {
     let [busy, quiet] =
         ["BTCUSD", "BTCEURCV"].map(|id| InstrumentId::new(DataSource::Bitstamp, id));
     let book = WatchlistQuoteBook::default();
-    let coordinator = WatchlistQuoteCoordinator::new(book.clone(), Arc::new(|| {}));
+    let coordinator = WatchlistQuoteCoordinator::live(book.clone(), Arc::new(|| {}));
     coordinator.set_demand(1 << 57, vec![busy.clone(), quiet.clone()], true);
 
     // Several polls, with the socket's trades between them.

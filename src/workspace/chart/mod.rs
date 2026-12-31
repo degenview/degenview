@@ -8,6 +8,7 @@ pub(in crate::workspace) mod listing;
 pub(in crate::workspace) mod live;
 pub(in crate::workspace) mod market_state;
 pub(in crate::workspace) mod price;
+pub(in crate::workspace) mod requests;
 pub(in crate::workspace) mod session;
 pub(in crate::workspace) mod settings;
 pub(in crate::workspace) mod snapshot;
@@ -591,7 +592,7 @@ impl Chart {
 
         let generation = self.fetch_generation.fetch_add(1, Ordering::AcqRel) + 1;
         let current = Arc::downgrade(&self.fetch_generation);
-        service::work_queue::submit_for_market(source, &self.symbol, move || {
+        requests::newest(source, &self.symbol, move || {
             if !current
                 .upgrade()
                 .is_some_and(|state| state.load(Ordering::Acquire) == generation)
@@ -991,7 +992,7 @@ impl Chart {
         let repaint = Notify::from(ctx);
         let asked = self.venue_symbol();
         let room = market::history::FULL_CANDLES.saturating_sub(self.candles.len());
-        service::work_queue::submit_for_older(source, &self.symbol, move || {
+        requests::older(source, &self.symbol, move || {
             let page = service::chart_series::page(&asked, timeframe, end, room);
             let _ = sender.send(page);
             repaint.notify();

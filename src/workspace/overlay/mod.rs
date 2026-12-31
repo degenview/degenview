@@ -17,7 +17,7 @@
 
 pub(in crate::workspace) mod actions;
 
-use super::chart::{CANDLE_LIMIT, is_rationed, rationed_poll};
+use super::chart::{CANDLE_LIMIT, is_rationed, rationed_poll, requests};
 use crate::i18n::tr;
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
@@ -82,11 +82,11 @@ struct ServiceBackend;
 
 impl OverlayBackend for ServiceBackend {
     fn submit(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
-        service::work_queue::submit_for_market(source, symbol, job);
+        requests::newest(source, symbol, job);
     }
 
     fn submit_older(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
-        service::work_queue::submit_for_older(source, symbol, job);
+        requests::older(source, symbol, job);
     }
 
     fn klines(
