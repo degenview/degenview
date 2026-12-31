@@ -25974,7 +25974,7 @@ msgstr "登入 pionex.com，開啟 Account，然後開啟 API Management（pione
 
 #: src/ui/settings/broker_words.rs
 msgid "Click Create API. Turn on Enable reading, which lets DegenView read balances and orders, and Enable trading, which lets it place and cancel spot orders."
-msgstr "點擊 Create API。開啟 Enable reading，讓 DegenView 可以讀取餘額和訂單；再開啟 Enable trading，讓它可以下達和取消現貨訂單。"
+msgstr "點擊 Create API。開啟 Enable reading，讓 DegenView 可以讀取餘額和委託單；再開啟 Enable trading，讓它可以下達和取消現貨委託單。"
 
 #: src/ui/settings/broker_words.rs
 msgid "Leave Enable transfer and every bot, earn and institutional permission off. DegenView never moves funds and does not need them."
@@ -25990,7 +25990,7 @@ msgstr "將 API 金鑰和 API Secret 複製到下面的欄位中。"
 
 #: src/ui/settings/broker_words.rs
 msgid "Enable reading is needed to connect, and Enable trading to place and cancel spot orders. Pionex does not tell DegenView whether a key may trade, so a key without that permission is only noticed when an order is refused. Never turn on Enable transfer: DegenView does not use it."
-msgstr "連線需要 Enable reading，下達和取消現貨訂單需要 Enable trading。Pionex 不會告訴 DegenView 金鑰能否交易，因此只有在訂單被拒絕時才會發現缺少該權限。切勿開啟 Enable transfer：DegenView 不會使用它。"
+msgstr "連線需要 Enable reading，下達和取消現貨委託單需要 Enable trading。Pionex 不會告訴 DegenView 金鑰能否交易，因此只有在委託單被拒絕時才會發現缺少該權限。切勿開啟 Enable transfer：DegenView 不會使用它。"
 
 #: src/ui/settings/broker_words.rs
 msgid "Shown on the API Management page of your account"

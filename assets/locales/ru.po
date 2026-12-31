@@ -27714,7 +27714,7 @@ msgstr "Нажмите Create API. Включите Enable reading, чтобы D
 
 #: src/ui/settings/broker_words.rs
 msgid "Leave Enable transfer and every bot, earn and institutional permission off. DegenView never moves funds and does not need them."
-msgstr "Оставьте выключенными Enable transfer и все разрешения для ботов, Earn и институциональных аккаунтов. DegenView никогда не двигает средства и они ему не нужны."
+msgstr "Оставьте выключенными Enable transfer и все разрешения для ботов, Earn и институциональных аккаунтов. DegenView никогда не перемещает средства, и они ему не нужны."
 
 #: src/ui/settings/broker_words.rs
 msgid "If you restrict the key to certain IP addresses, add this computer's public address, or Pionex refuses every request."

@@ -24,7 +24,7 @@
       "pl": "Handel na żywo na Pionex spot (eksperymentalnie): zlecenia z limitem i rynkowe oraz anulowanie, z własnym kluczem API Pionex.",
       "ru": "Реальная торговля на споте Pionex (экспериментально): лимитные и рыночные ордера и отмена с вашим API-ключом Pionex.",
       "zh": "支持在 Pionex 现货上实盘交易（实验性）：使用你自己的 Pionex API 密钥下限价单和市价单并撤单。",
-      "zh-Hant": "支援在 Pionex 現貨上實盤交易（實驗性）：使用你自己的 Pionex API 金鑰下限價單和市價單並取消訂單。"
+      "zh-Hant": "支援在 Pionex 現貨上實盤交易（實驗性）：使用你自己的 Pionex API 金鑰下限價單和市價單並取消委託單。"
     }
   }
 ]
