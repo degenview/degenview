@@ -8,6 +8,8 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 - `ui::chart::card::ChartCard` owns the painter loop, `ui::chart::series` draws every main series,
   `model::chart::look` decides bar appearance. No type-specific drawing in `chart/card/`.
 - State: `workspace::Chart`. Order: grid, main series, overlays/indicators, labels.
+  Drawings sent behind the chart (`Pass::Behind`) go under the series and every plot, after the
+  grid; the rest, and every handle, go over them.
 - `ui::chart::card::PriceScale` is the only price<->y map (linear, or log while the frame can draw
   one), carrying `PriceScaleMode` and reference. Percent and Indexed to 100 change only what axis,
   tags and crosshair say, never a stored price. Read [price scale modes](../price-scale.md) before

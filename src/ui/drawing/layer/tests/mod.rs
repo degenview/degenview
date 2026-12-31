@@ -2680,6 +2680,29 @@ fn a_right_click_read_whole_in_one_frame_leaves_its_menu_open() {
 }
 
 #[test]
+fn one_behind_the_candles_is_picked_after_those_in_front_even_from_a_group_on_top() {
+    use crate::model::drawings::groups::{self, Item};
+
+    let mut rig = Rig::new();
+    let loose = rig.rect_with(0.0);
+    let sent = rig.rect_with(0.0);
+    let top = rig.rect_with(300.0);
+    let at = rig.body(loose);
+    let items = [Item::Drawing(sent), Item::Drawing(top)];
+    rig.drawings = groups::create(&rig.drawings, &items, 50, "A").unwrap();
+    let picked = |rig: &mut Rig| {
+        rig.selected.clear();
+        rig.right_click(at);
+        rig.key(Key::Escape);
+        rig.selected.clone()
+    };
+    assert_eq!(picked(&mut rig), [sent]);
+    rig.run(Action::ToBack, &[sent]);
+    assert_eq!(rig.last().id(), top, "its group is still on top");
+    assert_eq!(picked(&mut rig), [loose]);
+}
+
+#[test]
 fn right_click_does_nothing_while_drawing_with_a_tool() {
     let mut rig = Rig::with_tool(Tool::Rectangle);
     rig.right_click(POINTS[0]);

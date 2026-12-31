@@ -10,7 +10,7 @@ A right-click is answered by exactly one menu, chosen by what is under the point
 
 | Under the pointer | Menu |
 | --- | --- |
-| A drawing (Cursor tool, no gesture in progress) | The drawing menu (`ui::drawing::layer::menu`): Settings, Copy, Duplicate, style copy/paste, lock, hide, stacking order, vertices, Delete. |
+| A drawing (Cursor tool, no gesture in progress) | The drawing menu (`ui::drawing::layer::menu`): Settings, Copy, Duplicate, style copy/paste, lock, hide, stacking order, vertices, Delete. The toolbar over a selection has Bring to front and Send to back too. |
 | A paper order or position tag | Cancel order / Close position, Show in Paper panel. |
 | A price alert's arrow or pill | Edit, Pause or Resume, Delete (the pause and play icons mark the toggle). |
 | A script's pane | Settings, Hide or Show, Visual order, Pine logs, Open Pine Studio, Remove from chart. |
@@ -213,8 +213,13 @@ Behaviour follows TradingView's Object Tree (checked live and in its own code, D
   locked group from its tree without asking; DegenView asks there too.
 - A group is one block of the stacking order. Bring forward and Send backward move a drawing among
   its neighbours in its group and step over a whole group; a group selected whole moves as one
-  block (`groups::restack`). A drawing that arrives apart from its group (another computer's, by
-  iCloud) joins it where the group's lowest drawing is; the lists are normalized on load and merge.
+  block (`groups::restack`). The chart itself (its candles and everything plotted with them) is one
+  step of the same stack, as on TradingView: Send backward from the lowest place in front goes
+  behind it, Send to back goes behind it at once, and a drawing dragged among those behind goes
+  there too (`Filing::behind`). A group with drawings on both sides counts as in front. A script
+  pane's drawings are always under its plots. A drawing that arrives apart from its group (another
+  computer's, by iCloud) joins it where the group's lowest drawing is; the lists are normalized on
+  load and merge.
 - A copy of a picked group pastes as a new group; drawings picked one by one paste loose.
   Duplicate stays in the group.
 

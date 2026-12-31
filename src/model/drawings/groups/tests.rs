@@ -172,6 +172,8 @@ fn reordering_steps_over_a_group_and_stays_inside_one() {
     assert_eq!(shape(&list), "4 1 A[3 2]");
     assert!(restack(&mut list, &[3], -1));
     assert_eq!(shape(&list), "4 1 A[2 3]");
+    assert!(restack(&mut list, &[3], -1), "behind the chart");
+    assert_eq!(shape(&list), "4 1 A[2 3]", "and still in its group");
     assert!(!restack(&mut list, &[3], -1), "the bottom of its group");
     assert!(!restack(&mut list, &[9], 1));
 }
@@ -661,5 +663,153 @@ fn the_commands_group_move_and_rename_and_refuse_what_cannot_be() {
             "{refused:?}"
         );
         assert_eq!(list, kept);
+    }
+}
+
+// MARK: Behind the chart
+
+/// The drawings topmost first, `|` where the chart stands among them.
+fn sides(drawings: &[Drawing]) -> String {
+    let ids = |behind: bool| {
+        drawings
+            .iter()
+            .rev()
+            .filter(|d| d.is_behind() == behind)
+            .map(|d| d.stored_id().to_string())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    format!("{} | {}", ids(false), ids(true)).trim().to_owned()
+}
+
+fn reorder(list: &mut Vec<Drawing>, ids: &[u64], step: i32) -> bool {
+    let ids = ids.to_vec();
+    apply_commands(list, vec![DrawingCommand::Reorder { ids, step }])
+}
+
+#[test]
+fn the_chart_is_one_step_of_the_stack() {
+    let mut list = lines(3);
+    assert_eq!(sides(&list), "3 2 1 |");
+    assert!(reorder(&mut list, &[2], -1));
+    assert_eq!(sides(&list), "3 1 2 |");
+    assert!(reorder(&mut list, &[2], -1));
+    assert_eq!(sides(&list), "3 1 | 2");
+    assert!(!reorder(&mut list, &[2], -1));
+    assert!(reorder(&mut list, &[2], 1));
+    assert_eq!(sides(&list), "3 1 2 |");
+    // To the back is behind the chart and all that is there; to the front is over everything.
+    assert!(reorder(&mut list, &[2], -100));
+    assert!(reorder(&mut list, &[3], -100));
+    assert_eq!(sides(&list), "1 | 2 3");
+    assert!(!reorder(&mut list, &[3], -100));
+    assert!(reorder(&mut list, &[3], 100));
+    assert_eq!(sides(&list), "3 1 | 2");
+}
+
+#[test]
+fn several_pass_the_chart_together_in_their_order() {
+    let mut list = lines(4);
+    assert!(reorder(&mut list, &[2, 4], -100));
+    assert_eq!(sides(&list), "3 1 | 4 2");
+    assert!(reorder(&mut list, &[2, 4], 100));
+    assert_eq!(sides(&list), "4 2 3 1 |");
+}
+
+#[test]
+fn a_whole_group_passes_the_chart_and_one_of_it_can_pass_alone() {
+    let mut list = create(&lines(4), &[drawing(4), drawing(3)], 10, "A").unwrap();
+    assert!(reorder(&mut list, &[3, 4], -100));
+    assert_eq!(shape(&list), "2 1 A[4 3]");
+    assert_eq!(sides(&list), "2 1 | 4 3");
+    assert!(reorder(&mut list, &[3, 4], 100));
+    assert_eq!(shape(&list), "A[4 3] 2 1");
+    assert_eq!(sides(&list), "4 3 2 1 |");
+    // Alone, it stays in its group, which stays where it is.
+    assert!(reorder(&mut list, &[4], -100));
+    assert_eq!(shape(&list), "A[3 4] 2 1");
+    assert_eq!(sides(&list), "3 2 1 | 4");
+    // The group a step back passes a neighbour, not the chart.
+    assert!(reorder(&mut list, &[3, 4], -1));
+    assert_eq!(shape(&list), "2 A[3 4] 1");
+    assert_eq!(sides(&list), "2 3 1 | 4");
+    assert!(reorder(&mut list, &[3, 4], 100));
+    assert_eq!(sides(&list), "3 4 2 1 |");
+}
+
+#[test]
+fn a_moved_drawing_takes_the_side_it_lands_on() {
+    let mut list = lines(5);
+    assert!(reorder(&mut list, &[1, 2], -100));
+    assert_eq!(sides(&list), "5 4 3 | 2 1");
+    let into_back = move_to(&list, &[drawing(5)], Place::Below(drawing(2))).unwrap();
+    assert_eq!(sides(&into_back), "4 3 | 2 5 1");
+    let into_front = move_to(&list, &[drawing(1)], Place::Above(drawing(3))).unwrap();
+    assert_eq!(sides(&into_front), "5 4 1 3 | 2");
+    // Where the two meet, it stays on its own side.
+    let kept = move_to(&list, &[drawing(5)], Place::Above(drawing(2))).unwrap();
+    assert_eq!(sides(&kept), "4 3 5 | 2 1");
+    let kept = move_to(&list, &[drawing(1)], Place::Below(drawing(3))).unwrap();
+    assert_eq!(sides(&kept), "5 4 3 | 1 2");
+    // Into a group that is behind.
+    let grouped = create(&list, &[drawing(1), drawing(2)], 10, "A").unwrap();
+    let inside = move_to(&grouped, &[drawing(5)], Place::Into(10)).unwrap();
+    assert_eq!(shape(&inside), "4 3 A[5 2 1]");
+    assert_eq!(sides(&inside), "4 3 | 5 2 1");
+}
+
+#[test]
+fn a_new_drawing_is_in_front_and_a_copy_of_one_behind_is_behind() {
+    let mut list = lines(2);
+    assert!(reorder(&mut list, &[2], -100));
+    let copy = list[0].clone().with_id(4);
+    assert!(apply_commands(
+        &mut list,
+        vec![DrawingCommand::Add(line(3)), DrawingCommand::Add(copy)]
+    ));
+    assert_eq!(sides(&list), "3 1 | 4 2");
+    let ids: Vec<u64> = list.iter().map(Drawing::id).collect();
+    assert_eq!(ids, [2, 4, 1, 3], "the list runs as the chart is painted");
+}
+
+#[test]
+fn a_script_panes_drawing_has_no_chart_to_go_behind() {
+    let mut list = lines(2);
+    for drawing in &mut list {
+        drawing.set_pane(Some(7));
+    }
+    assert!(reorder(&mut list, &[2], -100));
+    assert_eq!(sides(&list), "1 2 |");
+    assert!(!reorder(&mut list, &[2], -100));
+}
+
+#[test]
+fn a_group_on_both_sides_keeps_them_when_dragged_among_those_in_front() {
+    let mut list = create(&lines(4), &[drawing(4), drawing(3)], 10, "A").unwrap();
+    assert!(reorder(&mut list, &[3], -100));
+    assert_eq!(sides(&list), "4 2 1 | 3");
+    let moved = move_to(&list, &[Item::Group(10)], Place::Below(drawing(2))).unwrap();
+    assert_eq!(shape(&moved), "2 A[4 3] 1");
+    assert_eq!(sides(&moved), "2 4 1 | 3");
+    // Dropped where it already is, nothing changes.
+    let same = move_to(&list, &[Item::Group(10)], Place::Above(drawing(2))).unwrap();
+    assert_eq!(same, list);
+    // Among those behind, all of it goes behind.
+    assert!(reorder(&mut list, &[1], -100));
+    assert!(reorder(&mut list, &[2], -100));
+    let behind = move_to(&list, &[Item::Group(10)], Place::Below(drawing(1))).unwrap();
+    assert_eq!(sides(&behind), "| 1 4 3 2");
+}
+
+#[test]
+fn a_pane_drawing_already_lowest_in_front_does_not_move_for_those_behind_the_chart() {
+    let mut list = lines(3);
+    list[1].set_pane(Some(7));
+    assert!(reorder(&mut list, &[1], -100));
+    assert_eq!(sides(&list), "3 2 | 1");
+    let before = list.clone();
+    for step in [-1, -100] {
+        assert!(!reorder(&mut list, &[2], step), "nothing to undo");
+        assert_eq!(list, before);
     }
 }

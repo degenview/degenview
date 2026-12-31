@@ -244,6 +244,24 @@ mod tests {
     }
 
     #[test]
+    fn a_drawing_behind_the_candles_comes_back_there_and_older_builds_still_show_it() {
+        let mut behind = line(1);
+        behind.filing_mut().unwrap().behind = true;
+        let mut drawings = MarketDrawings::default();
+        drawings.put("BINANCE:BTCUSDT", vec![behind, line(2)]);
+        let values = stored(&drawings);
+        assert_eq!(values[0]["Shape"]["since"], json!(MARKET_FORMAT));
+        assert!(!values[1].to_string().contains("behind"));
+        let back: MarketDrawings = serde_json::from_value(Value::Array(values)).unwrap();
+        let sides: Vec<bool> = back
+            .get("BINANCE:BTCUSDT")
+            .iter()
+            .map(Drawing::is_behind)
+            .collect();
+        assert_eq!(sides, [true, false]);
+    }
+
+    #[test]
     fn a_pane_drawing_is_written_in_a_format_older_builds_keep_untouched() {
         let mut on_pane = line(2);
         on_pane.set_pane(Some(7));

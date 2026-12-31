@@ -347,8 +347,9 @@ Not offered: an eyedropper and a numeric RGB/HSB mode.
 
 ## Layering
 
-Back to front: backdrop → grid → watermark → script backgrounds → the price chart's sources →
-strategy trades → drawings → event markers → [DegenView mark, when the price chart is the lowest pane] → replay
+Back to front: backdrop → grid → watermark → script backgrounds → drawings sent
+behind the chart → the price chart's sources → strategy trades → drawings (and the handles of those
+behind) → event markers → [DegenView mark, when the price chart is the lowest pane] → replay
 overlay → last-price tag → time axis → script panes ([DegenView mark] in the lowest one) and their
 separators → crosshair → paper-trading markers → navigation buttons.
 

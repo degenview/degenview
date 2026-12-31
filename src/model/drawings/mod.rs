@@ -1606,6 +1606,12 @@ impl Drawing {
         }
     }
 
+    /// Whether the drawing goes behind the chart's candles ([`Filing::behind`]).
+    pub fn is_behind(&self) -> bool {
+        self.filing()
+            .is_some_and(|filing| filing.behind && filing.pane.is_none())
+    }
+
     /// The script pane the drawing is on, `None` on the price plot (and for a row this build
     /// cannot read, which is never drawn).
     pub fn pane(&self) -> Option<u64> {
@@ -1807,7 +1813,8 @@ pub enum DrawingCommand {
     },
     Remove(u64),
     /// Moves a drawing in the stacking order: positive steps bring it forward (later, drawn
-    /// over more), negative send it back. A group beside it is one step.
+    /// over more), negative send it back. A group beside it is one step, and so is the chart
+    /// itself, which stands between the drawings in front of it and those behind.
     Reorder {
         ids: Vec<u64>,
         step: i32,
