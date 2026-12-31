@@ -388,6 +388,43 @@ fn the_ticker_functions_set_and_clear_the_session() {
     ));
 }
 
+#[test]
+fn the_symbol_functions_take_a_symbol_apart() {
+    let holds = |version: u8, condition: &str| {
+        let source = format!("//@version={version}\nindicator(\"T\")\nplot({condition} ? 1 : na)");
+        indices(&plotted(
+            extended_stock(),
+            &source,
+            &extended_day()[..1],
+            3_600.0,
+            None,
+        )) == [0]
+    };
+    for condition in [
+        r#"syminfo.prefix("NASDAQ:AAPL") == "NASDAQ""#,
+        r#"syminfo.ticker("NASDAQ:AAPL") == "AAPL""#,
+        r#"syminfo.prefix(symbol = "NYSE:IBM") + syminfo.ticker(symbol = "NYSE:IBM") == "NYSEIBM""#,
+        // Of the chart's own id they are the variables of the same names, which still read.
+        r#"syminfo.prefix == "NASDAQ" and syminfo.prefix(syminfo.tickerid) == syminfo.prefix"#,
+        r#"syminfo.ticker == "AAPL" and syminfo.ticker(syminfo.tickerid) == syminfo.ticker"#,
+        // What a builder attached is no part of the ticker.
+        r#"syminfo.ticker(ticker.new("NYSE", "IBM", session.extended)) == "IBM""#,
+        r#"syminfo.prefix(ticker.modify("NYSE:IBM", session.extended)) == "NYSE""#,
+        r#"syminfo.ticker(ticker.modify(ticker.heikinashi("NYSE:IBM"), session.extended)) == "IBM""#,
+        r#"na(syminfo.prefix("AAPL")) and syminfo.ticker("AAPL") == "AAPL""#,
+        r#"na(syminfo.prefix("")) and syminfo.ticker("") == """#,
+        r#"na(syminfo.prefix(na)) and na(syminfo.ticker(na))"#,
+        // A spread's parts join to the spread again.
+        r#"syminfo.prefix("NASDAQ:AAPL/NYSE:IBM") == "NASDAQ""#,
+        r#"syminfo.ticker("NASDAQ:AAPL/NYSE:IBM") == "AAPL/NYSE:IBM""#,
+        r#"request.security(syminfo.tickerid, "60", syminfo.ticker("NYSE:IBM")) == "IBM""#,
+    ] {
+        for version in [5, 6] {
+            assert!(holds(version, condition), "v{version}: {condition}");
+        }
+    }
+}
+
 /// A regular day's candle, whose high is not one of the extended chart's.
 struct Daily;
 

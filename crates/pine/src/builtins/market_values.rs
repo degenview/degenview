@@ -10,7 +10,8 @@ use crate::runtime::value::RuntimeValue;
 use crate::time;
 use crate::time::now_ms;
 use crate::time::trading_session::MarketSessions;
-use degenview_bars::ChartKind;
+use degenview_bars::synthetic::ticker;
+use degenview_bars::{ChartKind, session_choice};
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
 
@@ -171,12 +172,20 @@ pub(crate) fn previous_close(state: &RuntimeState) -> Option<f64> {
 }
 
 /// The exchange part of `<exchange>:<ticker>`, upper-cased as TradingView shows it.
-fn exchange_prefix(symbol: &SymbolInfo) -> Option<String> {
-    let (prefix, _) = symbol.ticker_id.split_once(':')?;
-    if prefix.is_empty() {
-        None
-    } else {
-        Some(prefix.to_uppercase())
+pub(crate) fn exchange_prefix(symbol: &SymbolInfo) -> Option<String> {
+    split_ticker_id(&symbol.ticker_id).0
+}
+
+/// The exchange prefix and the ticker of a ticker id: what `syminfo.prefix(symbol)` and
+/// `syminfo.ticker(symbol)` give, and for the chart's own id what the variables of those names
+/// read. The session and chart construction a `ticker.*` builder attached belong to neither. An id
+/// without a prefix is all ticker, and one that names several markets (`NASDAQ:AAPL/NYSE:IBM`) is
+/// cut at its first colon, so the two parts always join to the plain symbol again.
+pub(crate) fn split_ticker_id(id: &str) -> (Option<String>, &str) {
+    let plain = session_choice::split(ticker::split(id).0).0;
+    match plain.split_once(':') {
+        Some((prefix, ticker)) => ((!prefix.is_empty()).then(|| prefix.to_uppercase()), ticker),
+        None => (None, plain),
     }
 }
 

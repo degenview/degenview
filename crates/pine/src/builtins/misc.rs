@@ -1,7 +1,9 @@
-//! Small builtins that carry no state: `max_bars_back`, the `ticker.*` builders, drawing-type
-//! casts (`box(na)`), the `log.*` messages and the `request.*` data feeds this app does not have.
-//! The feeds read as `na`, and `ignored_features` warns about every call, so none is silent.
+//! Small builtins that carry no state: `max_bars_back`, the `ticker.*` builders and the
+//! `syminfo.prefix()` and `syminfo.ticker()` that take a symbol apart, drawing-type casts
+//! (`box(na)`), the `log.*` messages and the `request.*` data feeds this app does not have. The
+//! feeds read as `na`, and `ignored_features` warns about every call, so none is silent.
 
+use super::market_values::split_ticker_id;
 use super::number_format;
 use super::strings;
 use crate::logs::LogLevel;
@@ -113,6 +115,17 @@ impl Session {
             }
             "ticker.new" | "ticker.standard" | "ticker.modify" | "ticker.inherit" => {
                 self.session_ticker(name, arguments, context)?
+            }
+            "syminfo.prefix" | "syminfo.ticker" => {
+                let symbol = self.arg_value(arguments, 0, Some("symbol"), context)?;
+                let parts = symbol.text_value().map(split_ticker_id);
+                match (name, parts) {
+                    ("syminfo.ticker", Some((_, ticker))) => {
+                        RuntimeValue::String(ticker.to_owned())
+                    }
+                    (_, Some((Some(prefix), _))) => RuntimeValue::String(prefix),
+                    _ => RuntimeValue::Na,
+                }
             }
             "ticker.heikinashi" | "ticker.renko" | "ticker.kagi" | "ticker.linebreak"
             | "ticker.pointfigure" => self.chart_type_ticker(name, arguments, context)?,

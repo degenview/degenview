@@ -357,6 +357,12 @@ pub fn call(
     if let Some(kind) = propagating_result(name) {
         return Inferred::Known(kind, qualifier);
     }
+    // The parts of a symbol are fixed only once the chart's is known, `simple` even for a constant
+    // one, and series for a series one (TradingView, `translate_light`, 2026-12-31).
+    if matches!(name, "syminfo.prefix" | "syminfo.ticker") {
+        let qualifier = qualifier.map(|given| given.max(Qualifier::Simple));
+        return Inferred::Known(ValueType::String, qualifier);
+    }
     // These hand a bool source on as a bool.
     let source = match name {
         "ta.change" => given(arguments, values, "source", 0),

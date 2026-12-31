@@ -310,13 +310,13 @@ pub fn complete_with(
 /// Ranks `items` for the typed `prefix` and wraps them, unless there is nothing to offer or the
 /// only candidate is exactly what is typed.
 fn finish(mut items: Vec<Item>, prefix: &str, replace: Range<usize>) -> Option<Completion> {
-    if items.is_empty() || (items.len() == 1 && items[0].label == prefix) {
-        return None;
-    }
     // One entry per spelling (`color` is a function, a type and a namespace): the closest kind wins.
     items.sort_by_key(|item| item.kind);
     let mut seen = BTreeSet::new();
     items.retain(|item| seen.insert(item.label.clone()));
+    if items.is_empty() || (items.len() == 1 && items[0].label == prefix) {
+        return None;
+    }
     // Exact spelling first, then your own names, then by kind and alphabet.
     items.sort_by(|a, b| {
         let key = |i: &Item| {
@@ -542,6 +542,14 @@ mod tests {
         assert!(complete("// clo", 6, false).is_none(), "comments are text");
         assert!(complete("s = \"clo", 8, false).is_none(), "so are strings");
         assert!(complete("12", 2, false).is_none(), "numbers are not names");
+    }
+
+    /// `syminfo.prefix` is a variable and a function: one entry, and none once it is typed.
+    #[test]
+    fn a_name_that_is_a_variable_and_a_function_is_one_candidate() {
+        let found = complete("syminfo.pref", 12, false).unwrap();
+        assert_eq!(labels(&found), ["syminfo.prefix"]);
+        assert_eq!(complete("syminfo.prefix", 14, false), None);
     }
 
     #[test]
