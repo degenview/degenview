@@ -912,8 +912,13 @@ fn row_value(drawn: &super::canvas_tests::Drawn, name: &str) -> String {
         .expect("a value beside the name")
 }
 
-fn says(drawn: &super::canvas_tests::Drawn, wanted: &str) -> bool {
-    drawn.texts.iter().any(|(_, text, _)| text == wanted)
+/// Whether a last-value tag reads `wanted`: on the axis, or at the plot's right edge for a market on
+/// a scale of its own. The legend, at the left, does not count.
+fn tagged(drawn: &super::canvas_tests::Drawn, wanted: &str) -> bool {
+    drawn
+        .texts
+        .iter()
+        .any(|(pos, text, _)| pos.x > SIZE.x - 160.0 && text == wanted)
 }
 
 /// A compared market's prices are written by that market's rule, whatever the chart is of: a
@@ -936,25 +941,32 @@ fn a_compared_market_writes_its_prices_as_its_own_chart_would() {
             let legend = row_value(&drawn, &name(0));
             assert!(in_units(&legend), "{} over {}: {legend}", name(0), main.1);
             assert_eq!(row_value(&drawn, &name(1)), "1.08295");
-            assert!(says(&drawn, "595.2B"), "the tag: {:?}", drawn.texts);
-            assert!(says(&drawn, "1.08295"), "the tag: {:?}", drawn.texts);
+            assert!(tagged(&drawn, "595.2B"), "the tag: {:?}", drawn.texts);
+            assert!(tagged(&drawn, "1.08295"), "the tag: {:?}", drawn.texts);
         }
         // The units are not lent to a market that has none.
         let mut chart = compared(total2, &[coin], scale);
         let (drawn, _) = chart.draw();
         let name = chart.card.overlay_list().as_slice()[0].name();
         assert_eq!(row_value(&drawn, &name), "0.1234");
+        assert!(tagged(&drawn, "0.1234"), "the tag: {:?}", drawn.texts);
     }
 }
 
-/// The places the person pinned hold for every price of the chart, a compared market's too.
+/// The places pinned on a chart are its own market's: a compared market keeps to its own rule.
 #[test]
-fn pinned_places_write_a_compared_market_cap_in_full() {
-    let cap = DataSource::CryptoCap;
-    let mut chart = compared((cap, "TOTAL2", &TOTAL2), &[(cap, "TOTAL3", &TOTAL3)], None);
-    chart.card.appearance_mut().axis_decimals = Some(0);
+fn places_pinned_on_a_chart_do_not_reach_a_compared_market() {
+    let main = (DataSource::Oanda, "EUR_USD", [1.08295f64; 12]);
+    let main = (main.0, main.1, main.2.as_slice());
+    let total3 = (DataSource::CryptoCap, "TOTAL3", TOTAL3.as_slice());
+    let mut chart = compared(main, &[total3], None);
+    chart.card.appearance_mut().axis_decimals = Some(3);
     let (drawn, _) = chart.draw();
-    assert!(says(&drawn, "595,158,127,824"), "{:?}", drawn.texts);
+    assert!(tagged(&drawn, "1.083"), "its own: {:?}", drawn.texts);
+    assert!(tagged(&drawn, "595.2B"), "{:?}", drawn.texts);
+    let name = chart.card.overlay_list().as_slice()[0].name();
+    let legend = row_value(&drawn, &name);
+    assert!(legend.ends_with('B') && legend.len() == 6, "{legend}");
 }
 
 #[test]
@@ -964,7 +976,7 @@ fn a_compared_market_cap_follows_the_languages_units() {
     with_locale(Locale::from_tag("zh").unwrap(), || {
         let mut chart = compared((cap, "TOTAL2", &TOTAL2), &[(cap, "TOTAL3", &TOTAL3)], None);
         let (drawn, _) = chart.draw();
-        assert!(says(&drawn, "5,952亿"), "{:?}", drawn.texts);
+        assert!(tagged(&drawn, "5,952亿"), "{:?}", drawn.texts);
         let name = chart.card.overlay_list().as_slice()[0].name();
         assert!(row_value(&drawn, &name).ends_with('亿'));
     });
@@ -985,7 +997,8 @@ fn a_compared_market_cap_is_a_change_on_the_relative_axes() {
         let value = row_value(&drawn, &name);
         assert_eq!(value.ends_with('%'), sign, "{value}");
         assert!(!value.ends_with('B') && value.len() <= 7, "{value}");
-        assert!(!says(&drawn, "595.2B"), "{:?}", drawn.texts);
+        let tag = if sign { "-0.38%" } else { "99.62" };
+        assert!(tagged(&drawn, tag), "{:?}", drawn.texts);
     }
 }
 

@@ -68,8 +68,8 @@ rebased, and a logarithmic axis leaves what is at or below zero off the chart.
   Indexed axis back to Regular, a Logarithmic one stays (a choice of its own; DegenView's decision, not
   checked against TradingView). On Regular or Logarithmic the card and tags read real prices.
   A compared market's price is written as its own chart would write it (`overlay_price_format`: units
-  for `TOTAL3`, five places for `EUR_USD`), with the places pinned on this chart first, whatever the
-  chart itself is of.
+  for `TOTAL3`, five places for `EUR_USD`), whatever the chart itself is of. The places pinned in the chart's
+  settings are its own market's and do not reach a compared one.
 * *Its own scale* (TradingView's "New price scale" without the axis column): the group's visible values
   fill the plot height with an 8% margin. There is no second axis; the value is in the tag at the
   line's end and in the card. Overlays that carry the same group id share one fit ("Scale of X").

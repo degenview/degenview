@@ -133,7 +133,7 @@ impl OverlayLine<'_> {
 
     /// The value as the legend, the tag and the crosshair read it: the overlay's own change in
     /// the relative scale modes (a rebased line has no price of its own there), else its price as
-    /// a chart of that market with this `appearance` writes it.
+    /// that market writes it ([`overlay_price_format`]).
     pub(super) fn text(
         &self,
         value: f64,
@@ -154,11 +154,15 @@ impl OverlayLine<'_> {
     }
 }
 
-/// How a chart with this `appearance` prints the prices of a compared market: by the market's own
-/// rule, not by that of the market the chart is of.
+/// How a chart with this `appearance` prints the prices of a compared market: by that market's own
+/// rule. The places pinned on the chart are its own market's (a pair's five would write a market cap
+/// in every digit), so they are not taken; how a tiny price reads is the chart's.
 pub fn overlay_price_format(overlay: &ChartOverlay, appearance: &ChartAppearance) -> PriceFormat {
     let market = &overlay.instrument;
-    appearance.market_price_format(PriceFormat::quoted(market.source, &market.symbol))
+    PriceFormat {
+        small: appearance.axis_small_prices,
+        ..PriceFormat::quoted(market.source, &market.symbol)
+    }
 }
 
 pub(super) struct OverlayFrame<'a> {
