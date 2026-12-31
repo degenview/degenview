@@ -687,6 +687,89 @@ fn varip_follows_the_elements_not_the_slice() {
     );
 }
 
+/// TradingView, live ticks (2026-12-03, #982): a tick rolls back what a name holds, and a slice
+/// does not hold its array. One that no `var` or `varip` name leads to keeps what is written
+/// through a `var` slice of it, on the bars after as well; an ordinary name does not hold it.
+#[test]
+fn a_var_slice_of_an_array_no_name_holds_keeps_its_writes() {
+    let seen = super::varip::live_bars(
+        "type Holder\n    array<int> items\n\
+         add(array<int> a) => a.set(0, a.get(0) + 1)\n\
+         var temp = array.new_int(1, 0).slice(0, 1)\n\
+         add(temp)\n\
+         plain = array.new_int(1, 0)\n\
+         var ofPlain = plain.slice(0, 1)\n\
+         add(ofPlain)\n\
+         var held = array.new_int(1, 0)\n\
+         var ofHeld = held.slice(0, 1)\n\
+         add(ofHeld)\n\
+         var h = Holder.new(array.new_int(1, 0))\n\
+         var ofField = h.items.slice(0, 1)\n\
+         add(ofField)\n\
+         plot(temp.get(0))\n\
+         plot(ofPlain.get(0))\n\
+         plot(ofHeld.get(0))\n\
+         plot(ofField.get(0))",
+        2,
+        &crate::compiler::NoLibraries,
+    );
+    // The history, then two ticks and the close of each of two bars.
+    assert_eq!(
+        seen,
+        [
+            [3.0, 3.0, 3.0, 3.0],
+            [4.0, 4.0, 4.0, 4.0],
+            [5.0, 5.0, 4.0, 4.0],
+            [6.0, 6.0, 4.0, 4.0],
+            [7.0, 7.0, 5.0, 5.0],
+            [8.0, 8.0, 5.0, 5.0],
+            [9.0, 9.0, 5.0, 5.0],
+        ]
+    );
+}
+
+/// An array something else may hold rolls back, in a request as on the chart: the request does not
+/// run the line that gives the array its second name, as it does not need it.
+#[test]
+fn a_request_sees_the_other_name_of_an_array() {
+    let seen = super::varip::live_bar(
+        "plain = array.new_int(1, 0)\n\
+         var other = plain\n\
+         var view = plain.slice(0, 1)\n\
+         view.set(0, view.get(0) + 1)\n\
+         plot(view.get(0))\n\
+         plot(request.security(syminfo.tickerid, timeframe.period, view.get(0)))",
+    );
+    assert_eq!(seen, [[3.0, 3.0], [4.0, 4.0], [4.0, 4.0], [4.0, 4.0]]);
+}
+
+/// The end of the copied window under a slice of a slice stays where `varip` names the slice too.
+#[test]
+fn a_varip_slice_of_a_slice_grows_on_every_tick() {
+    let seen = super::varip::live_bar(
+        "varip s = array.new_int(3, 0).slice(0, 1).slice(0, 1)\n\
+         s.push(1)\n\
+         plot(s.size())",
+    );
+    assert_eq!(seen, [[4.0], [5.0], [6.0], [7.0]]);
+}
+
+/// A request on the chart's own timeframe reads what the chart reads there too.
+#[test]
+fn a_request_keeps_the_writes_to_an_array_no_name_holds() {
+    let seen = super::varip::live_bar(
+        "var temp = array.new_int(1, 0).slice(0, 1)\n\
+         temp.set(0, temp.get(0) + 1)\n\
+         plain = array.new_int(1, 0)\n\
+         var ofPlain = plain.slice(0, 1)\n\
+         ofPlain.set(0, ofPlain.get(0) + 1)\n\
+         plot(temp.get(0))\n\
+         plot(request.security(syminfo.tickerid, timeframe.period, temp.get(0)))\n\
+         plot(request.security(syminfo.tickerid, timeframe.period, ofPlain.get(0)))",
+    );
+    assert_eq!(seen, [[3.0; 3], [4.0; 3], [5.0; 3], [6.0; 3]]);
+}
+
 /// TradingView: what a request returns is a copy, of a slice and of the array under it alike.
 #[test]
 fn a_request_hands_out_copies() {

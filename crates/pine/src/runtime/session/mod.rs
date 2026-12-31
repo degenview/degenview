@@ -27,6 +27,7 @@ mod bookkeeping;
 mod build;
 mod calls;
 mod expressions;
+mod first_holders;
 mod hooks;
 mod running;
 mod scalar;
@@ -104,6 +105,8 @@ pub struct Session {
     /// unconfirmed tick and put back at the start of the next, because the objects live in the
     /// rolled-back state. Cleared with `intrabar`.
     intrabar_objects: Vec<IntrabarObject>,
+    /// What `varip` leads to but a name that rolls back held first (`first_holders`).
+    first_holders: first_holders::FirstHolders,
     /// The same for the requests: what the last live tick of a candle left
     /// (`detached_copies_written`), by the call sites that lead to the request and then by the
     /// candle's open time. Not part of a site's own state, which a rewind may drop with the site.
@@ -119,6 +122,8 @@ pub struct Session {
     intrabar_key: String,
     /// The arrays a `var` has claimed on the running bar (`slice_claims`).
     pub(crate) slice_claims: slice_claims::SliceClaims,
+    /// The slices a `var` takes of an array nothing else can hold (`nameless_arrays`).
+    nameless_slices: super::fast_hash::FastSet<super::security_slice::ExpressionKey>,
     /// Set when the script fails at run time: it stays stopped, as in TradingView, until `reset`.
     halted: Option<Diagnostic>,
     /// True while `load_history` replays bars: a failed bar is then settled once, afterwards, instead
@@ -415,6 +420,7 @@ impl Session {
         self.uncommitted = false;
         self.intrabar.clear();
         self.intrabar_objects.clear();
+        self.first_holders = Default::default();
         self.request_carried.clear();
         self.request_path.clear();
         self.request_contexts.clear();
@@ -481,6 +487,18 @@ pub(crate) enum IntrabarObject {
         type_name: String,
         fields: Vec<(String, RuntimeValue)>,
     },
+}
+
+impl IntrabarObject {
+    /// The handle of what is kept whole; none where it is only an object's `varip` fields.
+    fn whole(&self) -> Option<usize> {
+        match self {
+            Self::Array(id, _) | Self::Map(id, _) | Self::Matrix(id, _) | Self::Object(id, _) => {
+                Some(*id)
+            }
+            Self::Fields { .. } => None,
+        }
+    }
 }
 
 #[cfg(test)]

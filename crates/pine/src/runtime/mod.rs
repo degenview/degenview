@@ -7,6 +7,7 @@ pub mod containers;
 pub mod execution;
 pub mod fast_hash;
 pub mod library_call;
+pub(crate) mod nameless_arrays;
 pub mod operators;
 pub(crate) mod reclaim;
 pub(crate) mod rewind;

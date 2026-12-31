@@ -11,7 +11,7 @@ const EXPRESSION_POSITION: usize = 2;
 pub(crate) const COLLECTION_NAMESPACES: [&str; 3] = ["array", "map", "matrix"];
 /// Members that never change the collection they are given. Any other member is taken to, so a
 /// function added to the language later errs towards running more, not towards wrong results.
-pub(super) const READ_ONLY_MEMBERS: [&str; 62] = [
+pub(crate) const READ_ONLY_MEMBERS: [&str; 62] = [
     "get",
     "size",
     "first",

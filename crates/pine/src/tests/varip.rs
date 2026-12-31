@@ -528,6 +528,271 @@ fn a_slice_an_earlier_executions_object_held_does_not_count() {
     assert_rolled_back(&seen, 0);
 }
 
+/// A type an object made on a tick holds another by, for the tests of who held it first.
+const HOLDERS: &str = "type W\n    H held\ntype L\n    array<int> items\ntype D\n    W inner\n";
+
+/// Asserts what `plot` read after the history and after each execution of the live bars.
+fn assert_reads(seen: &[Vec<f64>], plot: usize, expected: &[f64]) {
+    let read: Vec<f64> = seen.iter().map(|row| row[plot]).collect();
+    assert_eq!(read, expected, "plot {plot}");
+}
+
+/// TradingView (2026-12-03, #1027): an object a `var` held first rolls back, also where something
+/// made on a tick and kept by `varip` holds it: another object, an array, or one two deep. Which
+/// of the two the script writes through makes no difference.
+#[test]
+fn a_var_object_rolls_back_whatever_a_tick_puts_it_in() {
+    let seen = live_bar(&format!(
+        "{HELD}{HOLDERS}live = barstate.isrealtime\n\
+         var a = h()\nvarip W wa = na\nif live and na(wa)\n    wa := W.new(a)\n\
+         if live\n    bump(wa.held)\n\
+         var b = h()\nvarip array<H> wb = na\nif live and na(wb)\n    wb := array.from(b)\n\
+         if live\n    bump(wb.get(0))\n\
+         var c = h()\nvarip D wc = na\nif live and na(wc)\n    wc := D.new(W.new(c))\n\
+         if live\n    bump(wc.inner.held)\n\
+         var d = h()\nvarip W wd = na\nif live and na(wd)\n    wd := W.new(d)\n\
+         if live\n    bump(d)\n\
+         plot(a.n)\nplot(a.items.get(0))\nplot(b.n)\nplot(c.n)\nplot(d.n)\n\
+         plot(na(wd) ? 0 : wd.held.n)"
+    ));
+    for plot in 0..6 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 1.0, 1.0]);
+    }
+}
+
+/// TradingView (#1027): so does one a `varip` variable named first.
+#[test]
+fn an_object_a_varip_variable_named_rolls_back_in_what_a_tick_made() {
+    let seen = live_bar(&format!(
+        "{HELD}{HOLDERS}varip a = h()\nvarip W wa = na\n\
+         if barstate.isrealtime and na(wa)\n    wa := W.new(a)\n\
+         if barstate.isrealtime\n    bump(wa.held)\n\
+         plot(a.n)\nplot(a.items.get(0))"
+    ));
+    for plot in 0..2 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 1.0, 1.0]);
+    }
+}
+
+/// TradingView (#1027): and one a `var` array held, in a copy of that array a tick made. It stays
+/// the `var`'s on the bars after, when the copy is no longer new.
+#[test]
+fn a_var_arrays_object_rolls_back_in_a_copy_a_tick_made() {
+    let seen = live_bars(
+        &format!(
+            "{HELD}var v = array.from(h())\nvarip array<H> c = na\n\
+             if barstate.isrealtime and na(c)\n    c := v.copy()\n\
+             if barstate.isrealtime\n    bump(c.get(0))\n\
+             plot(v.get(0).n)\nplot(v.get(0).items.get(0))"
+        ),
+        2,
+        &NoLibraries,
+    );
+    for plot in 0..2 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0]);
+    }
+}
+
+/// The same where the close, not a tick, puts the `var`'s object in a `varip` array: the bars
+/// after see an object that was there before the array had it. Follows from the rule, not measured.
+#[test]
+fn a_var_object_put_in_a_varip_array_at_a_close_still_rolls_back() {
+    let seen = live_bars(
+        &format!(
+            "{HELD}var a = h()\nvarip r = array.new<H>()\n\
+             if barstate.isrealtime and barstate.isconfirmed and r.size() == 0\n    r.push(a)\n\
+             if r.size() > 0\n    bump(r.get(0))\n\
+             plot(a.n)\nplot(a.items.get(0))"
+        ),
+        2,
+        &NoLibraries,
+    );
+    for plot in 0..2 {
+        assert_reads(&seen, plot, &[0.0, 0.0, 0.0, 1.0, 2.0, 2.0, 2.0]);
+    }
+}
+
+/// TradingView (2026-12-27): an object a `varip` array held first is the `var`'s once a bar began
+/// with only the `var` holding it, also when the array gets it back.
+#[test]
+fn an_object_only_a_var_held_for_a_bar_is_no_longer_the_varips() {
+    let seen = live_bars(
+        &format!(
+            "{HELD}varip r = array.from(h())\nvar H aside = na\n\
+             if barstate.isconfirmed and bar_index == 3\n    aside := r.pop()\n\
+             if barstate.isconfirmed and bar_index == 4\n    r.push(aside)\n\
+             if bar_index >= 5\n    bump(r.get(0))\n\
+             plot(r.size() > 0 ? r.get(0).n : -1)"
+        ),
+        4,
+        &NoLibraries,
+    );
+    let (empty, back) = ([0.0, 0.0, 0.0, -1.0], [-1.0, -1.0, 0.0]);
+    let bumped = [1.0, 1.0, 1.0, 2.0, 2.0, 2.0];
+    assert_reads(&seen, 0, &[&empty[..], &back, &bumped].concat());
+}
+
+/// TradingView (2026-12-27): an object only a `var` slice leads to is the `var`'s as well, and an
+/// unrelated `varip` slice of a `var` array does not make the array the `varip`'s.
+#[test]
+fn slices_do_not_change_who_held_a_thing_first() {
+    let seen = live_bars(
+        &format!(
+            "{HELD}{HOLDERS}live = barstate.isrealtime\n\
+             var s = array.from(h()).slice(0, 1)\nvarip array<H> ws = na\n\
+             if live and na(ws)\n    ws := array.from(s.get(0))\n\
+             if live\n    bump(ws.get(0))\n\
+             var v = array.new_int(1, 0)\nvarip view = v.slice(0, 1)\nvarip L wv = na\n\
+             if live and na(wv)\n    wv := L.new(v)\n\
+             if live\n    wv.items.set(0, wv.items.get(0) + 1)\n\
+             plot(s.get(0).n)\nplot(s.get(0).items.get(0))\nplot(v.get(0))\nplot(view.get(0))"
+        ),
+        2,
+        &NoLibraries,
+    );
+    for plot in 0..2 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0]);
+    }
+    for plot in 2..4 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+    }
+}
+
+/// TradingView (2026-12-27): a `chart.point` a `var` held first rolls back for a `varip` variable
+/// that names it as well.
+#[test]
+fn a_var_chart_point_rolls_back_once_varip_names_it_too() {
+    let seen = live_bars(
+        "var p = chart.point.new(0, 0, 1.0)\nvarip chart.point q = na\n\
+         if barstate.isrealtime\n    q := p\n    q.price += 1\n\
+         plot(p.price)\nplot(na(q) ? 1 : q.price)",
+        2,
+        &NoLibraries,
+    );
+    for plot in 0..2 {
+        assert_reads(&seen, plot, &[1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0]);
+    }
+}
+
+/// TradingView (2026-12-27): a `var` matrix a tick gives to a `varip` name comes apart from it, and
+/// so does a `var` array a tick puts in a `varip` field.
+#[test]
+fn a_var_collection_comes_apart_from_a_varip_name_or_field() {
+    let seen = live_bars(
+        "type F\n    varip array<int> items\n\
+         live = barstate.isrealtime\n\
+         var mx = matrix.new<int>(1, 1, 0)\nvarip matrix<int> mz = na\n\
+         if live and na(mz)\n    mz := mx\n\
+         if live\n    mz.set(0, 0, mz.get(0, 0) + 1)\n\
+         var b = array.new_int(1, 0)\nvar f = F.new(na)\n\
+         if live and na(f.items)\n    f.items := b\n\
+         if live\n    f.items.set(0, f.items.get(0) + 1)\n\
+         plot(mx.get(0, 0))\nplot(b.get(0))\n\
+         plot(na(mz) ? 0 : mz.get(0, 0))\nplot(na(f.items) ? 0 : f.items.get(0))",
+        2,
+        &NoLibraries,
+    );
+    for plot in 0..2 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+    }
+    for plot in 2..4 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    }
+}
+
+/// TradingView (#1027): a `var` array, or one in a field of a `var` object, that something made on
+/// a tick holds directly comes apart from it: the first tick's write is seen, the later ones only
+/// by the holder.
+#[test]
+fn a_var_array_comes_apart_from_what_a_tick_put_it_in() {
+    let seen = live_bar(&format!(
+        "{HELD}{HOLDERS}add(array<int> x) => x.set(0, x.get(0) + 1)\n\
+         live = barstate.isrealtime\n\
+         var v = array.new_int(1, 0)\nvarip L wv = na\nif live and na(wv)\n    wv := L.new(v)\n\
+         if live\n    add(wv.items)\n\
+         var o = h()\nvarip L wo = na\nif live and na(wo)\n    wo := L.new(o.items)\n\
+         if live\n    add(wo.items)\n\
+         plot(v.get(0))\nplot(o.items.get(0))\n\
+         plot(na(wv) ? 0 : wv.items.get(0))\nplot(na(wo) ? 0 : wo.items.get(0))"
+    ));
+    for plot in 0..2 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 0.0, 0.0]);
+    }
+    for plot in 2..4 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 2.0, 3.0]);
+    }
+}
+
+/// TradingView (#1027): an object a `varip` array held first stays kept wherever ticks put it: in
+/// another object or array, in a copy of the array made once or on every tick, or moved out of it.
+/// One a tick made is kept as well.
+#[test]
+fn an_object_a_varip_array_held_first_stays_kept() {
+    let seen = live_bar(&format!(
+        "{HELD}{HOLDERS}live = barstate.isrealtime\nvarip int ticks = 0\nif live\n    ticks += 1\n\
+         varip a = array.from(h())\nvarip W wa = na\nif ticks == 1\n    wa := W.new(a.get(0))\n\
+         if live\n    bump(wa.held)\n\
+         varip b = array.from(h())\nvarip array<H> wb = na\n\
+         if ticks == 1\n    wb := array.from(b.get(0))\n\
+         if live\n    bump(wb.get(0))\n\
+         varip c = array.from(h())\nif ticks == 1\n    c := c.copy()\n\
+         if live\n    bump(c.get(0))\n\
+         varip d = array.from(h())\nif live\n    d := d.copy()\n    bump(d.get(0))\n\
+         varip e = array.from(h())\nvarip W we = na\n\
+         if ticks == 1\n    we := W.new(e.get(0))\n    e.clear()\n\
+         if live\n    bump(we.held)\n\
+         varip W made = na\nif ticks == 1\n    made := W.new(h())\n\
+         if live\n    bump(made.held)\n\
+         plot(a.get(0).n)\nplot(b.get(0).n)\nplot(c.get(0).n)\nplot(d.get(0).n)\n\
+         plot(na(we) ? 0 : we.held.n)\nplot(na(made) ? 0 : made.held.n)"
+    ));
+    for plot in 0..6 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 2.0, 3.0]);
+    }
+}
+
+/// TradingView, `BINANCE:BTCUSDT` 1m, 27 December 2026, over two live bars of 9 and 45 ticks: what
+/// decides on the first live bar decides on the next one too.
+#[test]
+fn who_held_a_thing_first_still_decides_on_the_next_bar() {
+    let seen = live_bars(
+        &format!(
+            "{HELD}live = barstate.isrealtime\n\
+         var v = array.from(h())\nvarip array<H> c = na\nif live and na(c)\n    c := v.copy()\n\
+         var a = array.new_int(1, 0)\nvarip array<int> q = na\nif live and na(q)\n    q := a\n\
+         var m = map.new<string, int>()\nvarip map<string, int> mq = na\n\
+         if live and na(mq)\n    mq := m\n\
+         var s = array.from(h()).slice(0, 1)\n\
+         varip r1 = array.from(h())\nvar n1 = r1.get(0)\n\
+         varip r2 = array.from(h())\nvar k2 = array.from(r2.get(0))\n\
+         var H o = h()\nvarip array<H> w = na\nif live and na(w)\n    w := array.from(o)\n\
+         if live\n    bump(c.get(0))\n    q.set(0, q.get(0) + 1)\n\
+         \x20   mq.put(\"k\", (na(mq.get(\"k\")) ? 0 : mq.get(\"k\")) + 1)\n    bump(s.get(0))\n    bump(r1.get(0))\n\
+         \x20   bump(r2.get(0))\n    bump(w.get(0))\n\
+         plot(v.get(0).n)\nplot(s.get(0).n)\nplot(o.n)\n\
+         plot(a.get(0))\nplot(nz(m.get(\"k\")))\n\
+         plot(na(q) ? 0 : q.get(0))\nplot(na(mq) ? 0 : nz(mq.get(\"k\")))\n\
+         plot(r1.get(0).n)\nplot(r2.get(0).n)\n\
+         plot(v.get(0).items.get(0))\nplot(s.get(0).items.get(0))\nplot(o.items.get(0))"
+        ),
+        2,
+        &NoLibraries,
+    );
+    // An object a `var` led to first: one write a bar counts, and its
+    // array goes with it (measured for `o`).
+    for plot in [0, 1, 2, 9, 10, 11] {
+        assert_reads(&seen, plot, &[0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0]);
+    }
+    // A `var`'s own array and map, apart from what the ticks go on writing.
+    for plot in 3..5 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+    }
+    // Those, and an object that a `varip` array held first while a `var` names it unused.
+    for plot in 5..9 {
+        assert_reads(&seen, plot, &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    }
+}
+
 #[test]
 fn a_var_loop_filled_on_the_live_bar_is_rolled_back_with_the_tick() {
     // No pass finishes before the live bar. There the first tick fills both; `var` is rolled back

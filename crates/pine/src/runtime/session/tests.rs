@@ -912,3 +912,16 @@ fn a_second_run_that_fails_earlier_ends_on_a_whole_bar_too() {
     let output = halted_midway(60.0, || Some(vec![hourly(0)]));
     assert_eq!(lengths(&output), [2; 4]);
 }
+
+/// A footprint's handle is the index of its bar, which may be the number of an object as well.
+#[test]
+fn a_footprints_handle_is_not_taken_for_an_object() {
+    use crate::runtime::value::{RefKind, RuntimeValue};
+    let values = [
+        RuntimeValue::Ref(RefKind::Footprint, 57),
+        RuntimeValue::Ref(RefKind::Object, 58),
+    ];
+    let mut found = Vec::new();
+    super::bookkeeping::push_references(values.iter(), &mut found);
+    assert_eq!(found, [(RefKind::Object, 58)]);
+}

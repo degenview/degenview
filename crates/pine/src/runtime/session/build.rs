@@ -10,6 +10,7 @@ use crate::builtins::random::Generator;
 use crate::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::outputs::drawings;
 use crate::runtime::fast_hash::FastMap;
+use crate::runtime::nameless_arrays;
 use crate::runtime::reclaim::Reclaimer;
 use crate::runtime::security_slice;
 use crate::runtime::state::RuntimeState;
@@ -128,6 +129,7 @@ impl Session {
         let security_slices = security_slice::build(&program.statements, &program.imports);
         let changing_requests =
             security_slice::changing_requests(&program.statements, &program.imports);
+        let nameless_slices = nameless_arrays::sliced(&program);
         let reclaim = Reclaimer::new(&program);
         // A call a script skips is replayed from the log (`request.security`), and a stock's periods
         // are named by the first bar the series has in them (`timeframe.change`).
@@ -210,12 +212,14 @@ impl Session {
             reclaim,
             intrabar: FastMap::default(),
             intrabar_objects: Vec::new(),
+            first_holders: Default::default(),
             request_carried: FastMap::default(),
             request_path: Vec::new(),
             request_contexts: Vec::new(),
             request_options: FastMap::default(),
             intrabar_key: String::new(),
             slice_claims: Default::default(),
+            nameless_slices,
             halted: None,
             bulk_replay: false,
             varip_fields,

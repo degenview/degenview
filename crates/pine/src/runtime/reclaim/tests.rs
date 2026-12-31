@@ -286,6 +286,23 @@ fn varip_collections_survive_live_ticks() {
          array.set(window.view, 0, array.get(window.view, 0) + close)\n\
          plot(array.get(window.view, 0))",
     );
+    // A `var` object ticks put in a `varip` array and object, and an array only a slice looks at.
+    same_when_freed_live(
+        "type Held\n    array<float> values\n    varip array<float> seen\n\
+         type Outer\n    Held inner\n    array<float> direct\n\
+         var Held mine = Held.new(array.from(0.0), array.from(0.0))\n\
+         var lasting = array.from(0.0)\n\
+         varip taken = array.new<Held>()\n\
+         varip Outer outer = na\n\
+         if barstate.isrealtime\n    taken.push(mine)\n    outer := Outer.new(mine, lasting)\n    \
+             outer.direct.push(close)\n    outer.inner.values.push(close)\n    \
+             outer.inner.seen.push(close)\n\
+         var view = array.from(0.0, 0.0).slice(0, 1)\n\
+         view.set(0, view.get(0) + close)\n\
+         dropped = array.from(open)\n\
+         plot(taken.size() + array.sum(mine.values) + array.sum(mine.seen))\n\
+         plot(array.sum(lasting) + array.sum(view) + array.get(dropped, 0))",
+    );
     // A `varip` local of a function, one per call site.
     same_when_freed_live(
         "count(x) =>\n    varip array<float> n = array.new_float()\n    array.push(n, x)\n    \

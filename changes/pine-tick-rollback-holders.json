@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Pine: on a live bar, an object of a var now also rolls back between ticks when something kept by varip holds it, and a var slice of an array without a name keeps its changes, as on TradingView.",
+      "de": "Pine: Auf einem Live-Balken wird ein Objekt einer var-Variablen jetzt auch dann zwischen Ticks zurückgesetzt, wenn etwas mit varip Gehaltenes darauf verweist, und ein var-Slice eines Arrays ohne Namen behält seine Änderungen, wie auf TradingView.",
+      "es": "Pine: en una barra en vivo, un objeto de una var ahora también se revierte entre ticks cuando lo contiene algo conservado por varip, y un slice var de un array sin nombre conserva sus cambios, como en TradingView.",
+      "hi": "Pine: लाइव बार पर, var का ऑब्जेक्ट अब टिक के बीच तब भी पिछली स्थिति में लौटता है जब varip से रखी कोई चीज़ उसे रखती हो, और बिना नाम वाले array का var slice अपने बदलाव बनाए रखता है, TradingView की तरह।",
+      "pl": "Pine: na świecy na żywo obiekt zmiennej var jest teraz cofany między tickami także wtedy, gdy przechowuje go coś zachowywanego przez varip, a wycinek var tablicy bez nazwy zachowuje zmiany, tak jak w TradingView.",
+      "ru": "Pine: на живом баре объект переменной var теперь откатывается между тиками и тогда, когда его держит что-то сохраняемое через varip, а var-срез массива без имени сохраняет изменения, как в TradingView.",
+      "zh": "Pine：在实时K线上，var 的对象即使被 varip 保留的内容持有，现在也会在每个 tick 之间回滚；没有名称的数组的 var 切片会保留其更改，与 TradingView 一致。",
+      "zh-Hant": "Pine：在即時K線上，var 的物件即使被 varip 保留的內容持有，現在也會在每個 tick 之間回復；沒有名稱的陣列的 var 切片會保留其變更，與 TradingView 一致。"
+    }
+  }
+]

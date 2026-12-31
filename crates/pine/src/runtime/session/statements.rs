@@ -202,14 +202,14 @@ impl Session {
             self.set_variable(name, value.clone());
             self.keep_intrabar(value.clone());
             context.record(mode, &self.intrabar_key);
-            self.declared_lasting(name, &value, context);
+            self.declared_lasting(name, mode, &value, expression, context);
             return Ok(Step::normal(value));
         }
         let value = self.eval(expression, context)?;
         self.set_variable(name, value.clone());
         context.record(mode, name);
         if mode == DeclarationMode::Variable {
-            self.declared_lasting(name, &value, context);
+            self.declared_lasting(name, mode, &value, expression, context);
         }
         Ok(Step::normal(value))
     }
@@ -257,7 +257,7 @@ impl Session {
             (value, ended)
         };
         self.set_variable(name, value.clone());
-        self.declared_lasting(name, &value, context);
+        self.declared_lasting(name, mode, &value, expression, context);
         if intrabar {
             // `eval` may run a function that reuses the scratch key.
             self.fill_intrabar_key(name, context);
@@ -351,7 +351,7 @@ impl Session {
             .unwrap_or(RuntimeValue::Na);
         let value = operators::apply_assignment(op, &old, &rhs);
         self.set_variable(name, value.clone());
-        self.assigned_slice(name, &value, context);
+        self.assigned_slice(name, &value, expression, context);
         if !self.loop_initialized.is_empty() {
             self.fill_by_assignment(name, context);
         }
