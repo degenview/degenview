@@ -380,6 +380,18 @@ msgstr ""
 "wartość."
 
 #: src/model/broker/ticket.rs
+msgid "A change is in progress for this order."
+msgstr "Zmiana jest w toku dla tego zlecenia."
+
+#: src/trading/broker/backend.rs
+msgid "The order is still being sent."
+msgstr "Zlecenie jest jeszcze wysyłane."
+
+#: src/trading/broker/backend.rs
+msgid "The order is not confirmed yet. Check it in the orders panel first."
+msgstr "Zlecenie nie jest jeszcze potwierdzone. Najpierw sprawdź je w panelu zleceń."
+
+#: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
 msgstr "Anulowanie jest w toku dla tego zlecenia."
 
@@ -20584,8 +20596,8 @@ msgid "This broker does not offer this market, so it cannot be traded here."
 msgstr "Ten broker nie oferuje tego rynku, więc nie można tu na nim handlować."
 
 #: src/model/broker/ticket.rs
-msgid "This broker does not support editing this market's orders."
-msgstr "Ten broker nie obsługuje edycji zleceń na tym rynku."
+msgid "This broker does not support editing this market's orders. Cancel the order and place a new one."
+msgstr "Ten broker nie obsługuje edycji zleceń na tym rynku. Anuluj zlecenie i złóż nowe."
 
 #: src/trading/broker/backend.rs
 msgid "This broker has no plain stop order. Use a stop limit."

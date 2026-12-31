@@ -168,6 +168,11 @@ impl Clicker {
             .collect()
     }
 
+    /// Every button of the last frame named `name`, and whether it can be pressed.
+    pub(crate) fn buttons(&self, name: &str) -> Vec<(egui::Rect, bool)> {
+        self.nodes.buttons(name)
+    }
+
     pub(crate) fn popup_open(&self) -> bool {
         egui::Popup::is_any_open(&self.screen.ctx)
     }

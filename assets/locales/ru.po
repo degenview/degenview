@@ -601,6 +601,18 @@ msgstr ""
 "значения."
 
 #: src/model/broker/ticket.rs
+msgid "A change is in progress for this order."
+msgstr "Для этого ордера выполняется изменение."
+
+#: src/trading/broker/backend.rs
+msgid "The order is still being sent."
+msgstr "Ордер ещё отправляется."
+
+#: src/trading/broker/backend.rs
+msgid "The order is not confirmed yet. Check it in the orders panel first."
+msgstr "Ордер ещё не подтверждён. Сначала проверьте его в панели ордеров."
+
+#: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
 msgstr "Для этого ордера выполняется отмена."
 
@@ -18430,8 +18442,8 @@ msgstr ""
 "Этот брокер не предоставляет данный рынок, поэтому здесь им нельзя торговать."
 
 #: src/model/broker/ticket.rs
-msgid "This broker does not support editing this market's orders."
-msgstr "Этот брокер не поддерживает редактирование ордеров на данном рынке."
+msgid "This broker does not support editing this market's orders. Cancel the order and place a new one."
+msgstr "Этот брокер не поддерживает редактирование ордеров на данном рынке. Отмените ордер и разместите новый."
 
 #: src/trading/broker/backend.rs
 msgid "This broker has no plain stop order. Use a stop limit."

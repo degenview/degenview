@@ -271,6 +271,7 @@ fn history_row(order: &LiveOrder, source: Option<degenview_market_core::DataSour
         can_edit: false,
         note: order.reason.clone(),
         edit_hint: None,
+        cancel_hint: None,
         source,
         tag: None,
         unconfirmed: false,
@@ -423,6 +424,11 @@ fn order_row(view: &OrderView, snapshot: &BrokerSnapshot) -> OrderRow {
     };
     let caps = snapshot.capabilities_of(&order.product);
     let (size, spend) = rules::base_and_spend(order.size);
+    // One that can be asked for changes: it works, and the venue is not only read.
+    let is_ours = working && !is_read_only(snapshot.broker);
+    let can_cancel = is_ours
+        && view.overlay.is_none()
+        && order.status != degenview_brokers::OrderStatus::CancelQueued;
     OrderRow {
         id: order.id.as_str().to_owned(),
         market: order.product.as_str().to_owned(),
@@ -441,18 +447,17 @@ fn order_row(view: &OrderView, snapshot: &BrokerSnapshot) -> OrderRow {
         },
         created_ms: order.created_ms,
         working,
-        can_cancel: working
-            && !is_read_only(snapshot.broker)
-            && view.overlay.is_none()
-            && order.status != degenview_brokers::OrderStatus::CancelQueued,
+        can_cancel,
         can_edit: !is_read_only(snapshot.broker)
             && rules::edit_blocker(order, caps, view.overlay.is_some()).is_none(),
         note: order.reason.clone(),
-        edit_hint: if working && !is_read_only(snapshot.broker) {
-            rules::edit_blocker(order, caps, view.overlay.is_some()).map(str::to_owned)
-        } else {
-            None
-        },
+        edit_hint: rules::request_in_progress(view)
+            .or_else(|| rules::edit_blocker(order, caps, false))
+            .filter(|_| is_ours)
+            .map(str::to_owned),
+        cancel_hint: rules::request_in_progress(view)
+            .filter(|_| is_ours && !can_cancel)
+            .map(str::to_owned),
         source: source_of(snapshot.broker),
         tag: None,
         unconfirmed: false,
@@ -681,6 +686,11 @@ fn pending_row(pending: &PendingView, broker: degenview_brokers::BrokerId) -> Or
         ),
     };
     let unconfirmed = pending.state == PendingState::Unknown;
+    let waits_for = if unconfirmed {
+        tr!("The order is not confirmed yet. Check it in the orders panel first.")
+    } else {
+        tr!("The order is still being sent.")
+    };
     OrderRow {
         id: pending.client_id.0.clone(),
         market: draft.product.as_str().to_owned(),
@@ -709,7 +719,8 @@ fn pending_row(pending: &PendingView, broker: degenview_brokers::BrokerId) -> Or
         can_cancel: false,
         can_edit: false,
         note: None,
-        edit_hint: None,
+        edit_hint: Some(waits_for.to_owned()),
+        cancel_hint: Some(waits_for.to_owned()),
         source: source_of(broker),
         tag: None,
         unconfirmed,
