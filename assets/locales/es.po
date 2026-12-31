@@ -12728,6 +12728,10 @@ msgid "Read lines {start}–{end}"
 msgstr "Leídas las líneas {start}–{end}"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "Leer todo"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "Leer ahora"
 
@@ -28208,3 +28212,11 @@ msgstr "Registros borrados"
 #: src/ui/pine/logs_view/mod.rs
 msgid "New messages appear here as the script writes them."
 msgstr "Los mensajes nuevos aparecen aquí a medida que el script los escribe."
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "Publicaciones de importancia media"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "Se marcan en ámbar; las importantes, en rojo."

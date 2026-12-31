@@ -103,6 +103,7 @@ impl Inner {
         theme::wear(self.ctx.as_ref(), &self.palette(false), &self.palette(true));
         if let Some(ctx) = &self.ctx {
             theme::apply(ctx, self.mode);
+            crate::host::wake_all(ctx);
         }
     }
 

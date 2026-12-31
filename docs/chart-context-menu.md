@@ -157,8 +157,16 @@ price format, the compact volume, and the chart's times in its time zone (a day 
 The symbol, the markets compared on the chart (in the legend's order), the built-in indicators and
 scripts, and the drawings (topmost first). It opens from the right-click menu, from the toolbar's
 layers button or with Alt+O, and follows the focused chart. A compared market has an eye and a
-trash; double-click or Settings… opens the Compare page; it has no lock. Everything goes through
-the paths the chart's own controls use, so drawing changes are undoable.
+trash and no lock. Everything goes through the paths the chart's own controls use, so drawing
+changes are undoable.
+
+A row's buttons, from the right: delete, lock (drawings and groups), eye and settings. A lock that
+is on and a struck-out eye stay visible; the rest show under the pointer. Indicators, compared
+markets and drawings have settings, groups and the symbol do not; a locked drawing's are greyed.
+The button, a double-click (a group's renames it) and the menu's Settings… open the same thing: a
+drawing's dialog, and for an indicator or a compared market what its legend row opens (a script's
+popover, the market's popover, the Indicators page for a built-in indicator). The legend row has a
+gear for EMA only among the built-ins; the tree offers the page for all of them.
 
 A drawing's row is led by its tool's icon and says what is its own, never the tool's name: the name
 given to it, else its words, else its prices (a vertical line its date and time, as on its

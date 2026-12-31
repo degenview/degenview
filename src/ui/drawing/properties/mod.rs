@@ -131,6 +131,8 @@ pub struct DrawingProperties {
     /// The look the user has not chosen here: the one the dialog opened with, or the one it
     /// showed when they forgot the tool's default. OK remembers a look only when it differs.
     look_baseline: Option<DrawingStyle>,
+    /// The user made or forgot the tool's default here, which Cancel must leave as chosen.
+    default_chosen: bool,
     tab: Tab,
     coordinates: Vec<CoordinateText>,
     /// No frame has been drawn yet, so a calendar an earlier dialog left open is still to close.
@@ -205,6 +207,7 @@ impl DrawingProperties {
             draft: drawing.clone(),
             tool,
             look_baseline: drawing.style().copied(),
+            default_chosen: false,
             tab: Tab::Style,
             coordinates: Vec::new(),
             fresh: true,
@@ -225,6 +228,11 @@ impl DrawingProperties {
         self.draft.set_text(text);
     }
 
+    #[cfg(test)]
+    pub fn set_draft_style_for_test(&mut self, style: DrawingStyle) {
+        self.draft.set_style(style);
+    }
+
     /// The drawing as edited so far; the chart shows it in place of the stored one.
     pub fn draft(&self) -> &Drawing {
         &self.draft
@@ -234,6 +242,12 @@ impl DrawingProperties {
     /// tool's next drawing.
     pub fn has_new_look(&self) -> bool {
         self.draft.style().copied() != self.look_baseline
+    }
+
+    /// Whether Cancel takes back a look the chart showed. The drawing's own look is then the
+    /// last one it was given, as on TradingView, unless the user set the default here.
+    pub fn cancel_restores_look(&self) -> bool {
+        self.has_new_look() && !self.default_chosen
     }
 
     /// Whether the user asked for another picture since this was last called.

@@ -17156,6 +17156,10 @@ msgid "Read lines {start}–{end}"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr ""
 
@@ -30688,4 +30692,12 @@ msgstr[1] ""
 
 #: src/ui/drawing/layer/menu.rs
 msgid "Mixed"
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
 msgstr ""

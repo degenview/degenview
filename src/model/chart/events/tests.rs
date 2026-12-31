@@ -385,6 +385,41 @@ fn a_chart_marks_the_releases_of_its_economies_and_only_those_to_come_when_asked
 }
 
 #[test]
+fn releases_of_medium_importance_are_marked_only_when_asked() {
+    use degenview_calendar::Importance;
+    let release = |importance| EconomicEvent {
+        at_ms: DAY_MS,
+        country: "us".to_owned(),
+        name: "CPI".to_owned(),
+        actual: None,
+        forecast: None,
+        prior: None,
+        unit: Default::default(),
+        digits: 1,
+        exact_time: true,
+        importance,
+        sector: None,
+    };
+    let held = [
+        release(Importance::Low),
+        release(Importance::Medium),
+        release(Importance::High),
+    ];
+    let marked = |economic_medium| {
+        let shown = EventMarkers {
+            economic_medium,
+            ..EventMarkers::default()
+        };
+        releases(&held, &["us"], shown, 0)
+            .iter()
+            .map(|event| event.index)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(marked(false), [2]);
+    assert_eq!(marked(true), [1, 2]);
+}
+
+#[test]
 fn a_run_of_releases_stays_in_one_row() {
     let placed = (0..12)
         .map(|at| (at as f32 * 9.0, event(EventKind::Economic, at, at as usize)))

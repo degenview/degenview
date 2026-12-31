@@ -52,6 +52,8 @@ const TERMINAL_REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 /// it is left alone after an error rather than spending the limiter on retries.
 const SLOW_REFRESH_INTERVAL: Duration = Duration::from_secs(15);
 const SLOW_RETRY_INTERVAL: Duration = Duration::from_secs(45);
+/// How long a chart on a tab nobody sees waits before it asks again after a failure that passes.
+const HIDDEN_RETRY_INTERVAL: Duration = Duration::from_secs(30);
 
 /// Whether a market costs requests its provider gives few of, so that a failure is not asked
 /// again at once.
@@ -772,12 +774,38 @@ impl Chart {
         self.is_market()
             && self.inbox.is_none()
             && (self.has_news()
-                || (self.partial && self.error.is_none())
+                || self.awaits_the_rest()
                 || self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms()))
             && !self
                 .error
                 .as_ref()
                 .is_some_and(ProviderError::is_unsupported_interval)
+    }
+
+    /// Whether the last answer was only the beginning (kept candles, or the newest few), and the
+    /// rest is still to be asked for.
+    pub(super) fn awaits_the_rest(&self) -> bool {
+        self.is_market() && self.inbox.is_none() && self.partial && self.error.is_none()
+    }
+
+    /// Whether the request failed in a way that may pass (a timeout, too many requests, a terminal
+    /// not started or still downloading, a worker that ended) before its candles were here, and it is
+    /// time to ask again: seldom, since nobody looks and every hidden tab may be asking.
+    pub(super) fn must_ask_again(&self) -> bool {
+        if !self.is_market() || self.inbox.is_some() || !(self.candles.is_empty() || self.partial) {
+            return false;
+        }
+        let Some(error) = &self.error else {
+            return false;
+        };
+        let wait = match error.kind {
+            // The terminal is on this computer and has the history in a moment.
+            ErrorKind::Downloading => REFRESH_INTERVAL,
+            ErrorKind::TerminalClosed | ErrorKind::Interrupted => HIDDEN_RETRY_INTERVAL,
+            _ if error.is_transient() => HIDDEN_RETRY_INTERVAL,
+            _ => return false,
+        };
+        self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms()).max(wait)
     }
 
     /// Tells the card whether the user's series on it has gone quiet. A provider's market says

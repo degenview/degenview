@@ -217,7 +217,7 @@ impl Inner {
             },
         );
         if let Some(ctx) = &self.ctx {
-            ctx.request_repaint();
+            crate::host::wake_all(ctx);
         }
     }
 
