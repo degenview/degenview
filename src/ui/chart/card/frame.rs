@@ -344,7 +344,8 @@ impl ChartCard {
                 Pos2::new(rect.max.x, plot_bottom),
             );
             // By the shape of the label, not its digits, so a price that ticks does not move
-            // the plot.
+            // the plot. A tick label is measured in bold whether or not it is: which ones are
+            // changes as the chart pans, and the plot must not.
             let measure_as = |text: &str, bold: bool| {
                 let font = price_text::label_font(painter, style.price_font(), bold);
                 let text = price_text::widest_digits(painter, text, &font);
@@ -362,10 +363,10 @@ impl ChartCard {
                 chart_type,
             ) {
                 let scale = &view.scale;
-                let AxisTicks { prices, bold, step } = scale.axis_ticks(style.price_label_gap());
+                let AxisTicks { prices, step, .. } = scale.axis_ticks(style.price_label_gap());
                 let format = self.price_format();
-                for (price, bold) in prices.iter().zip(&bold) {
-                    widest = widest.max(measure_as(&scale.tick_label(format, *price, step), *bold));
+                for price in &prices {
+                    widest = widest.max(measure_as(&scale.tick_label(format, *price, step), true));
                 }
                 // The tags that stay: the last closes, in the range or off it, written in full
                 // wherever they are. What follows the pointer takes the room it needs when it
@@ -387,7 +388,7 @@ impl ChartCard {
                         continue;
                     }
                     let height = (pane_rect.height() - 16.0).max(0.0);
-                    for (_, label, bold) in pane_labels(
+                    for (_, label, _) in pane_labels(
                         pine,
                         view.visible,
                         &bars[view.start..view.end],
@@ -396,7 +397,7 @@ impl ChartCard {
                         spec.zoom,
                         style,
                     ) {
-                        widest = widest.max(measure_as(&label, bold));
+                        widest = widest.max(measure_as(&label, true));
                     }
                 }
             }
