@@ -5,7 +5,7 @@
 use super::*;
 use crate::model::{CursorMode, DrawingStyle, Visibility, VisibilityRow};
 use degenview_market_core::Kline;
-use eframe::egui::{Color32, Event, Key, Modifiers, RawInput, Sense, pos2, vec2};
+use eframe::egui::{Color32, Context, Event, Key, Modifiers, RawInput, Sense, pos2, vec2};
 use menu::Action;
 
 mod card_tests;
@@ -190,7 +190,9 @@ fn a_selected_drawing_names_its_points_after_the_bars_they_are_drawn_on() {
         DrawingStyle::trend_line(),
     )
     .expect("a line");
-    assert_eq!(time_tags(&line), [(250.0, 120_000)]);
+    // Start/end date now show only as foot-row chips beside the navigation buttons, not as
+    // time-axis tags that would sit over the axis numbers.
+    assert!(time_tags(&line).is_empty());
     // A picture's corner stands on no bar.
     let picture = Drawing::build_with(
         Tool::Image,
@@ -200,7 +202,7 @@ fn a_selected_drawing_names_its_points_after_the_bars_they_are_drawn_on() {
         &sample_picture(),
     )
     .expect("a picture");
-    assert_eq!(time_tags(&picture), [(333.0, 170_000)]);
+    assert!(time_tags(&picture).is_empty());
 }
 
 #[test]
@@ -3160,4 +3162,74 @@ fn a_shape_held_square_on_a_wide_slot_keeps_a_bar_of_width() {
             "{toward}: {held:?}"
         );
     }
+}
+
+/// A selected drawing's start/end dates are painted as foot-row chips beside the navigation
+/// buttons: `mark_axes` records one chip per end and `paint_tags` turns them into rectangles the
+/// navigation group keeps clear of. The chips do not overlap and stay inside the plot.
+#[test]
+fn a_selected_drawing_paints_foot_row_date_chips_for_navigation_to_avoid() {
+    use crate::ui::chart::canvas::CanvasStyle;
+
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let line = Drawing::build(
+        Tool::TrendLine,
+        1,
+        &[anchor(60_000, 100.0), anchor(180_000, 110.0)],
+        DrawingStyle::trend_line(),
+    )
+    .expect("a line");
+    let id = line.id();
+    let mut layer = DrawingLayer::default();
+    let frame = DrawingFrame::new(std::slice::from_ref(&line), Tool::Cursor, Some(id), 1);
+
+    let ctx = Context::default();
+    let mut chip_rects = Vec::new();
+    let mut output = ctx.run_ui(RawInput::default(), |ui| {
+        let painter = ui.painter();
+        layer.paint(painter, &proj, &frame);
+        let style = CanvasStyle::resolve(&Default::default());
+        let time_text = |_| "14 Nov '23   22:13".to_owned();
+        layer.paint_tags(painter, proj.plot, proj.plot, &proj, &style, &time_text);
+        chip_rects = layer.chip_rects.clone();
+    });
+    output.textures_delta.clear();
+
+    assert_eq!(chip_rects.len(), 2, "one chip per end");
+    assert!(
+        !chip_rects[0].intersects(chip_rects[1]),
+        "chips do not overlap"
+    );
+    for r in &chip_rects {
+        assert!(proj.plot.contains_rect(*r), "chip stays inside the plot");
+    }
+    // Each chip stands vertically above its line-segment end, not at a bar-cell centre.
+    let from_x = proj
+        .place(
+            Anchor {
+                time_ms: 60_000,
+                price: 0.0,
+            },
+            true,
+        )
+        .x;
+    let to_x = proj
+        .place(
+            Anchor {
+                time_ms: 180_000,
+                price: 0.0,
+            },
+            true,
+        )
+        .x;
+    assert!(
+        (chip_rects[0].center().x - from_x).abs() < 1.0,
+        "from chip at {from_x}"
+    );
+    assert!(
+        (chip_rects[1].center().x - to_x).abs() < 1.0,
+        "to chip at {to_x}"
+    );
 }

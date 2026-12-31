@@ -371,6 +371,13 @@ chart, 2026-12-28: rectangle, price range, date range and trend line, only while
 - Price tags close together move apart; time tags overlap.
 - A drawing scrolled out of sight keeps the tags and tint of whatever is still on the axis.
 
+A selected drawing's start and end dates also show as two chips in the plot's foot row, beside
+the navigation buttons and clear of the time-axis band's highlight. One chip per end, in the
+drawing's colour, each standing vertically above its line-segment end. While a drag retimes the
+drawing's ends, the chip width is frozen to the value at drag start so the chip does not pulse as
+the date text changes. The painted chip rectangles are handed to the navigation group so its
+buttons slide aside and stay clickable.
+
 Unlike TradingView, whose tags and tint are its selection blue, ours take the drawing's colour.
 With several drawings selected none is marked, as none shows handles.
 

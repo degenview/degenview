@@ -279,6 +279,7 @@ impl Overlays for LiveOverlays<'_> {
             .iter()
             .copied()
             .chain(written.brand_mark)
+            .chain(written.chip_rects.iter().copied())
             .collect();
         if !self.replay.selecting
             && let Some(action) = buttons::navigation(
