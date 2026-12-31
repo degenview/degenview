@@ -479,6 +479,38 @@ fn the_pointer_on_the_chart_leaves_a_crosshair_for_the_next_frame() {
     assert!(preview.crosshair.is_none());
 }
 
+#[test]
+fn a_stock_without_a_login_asks_for_one_and_loads_as_soon_as_there_is_one() {
+    let stores = crate::service::keychain::shared_stores::SharedStores::take();
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    let indicator = input("//@version=6\nindicator(\"x\")\nplot(close)\n", false);
+    let cmds = RefCell::new(Vec::new());
+    preview.select_market(PreviewMarket {
+        ticker: "AAPL".into(),
+        source: DataSource::Alpaca,
+    });
+    let mut draw = |preview: &mut PreviewState| {
+        screen.run(Vec::new(), |ui| {
+            chart::chart(ui, preview, &indicator, &cmds)
+        });
+    };
+    // As the first fetch leaves it, which found no login.
+    preview.fetched_for = Some((preview.market.clone(), preview.timeframe));
+    draw(&mut preview);
+    assert!(preview.fetched_for.is_none(), "nothing is fetched");
+
+    stores
+        .alpaca()
+        .save(&crate::service::keychain::api_keys::AlpacaCredentials {
+            key_id: "id".into(),
+            secret_key: "secret".into(),
+        })
+        .unwrap();
+    draw(&mut preview);
+    assert!(preview.fetched_for.is_some(), "the stock is fetched");
+}
+
 const STRATEGY: &str = "//@version=6\nstrategy(\"s\")\nplot(close)\n";
 
 #[test]

@@ -206,7 +206,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's
   watchlist slug, `TSX`, `TSXV`, `TADAWUL`, `BVC` or `NSE` (Yahoo Finance's `.TO`, `.V`, `.SR`, `.CL` and `.NS`), or a US exchange, which is
-  Alpaca's with keys saved and else Yahoo Finance's,
+  Alpaca's with a login for it (saved, or the environment's) and else Yahoo Finance's,
   `api_keys::stock_source`), in any case and with spaces. The symbol is the
   query and the prefix's provider the venue filter, over whatever the pull-down says (the pull-down
   then shows that venue). `BINANCE:` alone lists the venue's recent or popular markets. The Watchlists
