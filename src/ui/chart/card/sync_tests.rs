@@ -185,14 +185,21 @@ impl Linked {
 
     /// A drag by `delta` from `from`, over a few frames, with the button released at the end.
     fn drag(&mut self, from: Pos2, delta: Vec2) {
+        self.pull(from, delta);
+        // The hand holds still before letting go, so nothing glides on.
+        self.frames(8);
+        self.frame(vec![Self::button(from + delta, false)]);
+        self.frame(Vec::new());
+    }
+
+    /// The button down and moved by `delta`, still held.
+    fn pull(&mut self, from: Pos2, delta: Vec2) {
         self.frame(vec![egui::Event::PointerMoved(from)]);
         self.frame(vec![Self::button(from, true)]);
         for step in 1..=6 {
             let at = from + delta * (step as f32 / 6.0);
             self.frame(vec![egui::Event::PointerMoved(at)]);
         }
-        self.frame(vec![Self::button(from + delta, false)]);
-        self.frame(Vec::new());
     }
 
     fn wheel(&mut self, at: Pos2, delta: Vec2) {
@@ -266,6 +273,19 @@ fn dragging_a_chart_moves_the_others_to_the_same_time_and_keeps_their_zoom() {
     assert_eq!(linked.range(0).right, linked.range(1).right);
     assert_eq!(linked.view(1).visible, own_zoom, "zoom stays its own");
     assert_eq!(linked.view(0).visible, DEFAULT_VISIBLE);
+}
+
+#[test]
+fn a_glide_after_a_flick_carries_the_other_charts_along() {
+    let mut linked = Linked::pair(POSITION);
+    let from = linked.in_plot(0);
+    linked.pull(from, Vec2::new(150.0, 0.0));
+    let held = linked.view(0).right_offset;
+    linked.frame(vec![Linked::button(from + Vec2::new(150.0, 0.0), false)]);
+    linked.frames(30);
+
+    assert!(linked.view(0).right_offset > held, "it glided");
+    assert_eq!(linked.range(0).right, linked.range(1).right);
 }
 
 #[test]
@@ -808,6 +828,8 @@ fn a_reset_is_newer_than_a_linked_pan_the_chart_has_not_heard_yet() {
 
         linked.members[0].card.reset_view_for_user();
         let at = from + Vec2::new(25.0 * steps as f32, 0.0);
+        // At rest, so the release starts no glide: that would be a newer move than the reset.
+        linked.frames(8);
         linked.frame(vec![Linked::button(at, false)]);
         linked.frames(4);
         assert_eq!(linked.view(0), HorizontalViewport::default(), "{steps}");

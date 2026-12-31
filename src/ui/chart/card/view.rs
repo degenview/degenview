@@ -641,6 +641,7 @@ impl ChartCard {
         self.viewport.reset();
         self.reset_pane_scales();
         self.gesture = None;
+        self.glide = None;
         self.newest_bar = None;
         self.forget_zoom_history();
     }

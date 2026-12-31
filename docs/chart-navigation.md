@@ -82,6 +82,21 @@ focus) the gesture is dropped, so there is no stuck drag.
 
 Linking the charts of a workspace is built on this viewport: see [linked charts](chart-sync.md).
 
+## A flicked chart glides
+
+A plot or pane let go while the pointer is still moving goes on and slows down
+(`navigation/glide.rs`). Measured on tradingview.com by dispatching timed mouse events and reading
+`timeScale().rightOffset()` every frame:
+
+- It leaves at the drag's speed, capped near 530 points a second, and slows exponentially with a
+  time constant of 85 ms: at most about 43 points, in under 0.3 s. Bar spacing does not matter.
+- Recent movements count more than older ones.
+- A pointer that rested about 0.1 s or longer before the release stops the chart dead.
+- Only time glides; prices stay where the drag put them.
+
+A press on the chart catches it, and so does anything else that moves or zooms the bars. Linked
+charts follow it. Axis drags do not glide, and neither does anything with animations off.
+
 ## Scroll to the most recent bar button
 
 `buttons::latest` draws a 24 pt plate at the right end of the navigation group's row (bottom-right

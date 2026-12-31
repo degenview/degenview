@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "A chart you drag and let go while still moving now glides on a little and slows to a stop, as on TradingView.",
+      "de": "Ein Chart, das Sie beim Ziehen in Bewegung loslassen, gleitet jetzt ein Stück weiter und kommt sanft zum Stehen, wie bei TradingView.",
+      "es": "Si sueltas un gráfico mientras lo arrastras, ahora se desliza un poco más y se detiene suavemente, como en TradingView.",
+      "hi": "चार्ट को खींचते हुए चलती हालत में छोड़ने पर वह अब थोड़ा और फिसलकर धीरे-धीरे रुकता है, TradingView की तरह।",
+      "pl": "Wykres puszczony w ruchu podczas przeciągania sunie teraz jeszcze kawałek i łagodnie się zatrzymuje, jak w TradingView.",
+      "ru": "График, отпущенный на ходу после перетаскивания, теперь немного скользит дальше и плавно останавливается, как в TradingView.",
+      "zh": "拖动图表时在移动中松手，图表现在会再滑行一小段并缓缓停下，与 TradingView 一致。",
+      "zh-Hant": "拖曳圖表時在移動中放開，圖表現在會再滑行一小段並緩緩停下，與 TradingView 一致。"
+    }
+  }
+]
