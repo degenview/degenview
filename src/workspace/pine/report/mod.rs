@@ -8,11 +8,11 @@
 
 use crate::i18n::tr;
 use crate::pine_studio::drawer::Coverage;
-use crate::ui::ChartCard;
 use crate::ui::pine::logs_view::ScriptEntry;
 use crate::ui::pine::strategy_report_view::{self as report_view, Header, ReportAction, Shown};
+use crate::ui::{ChartCard, ReplayGap};
 use crate::workspace::ChartWorkspace;
-use crate::workspace::chart::Chart;
+use crate::workspace::chart::{Chart, displayed_candles};
 use crate::workspace::pine::logs::script_entries;
 use degenview_market_core::Timeframe;
 use eframe::egui;
@@ -54,9 +54,15 @@ pub(in crate::workspace) fn strategy_entries(card: &ChartCard) -> Vec<ScriptEntr
         .collect()
 }
 
-/// What the panel shows of the instance `id` on `chart`, drawn on `timeframe`: the report of the
-/// run of the instance as it is applied now, or why there is none.
-pub(in crate::workspace) fn shown(chart: &Chart, timeframe: Timeframe, id: u64) -> Shown<'_> {
+/// What the panel shows of the instance `id` on `chart`, drawn on `timeframe` and cut off at
+/// `replay_ms` in a replay: the report of the run of the instance as it is applied now, or why
+/// there is none.
+pub(in crate::workspace) fn shown(
+    chart: &Chart,
+    timeframe: Timeframe,
+    replay_ms: Option<i64>,
+    id: u64,
+) -> Shown<'_> {
     let card = &chart.chart;
     let Some(instance) = card.pine_instances().iter().find(|i| i.id == id) else {
         return Shown::Removed;
@@ -67,19 +73,23 @@ pub(in crate::workspace) fn shown(chart: &Chart, timeframe: Timeframe, id: u64) 
     if !instance.visible {
         return Shown::Hidden;
     }
-    let candles = &chart.candles;
+    // What the chart draws, which is what its scripts run over.
+    let candles = displayed_candles(&chart.candles, replay_ms);
+    if candles.is_empty() {
+        // With no bars there is no run: one is worth waiting for only while bars are coming.
+        let coming =
+            chart.loading || chart.replay_gap(timeframe, replay_ms) == Some(ReplayGap::Loading);
+        return if coming {
+            Shown::Running
+        } else {
+            Shown::NoBars
+        };
+    }
     let Some(status) =
         card.current_pine_status(instance, &chart.symbol, chart.source, timeframe, candles)
     else {
-        // A market that failed to load has no run to wait for.
-        return match candles.is_empty() && !chart.loading {
-            true => Shown::NoBars,
-            false => Shown::Running,
-        };
-    };
-    if !status.answered {
         return Shown::Running;
-    }
+    };
     match (&status.output.strategy, status.error) {
         // A failed run leaves the last good one's figures on the chart; they are not this one's.
         (_, Some(error)) => Shown::Failed(&error.message),
@@ -107,7 +117,10 @@ impl ChartWorkspace {
         let chart = &self.charts[self.chart_index(self.context.report.chart?)?];
         let timeframe = chart.timeframe_in(self.shared_timeframe);
         Some(match self.context.report.instance {
-            Some(id) => shown(chart, timeframe, id),
+            Some(id) => {
+                let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
+                shown(chart, timeframe, replay_ms, id)
+            }
             None => Shown::Removed,
         })
     }

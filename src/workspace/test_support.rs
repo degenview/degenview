@@ -176,16 +176,32 @@ impl ScriptRig {
         id
     }
 
-    /// Draws until every visible script on the chart has a result.
+    /// Draws until every visible script on the chart has a result of its own: of its inputs and
+    /// source as they are now.
     pub(super) fn settle_scripts(&mut self) {
         crate::service::work_queue::wait_until("the scripts never ran", || {
             self.frame();
             let index = self.workspace.chart_index(self.chart).expect("the chart");
-            let card = &self.workspace.charts[index].chart;
+            let chart = &self.workspace.charts[index];
+            let shared = self.workspace.shared_timeframe;
+            let candles = super::chart::displayed_candles(
+                &chart.candles,
+                self.workspace.replay.cut_for(chart, shared),
+            );
+            let card = &chart.chart;
             card.pine_instances()
                 .iter()
                 .filter(|instance| instance.visible)
-                .all(|instance| card.pine_status(instance.id).is_some())
+                .all(|instance| {
+                    card.current_pine_status(
+                        instance,
+                        &chart.symbol,
+                        chart.source,
+                        chart.timeframe_in(shared),
+                        candles,
+                    )
+                    .is_some()
+                })
         });
     }
 }

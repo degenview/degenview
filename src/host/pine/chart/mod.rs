@@ -151,9 +151,6 @@ pub struct PineLogs<'a> {
 pub struct InstanceStatus<'a> {
     pub output: &'a VisualOutput,
     pub error: Option<&'a Diagnostic>,
-    /// Whether this run has answered yet. Until it has, `output` is what the run it replaced left
-    /// up, so the chart does not go blank: of other inputs or another source.
-    pub answered: bool,
 }
 
 /// An output with the bars it was computed over. Its bar 0 is the first of them, and a script that
@@ -244,11 +241,16 @@ impl Run {
         self.source == instance.source && self.inputs == instance.inputs && self.series == *series
     }
 
+    /// [`Self::is_of`], once this run has answered. Until then its `output` is what the run it
+    /// replaced left up so the chart does not go blank: of other inputs or another source.
+    fn answers(&self, instance: &PineInstance, series: &Series) -> bool {
+        self.answered && self.is_of(instance, series)
+    }
+
     fn status(&self) -> Option<InstanceStatus<'_>> {
         self.output.as_ref().map(|computed| InstanceStatus {
             output: &computed.output,
             error: self.error.as_ref(),
-            answered: self.answered,
         })
     }
 
@@ -437,8 +439,9 @@ impl ChartRuns {
         self.runs.get(&id)?.status()
     }
 
-    /// [`Self::status`] of `instance` as it is applied now over `series`, `None` where the run is
-    /// of something else: what to answer when no frame may have brought the runs up to date.
+    /// [`Self::status`] of `instance` as it is applied now over `series`, `None` until a run of
+    /// exactly that has answered: what to answer when no frame may have brought the runs up to
+    /// date.
     pub fn status_of(
         &self,
         instance: &PineInstance,
@@ -446,12 +449,12 @@ impl ChartRuns {
     ) -> Option<InstanceStatus<'_>> {
         self.runs
             .get(&instance.id)
-            .filter(|run| run.is_of(instance, series))?
+            .filter(|run| run.answers(instance, series))?
             .status()
     }
 
-    /// [`Self::computed`] of `instance` as it is applied now over `series`, `None` where the run
-    /// is of something else.
+    /// [`Self::computed`] of `instance` as it is applied now over `series`, `None` as
+    /// [`Self::status_of`] is.
     pub fn computed_of(
         &self,
         instance: &PineInstance,
@@ -459,7 +462,7 @@ impl ChartRuns {
     ) -> Option<(&VisualOutput, &[Kline])> {
         self.runs
             .get(&instance.id)
-            .filter(|run| run.is_of(instance, series))?;
+            .filter(|run| run.answers(instance, series))?;
         self.computed(instance.id)
     }
 

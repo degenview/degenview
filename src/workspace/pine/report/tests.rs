@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::IndicatorKey;
+use crate::model::{IndicatorKey, ReplayCommand, ReplayStart};
 use crate::ui::chart::indicator_action::Action;
 use crate::workspace::test_support::ScriptRig;
 
@@ -217,4 +217,29 @@ fn a_chart_with_no_candles_to_load_says_so_instead_of_running_for_ever() {
     rig.workspace.charts[index].candles.clear();
     rig.workspace.charts[index].loading = false;
     assert!(matches!(rig.workspace.report_shown(), Some(Shown::NoBars)));
+}
+
+/// A replay from before the chart's loaded bars draws no candle, so no script runs: the panel
+/// never keeps showing the live report, with its trades from after the replay's position.
+#[test]
+fn a_replay_from_before_the_loaded_bars_never_shows_the_live_report() {
+    let (mut rig, [first, ..]) = rig();
+    rig.workspace.open_strategy_report(rig.chart, first);
+    assert!(shows_report(&rig));
+    rig.workspace
+        .replay_command(ReplayCommand::Start {
+            chart_id: Some(rig.chart),
+            at: ReplayStart::First,
+        })
+        .expect("a replay of loaded candles");
+    let index = rig.workspace.chart_index(rig.chart).expect("the chart");
+    let later = 1_000 * 3_600_000;
+    for candle in &mut rig.workspace.charts[index].candles {
+        candle.open_time += later;
+        candle.close_time += later;
+    }
+    assert!(matches!(
+        rig.workspace.report_shown(),
+        Some(Shown::Running | Shown::NoBars)
+    ));
 }

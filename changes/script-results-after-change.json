@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "An AI assistant asking for a script's results right after its inputs or code changed no longer gets the previous run's results.",
+      "de": "Ein KI-Assistent, der direkt nach einer Änderung der Eingaben oder des Codes eines Skripts nach dessen Ergebnissen fragt, erhält nicht mehr die des vorherigen Laufs.",
+      "es": "Un asistente de IA que pide los resultados de un script justo después de cambiar sus entradas o su código ya no recibe los de la ejecución anterior.",
+      "hi": "किसी स्क्रिप्ट के इनपुट या कोड बदलने के तुरंत बाद उसके नतीजे माँगने पर AI असिस्टेंट को अब पिछली रन के नतीजे नहीं मिलते।",
+      "pl": "Asystent AI, który pyta o wyniki skryptu tuż po zmianie jego parametrów lub kodu, nie dostaje już wyników poprzedniego uruchomienia.",
+      "ru": "ИИ-ассистент, запрашивающий результаты скрипта сразу после изменения его параметров или кода, больше не получает результаты предыдущего запуска.",
+      "zh": "AI 助手在脚本的输入或代码刚改动后查询结果时，不会再拿到上一次运行的结果。",
+      "zh-Hant": "AI 助理在腳本的輸入或程式碼剛變更後查詢結果時，不會再拿到上一次執行的結果。"
+    }
+  }
+]

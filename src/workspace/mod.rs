@@ -825,8 +825,9 @@ impl ChartWorkspace {
                 .show(ui, |ui| self.show_table_panel(ui));
         }
         if self.context.report.chart.is_some() {
-            // What is left once the table has its room: the charts above keep `CHARTS_MIN`, and the
-            // panel never takes more than `REPORT_SHARE` of the tab.
+            // What is left once the table has its room: the charts above keep `CHARTS_MIN` (less
+            // only when the panel's own minimum needs it), and the panel never takes more than
+            // `REPORT_SHARE` of the tab.
             const REPORT_MIN_HEIGHT: f32 = 160.0;
             const CHARTS_MIN: f32 = 120.0;
             const REPORT_SHARE: f32 = 0.7;
