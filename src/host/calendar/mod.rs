@@ -10,7 +10,7 @@ use crate::service::calendar;
 use crate::service::notify::Notify;
 use crate::service::work_queue::{self, Pending};
 use degenview_calendar::refresh::{COUNTRIES_FRESH_MS, Held, next_due};
-use degenview_calendar::{Country, EconomicEvent, Error};
+use degenview_calendar::{Country, EconomicEvent, Error, Importance};
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::collections::{BTreeMap, HashSet};
@@ -50,6 +50,8 @@ impl<T: Send + 'static> Asked<T> {
 struct State {
     /// The important releases of the whole window, for charts.
     marks: Asked<Vec<EconomicEvent>>,
+    /// Those and the medium ones, asked for only while a chart marks them.
+    ranked: Asked<Vec<EconomicEvent>>,
     /// Every release of the weeks the panel has shown, by their Mondays.
     weeks: BTreeMap<i64, Asked<Vec<EconomicEvent>>>,
     countries: Asked<Vec<Country>>,
@@ -63,13 +65,23 @@ pub struct CalendarHost {
 }
 
 impl CalendarHost {
-    /// The important releases, fetching again if stale. Remembers `ctx`'s window, which repaints
-    /// when an answer comes and when the next one is due.
-    pub fn view(&self, ctx: &egui::Context) -> Calendar {
+    /// The releases of the window rated `at_least` (medium or high), fetching again if stale.
+    /// Remembers `ctx`'s window, which repaints when an answer comes and when the next one is
+    /// due.
+    pub fn view(&self, ctx: &egui::Context, at_least: Importance) -> Calendar {
         let now = now_ms();
         let mut state = lock(&self.state);
+        if at_least < Importance::High {
+            let ranked = self.ask(ctx, now, &mut state.ranked, releases_due, move || {
+                calendar::fetch(now, Importance::Medium)
+            });
+            if !ranked.events.is_empty() {
+                return ranked;
+            }
+        }
+        // Also what a chart shows while the longer list is on its way.
         self.ask(ctx, now, &mut state.marks, releases_due, move || {
-            calendar::fetch(now)
+            calendar::fetch(now, Importance::High)
         })
     }
 
@@ -98,11 +110,18 @@ impl CalendarHost {
         Arc::clone(&state.countries.held.known)
     }
 
-    /// What is known, asking for nothing: for a view that only reports on what others asked for.
-    pub fn known(&self) -> Calendar {
+    /// What is known, asking for nothing: for a view that only reports on what a chart marking
+    /// from `at_least` asked for.
+    pub fn known(&self, at_least: Importance) -> Calendar {
         let mut state = lock(&self.state);
-        state.marks.poll(now_ms(), releases_due);
-        calendar_of(&state.marks.held)
+        let State { marks, ranked, .. } = &mut *state;
+        let asked = if at_least < Importance::High {
+            ranked
+        } else {
+            marks
+        };
+        asked.poll(now_ms(), releases_due);
+        calendar_of(&asked.held)
     }
 
     fn ask(

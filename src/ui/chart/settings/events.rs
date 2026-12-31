@@ -94,6 +94,7 @@ fn release_card(ui: &mut Ui, events: &mut EventMarkers, offer: Offer) {
     let EventMarkers {
         economic,
         economic_on_stocks,
+        economic_medium: medium,
         economic_only_future: only_future,
         economic_breaks: breaks,
         ..
@@ -104,6 +105,14 @@ fn release_card(ui: &mut Ui, events: &mut EventMarkers, offer: Offer) {
     };
     let title = tr!("Events breaks");
     let below = on.then_some(|ui: &mut Ui| {
+        card::sub_row(
+            ui,
+            tr!("Medium-importance releases"),
+            Some(tr!("Marked in amber; the important ones are red.")),
+            |ui| {
+                card::switch(ui, medium);
+            },
+        );
         card::sub_row(ui, tr!("Only future events"), None, |ui| {
             card::switch(ui, only_future);
         });

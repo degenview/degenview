@@ -27,10 +27,10 @@ impl ChartWorkspace {
             ctx,
             &InstrumentId::new(chart.source, &chart.symbol),
         );
-        let calendar_failed = self
-            .calendar
-            .as_ref()
-            .is_some_and(|calendar| calendar.known().error.is_some());
+        let calendar_failed = self.calendar.as_ref().is_some_and(|calendar| {
+            let shown = chart.chart.appearance().canvas.events;
+            calendar.known(shown.lowest_marked()).error.is_some()
+        });
         let before = chart.indicators;
         let outcome = settings::show(
             ctx,

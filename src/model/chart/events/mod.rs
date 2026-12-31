@@ -9,9 +9,9 @@ pub mod text;
 use crate::model::chart::canvas::LineAppearance;
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::synthetic::SyntheticBar;
-use degenview_calendar::EconomicEvent;
 use degenview_calendar::concern::Offer;
 use degenview_calendar::placement::{self, Marked, bar_of_instant};
+use degenview_calendar::{EconomicEvent, Importance};
 use degenview_fundamentals::{CorporateActions, Day, ResultsRelease};
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Calendar;
@@ -31,6 +31,8 @@ pub struct EventMarkers {
     pub economic: bool,
     /// The same switch for shares and cash indices, which are not marked unless asked.
     pub economic_on_stocks: bool,
+    /// The releases of medium importance too, not only the high ones.
+    pub economic_medium: bool,
     /// Of those, only the ones still to come.
     pub economic_only_future: bool,
     /// A line down the plot at each marked release.
@@ -48,6 +50,7 @@ impl Default for EventMarkers {
             // TradingView's factory settings, seen 2026-12-19.
             economic: true,
             economic_on_stocks: false,
+            economic_medium: false,
             economic_only_future: true,
             economic_breaks: LineAppearance {
                 visible: false,
@@ -64,6 +67,15 @@ impl EventMarkers {
     /// Whether a marker needs the corporate actions.
     pub fn actions(self) -> bool {
         self.dividends || self.splits
+    }
+
+    /// The least rating a release is marked from.
+    pub fn lowest_marked(self) -> Importance {
+        if self.economic_medium {
+            Importance::Medium
+        } else {
+            Importance::High
+        }
     }
 
     /// The switch for releases on a market that offers them as `offer`.
@@ -182,14 +194,20 @@ pub fn releases(
     if !shown.economic {
         return Vec::new();
     }
-    placement::marked(releases, countries, shown.economic_only_future, now_ms)
-        .map(|Marked { index, at_ms }| EventRef {
-            kind: EventKind::Economic,
-            day: new_york(at_ms).0,
-            public_ms: Some(at_ms),
-            index,
-        })
-        .collect()
+    placement::marked(
+        releases,
+        countries,
+        shown.lowest_marked(),
+        shown.economic_only_future,
+        now_ms,
+    )
+    .map(|Marked { index, at_ms }| EventRef {
+        kind: EventKind::Economic,
+        day: new_york(at_ms).0,
+        public_ms: Some(at_ms),
+        index,
+    })
+    .collect()
 }
 
 /// The date whose bar marks `event`. A chart whose bars are shorter than a day shows a release
