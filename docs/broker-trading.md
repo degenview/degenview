@@ -24,9 +24,14 @@ Venues that hold positions on margin (BingX Futures, read only) are described in
   crate's registry and each broker's descriptor; a test fails if one names an exchange. Adding a
   broker is a change to the crate (see its `docs/adding-a-broker.md`), plus enabling its Cargo
   feature here.
-* **No side doors.** Pine scripts, alerts, webhooks and MCP have no path to a broker: a test fails
-  if anything under `mcp/`, `pine/`, `pine_studio/` or the alert and Settings hosts mentions the crate
-  or the host. A future automated-trading feature needs its own design and its own permission.
+* **No side doors.** Pine scripts, alerts, webhooks, MCP and the assistant have no path to a broker:
+  `layout_tests.rs` fails if anything they reach (`KEPT_FROM_BROKERS`: every directory and file named
+  after one of them, tests included) names the crate, its host, the trading hub, `trading/` or the
+  broker keys, in a group, under an alias or through a re-export as well, or calls what
+  `workspace/trade` gives a chart workspace. It does not see a plain function elsewhere that wraps one
+  of these under another name: that is for review. The Settings host only passes the hub on, for the
+  choices about paper trading. A future automated-trading feature needs its own design and its own
+  permission.
 * **No funds movement.** The app asks for no permission that moves funds, and warns when a key has
   it.
 
