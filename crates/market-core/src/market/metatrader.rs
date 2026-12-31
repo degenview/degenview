@@ -6,8 +6,8 @@ use crate::market::bucket::{Grid, ZoneRules};
 use std::collections::HashMap;
 use std::sync::{Arc, PoisonError, RwLock};
 
-/// The kind of instrument, from the top of a symbol's path in the terminal's tree. Brokers name
-/// theirs differently, so several spellings fold into one.
+/// The kind of instrument, from the folders of a symbol's path in the terminal's tree. Brokers
+/// name theirs differently, so several spellings fold into one.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Kind {
     Forex,
@@ -37,6 +37,7 @@ impl Kind {
             "etf" | "etfs" => Self::Fund,
             "futures" | "future" => Self::Future,
             "bonds" | "bond" => Self::Bond,
+            _ if in_an_index_folder(path) => Self::Index,
             _ => Self::Other,
         }
     }
@@ -65,6 +66,20 @@ impl Kind {
             Self::Other => "cfd",
         }
     }
+}
+
+/// Whether a folder of `path` is named for the indices in it, as `Volatility Indices` and
+/// `Derived\\Crash Boom Indices` are. The last part of a path is the symbol's own name.
+fn in_an_index_folder(path: &str) -> bool {
+    path.rsplit_once(['\\', '/']).is_some_and(|(folders, _)| {
+        folders.split(['\\', '/']).any(|folder| {
+            folder.split_whitespace().next_back().is_some_and(|word| {
+                ["indices", "indexes", "index"]
+                    .iter()
+                    .any(|index| word.eq_ignore_ascii_case(index))
+            })
+        })
+    })
 }
 
 /// The facts of one of the terminal's symbols.
@@ -161,7 +176,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_top_of_the_path_names_the_kind() {
+    fn the_folders_of_the_path_name_the_kind() {
         for (path, kind) in [
             ("Forex\\Majors\\EURUSD", Kind::Forex),
             ("Stocks/NASDAQ/US", Kind::Stock),
@@ -171,6 +186,14 @@ mod tests {
             ("Indexes\\US500", Kind::Index),
             ("", Kind::Other),
             ("Options", Kind::Other),
+            ("Volatility Indices\\Volatility 5 (1s) Index", Kind::Index),
+            ("Derived/Crash Boom Indices/Boom 500 Index", Kind::Index),
+            // A top folder the app knows says more than one below it.
+            ("Stocks\\US Index\\AAPL", Kind::Stock),
+            // Neither a symbol's own name nor a folder of something else on indices counts.
+            ("Volatility 10 Index", Kind::Other),
+            ("CFD\\Volatility 10 Index", Kind::Other),
+            ("Index Options\\US500", Kind::Other),
         ] {
             assert_eq!(Kind::of_path(path), kind, "{path}");
         }
