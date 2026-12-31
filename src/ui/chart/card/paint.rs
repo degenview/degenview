@@ -71,14 +71,13 @@ impl ChartCard {
             }
             // A label that would hang over the plot's edge waits for the scale to move.
             if y - half >= plot.top() - half && y + half <= plot.bottom() + half {
-                price_text::paint_weighted(
+                price_text::paint(
                     painter,
                     Pos2::new(rect.right() - 7.0, y),
                     Align2::RIGHT_CENTER,
                     &scale.tick_label(self.price_format(), price, step),
-                    style.price_font(),
+                    price_text::label_font(painter, style.price_font(), bold),
                     style.text_color,
-                    bold,
                 );
             }
         }
@@ -688,12 +687,11 @@ impl ChartCard {
             // A label that would hang over the plot's right edge waits for the chart to move, as a
             // price label does at the plot's top and bottom: it would run into the price axis and
             // the scale button in the corner. So does one cut by the left edge.
-            let text = price_text::PriceText::weighted(
+            let text = price_text::PriceText::new(
                 painter,
                 &label.text,
-                style.time_font(),
+                price_text::label_font(painter, style.time_font(), label.bold),
                 style.text_color,
-                label.bold,
             );
             let half = text.size().x / 2.0;
             if x + half > plot_right || x - half < rect.left() {

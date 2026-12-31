@@ -766,6 +766,7 @@ fn base_fonts() -> egui::FontDefinitions {
     add_language_names_fallback(&mut fonts);
     add_devanagari_fallback(&mut fonts);
     add_symbol_fallback(&mut fonts);
+    add_semibold_family(&mut fonts);
     fonts
 }
 
@@ -786,6 +787,44 @@ pub fn bundled_ui_font() -> std::sync::Arc<egui::FontData> {
         }))
     })
     .clone()
+}
+
+const SEMIBOLD_FAMILY: &str = "ui-semibold";
+
+/// The family of the chart axes' bold labels: Inter SemiBold (`assets/fonts`, the same release as the
+/// Regular and unhinted like it), then the proportional family for the characters it lacks. Called
+/// once every fallback is in that family.
+fn add_semibold_family(fonts: &mut egui::FontDefinitions) {
+    const SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf");
+    const FONT: &str = "inter-semibold";
+    let data = egui::FontData::from_static(SEMIBOLD).tweak(egui::FontTweak {
+        hinting: Some(false),
+        ..Default::default()
+    });
+    fonts
+        .font_data
+        .insert(FONT.to_owned(), std::sync::Arc::new(data));
+    let mut chain = fonts
+        .families
+        .get(&egui::FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    chain.insert(0, FONT.to_owned());
+    fonts
+        .families
+        .insert(egui::FontFamily::Name(SEMIBOLD_FAMILY.into()), chain);
+}
+
+/// The app's font in semibold at `size`, as `ctx` can draw it: the proportional font where the app's
+/// fonts were never installed (a test), since egui panics on a family it does not know.
+pub fn semibold(ctx: &egui::Context, size: f32) -> egui::FontId {
+    let named = egui::FontFamily::Name(SEMIBOLD_FAMILY.into());
+    let family = if ctx.fonts(|fonts| fonts.families().contains(&named)) {
+        named
+    } else {
+        egui::FontFamily::Proportional
+    };
+    egui::FontId::new(size, family)
 }
 
 /// The app's fonts without the editor's choice, read from the system once.
