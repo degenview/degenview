@@ -38,8 +38,8 @@ const CLIENT_IDS: std::ops::Range<i32> = 4300..4310;
 /// How long a failed connection is believed before another is tried.
 const RETRY_AFTER: Duration = Duration::from_secs(4);
 
-/// The least time between two history requests: the program allows six an instant for one
-/// contract and sixty in ten minutes for the smallest bars, and the venue pages in bursts.
+/// The least time between two history requests: the program refuses six within two seconds for one
+/// contract and more than sixty in ten minutes for the smallest bars, and the venue pages in bursts.
 const HISTORY_SPACING: Duration = Duration::from_millis(450);
 
 /// Makes `connection` the one the gateway reaches the program by. Returns whether it changed.
