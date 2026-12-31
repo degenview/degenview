@@ -264,7 +264,7 @@ impl ChartCard {
             horizontal.pan(
                 horizontal.right_offset,
                 wheel.pan,
-                nav.slot_width.max(1.0),
+                nav.slot_width,
                 nav.bar_axis(),
             );
         }

@@ -788,6 +788,26 @@ fn a_swipe_counted_in_lines_moves_at_once() {
     assert_eq!(rig.offset(), at_once, "no tail after the fingers stop");
 }
 
+/// Zoomed out until a bar is narrower than a point, a swipe still moves the chart as far as the
+/// fingers went.
+#[test]
+fn a_swipe_keeps_its_speed_when_bars_are_thinner_than_a_point() {
+    let mut rig = Rig::new();
+    rig.candles = series(4000);
+    rig.card.viewport.horizontal.visible = 3000;
+    rig.frames(&[]);
+    let slot = rig.slot_width();
+    assert!(slot < 1.0, "{slot}");
+    let at = rig.in_plot();
+    rig.frame(vec![egui::Event::PointerMoved(at)]);
+    rig.wheel_frame(Vec2::new(100.0, 0.0), Modifiers::NONE);
+    let moved = rig.offset() * f64::from(slot);
+    assert!(
+        (moved - 80.0).abs() < 0.01,
+        "80 points for 100 pixels: {moved}"
+    );
+}
+
 impl Rig {
     /// The (fractional) bar index drawn at `x`.
     fn bar_at(&self, x: f32) -> f64 {

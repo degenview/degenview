@@ -12,5 +12,19 @@
       "zh": "在触控板上滑动图表现在会无延迟地跟随手指。在 Windows 上，快速一划后图表还会继续滑行，左右滑动的移动距离也增加一倍，与 TradingView 一致。",
       "zh-Hant": "在觸控板上滑動圖表現在會零延遲跟隨手指。在 Windows 上，快速一劃後圖表還會繼續滑行，左右滑動的移動距離也加倍，與 TradingView 一致。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Scrolling a zoomed-out chart sideways with a touchpad or wheel now moves it as far as on a zoomed-in one, instead of crawling.",
+      "de": "Ein weit herausgezoomtes Chart lässt sich mit Touchpad oder Mausrad jetzt so weit seitwärts scrollen wie ein herangezoomtes, statt nur zu kriechen.",
+      "es": "Al desplazar lateralmente con el panel táctil o la rueda un gráfico muy alejado, ahora avanza lo mismo que uno ampliado, en vez de arrastrarse.",
+      "hi": "बहुत ज़ूम आउट किए गए चार्ट को टचपैड या व्हील से बाएँ-दाएँ स्क्रॉल करने पर वह अब रेंगने के बजाय ज़ूम इन चार्ट जितनी दूरी तय करता है।",
+      "pl": "Przewijanie w bok mocno oddalonego wykresu touchpadem lub kółkiem przesuwa go teraz tak samo daleko jak przybliżonego, zamiast ledwo go ruszać.",
+      "ru": "Прокрутка вбок сильно уменьшенного графика тачпадом или колесом теперь сдвигает его так же далеко, как увеличенный, а не еле-еле.",
+      "zh": "用触控板或滚轮左右滚动缩小后的图表时，移动距离现在与放大时相同，不再缓慢蠕动。",
+      "zh-Hant": "用觸控板或滾輪左右捲動縮小後的圖表時，移動距離現在與放大時相同，不再緩慢爬行。"
+    }
   }
 ]
