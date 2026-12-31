@@ -21,7 +21,9 @@ imports neither `ui::chart` nor `pine_studio`; add what differs to `Host`, not a
 The toolbar's **Indicators** pill (left of the timeframe selector, `ToolbarAction::OpenIndicators`)
 opens the picker, owned by `ChartWorkspace::indicator_picker` and shown beside
 the symbol picker. It adds to the **focused** chart (`ChartWorkspace::indicator_target` names it;
-a portfolio card is not a target) through `apply_indicator_action`, so undo is one step.
+a portfolio card is not a target) through `apply_indicator_action`, so undo is one step. To the
+right of the pill a chevron menu lists `indicatorPicker.favorites`: clicking a row adds that
+indicator to the focused chart in one step, also through `apply_indicator_action` (and undo).
 
 - **Sidebar**: Yours (Favorites, Recents, My scripts, Open Pine Studio), Built-in
   (Overlays, Separate pane), Library (Discover, All indicators), Families. Counts sit on the right.
