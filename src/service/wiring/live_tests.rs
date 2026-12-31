@@ -3401,6 +3401,135 @@ fn live_yahoo_serves_colombian_listings() {
     assert!(quotes.outcome.rejected.is_empty());
 }
 
+/// Shares on the European exchanges through Yahoo: measured 2026-12-27, euros and Swiss francs,
+/// weekdays from 09:00 to 17:30 Central European time, Brussels' closing auction at 17:35.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_european_shares() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    use degenview_market_core::market::schedule::Clock;
+    const MINUTE: i64 = 60_000;
+    const DAY: i64 = 86_400_000;
+    let yahoo = &venues().yahoo;
+    for (query, wanted) in [
+        ("asml", "ASML.AS"),
+        ("SAP.DE", "SAP.DE"),
+        ("lvmh", "MC.PA"),
+        ("nestle", "NESN.SW"),
+    ] {
+        let hits = search(yahoo, query).expect("search");
+        assert!(
+            hits.iter().any(|hit| hit.full_symbol == wanted && !hit.etf),
+            "{query}: {hits:?}"
+        );
+    }
+    let into_day = |time: i64| Clock::CentralEurope.local_ms(time).rem_euclid(DAY);
+    let weekday =
+        |time: i64| (Clock::CentralEurope.local_ms(time).div_euclid(DAY) + 3).rem_euclid(7);
+    let shares = [
+        ("ASML.AS", "EURONEXT"),
+        ("MC.PA", "EURONEXT"),
+        ("ABI.BR", "EURONEXT"),
+        ("SAP.DE", "XETR"),
+        ("ENI.MI", "MIL"),
+        ("SAN.MC", "BME"),
+        ("VOE.VI", "VIE"),
+        ("NESN.SW", "SIX"),
+    ];
+    for (text, exchange) in shares {
+        let listing = crate::service::stock_listing(DataSource::Yahoo, text)
+            .expect("search")
+            .expect("listed");
+        assert_eq!(listing.exchange.as_deref(), Some(exchange), "{listing:?}");
+        // The closing auction is in Yahoo's intraday rows in Brussels, and a last trade in
+        // Vienna's now and then.
+        let close = if matches!(text, "ABI.BR" | "VOE.VI") {
+            17 * 60 + 40
+        } else {
+            17 * 60 + 30
+        };
+        for length in [
+            Timeframe::MINUTE_1,
+            Timeframe::MINUTE_5,
+            Timeframe::MINUTE_15,
+            Timeframe::MINUTE_30,
+            Timeframe::HOUR_1,
+        ] {
+            let bars = fetch_klines(DataSource::Yahoo, text, length, 300).expect("candles");
+            assert!(!bars.is_empty(), "{text} {length}");
+            for bar in &bars {
+                assert!(
+                    weekday(bar.open_time) < 5
+                        && (9 * 60 * MINUTE..close * MINUTE).contains(&into_day(bar.open_time))
+                        && bar.open_time % length.nominal_ms() == 0,
+                    "{text} {length}: {bar:?}"
+                );
+            }
+        }
+        let days = fetch_klines(DataSource::Yahoo, text, Timeframe::DAY_1, 30).expect("1D");
+        assert!(days.iter().all(|bar| bar.open_time % DAY == 0), "{text}");
+        // The day's first hour has its volume, which Yahoo's own hour lacks, and opens where the
+        // day does.
+        let hours = fetch_klines(DataSource::Yahoo, text, Timeframe::HOUR_1, 60).expect("1h");
+        let firsts = hours
+            .iter()
+            .filter(|bar| into_day(bar.open_time) == 9 * 60 * MINUTE);
+        for first in firsts {
+            assert!(first.volume > 0.0, "{text}: {first:?}");
+            let day = days
+                .iter()
+                .find(|day| day.open_time == first.open_time.div_euclid(DAY) * DAY)
+                .expect("its day");
+            // One Xetra day in a month opened half a percent apart.
+            assert!(
+                (first.open / day.open - 1.0).abs() < 0.01,
+                "{text}: {first:?} {day:?}"
+            );
+        }
+    }
+    let requests = shares.map(|(text, _)| QuoteRequest::plain(DataSource::Yahoo, text));
+    let quotes = yahoo.fetch_quotes(Market::Spot, &requests).expect("quotes");
+    println!("{:?}", quotes.outcome.quotes);
+    assert_eq!(quotes.outcome.quotes.len(), shares.len());
+    // London prices in pence and is not charted.
+    assert!(fetch_klines(DataSource::Yahoo, "VOD.L", Timeframe::DAY_1, 5).is_err());
+}
+
+/// A European quote is no later than its exchange's declared delay and the minute a price alert
+/// allows; it can be earlier, as the longer of Yahoo's two figures is declared. The ages are
+/// printed.
+#[test]
+#[ignore = "needs the network and an open European session"]
+fn live_yahoo_european_quotes_are_no_later_than_declared() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    use degenview_market_core::market::schedule::CENTRAL_EUROPE;
+    let symbols = [
+        "ASML.AS", "MC.PA", "ABI.BR", "SAP.DE", "ENI.MI", "SAN.MC", "EBS.VI", "NESN.SW",
+    ];
+    let now = crate::clock::now_ms();
+    // A shut market's quote is as old as its close.
+    if !CENTRAL_EUROPE.is_open(now) || !CENTRAL_EUROPE.is_open(now - 40 * 60_000) {
+        println!("skipped: the European exchanges are shut, or have only just opened");
+        return;
+    }
+    let requests = symbols.map(|symbol| QuoteRequest::plain(DataSource::Yahoo, symbol));
+    let fetched = venues()
+        .yahoo
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes");
+    for symbol in symbols {
+        let at = fetched.outcome.quotes[symbol].timestamp_ms.expect("a time");
+        let age = (now - at) / 1000;
+        let delay = DataSource::Yahoo
+            .data_delay(symbol)
+            .map_or(0, |delay| delay.as_secs() as i64);
+        println!("{symbol:8} age {age:4} s, declared {delay} s");
+        assert!(age <= delay + 60, "{symbol}: {age} s old");
+    }
+}
+
 /// The National Stock Exchange of India: rupees, weekdays 09:15 to 15:30 on India's clock (UTC+5:30),
 /// intraday candles cut from the open.
 #[test]
@@ -3472,6 +3601,127 @@ fn live_yahoo_serves_indian_shares_and_indices() {
         "{:?}",
         quotes.outcome.rejected
     );
+}
+
+/// Taiwan's shares and the indices of Tokyo, Hong Kong and Taipei through Yahoo: measured
+/// 2026-12-27, each on its exchange's clock, with no candle over lunch or after the close.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_taiwanese_shares_and_asian_indices() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 24 * HOUR;
+    let yahoo = &venues().yahoo;
+    for (text, exchange) in [
+        ("2330.TW", "TWSE"),
+        ("0050.TW", "TWSE"),
+        ("6488.TWO", "TPEX"),
+    ] {
+        let hits = search(yahoo, text).expect("search");
+        assert!(
+            hits.iter().any(|hit| hit.full_symbol == text),
+            "{text}: {hits:?}"
+        );
+        let listing = crate::service::stock_listing(DataSource::Yahoo, text)
+            .expect("search")
+            .expect("listed");
+        assert_eq!(listing.exchange.as_deref(), Some(exchange), "{listing:?}");
+    }
+    let markets = [
+        ("2330.TW", 8),
+        ("0050.TW", 8),
+        ("6488.TWO", 8),
+        ("^TWII", 8),
+        ("^HSI", 8),
+        ("^N225", 9),
+    ];
+    for (text, offset) in markets {
+        let schedule = DataSource::Yahoo.schedule(text).expect("hours");
+        for length in [
+            Timeframe::MINUTE_1,
+            Timeframe::MINUTE_5,
+            Timeframe::MINUTE_15,
+            Timeframe::MINUTE_30,
+            Timeframe::HOUR_1,
+        ] {
+            let bars = fetch_klines(DataSource::Yahoo, text, length, 300).expect("candles");
+            // Half hours, which hours fold from, reach back 59 days: some 200 of Taiwan's hours.
+            assert!(bars.len() > 150, "{text} {length}: {}", bars.len());
+            for bar in &bars {
+                assert_eq!(bar.open_time % length.nominal_ms(), 0, "{text} {length}");
+                // An hour that holds an open at half past begins before it.
+                assert!(
+                    schedule.is_open(bar.open_time) || schedule.is_open(bar.close_time),
+                    "{text} {length}: {bar:?}"
+                );
+            }
+        }
+        let days = fetch_klines(DataSource::Yahoo, text, Timeframe::DAY_1, 30).expect("1D");
+        assert!(
+            days.iter()
+                .all(|bar| (bar.open_time + offset * HOUR) % DAY == 0),
+            "{text}: days open at midnight there"
+        );
+        // The half hours are of the same trading as the days: most open where the day does.
+        let halves = fetch_klines(DataSource::Yahoo, text, Timeframe::MINUTE_30, 200).expect("30m");
+        let same = days.iter().filter(|day| {
+            halves
+                .iter()
+                .find(|half| (day.open_time..=day.close_time).contains(&half.open_time))
+                .is_some_and(|first| (first.open / day.open - 1.0).abs() < 0.001)
+        });
+        assert!(same.count() >= 10, "{text}");
+    }
+    let requests = markets.map(|(text, _)| QuoteRequest::plain(DataSource::Yahoo, text));
+    let quotes = yahoo.fetch_quotes(Market::Spot, &requests).expect("quotes");
+    println!("{:?}", quotes.outcome.quotes);
+    assert_eq!(quotes.outcome.quotes.len(), markets.len());
+    // Their intraday rows are not whole.
+    for text in ["7203.T", "0700.HK", "005930.KS", "^KS11"] {
+        assert!(
+            fetch_klines(DataSource::Yahoo, text, Timeframe::DAY_1, 5).is_err(),
+            "{text}"
+        );
+    }
+}
+
+/// As `live_yahoo_european_quotes_are_no_later_than_declared`, for each market that trades now.
+#[test]
+#[ignore = "needs the network and an open session in Taipei, Tokyo or Hong Kong"]
+fn live_yahoo_asian_quotes_are_no_later_than_declared() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let now = crate::clock::now_ms();
+    // A shut market's quote is as old as its close.
+    let symbols: Vec<&str> = ["2330.TW", "0050.TW", "6488.TWO", "^TWII", "^N225", "^HSI"]
+        .into_iter()
+        .filter(|symbol| {
+            let schedule = DataSource::Yahoo.schedule(symbol).expect("hours");
+            schedule.is_open(now) && schedule.is_open(now - 40 * 60_000)
+        })
+        .collect();
+    if symbols.is_empty() {
+        println!("skipped: the exchanges are shut, or have only just opened");
+        return;
+    }
+    let requests: Vec<_> = symbols
+        .iter()
+        .map(|symbol| QuoteRequest::plain(DataSource::Yahoo, symbol))
+        .collect();
+    let fetched = venues()
+        .yahoo
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes");
+    for symbol in symbols {
+        let at = fetched.outcome.quotes[symbol].timestamp_ms.expect("a time");
+        let age = (now - at) / 1000;
+        let delay = DataSource::Yahoo
+            .data_delay(symbol)
+            .map_or(0, |delay| delay.as_secs() as i64);
+        println!("{symbol:8} age {age:4} s, declared {delay} s");
+        assert!(age <= delay + 60, "{symbol}: {age} s old");
+    }
 }
 
 /// Twelve Data's own public `demo` key serves AAPL, EUR/USD and BTC/USD only; any other key serves

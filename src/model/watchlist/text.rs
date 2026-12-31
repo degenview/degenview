@@ -273,7 +273,7 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
 
 fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstrument, String> {
     // TradingView's lists write a spread as its formula.
-    let written = token.split_once('|').map_or(token, |(symbol, _)| symbol);
+    let (written, title) = token.split_once('|').unwrap_or((token, ""));
     if let Some(Ok(formula)) = formula::detect(written, us_stocks)
         && !written
             .trim()
@@ -285,22 +285,25 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
     let Some(VenueQuery {
         prefix,
         source,
-        symbol: mut rest,
-    }) = venue::parse(token, us_stocks)
+        symbol: rest,
+    }) = venue::parse(written, us_stocks)
     else {
         return Err("Missing exchange prefix, expected SOURCE:SYMBOL".to_owned());
     };
-    let mut title = None;
-    if let Some((symbol, candidate)) = rest.clone().split_once('|') {
-        let candidate = Watchlist::sanitized_name(candidate);
-        title = (!candidate.is_empty()).then_some(candidate);
-        rest = symbol.trim().to_owned();
-    }
+    let title = Some(Watchlist::sanitized_name(title)).filter(|title| !title.is_empty());
     if rest.is_empty() {
         return Err("Missing symbol".to_owned());
     }
 
     let Some(source) = source else {
+        if yahoo_listing::is_index_ticker(&prefix, &rest) {
+            return Err(tr!("Not an index DegenView charts").to_owned());
+        }
+        if yahoo_listing::is_shared_exchange(&prefix) {
+            return Err(
+                tr!("Not a Paris, Amsterdam or Brussels listing DegenView knows").to_owned(),
+            );
+        }
         return Err(format!("Unsupported exchange {prefix}"));
     };
     instrument_on(source, rest, title, us_stocks)
@@ -834,10 +837,14 @@ mod tests {
 
     #[test]
     fn a_yahoo_listing_abroad_imports_and_exports_as_yahoo_writes_it() {
-        let text = "YAHOO:ry.to\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF\nYAHOO:ECOPETROL.CL\nBVC:ECOPETROL";
-        let expected = "YAHOO:RY.TO\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
-                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V\nYAHOO:ECOPETROL.CL";
+        let text = "YAHOO:ry.to\nYAHOO:asml.as\nXETR:SAP\n\
+                    YAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
+                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF\nYAHOO:ECOPETROL.CL\nBVC:ECOPETROL\n\
+                    TWSE:2330\nYAHOO:6488.two\nYAHOO:^n225";
+        let expected = "YAHOO:RY.TO\nYAHOO:ASML.AS\nYAHOO:SAP.DE\n\
+                        YAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
+                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V\nYAHOO:ECOPETROL.CL\n\
+                        YAHOO:2330.TW\nYAHOO:6488.TWO\nYAHOO:^N225";
         let mut list = Watchlist::new("L");
         let report = import_into(&mut list, &parse(text)).unwrap();
         assert!(report.skipped.is_empty(), "{:?}", report.skipped);
@@ -854,9 +861,30 @@ mod tests {
             validate_market(DataSource::Yahoo, "ecopetrol.cl").map(|id| id.symbol),
             Ok("ECOPETROL.CL".to_owned())
         );
+        // A title after the ticker leaves the ticker its suffix, and an exchange's index is skipped.
+        let titled = parse("XETR:SAP|SAP SE\nXETR:DAX\nSIX:SMI|Swiss\nTWSE:TAIEX|Taiwan");
+        assert_eq!(
+            instruments(&titled),
+            [("YAHOO", "SAP.DE"), ("YAHOO", "^TWII")]
+                .map(|(source, symbol)| (source.to_owned(), symbol.to_owned()))
+        );
+        assert_eq!(titled.skipped.len(), 2, "{:?}", titled.skipped);
+        // TradingView's one name for Paris, Amsterdam and Brussels: the ticker says which, and one
+        // the app's list lacks is skipped with why.
+        let euronext = parse("EURONEXT:ASML\nEURONEXT:MC\nEURONEXT:NOSUCH");
+        assert_eq!(
+            instruments(&euronext),
+            [
+                ("YAHOO".to_owned(), "ASML.AS".to_owned()),
+                ("YAHOO".to_owned(), "MC.PA".to_owned())
+            ]
+        );
+        assert_eq!(euronext.skipped.len(), 1, "{:?}", euronext.skipped);
         // Alpaca lists none of them, and an exchange Yahoo has no support for here is refused.
         assert!(validate_market(DataSource::Alpaca, "RY.TO").is_err());
         assert!(validate_market(DataSource::Yahoo, "SAP.ST").is_err());
+        assert!(validate_market(DataSource::Yahoo, "7203.T").is_err());
+        assert!(validate_market(DataSource::Yahoo, "^KS11").is_err());
         assert!(validate_market(DataSource::Yahoo, ".TO").is_err());
     }
 

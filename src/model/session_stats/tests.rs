@@ -1,5 +1,8 @@
 use super::*;
-use degenview_market_core::market::bucket::{Grid, KOLKATA_ZONE};
+use degenview_market_core::market::bucket::{
+    BOGOTA_ZONE, Grid, HONG_KONG_ZONE, KOLKATA_ZONE, MOSCOW_ZONE, RIYADH_ZONE, TAIPEI_ZONE,
+    TOKYO_ZONE, VIETNAM_ZONE,
+};
 use degenview_pine::time::calendar::make;
 
 const HOUR: i64 = 3_600_000;
@@ -546,12 +549,18 @@ fn a_yahoo_future_or_currency_pair_keeps_trading_days_where_its_stocks_keep_the_
         ("GC=F", MarketHours::TradingDay),
         ("EURUSD=X", MarketHours::TradingDay),
         ("DCAM.PA", MarketHours::ExchangeDays),
+        ("ASML.AS", MarketHours::ExchangeDays),
         ("RY.TO", MarketHours::TorontoStock),
         ("CHDVD.SW", MarketHours::ExchangeDays),
         ("2222.SR", MarketHours::SaudiDays),
         ("RELIANCE.NS", MarketHours::IndianDays),
         ("^NSEI", MarketHours::IndianDays),
         ("ECOPETROL.CL", MarketHours::ColombianDays),
+        ("2330.TW", MarketHours::EastAsianDays),
+        ("6488.TWO", MarketHours::EastAsianDays),
+        ("^N225", MarketHours::EastAsianDays),
+        ("^HSI", MarketHours::EastAsianDays),
+        ("^TWII", MarketHours::EastAsianDays),
     ] {
         assert_eq!(
             MarketHours::for_market(DataSource::Yahoo, symbol),
@@ -574,6 +583,79 @@ fn a_yahoo_future_or_currency_pair_keeps_trading_days_where_its_stocks_keep_the_
             hours,
             "{symbol}"
         );
+    }
+}
+
+/// The intraday bars of Monday 30 November 2026 on a clock `offset` hours ahead of UTC that hold
+/// trading from `open` to `close` o'clock there, cut from midnight as `Grid::Zoned` cuts them.
+fn cut_from_midnight(offset: i64, hours: i64, open: i64, close: i64) -> Vec<Kline> {
+    let midnight = ms(2026, 11, 30, 0, 0) - offset * HOUR;
+    (0..24 / hours)
+        .map(|at| at * hours)
+        .filter(|from| *from < close && from + hours > open)
+        .map(|from| {
+            let start = midnight + from * HOUR;
+            bar(start, hours * HOUR, 100.0, 101.0, 99.0, 100.5)
+        })
+        .collect()
+}
+
+/// Monday's first bar can open on Sunday in UTC: Tokyo's from 08:00 at 23:00. All of a day's bars
+/// are one session, and Monday's.
+#[test]
+fn an_intraday_bar_that_begins_the_evening_before_in_utc_counts_for_its_own_day() {
+    let tokyo = cut_from_midnight(9, 4, 9, 16);
+    assert_eq!(tokyo[0].open_time, ms(2026, 11, 29, 23, 0));
+    for (hours, grid, offset, open, close) in [
+        (
+            MarketHours::EastAsianDays,
+            Grid::Zoned(&TOKYO_ZONE),
+            9,
+            9,
+            16,
+        ),
+        (
+            MarketHours::EastAsianDays,
+            Grid::Zoned(&HONG_KONG_ZONE),
+            8,
+            9,
+            17,
+        ),
+        (
+            MarketHours::EastAsianDays,
+            Grid::Zoned(&TAIPEI_ZONE),
+            8,
+            9,
+            14,
+        ),
+        (MarketHours::SaudiDays, Grid::Zoned(&RIYADH_ZONE), 3, 10, 15),
+        (MarketHours::Continuous, Grid::Zoned(&MOSCOW_ZONE), 3, 6, 24),
+        (
+            MarketHours::Continuous,
+            Grid::Zoned(&VIETNAM_ZONE),
+            7,
+            9,
+            15,
+        ),
+        (
+            MarketHours::ColombianDays,
+            Grid::Zoned(&BOGOTA_ZONE),
+            -5,
+            8,
+            16,
+        ),
+        (MarketHours::Continuous, Grid::Utc, 0, 0, 24),
+    ] {
+        for length in [1, 2, 3, 4, 6, 8, 12] {
+            let bars = cut_from_midnight(offset, length, open, close);
+            let days = sessions(&bars, hours, grid, true);
+            assert_eq!(days.len(), 1, "{grid:?} {length}h");
+            assert_eq!(
+                (days[0].date, days[0].weekday, days[0].end),
+                ((2026, 11, 30), 0, bars.len()),
+                "{grid:?} {length}h"
+            );
+        }
     }
 }
 

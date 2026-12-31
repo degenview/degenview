@@ -9,7 +9,10 @@
 mod tests;
 
 use crate::calendar::{civil_from_days, days_from_civil};
-use crate::market::bucket::{KOLKATA_ZONE, MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules, gcd};
+use crate::market::bucket::{
+    HONG_KONG_ZONE, KOLKATA_ZONE, MOSCOW_ZONE, RIYADH_ZONE, TAIPEI_ZONE, TOKYO_ZONE, VIETNAM_ZONE,
+    ZoneRules, gcd,
+};
 use crate::market::session::eastern_offset_ms;
 
 const DAY_MS: i64 = 86_400_000;
@@ -138,6 +141,15 @@ impl Schedule {
             .fold(clock, gcd)
     }
 
+    /// Whether the date that holds `t_ms` has had a session shut by then and none trades. A day
+    /// the week does not name (a special weekend session) has none.
+    pub fn is_after_close(&self, t_ms: i64) -> bool {
+        !self.is_open(t_ms)
+            && self
+                .sessions_at(t_ms)
+                .any(|(window, into_day)| into_day >= window.close)
+    }
+
     /// Whether a session shuts at the very moment `t_ms`.
     pub fn is_close(&self, t_ms: i64) -> bool {
         self.sessions_at(t_ms)
@@ -193,6 +205,33 @@ pub static VIETNAM: Schedule = Schedule {
     windows: &[
         window(MONDAY_TO_FRIDAY, at(9, 0), at(11, 30)),
         window(MONDAY_TO_FRIDAY, at(13, 0), at(14, 45)),
+    ],
+};
+
+/// The Taiwan Stock Exchange and the Taipei Exchange: one session, its closing auction (13:25 to
+/// 13:30) inside it.
+pub static TAIWAN: Schedule = Schedule {
+    clock: Clock::Zone(&TAIPEI_ZONE),
+    windows: &[window(MONDAY_TO_FRIDAY, at(9, 0), at(13, 30))],
+};
+
+/// The Tokyo Stock Exchange since 5 November 2024, when its close moved from 15:00 to 15:30. The
+/// closing auction (15:25 to 15:30) is inside, and there is no trade over lunch.
+pub static TOKYO: Schedule = Schedule {
+    clock: Clock::Zone(&TOKYO_ZONE),
+    windows: &[
+        window(MONDAY_TO_FRIDAY, at(9, 0), at(11, 30)),
+        window(MONDAY_TO_FRIDAY, at(12, 30), at(15, 30)),
+    ],
+};
+
+/// The Hong Kong exchange: no trade over lunch, and the closing auction (16:00 to 16:10) inside the
+/// afternoon session. Its half days, which end at noon, are holidays' eves and not modeled.
+pub static HONG_KONG: Schedule = Schedule {
+    clock: Clock::Zone(&HONG_KONG_ZONE),
+    windows: &[
+        window(MONDAY_TO_FRIDAY, at(9, 30), at(12, 0)),
+        window(MONDAY_TO_FRIDAY, at(13, 0), at(16, 10)),
     ],
 };
 

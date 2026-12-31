@@ -3919,6 +3919,18 @@ msgstr "Indische Börsentage"
 msgid "Indian indices"
 msgstr "Indische Indizes"
 
+#: src/model/session_stats/mod.rs
+msgid "East Asian exchange days"
+msgstr "Ostasiatische Börsentage"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: this exchange opens and closes within one."
+msgstr "Ein Tag ist ein UTC-Datum: Diese Börse öffnet und schließt innerhalb eines solchen."
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "East Asian indices"
+msgstr "Ostasiatische Indizes"
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr "Farbe"
@@ -10696,6 +10708,10 @@ msgstr "Nicht erlaubt"
 #: src/model/watchlist/text.rs
 msgid "Not an index DegenView charts"
 msgstr "Kein Index, den DegenView darstellt"
+
+#: src/model/watchlist/text.rs
+msgid "Not a Paris, Amsterdam or Brussels listing DegenView knows"
+msgstr "Keine Notierung in Paris, Amsterdam oder Brüssel, die DegenView kennt"
 
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"

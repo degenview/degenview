@@ -109,6 +109,41 @@ fn an_exchanges_open_week_counts_every_session_on_each_of_its_days() {
     assert_eq!(MOEX.open_week(), week(5 * 1005 + 2 * 550, 7));
 }
 
+#[test]
+fn asian_exchanges_shut_for_lunch_where_they_do_and_at_their_own_close() {
+    for (schedule, offset, opens, shuts) in [
+        (
+            &TAIWAN,
+            8,
+            vec![(9, 0), (12, 0), (13, 29)],
+            vec![(8, 59), (13, 30)],
+        ),
+        (
+            &TOKYO,
+            9,
+            vec![(9, 0), (11, 29), (12, 30), (15, 0), (15, 29)],
+            vec![(8, 59), (11, 30), (12, 29), (15, 30)],
+        ),
+        (
+            &HONG_KONG,
+            8,
+            vec![(9, 30), (11, 59), (13, 0), (16, 9)],
+            vec![(9, 29), (12, 0), (12, 59), (16, 10)],
+        ),
+    ] {
+        for (hour, minute) in opens {
+            let t = monday(offset, hour, minute);
+            assert!(schedule.is_open(t), "{schedule:?} {hour}:{minute}");
+            // Saturday.
+            assert!(!schedule.is_open(t + 5 * DAY_MS), "{schedule:?}");
+        }
+        for (hour, minute) in shuts {
+            let t = monday(offset, hour, minute);
+            assert!(!schedule.is_open(t), "{schedule:?} {hour}:{minute}");
+        }
+    }
+}
+
 /// Bogotá keeps UTC-5 all year, and its exchange New York's hours.
 #[test]
 fn colombia_trades_new_yorks_hours_winter_and_summer() {

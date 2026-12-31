@@ -32,6 +32,7 @@ use degenview_market_core::market::grammar::dxfeed;
 use degenview_market_core::market::index;
 use degenview_market_core::market::metatrader::Kind;
 use degenview_market_core::market::well_known;
+use degenview_market_core::market::yahoo_listing::SessionDays;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -335,19 +336,25 @@ impl Scope {
 
 /// The US indices Yahoo charts here: what the Indices tab lists first before anything is typed.
 pub fn us_indices() -> Vec<SearchResult> {
-    yahoo_indices("USD")
+    yahoo_indices(None)
 }
 
 /// The Indian indices Yahoo charts here: what the Indices tab lists after the US ones.
 pub fn indian_indices() -> Vec<SearchResult> {
-    yahoo_indices("INR")
+    yahoo_indices(Some(SessionDays::Kolkata))
 }
 
-/// Yahoo's listed indices whose level is in `currency`.
-fn yahoo_indices(currency: &str) -> Vec<SearchResult> {
+/// The indices of Tokyo, Hong Kong and Taipei Yahoo charts here: what the Indices tab lists after
+/// the Indian ones.
+pub fn east_asian_indices() -> Vec<SearchResult> {
+    yahoo_indices(Some(SessionDays::EastAsia))
+}
+
+/// Yahoo's listed indices of the exchanges abroad that keep `days`, or the US ones.
+fn yahoo_indices(days: Option<SessionDays>) -> Vec<SearchResult> {
     index::STOCK_INDICES
         .iter()
-        .filter(|index| index.currency() == currency)
+        .filter(|index| index.exchange_abroad().map(|exchange| exchange.days) == days)
         .map(|index| {
             SearchResult::new(
                 DataSource::Yahoo,
@@ -1082,8 +1089,14 @@ mod tests {
         assert!(Scope::Forex.shows(&cfd) && Scope::Forex.shows(&pair));
         assert_eq!(us_indices().len(), 11);
         assert_eq!(indian_indices().len(), 2);
-        let mut listed = us_indices().into_iter().chain(indian_indices());
-        assert!(listed.all(|hit| Scope::Indices.shows(&hit)));
+        assert_eq!(east_asian_indices().len(), 3);
+        let listed: Vec<_> = [us_indices(), indian_indices(), east_asian_indices()].concat();
+        assert_eq!(listed.len(), index::STOCK_INDICES.len(), "each has a head");
+        assert!(
+            listed
+                .iter()
+                .all(|hit| Scope::Indices.shows(hit) && !Scope::Stocks.shows(hit))
+        );
         let synthetic = synthetic_indices();
         assert_eq!(synthetic.len(), 52);
         assert!(synthetic.iter().all(|hit| Scope::Indices.shows(hit)));

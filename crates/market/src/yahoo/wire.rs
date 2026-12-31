@@ -32,17 +32,17 @@ pub(super) fn listed_name(answered: &str) -> &str {
 }
 
 /// Whether the market Yahoo describes as `symbol`'s is one this venue charts: one of the indices
-/// of [`index`], which must say it is an index in dollars, one of the futures and currency pairs of
-/// [`contract`], which must say it is that kind of market in its own currency, an option contract
-/// ([`option`]) in dollars, else a US stock or a supported listing abroad.
+/// of [`index`], which must say it is an index in that one's currency, one of the futures and
+/// currency pairs of [`contract`], which must say it is that kind of market in its own currency, an
+/// option contract ([`option`]) in dollars, else a US stock or a supported listing abroad.
 pub(super) fn is_charted(
     symbol: &str,
     exchange: Option<&str>,
     kind: Option<&str>,
     currency: Option<&str>,
 ) -> bool {
-    if let Some(index) = index::find(symbol) {
-        kind == Some("INDEX") && currency == Some(index.currency())
+    if index::find(symbol).is_some() {
+        kind == Some("INDEX") && currency == Some(DataSource::Yahoo.price_currency(symbol).as_str())
     } else if let Some(contract) = contract::find(DataSource::Yahoo, symbol) {
         contract.is_described_by(kind, currency)
     } else if option::parse(symbol).is_some() {
@@ -68,7 +68,7 @@ pub(super) fn is_us_stock(
 }
 
 /// A listing outside the US is accepted only when its Yahoo suffix is supported ([`yahoo_listing`]:
-/// shares and ETFs in Toronto, in Saudi Arabia and in Colombia, ETFs in Europe) and any reported
+/// shares and ETFs in Europe, Toronto, Saudi Arabia, Colombia, India and Taiwan) and any reported
 /// currency agrees with it.
 pub(super) fn is_listed_abroad(symbol: &str, kind: Option<&str>, currency: Option<&str>) -> bool {
     yahoo_listing::find(symbol).is_some_and(|listing| {
@@ -185,15 +185,72 @@ mod tests {
         assert!(!is_us_stock(Some("MEX"), Some("EQUITY"), Some("USD")));
     }
 
+    /// What Yahoo says of each, 2026-12-27.
     #[test]
-    fn only_a_supported_foreign_etf_with_its_suffix_currency_is_charted() {
-        assert!(is_charted("DCAM.PA", Some("PAR"), Some("ETF"), Some("EUR")));
+    fn an_index_is_charted_in_its_exchanges_currency_and_no_other() {
+        for (symbol, exchange, currency) in [
+            ("^GSPC", "SNP", "USD"),
+            ("^NSEI", "NSI", "INR"),
+            ("^N225", "OSA", "JPY"),
+            ("^HSI", "HKG", "HKD"),
+            ("^TWII", "TAI", "TWD"),
+        ] {
+            let charted = |kind, currency| is_charted(symbol, Some(exchange), Some(kind), currency);
+            assert!(charted("INDEX", Some(currency)), "{symbol}");
+            assert!(!charted("INDEX", Some("EUR")), "{symbol}");
+            assert!(!charted("INDEX", None), "{symbol}");
+            assert!(!charted("EQUITY", Some(currency)), "{symbol}");
+        }
         assert!(!is_charted(
-            "DCAM.PA",
-            Some("PAR"),
-            Some("EQUITY"),
-            Some("EUR")
+            "^N225",
+            Some("OSA"),
+            Some("INDEX"),
+            Some("USD")
         ));
+        assert!(!is_charted(
+            "^KS11",
+            Some("KSC"),
+            Some("INDEX"),
+            Some("KRW")
+        ));
+    }
+
+    #[test]
+    fn only_a_supported_foreign_share_or_etf_with_its_suffix_currency_is_charted() {
+        assert!(is_charted("DCAM.PA", Some("PAR"), Some("ETF"), Some("EUR")));
+        // What Yahoo calls each exchange, 2026-12-27.
+        for (symbol, exchange, currency) in [
+            ("ASML.AS", "AMS", "EUR"),
+            ("MC.PA", "PAR", "EUR"),
+            ("ABI.BR", "BRU", "EUR"),
+            ("SAP.DE", "GER", "EUR"),
+            ("ENI.MI", "MIL", "EUR"),
+            ("SAN.MC", "MCE", "EUR"),
+            ("VOE.VI", "VIE", "EUR"),
+            ("NESN.SW", "EBS", "CHF"),
+            ("2330.TW", "TAI", "TWD"),
+            ("6488.TWO", "TWO", "TWD"),
+        ] {
+            let charted = |kind, currency| is_charted(symbol, Some(exchange), Some(kind), currency);
+            assert!(charted("EQUITY", Some(currency)), "{symbol}");
+            assert!(!charted("EQUITY", Some("USD")), "{symbol}");
+            assert!(!charted("MUTUALFUND", Some(currency)), "{symbol}");
+        }
+        for (symbol, exchange, currency) in [
+            ("VOD.L", "LSE", "GBp"),
+            ("MOH.F", "FRA", "EUR"),
+            ("MOH.MU", "MUN", "EUR"),
+            ("NESR.DU", "DUS", "EUR"),
+            ("7203.T", "JPX", "JPY"),
+            ("0700.HK", "HKG", "HKD"),
+            ("005930.KS", "KSC", "KRW"),
+            ("247540.KQ", "KOE", "KRW"),
+        ] {
+            assert!(
+                !is_charted(symbol, Some(exchange), Some("EQUITY"), Some(currency)),
+                "{symbol}"
+            );
+        }
         assert!(!is_charted(
             "DCAM.PA",
             Some("PAR"),
