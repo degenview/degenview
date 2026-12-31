@@ -181,6 +181,19 @@ impl Shortcut {
                 .any(|chord| chord.alt && chord.matches(is_mac, physical, modifiers))
     }
 
+    /// [`Self::consume`], but true only for a fresh press: a held key's repeats are taken and
+    /// ignored, so a toggle flips once.
+    pub fn consume_press(&self, input: &mut InputState) -> bool {
+        let pressed = self.matches_event(
+            input
+                .events
+                .iter()
+                .filter(|event| !matches!(event, Event::Key { repeat: true, .. })),
+        );
+        self.consume(input);
+        pressed
+    }
+
     /// Whether this shortcut's key event is among `input`'s this frame. Leaves the event in place.
     pub fn peek(&self, input: &InputState) -> bool {
         self.matches_event(input.events.iter())
@@ -237,6 +250,13 @@ const S: Chord = Chord::new(Key::S).primary();
 
 /// Save the script or the layout.
 pub const SAVE: Shortcut = Shortcut::new(&[S], &[S]);
+
+/// Fill the screen, or stop. macOS gets ⌃⌘F from View ▸ Enter Full Screen; this is for every other
+/// platform. In a Pine Studio tab F11 is the debugger's [`DEBUG_STEP_INTO`].
+pub const TOGGLE_FULL_SCREEN: Shortcut = Shortcut::new(
+    &[Chord::new(Key::F).control().primary()],
+    &[Chord::new(Key::F11)],
+);
 
 /// Open a new tab. macOS gets ⌘T from File ▸ New Tab; this is for every other platform.
 pub const NEW_TAB: Shortcut = Shortcut::new(
@@ -603,7 +623,8 @@ pub const REDO: Shortcut = Shortcut::new(
 mod tests {
     use super::*;
 
-    const ALL: [(&str, Shortcut); 64] = [
+    const ALL: [(&str, Shortcut); 65] = [
+        ("full screen", TOGGLE_FULL_SCREEN),
         ("go to", GO_TO),
         ("add alert", ADD_ALERT),
         ("buy limit", BUY_LIMIT),
@@ -758,7 +779,10 @@ mod tests {
                         // has the keyboard whenever it is on screen.
                         let scoped = [*name, *other].contains(&"select next occurrence")
                             && [*name, *other].contains(&"duplicate drawing");
-                        if scoped {
+                        // F11 is Step Into in a Pine Studio tab and full screen in every other.
+                        let by_tab = [*name, *other].contains(&"full screen")
+                            && [*name, *other].contains(&"debug step into");
+                        if scoped || by_tab {
                             continue;
                         }
                         panic!(
@@ -787,6 +811,25 @@ mod tests {
         assert_eq!(GO_TO_DEFINITION.label_for(false), "F12");
         assert_eq!(RENAME_SYMBOL.label_for(true), "⌃⌘E");
         assert_eq!(RENAME_SYMBOL.label_for(false), "F2");
+    }
+
+    #[test]
+    fn a_held_key_is_one_press() {
+        let key = |repeat| Event::Key {
+            key: Key::F11,
+            physical_key: None,
+            pressed: true,
+            repeat,
+            modifiers: Modifiers::NONE,
+        };
+        const F11: &[Chord] = &[Chord::new(Key::F11)];
+        let shortcut = Shortcut::new(F11, F11);
+        for (repeat, pressed) in [(false, true), (true, false)] {
+            let mut input = InputState::default();
+            input.events = vec![key(repeat)];
+            assert_eq!(shortcut.consume_press(&mut input), pressed);
+            assert!(input.events.is_empty(), "taken either way");
+        }
     }
 
     #[test]

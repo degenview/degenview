@@ -131,7 +131,15 @@
   the window buttons), both `TabRequest::OpenSettings`. macOS: Settings… in its menu, no button.
 - A window left maximized is built maximized (`Placement::apply`), at its saved place, so its first frame is drawn at the size it is shown at and the OS puts it on the display it was left on; `degenview-eframe` holds it hidden until that frame is painted. A window left fullscreen is built as an ordinary window and switched into fullscreen after it has drawn (one made fullscreen from the start opens on the main display; `Opening`). Where the OS ignores a hidden window's maximized state (X11 window managers), the same switch maximizes it after the first draw. A window manager may also maximize a large new window by itself (GNOME does), so a maximized window opening fullscreen is still switched (`Opening::reached`).
 - macOS full screen is View ▸ Enter Full Screen (⌃⌘F): AppKit's `toggleFullScreen:` with no target,
-  so every window that can fill the screen gets it. Not an app shortcut; none on Windows/Linux.
+  so every window that can fill the screen gets it. Not an app shortcut there. Windows/Linux tab
+  windows: F11 (`shortcut::TOGGLE_FULL_SCREEN`) or the strip's button beside Settings; a Pine
+  Studio tab keeps F11 for Step Into. In full screen the title bar moves nothing and the maximize
+  button leaves full screen. On Windows a window is never maximized and full screen at once
+  (`full_screen_commands`): winit 0.30 sizes such a window to the work area and leaves it screen
+  sized afterwards, so it is unmaximized going in and maximized again coming out. Each switch also
+  sends `Decorations(false)`: the undecorated window's shadow otherwise stays in full screen and
+  leaves a black line along the top. A lone tab of a full screen window cannot be dragged out of
+  its strip, and a tab torn out of a screen-filling window opens at an ordinary size.
 - GitHub/Buy Me a Coffee (`tab_bar::GITHUB_URL`/`COFFEE_URL`): gray icons at the strip's far right,
   left of the window buttons, every platform; also in macOS's Help menu. User guide
   (`tab_bar::DOCS_URL`): first Help item on macOS, Documentation row in Settings ▸ About everywhere.
@@ -146,7 +154,10 @@
   return (`publish_view` reports the window without it). A window left fullscreen is created
   ordinary at its saved place (fullscreen from creation opens on the main display on macOS,
   whatever the position), then switched into the mode after its first frame (`Opening`); so is a
-  maximized one the window manager showed ordinary. The mode is read from `publish_view`, which
+  maximized one the window manager showed ordinary. Full screen entered from a maximized window is
+  its own mode (`FullscreenOverMaximized`, stored as `fullscreen` with `over_maximized`, which an
+  older version ignores): built maximized, then switched, so leaving it goes back to maximized.
+  The mode is read from `publish_view`, which
   Wayland reports too. No frame is sent when the user leaves
   the mode: the OS keeps the one to go back to, and a snap or a drag stays. Each window keeps its own last ordinary frame; Quit samples the windows again
   (`note_views`). Restore keeps the size on unchanged displays and leaves the tab's minimum to

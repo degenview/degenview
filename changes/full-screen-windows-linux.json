@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Windows and Linux: full screen, which also covers the taskbar. Press F11 or use the new button next to Settings.",
+      "de": "Windows und Linux: Vollbild, das auch die Taskleiste verdeckt. F11 drücken oder die neue Schaltfläche neben den Einstellungen verwenden.",
+      "es": "Windows y Linux: pantalla completa, que también cubre la barra de tareas. Pulsa F11 o usa el nuevo botón junto a Ajustes.",
+      "hi": "Windows और Linux: फ़ुल स्क्रीन, जो टास्कबार को भी ढक लेती है। F11 दबाएँ या सेटिंग्स के पास वाला नया बटन इस्तेमाल करें।",
+      "pl": "Windows i Linux: tryb pełnoekranowy, który zakrywa też pasek zadań. Naciśnij F11 lub użyj nowego przycisku obok Ustawień.",
+      "ru": "Windows и Linux: полноэкранный режим, который закрывает и панель задач. Нажмите F11 или новую кнопку рядом с настройками.",
+      "zh": "Windows 和 Linux：全屏模式，同时覆盖任务栏。按 F11 或使用设置旁的新按钮。",
+      "zh-Hant": "Windows 和 Linux：全螢幕模式，同時遮住工作列。按 F11 或使用設定旁的新按鈕。"
+    }
+  }
+]

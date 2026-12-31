@@ -56,8 +56,8 @@ impl Placement {
     }
 
     /// `builder` opened where and how big this placement says. A window to open maximized is
-    /// created maximized, so its first frame is drawn at the size it is shown at; it is still at
-    /// its saved place, so the OS puts it on the display it was left on. Fullscreen is not asked
+    /// created maximized, so its first frame is drawn at the size it is shown at; where its place
+    /// is saved (macOS), the OS puts it on the display it was left on. Fullscreen is not asked
     /// for here: a window made fullscreen from the start opens on the main display, so it is
     /// switched into it after it has drawn (see [`Opening`]). Where the OS ignores the maximized
     /// window, the same switch maximizes it.
@@ -66,7 +66,7 @@ impl Placement {
         if let Some(position) = self.position {
             builder = builder.with_position(position);
         }
-        if self.mode == WindowMode::Maximized {
+        if self.mode.is_maximized() {
             builder = builder.with_maximized(true);
         }
         builder
@@ -169,6 +169,8 @@ struct State {
     /// platform hides window positions.
     views: HashMap<WindowId, View>,
     drag: Option<Drag>,
+    /// Where each window in full screen stood before it, if it was ordinary.
+    before_full_screen: HashMap<WindowId, Rect>,
     windows: TabWindows,
     placement: HashMap<WindowId, Placement>,
     /// Windows by most recent focus, newest first.
@@ -201,12 +203,14 @@ struct View {
     /// The content's size.
     size: Vec2,
     state: WindowState,
+    /// Whether it was maximized when last neither fullscreen nor minimized.
+    maximized: bool,
 }
 
 /// A window opened maximized or fullscreen, until it is seen in the mode. A maximized one is built
-/// maximized; a fullscreen one is built as an ordinary window at its saved place, so the OS puts
-/// it on the display it was left on (made fullscreen from the start it opens on the main display,
-/// whatever its position), and then switched into the mode. So is a maximized one the window
+/// maximized; a fullscreen one is built as an ordinary window at its saved place where there is
+/// one (macOS), so the OS puts it on the display it was left on (made fullscreen from the start it
+/// opens on the main display, whatever its position), and then switched into the mode. So is a maximized one the window
 /// manager showed ordinary. The OS keeps the frame to leave the mode to, so none is sent: a window
 /// the user snaps or drags out of it stays where it is put.
 #[derive(Clone, Copy, Debug)]
@@ -217,6 +221,62 @@ struct Opening {
     since: Option<u64>,
     /// The switch into the mode was sent.
     entered: bool,
+}
+
+/// The commands that put a window into full screen (`on`) or take it out, where `maximized` says
+/// whether it is maximized outside full screen. winit's Windows backend sizes a window that is
+/// maximized and full screen at once to the work area, and leaves it at the screen's size
+/// afterwards. So on `windows` it is never both: unmaximized going in, maximized again coming out.
+/// And its undecorated windows carry a shadow that leaves a black line along the top of a full
+/// screen one; only `Decorations` makes egui look at that again.
+///
+/// `frame` is where an ordinary window stood (outer position, inner size). Windows would put a
+/// snapped one back to where it floated before the snap, so it is sent after leaving.
+fn full_screen_commands(
+    on: bool,
+    maximized: bool,
+    frame: Option<Rect>,
+    windows: bool,
+) -> Vec<ViewportCommand> {
+    let restore = maximized && windows;
+    let mut commands = Vec::new();
+    if restore && on {
+        commands.push(ViewportCommand::Maximized(false));
+    }
+    commands.push(ViewportCommand::Fullscreen(on));
+    if windows {
+        commands.push(ViewportCommand::Decorations(false));
+    }
+    if restore && !on {
+        commands.push(ViewportCommand::Maximized(true));
+    }
+    if windows
+        && !on
+        && !maximized
+        && let Some(frame) = frame
+    {
+        commands.push(ViewportCommand::OuterPosition(frame.min));
+        commands.push(ViewportCommand::InnerSize(frame.size()));
+    }
+    commands
+}
+
+/// The commands that switch a launch's window into the mode it was left in. Maximized comes first,
+/// so it is what leaving full screen goes back to.
+fn opening_commands(mode: WindowMode, windows: bool) -> Vec<ViewportCommand> {
+    let mut commands = Vec::new();
+    if mode.is_maximized() {
+        commands.push(ViewportCommand::Maximized(true));
+    }
+    if mode.is_fullscreen() {
+        commands.extend(full_screen_commands(
+            true,
+            mode.is_maximized(),
+            None,
+            windows,
+        ));
+    }
+    commands
 }
 
 /// How long a window may take to reach the mode it opens in before it is taken as ordinary.
@@ -246,6 +306,8 @@ impl State {
         self.focus.retain(|id| windows.window(*id).is_some());
         self.geometry.retain(|id, _| windows.window(*id).is_some());
         self.views.retain(|id, _| windows.window(*id).is_some());
+        self.before_full_screen
+            .retain(|id, _| windows.window(*id).is_some());
         self.ordinary.retain(|id, _| windows.window(*id).is_some());
         // A drag ends with the window its press is in, and shows again what it had hidden.
         if let Some(drag) = self.drag
@@ -284,12 +346,14 @@ impl State {
     fn entering(&mut self, now: u64) -> Option<(WindowId, WindowMode)> {
         let opening = self.opening.as_mut()?;
         opening.since.get_or_insert(now);
-        let view = self.views.get(&opening.window)?;
+        let view = self.views.get_mut(&opening.window)?;
         // One already there was cleared as it reported it (`publish_view`).
         if opening.entered || view.state == WindowState::Minimized {
             return None;
         }
         opening.entered = true;
+        // Known even where the window never showed itself maximized, to go back to it.
+        view.maximized |= opening.mode.is_maximized();
         Some((opening.window, opening.mode))
     }
 
@@ -327,11 +391,14 @@ impl State {
             view.position.map(<[f32; 2]>::from),
             <[f32; 2]>::from(view.size),
         );
-        let Some(saved) =
+        let Some(mut saved) =
             SavedWindow::observe(self.ordinary.get(&window), view.state, frame, screens)
         else {
             return;
         };
+        if view.maximized {
+            saved.mode = saved.mode.over_maximized();
+        }
         if saved.mode == WindowMode::Normal {
             self.ordinary.insert(window, saved.clone());
         }
@@ -493,6 +560,40 @@ impl TabWindowHost {
             .unwrap_or_default()
     }
 
+    /// Puts `window` into full screen, over the taskbar, or back to what it was.
+    pub fn toggle_full_screen(&self, ctx: &egui::Context, window: WindowId) {
+        let (on, maximized, frame) = {
+            let mut state = self.lock();
+            let Some((on, maximized)) = state
+                .views
+                .get(&window)
+                .map(|view| (view.state != WindowState::Fullscreen, view.maximized))
+            else {
+                return;
+            };
+            let frame = if on {
+                let now = state
+                    .geometry
+                    .get(&window)
+                    .filter(|geometry| geometry.state == WindowState::Normal)
+                    .map(|geometry| Rect::from_min_size(geometry.outer.min, geometry.inner.size()));
+                match now {
+                    Some(now) => state.before_full_screen.insert(window, now),
+                    None => state.before_full_screen.remove(&window),
+                };
+                None
+            } else {
+                state.before_full_screen.remove(&window)
+            };
+            (on, maximized, frame)
+        };
+        let viewport = Self::viewport_id(window);
+        for command in full_screen_commands(on, maximized, frame, cfg!(windows)) {
+            ctx.send_viewport_cmd_to(viewport, command);
+        }
+        ctx.request_repaint_of(viewport);
+    }
+
     /// Applies what a window's strip reported.
     pub fn apply(&self, window: WindowId, events: Vec<TabBarEvent>) {
         let mut state = self.lock();
@@ -544,7 +645,8 @@ impl TabWindowHost {
                 }
                 // Not about the window host: the window answers these itself (the update host,
                 // and the titles, which belong to the tab and the app).
-                TabBarEvent::UpdateClicked
+                TabBarEvent::ToggleFullScreen
+                | TabBarEvent::UpdateClicked
                 | TabBarEvent::SetCustomTitle { .. }
                 | TabBarEvent::SetTitleStyle(_)
                 | TabBarEvent::SetLink { .. }
@@ -643,12 +745,22 @@ impl TabWindowHost {
         {
             host.opening = None;
         }
+        let beneath = host.views.get(&window).is_some_and(|view| view.maximized);
+        let maximized = match state {
+            WindowState::Maximized => true,
+            // Still on its way into its mode (a compositor answers late), not the user's choice.
+            WindowState::Normal => {
+                beneath && host.opening.is_some_and(|opening| opening.window == window)
+            }
+            WindowState::Fullscreen | WindowState::Minimized => beneath,
+        };
         host.views.insert(
             window,
             View {
                 position,
                 size,
                 state,
+                maximized,
             },
         );
     }
@@ -719,13 +831,9 @@ impl TabWindowHost {
         }
         if let Some((window, mode)) = entering {
             let viewport = Self::viewport_id(window);
-            ctx.send_viewport_cmd_to(
-                viewport,
-                match mode {
-                    WindowMode::Fullscreen => ViewportCommand::Fullscreen(true),
-                    _ => ViewportCommand::Maximized(true),
-                },
-            );
+            for command in opening_commands(mode, cfg!(windows)) {
+                ctx.send_viewport_cmd_to(viewport, command);
+            }
             ctx.request_repaint_of(viewport);
         }
         for (window, frame) in moves {
@@ -871,7 +979,11 @@ impl TabWindowHost {
                 Some(geometry) => {
                     // The OS's cursor when it tells us. Window-relative pointer positions are
                     // only trustworthy while the source window stands still.
-                    let source_moves = drag.floating == Some(source);
+                    // A full screen window stays on its screen: its only tab still looks for
+                    // another strip, but the window is neither moved nor hidden.
+                    let pinned =
+                        drag.floating == Some(source) && geometry.state == WindowState::Fullscreen;
+                    let source_moves = drag.floating == Some(source) && !pinned;
                     let cursor = os_cursor
                         .or_else(|| {
                             (!source_moves && is_source)
@@ -899,14 +1011,15 @@ impl TabWindowHost {
                             // Over a strip the dragged tab shows there as a ghost, so its own
                             // window is hidden.
                             let hovering = drag.hover.is_some();
-                            if hovering != drag.hidden {
-                                drag.hidden = hovering;
+                            let hide = hovering && !pinned;
+                            if hide != drag.hidden {
+                                drag.hidden = hide;
                                 commands.push((
                                     Self::viewport_id(floating),
-                                    ViewportCommand::Visible(!hovering),
+                                    ViewportCommand::Visible(!hide),
                                 ));
                             }
-                            if !hovering {
+                            if !hovering && !pinned {
                                 commands.push((
                                     Self::viewport_id(floating),
                                     ViewportCommand::OuterPosition(
@@ -981,7 +1094,15 @@ impl TabWindowHost {
         };
         if count > 1 {
             let position = cursor - float_offset(drag.grab, geometry.titlebar());
-            let size = geometry.inner.size();
+            // A screen-filling window's size is the screen's, not one to open a window at.
+            let size = if geometry.state == WindowState::Normal {
+                geometry.inner.size()
+            } else {
+                state
+                    .ordinary
+                    .get(&window)
+                    .map_or_else(|| state.size_of(window), |saved| saved.size.into())
+            };
             if let Some(new) = Self::detach_with(state, drag.tab, Some(position), size) {
                 drag.floating = Some(new);
             }
@@ -1246,8 +1367,11 @@ mod tests {
 
     /// One egui frame with the primary button down and the pointer at `x` on the strip.
     fn drag_frame(host: &TabWindowHost, window: WindowId, x: f32) {
+        drag_to(host, window, pos2(x, 17.0));
+    }
+
+    fn drag_to(host: &TabWindowHost, window: WindowId, pos: Pos2) {
         let ctx = egui::Context::default();
-        let pos = pos2(x, 17.0);
         let input = egui::RawInput {
             events: vec![
                 egui::Event::PointerMoved(pos),
@@ -1355,6 +1479,63 @@ mod tests {
         host.close_tab(2);
         host.close_tab(1);
         assert_eq!(host.drag_view(window), HostDragView::default());
+    }
+
+    /// Drags `tab` far below the strip of an 800 × 600 window shown in `state`.
+    fn drag_out(host: &TabWindowHost, tab: TabId, state: WindowState) {
+        let window = host.focused_window().unwrap();
+        show(host, window, 0.0, state);
+        host.apply(
+            window,
+            vec![TabBarEvent::DragStarted {
+                tab,
+                grab: vec2(10.0, 5.0),
+            }],
+        );
+        drag_to(host, window, pos2(300.0, 400.0));
+    }
+
+    #[test]
+    fn a_full_screen_windows_only_tab_can_still_join_another_window() {
+        let host = TabWindowHost::restore([1, 2], Placement::default());
+        let home = host.focused_window().unwrap();
+        host.apply(home, vec![TabBarEvent::MoveToNewWindow(2)]);
+        let other = host.window_of(2).unwrap();
+        // The other window stands 900 points to the right of the full screen one.
+        let strip = Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, tab_bar::HEIGHT));
+        let inner = Rect::from_min_size(pos2(1000.0, 128.0), vec2(800.0, 600.0));
+        host.publish_geometry(
+            other,
+            Some(inner),
+            Some(inner),
+            strip,
+            0.0,
+            WindowState::Normal,
+        );
+        show(&host, home, 100.0, WindowState::Fullscreen);
+        host.apply(
+            home,
+            vec![TabBarEvent::DragStarted {
+                tab: 1,
+                grab: vec2(10.0, 5.0),
+            }],
+        );
+        drag_to(&host, home, pos2(300.0, 400.0));
+        drag_to(&host, home, pos2(910.0, 17.0));
+        let drag = host.lock().drag.unwrap();
+        assert_eq!(drag.hover.map(|(window, _)| window), Some(other));
+        assert!(!drag.hidden, "a full screen window is never hidden");
+
+        host.drive_drag_with(&egui::Context::default(), home, false, None);
+        assert_eq!(host.window_of(1), Some(other));
+    }
+
+    #[test]
+    fn a_tab_torn_out_of_full_screen_opens_at_an_ordinary_size() {
+        let host = TabWindowHost::restore([1, 2], Placement::default());
+        drag_out(&host, 2, WindowState::Fullscreen);
+        let detached = host.window_of(2).unwrap();
+        assert_eq!(host.lock().size_of(detached), Placement::DEFAULT_SIZE);
     }
 
     #[test]
@@ -1473,6 +1654,13 @@ mod tests {
         let saved = host.unsaved_frame(10_250, 0).expect("changed");
         assert_eq!(saved.mode, WindowMode::Fullscreen);
         assert_eq!(saved.position, Some([100.0, 100.0]));
+        // From a maximized window, that is kept as well.
+        show(&host, window, 0.0, WindowState::Normal);
+        show(&host, window, 0.0, WindowState::Maximized);
+        show(&host, window, 0.0, WindowState::Fullscreen);
+        tick(&host, 10_500);
+        let saved = host.unsaved_frame(10_500, 0).expect("changed");
+        assert_eq!(saved.mode, WindowMode::FullscreenOverMaximized);
     }
 
     #[test]
@@ -1554,6 +1742,9 @@ mod tests {
         assert_eq!(build(WindowMode::Normal).maximized, None);
         assert_eq!(build(WindowMode::Fullscreen).maximized, None);
         assert_eq!(build(WindowMode::Fullscreen).fullscreen, None);
+        let beneath = build(WindowMode::FullscreenOverMaximized);
+        assert_eq!(beneath.maximized, Some(true));
+        assert_eq!(beneath.fullscreen, None);
     }
 
     #[test]
@@ -1596,6 +1787,71 @@ mod tests {
             Some((window, WindowMode::Fullscreen))
         );
         assert_eq!(host.lock().entering(1_500), None, "only once");
+    }
+
+    #[test]
+    fn on_windows_a_window_is_never_maximized_and_full_screen_at_once() {
+        use ViewportCommand::{Decorations, Fullscreen, Maximized};
+        assert_eq!(
+            full_screen_commands(true, true, None, true),
+            [Maximized(false), Fullscreen(true), Decorations(false)]
+        );
+        assert_eq!(
+            full_screen_commands(false, true, None, true),
+            [Fullscreen(false), Decorations(false), Maximized(true)]
+        );
+        assert_eq!(
+            full_screen_commands(true, false, None, true),
+            [Fullscreen(true), Decorations(false)]
+        );
+        assert_eq!(
+            full_screen_commands(true, true, None, false),
+            [Fullscreen(true)]
+        );
+        // A snapped window is ordinary to Windows, which would bring back where it floated.
+        let snapped = Rect::from_min_size(pos2(-7.0, 0.0), vec2(779.0, 941.0));
+        assert_eq!(
+            full_screen_commands(false, false, Some(snapped), true),
+            [
+                Fullscreen(false),
+                Decorations(false),
+                ViewportCommand::OuterPosition(snapped.min),
+                ViewportCommand::InnerSize(snapped.size()),
+            ]
+        );
+        assert_eq!(
+            full_screen_commands(false, false, Some(snapped), false),
+            [Fullscreen(false)]
+        );
+        assert_eq!(
+            opening_commands(WindowMode::FullscreenOverMaximized, true),
+            [
+                Maximized(true),
+                Maximized(false),
+                Fullscreen(true),
+                Decorations(false)
+            ]
+        );
+        assert_eq!(
+            opening_commands(WindowMode::FullscreenOverMaximized, false),
+            [Maximized(true), Fullscreen(true)]
+        );
+    }
+
+    #[test]
+    fn full_screen_over_maximized_is_entered_from_the_maximized_window_it_is_built_as() {
+        let (host, window) = opening_host(WindowMode::FullscreenOverMaximized);
+        show(&host, window, 0.0, WindowState::Maximized);
+        assert_eq!(
+            host.lock().entering(1_000),
+            Some((window, WindowMode::FullscreenOverMaximized))
+        );
+        // Drawn ordinary before the system answers: what it goes back to is still known.
+        show(&host, window, 0.0, WindowState::Normal);
+        show(&host, window, 0.0, WindowState::Fullscreen);
+        tick(&host, 1_250);
+        let saved = host.unsaved_frame(1_250, 0).expect("noted");
+        assert_eq!(saved.mode, WindowMode::FullscreenOverMaximized);
     }
 
     #[test]

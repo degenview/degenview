@@ -192,6 +192,12 @@ fn show_window(
         })
         .collect();
     let update = env.updates.view_for(&ctx);
+    // A Pine Studio tab keeps F11 for its debugger.
+    let full_screen_key = env.tabs.content(window.active).is_none_or(|content| {
+        content
+            .lock()
+            .is_ok_and(|content| !matches!(&*content, TabContent::Pine(_)))
+    });
     let output = tab_bar::panel()
         .show(ui, |ui| {
             TabBar {
@@ -203,6 +209,7 @@ fn show_window(
                 quotes: &env.quote_book,
                 style: env.tabs.titles().style(),
                 update: Some(&update),
+                full_screen_key,
             }
             .show(ui)
         })
@@ -238,6 +245,10 @@ fn show_window(
     let mut events = output.events;
     // Titles belong to the tabs and the style to the app, not to the window host.
     events.retain(|event| match event {
+        tab_bar::TabBarEvent::ToggleFullScreen => {
+            env.tabs.windows().toggle_full_screen(&ctx, window_id);
+            false
+        }
         tab_bar::TabBarEvent::SetCustomTitle { tab, title } => {
             env.tabs.set_custom_title(*tab, title.clone());
             false
@@ -276,6 +287,7 @@ fn show_window(
         show_session_save_error(&ctx, &env.session_save_error);
         env.mcp_questions.show(&ctx, doji_open);
         let mut toggle_doji = false;
+        let mut toggle_full_screen = false;
         let cycle = ui.input_mut(|input| {
             // macOS reaches these two through File ▸ New Tab / Close Tab.
             if !shortcut::is_mac() && shortcut::NEW_TAB.consume(input) {
@@ -292,6 +304,13 @@ fn show_window(
             if !shortcut::is_mac() && shortcut::TOGGLE_DOJI.consume(input) {
                 toggle_doji = true;
             }
+            // And full screen through View ▸ Enter Full Screen.
+            if !shortcut::is_mac()
+                && full_screen_key
+                && shortcut::TOGGLE_FULL_SCREEN.consume_press(input)
+            {
+                toggle_full_screen = true;
+            }
             if shortcut::NEXT_TAB.consume(input) {
                 Some(true)
             } else if shortcut::PREVIOUS_TAB.consume(input) {
@@ -302,6 +321,9 @@ fn show_window(
         });
         if let Some(forward) = cycle {
             env.tabs.windows().cycle_window(window_id, forward);
+        }
+        if toggle_full_screen {
+            env.tabs.windows().toggle_full_screen(&ctx, window_id);
         }
         if toggle_doji {
             env.doji.toggle(env.tabs.content(window.active).as_deref());

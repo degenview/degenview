@@ -150,8 +150,11 @@ pub const fn resizes_itself() -> bool {
 
 /// Makes `rect` work as the window's title bar: a drag moves the window and a double-click
 /// maximizes or restores it. Call it before the widgets inside are added, so they take the
-/// pointer where they are.
+/// pointer where they are. A full screen window has nowhere to be moved, so there it does nothing.
 pub fn title_bar(ui: &Ui, rect: Rect, id: Id) {
+    if ui.input(|input| input.viewport().fullscreen == Some(true)) {
+        return;
+    }
     let response = ui.interact(rect, id, Sense::click_and_drag());
     if response.drag_started_by(egui::PointerButton::Primary) {
         start_window_drag(ui.ctx(), ui.ctx().viewport_id());
@@ -719,11 +722,20 @@ mod tests {
 
     /// One frame of a window whose top band is a title bar; says whether it asked to be moved.
     fn title_frame(ctx: &egui::Context, events: Vec<egui::Event>) -> bool {
-        let input = egui::RawInput {
+        title_frame_in(ctx, events, false)
+    }
+
+    fn title_frame_in(ctx: &egui::Context, events: Vec<egui::Event>, fullscreen: bool) -> bool {
+        let mut input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, WINDOW)),
             events,
             ..Default::default()
         };
+        input
+            .viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .fullscreen = Some(fullscreen);
         let mut output = ctx.run_ui(input, |ui| {
             let band = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 44.0));
             title_bar(ui, band, Id::unique("title"));
@@ -749,6 +761,20 @@ mod tests {
             // No release: the window system has the pointer now.
             title_frame(&ctx, vec![egui::Event::PointerGone]);
         }
+    }
+
+    #[test]
+    fn a_full_screen_window_is_not_dragged_by_its_title_bar() {
+        let ctx = egui::Context::default();
+        let from = pos2(100.0, 20.0);
+        title_frame_in(&ctx, Vec::new(), true);
+        title_frame_in(&ctx, vec![moved(from)], true);
+        title_frame_in(&ctx, vec![button(from, true)], true);
+        assert!(!title_frame_in(
+            &ctx,
+            vec![moved(from + vec2(40.0, 0.0))],
+            true
+        ));
     }
 
     #[test]
