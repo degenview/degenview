@@ -214,6 +214,31 @@ pub fn initial_quantity_text(instrument: &PaperInstrument) -> String {
     }
 }
 
+// MARK: Exits
+
+/// The side of the entry price an exit belongs on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExitSide {
+    Above,
+    Below,
+}
+
+/// Where an exit at `exit` should be instead, when it is on the wrong side of the `entry` price of
+/// an order of `side`: a take profit sits beyond the entry in the trade's favour, a stop loss
+/// behind it. The ticket and the engine both ask this.
+pub fn misplaced_exit(
+    side: PaperOrderSide,
+    entry: f64,
+    exit: f64,
+    is_take_profit: bool,
+) -> Option<ExitSide> {
+    if side.is_buy() == is_take_profit {
+        (exit <= entry).then_some(ExitSide::Above)
+    } else {
+        (exit >= entry).then_some(ExitSide::Below)
+    }
+}
+
 // MARK: Draft
 
 #[derive(Clone, Debug)]
@@ -228,6 +253,13 @@ pub struct TicketDraft {
     pub commission: PaperCommissionConfiguration,
     /// The open position in this instrument: positive long, negative short, zero none.
     pub existing_signed_quantity: f64,
+    /// How much of that position working orders on the ticket's side already close
+    /// ([`PaperTradingSnapshot::claimed_quantity`]).
+    ///
+    /// [`PaperTradingSnapshot::claimed_quantity`]: crate::model::paper::PaperTradingSnapshot::claimed_quantity
+    pub claimed_quantity: f64,
+    /// The account's slippage.
+    pub slippage_ticks: f64,
     /// Whether the viewer writes decimals with a comma.
     pub comma_locale: bool,
 
@@ -253,6 +285,8 @@ impl TicketDraft {
             leverage: 1.0,
             commission: PaperCommissionConfiguration::None,
             existing_signed_quantity: 0.0,
+            claimed_quantity: 0.0,
+            slippage_ticks: 0.0,
             comma_locale: false,
             side: PaperOrderSide::Buy,
             kind: PaperOrderType::Market,
@@ -351,32 +385,39 @@ impl TicketDraft {
         Some(self.quantity()? * self.valuation_price()? * self.instrument.contract_multiplier)
     }
 
-    /// The part of this order that closes the opposite open position.
+    /// The price the engine holds the order to its funds at.
+    fn funding_price(&self) -> Option<f64> {
+        let entry = self.valuation_price()?;
+        Some(
+            self.instrument
+                .funding_price(entry, self.side, self.kind, self.slippage_ticks),
+        )
+    }
+
+    /// The part of the opposite open position this order can close, that no older order does.
     pub fn reducible_quantity(&self) -> f64 {
         let existing = self.existing_signed_quantity;
         let reduces =
             (existing > 0.0 && !self.side.is_buy()) || (existing < 0.0 && self.side.is_buy());
-        if reduces { existing.abs() } else { 0.0 }
+        if reduces {
+            (existing.abs() - self.claimed_quantity).max(0.0)
+        } else {
+            0.0
+        }
     }
 
     pub fn required_margin(&self) -> Option<f64> {
         let quantity = self.quantity()?;
-        let price = self.valuation_price()?;
+        let price = self.funding_price()?;
         let exposure = (quantity - self.reducible_quantity()).max(0.0);
         Some(exposure * price * self.instrument.contract_multiplier / self.leverage.max(1.0))
     }
 
     pub fn estimated_fee(&self) -> Option<f64> {
         let quantity = self.quantity()?;
-        let price = self.valuation_price()?;
-        match self.commission {
-            PaperCommissionConfiguration::None => None,
-            PaperCommissionConfiguration::FixedPerOrder { value } => Some(value),
-            PaperCommissionConfiguration::Percentage { value } => {
-                Some(quantity * price * self.instrument.contract_multiplier * value / 100.0)
-            }
-            PaperCommissionConfiguration::PerContract { value } => Some(quantity * value),
-        }
+        let price = self.funding_price()?;
+        (self.commission != PaperCommissionConfiguration::None)
+            .then(|| self.commission.of(quantity, price, &self.instrument))
     }
 
     /// What the engine holds the order to: its margin and, when it adds exposure, its commission.
@@ -457,31 +498,20 @@ impl TicketDraft {
 
     // MARK: Actions
 
-    /// The quantity that would use `fraction` (0...1) of the available funds at the valuation
-    /// price, as the engine counts them: the margin and the commission of what the order adds,
-    /// with the part that closes an opposite position free. Rounded down to the instrument's
-    /// increment. None when funds, price or minimum size rule it out.
-    pub fn quantity_for_funds_fraction(&self, fraction: f64) -> Option<f64> {
-        if fraction <= 0.0 {
-            return None;
-        }
-        let funds = self.available_funds?.max(0.0) * fraction.min(1.0);
-        let price = self.valuation_price().or_else(|| self.market_price())?;
+    /// The largest quantity the available funds allow at the price the order is held to, as the
+    /// engine counts them: the margin and the commission of what the order adds, with the part
+    /// that closes an opposite position free. Rounded down to the instrument's increment. None
+    /// when funds, price or minimum size rule it out.
+    pub fn max_quantity(&self) -> Option<f64> {
+        let funds = self.available_funds?.max(0.0);
+        let price = self.funding_price().or_else(|| self.market_price())?;
         if price <= 0.0 {
             return None;
         }
         let closing = self.reducible_quantity();
         // Margin per contract added, and the commission per contract of the whole order.
         let margin = price * self.instrument.contract_multiplier / self.leverage.max(1.0);
-        let (fee_each, fee_once) = match self.commission {
-            PaperCommissionConfiguration::None => (0.0, 0.0),
-            PaperCommissionConfiguration::FixedPerOrder { value } => (0.0, value),
-            PaperCommissionConfiguration::Percentage { value } => (
-                price * self.instrument.contract_multiplier * value / 100.0,
-                0.0,
-            ),
-            PaperCommissionConfiguration::PerContract { value } => (value, 0.0),
-        };
+        let (fee_each, fee_once) = self.commission.rates(price, &self.instrument);
         // margin · (q - closing) + fee_each · q + fee_once <= funds, for an order that adds.
         let adding = (funds - fee_once + margin * closing) / (margin + fee_each);
         let raw = if adding > closing { adding } else { closing };
@@ -532,7 +562,7 @@ impl TicketDraft {
         None
     }
 
-    /// A take profit sits beyond the entry in the trade's favour; a stop loss sits behind it.
+    /// What is wrong with an exit's price, its side of the entry included.
     fn protection_issue(
         &self,
         text: &str,
@@ -543,15 +573,13 @@ impl TicketDraft {
             return Some(issue);
         }
         let (value, entry) = (value?, self.valuation_price()?);
-        let above = self.side.is_buy() == is_take_profit;
         let shown = fmt::price(entry, &self.instrument);
-        if above && value <= entry {
-            return Some(tr!("Must be above {price}.", price = shown));
-        }
-        if !above && value >= entry {
-            return Some(tr!("Must be below {price}.", price = shown));
-        }
-        None
+        Some(
+            match misplaced_exit(self.side, entry, value, is_take_profit)? {
+                ExitSide::Above => tr!("Must be above {price}.", price = shown),
+                ExitSide::Below => tr!("Must be below {price}.", price = shown),
+            },
+        )
     }
 }
 
@@ -962,27 +990,17 @@ mod tests {
     }
 
     #[test]
-    fn funds_shortcuts_round_down_and_respect_the_minimum() {
+    fn the_most_an_order_can_be_rounds_down_and_respects_the_minimum() {
         let mut ticket = draft();
-        assert_eq!(ticket.quantity_for_funds_fraction(0.5), Some(49.504));
-        assert_eq!(
-            ticket.quantity_for_funds_fraction(2.0),
-            Some(99.009),
-            "capped at all funds"
-        );
-        assert_eq!(ticket.quantity_for_funds_fraction(0.0), None);
+        assert_eq!(ticket.max_quantity(), Some(99.009));
         ticket.leverage = 2.0;
-        assert_eq!(ticket.quantity_for_funds_fraction(1.0), Some(198.019));
+        assert_eq!(ticket.max_quantity(), Some(198.019));
         ticket.available_funds = Some(0.0);
-        assert_eq!(ticket.quantity_for_funds_fraction(1.0), None);
+        assert_eq!(ticket.max_quantity(), None);
         ticket.available_funds = Some(0.05);
-        assert_eq!(
-            ticket.quantity_for_funds_fraction(1.0),
-            None,
-            "below the minimum size"
-        );
+        assert_eq!(ticket.max_quantity(), None, "below the minimum size");
         ticket.available_funds = None;
-        assert_eq!(ticket.quantity_for_funds_fraction(1.0), None);
+        assert_eq!(ticket.max_quantity(), None);
     }
 
     #[test]
@@ -990,7 +1008,7 @@ mod tests {
         let mut ticket = draft();
         // All of $10,000 at 0.1 %: the order and its fee fit, not the order alone.
         ticket.commission = PaperCommissionConfiguration::Percentage { value: 0.1 };
-        let most = ticket.quantity_for_funds_fraction(1.0).unwrap();
+        let most = ticket.max_quantity().unwrap();
         ticket.quantity_text = most.to_string();
         assert!(!ticket.exceeds_funds(), "{most}");
         ticket.quantity_text = (most + 0.01).to_string();
@@ -1002,7 +1020,7 @@ mod tests {
         ticket.available_funds = Some(0.0);
         ticket.existing_signed_quantity = 5.0;
         ticket.side = PaperOrderSide::Sell;
-        assert_eq!(ticket.quantity_for_funds_fraction(1.0), Some(5.0));
+        assert_eq!(ticket.max_quantity(), Some(5.0));
     }
 
     #[test]

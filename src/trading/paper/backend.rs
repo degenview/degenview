@@ -194,6 +194,7 @@ fn paper_ticket(
         .leverage
         .leverage(ticket.instrument.asset_class);
     ticket.commission = account.settings.commission;
+    ticket.slippage_ticks = account.settings.slippage_ticks;
     ticket.bid = quote.and_then(|q| q.bid);
     ticket.ask = quote.and_then(|q| q.ask);
     ticket.last = quote.and_then(|q| q.last);
@@ -203,6 +204,8 @@ fn paper_ticket(
         Side::Buy => PaperOrderSide::Buy,
         Side::Sell => PaperOrderSide::Sell,
     };
+    ticket.claimed_quantity =
+        snapshot.claimed_quantity(account.id, &ticket.instrument.key, ticket.side, None);
     ticket.kind = match draft.class {
         OrderClass::Market => PaperOrderType::Market,
         OrderClass::Limit => PaperOrderType::Limit,
@@ -450,18 +453,9 @@ impl TradingBackend for PaperBackend {
         }
     }
 
-    fn max_size(&self, market: &MarketRef, side: Side, price: Option<Decimal>) -> Option<Decimal> {
-        let host = self.host();
-        let mut draft = TradeDraft::new(side);
-        draft.class = OrderClass::Limit;
-        if let Some(price) = price {
-            draft.price_text = price.to_string();
-        }
-        let (mut ticket, _) = paper_ticket(&host, market, &draft)?;
-        if price.is_none() {
-            ticket.kind = PaperOrderType::Market;
-        }
-        ticket.quantity_for_funds_fraction(1.0).map(dec)
+    fn max_size(&self, market: &MarketRef, draft: &TradeDraft) -> Option<Decimal> {
+        let (ticket, _) = paper_ticket(&self.host(), market, draft)?;
+        ticket.max_quantity().map(dec)
     }
 
     fn binding(&self) -> Binding {

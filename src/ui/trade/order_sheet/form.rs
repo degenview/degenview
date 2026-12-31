@@ -176,12 +176,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     let most = if spends {
         None
     } else {
-        // A stop order is held to its funds at its stop, as a limit is at its limit.
-        let at = state
-            .draft
-            .fill_price_text()
-            .and_then(|text| parse_decimal(text).ok().flatten());
-        backend.max_size(market, side, at).map(|most| {
+        backend.max_size(market, &state.draft).map(|most| {
             format!(
                 "≈ {} {}",
                 ticket::display(floor_to_increment(most, rules.size_increment)),
@@ -367,11 +362,8 @@ fn presets(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
         }
         return;
     }
-    let price = state
-        .draft
-        .fill_price_text()
-        .and_then(|text| parse_decimal(text).ok().flatten());
-    match backend.max_size(market, side, price) {
+    let most = backend.max_size(market, &state.draft);
+    match most {
         Some(most) => {
             let size = floor_to_increment(most * fraction, rules.size_increment);
             if size >= rules.min_size && size > Decimal::ZERO {

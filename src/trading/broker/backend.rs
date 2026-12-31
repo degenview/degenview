@@ -1070,7 +1070,7 @@ impl TradingBackend for BrokerBackend {
         }
     }
 
-    fn max_size(&self, market: &MarketRef, side: Side, price: Option<Decimal>) -> Option<Decimal> {
+    fn max_size(&self, market: &MarketRef, draft: &TradeDraft) -> Option<Decimal> {
         let found = self.market_of(market)?;
         let available = |asset: &str| -> Decimal {
             found
@@ -1081,10 +1081,11 @@ impl TradingBackend for BrokerBackend {
                 .map(|balance| balance.available)
                 .sum()
         };
-        let size = match side {
+        let size = match draft.side {
             Side::Sell => available(&found.spec.base),
             Side::Buy => {
-                let price = price
+                let price = draft
+                    .fill_price()
                     .or_else(|| {
                         found
                             .quote

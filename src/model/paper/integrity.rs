@@ -273,7 +273,8 @@ mod tests {
             stop_price: None,
             time_in_force: PaperTimeInForce::GoodTilCanceled,
             take_profit: Some(120.0),
-            stop_loss: Some(50.0),
+            // Below the price the entry fills at, or the engine refuses the order.
+            stop_loss: Some(limit.map_or(50.0, |price: f64| price / 2.0)),
         };
         engine
             .submit(request(PaperOrderType::Market, None))

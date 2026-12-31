@@ -5,13 +5,13 @@
 use std::collections::HashSet;
 
 use crate::clock::now_ms;
+use crate::model::paper::ticket::{ExitSide, misplaced_exit};
 use crate::model::paper::{
-    PaperAccount, PaperAccountMetrics, PaperAccountSettings, PaperClosedTrade,
-    PaperCommissionConfiguration, PaperCurrency, PaperFill, PaperFillPriceSource, PaperInstrument,
-    PaperJournalEntry, PaperNote, PaperOrder, PaperOrderChanges, PaperOrderEvent,
-    PaperOrderEventKind, PaperOrderRequest, PaperOrderRole, PaperOrderSide, PaperOrderStatus,
-    PaperOrderType, PaperPosition, PaperPositionSide, PaperQuote, PaperTimeInForce,
-    PaperTradingError, PaperTradingSnapshot,
+    PaperAccount, PaperAccountMetrics, PaperAccountSettings, PaperClosedTrade, PaperCurrency,
+    PaperFill, PaperFillPriceSource, PaperInstrument, PaperJournalEntry, PaperNote, PaperOrder,
+    PaperOrderChanges, PaperOrderEvent, PaperOrderEventKind, PaperOrderRequest, PaperOrderRole,
+    PaperOrderSide, PaperOrderStatus, PaperOrderType, PaperPosition, PaperPositionSide, PaperQuote,
+    PaperTimeInForce, PaperTradingError, PaperTradingSnapshot,
 };
 
 pub struct PaperTradingEngine {
@@ -219,6 +219,7 @@ impl PaperTradingEngine {
             take_profit: request.take_profit,
             stop_loss: request.stop_loss,
         };
+        self.check_exits(&order)?;
         self.snapshot.orders.push(order.clone());
         self.event(
             order.clone(),
@@ -308,7 +309,7 @@ impl PaperTradingEngine {
             order,
             PaperOrderEventKind::Canceled,
             "PAPER order canceled".to_owned(),
-            PaperNote::OrderCanceled,
+            PaperNote::OrderCanceled { expired: false },
         );
         Ok(())
     }
@@ -332,10 +333,8 @@ impl PaperTradingEngine {
         }
         // No quote since its day ended: changed now, it could fill on the last one from before.
         let now = now_ms();
-        if order.time_in_force == PaperTimeInForce::Day
-            && now >= order.instrument.day_order_end(order.created_at)
-        {
-            self.expire_day_orders(&order.instrument.key, now, &HashSet::new());
+        if order.day_is_over(now) {
+            self.expire(order, now);
             return Err(PaperTradingError::InvalidTransition);
         }
         if let Some(quantity) = changes.quantity {
@@ -371,6 +370,7 @@ impl PaperTradingEngine {
             validate_price(price, &order.instrument)?;
             order.stop_price = Some(price);
         }
+        self.check_exits(&order)?;
         order.updated_at = now_ms();
         let account = self.account(order.account_id)?;
         // The same check as at submission, so a modification cannot grow an order past what the
@@ -468,7 +468,11 @@ impl PaperTradingEngine {
             .map_or(0.0, |position| position.signed_quantity);
         let reduces = (signed > 0.0 && order.side == PaperOrderSide::Sell)
             || (signed < 0.0 && order.side == PaperOrderSide::Buy);
-        if reduces { signed.abs() } else { 0.0 }
+        if reduces {
+            order.instrument.snap_quantity(signed.abs())
+        } else {
+            0.0
+        }
     }
 
     /// Ends the day orders on `key` whose trading day is over at `now`, before the quote that
@@ -481,24 +485,27 @@ impl PaperTradingEngine {
             .filter(|order| {
                 order.instrument.key == key
                     && order.status.is_working()
-                    && order.time_in_force == PaperTimeInForce::Day
                     && !skip.contains(&order.account_id)
-                    && now >= order.instrument.day_order_end(order.created_at)
+                    && order.day_is_over(now)
             })
             .cloned()
             .collect();
-        for mut order in expired {
-            order.status = PaperOrderStatus::Expired;
-            order.reserved_margin = 0.0;
-            order.updated_at = now;
-            self.replace(order.clone());
-            self.event(
-                order,
-                PaperOrderEventKind::Expired,
-                "PAPER day order expired".to_owned(),
-                PaperNote::OrderExpired,
-            );
+        for order in expired {
+            self.expire(order, now);
         }
+    }
+
+    fn expire(&mut self, mut order: PaperOrder, now: i64) {
+        order.status = PaperOrderStatus::Expired;
+        order.reserved_margin = 0.0;
+        order.updated_at = now;
+        self.replace(order.clone());
+        self.event(
+            order,
+            PaperOrderEventKind::Expired,
+            "PAPER day order expired".to_owned(),
+            PaperNote::OrderCanceled { expired: true },
+        );
     }
 
     /// Ends a working order that can no longer be afforded, with an audit row.
@@ -778,12 +785,7 @@ impl PaperTradingEngine {
             .map(|account| account.settings.slippage_ticks)
             .unwrap_or(0.0);
         if ticks != 0.0 {
-            let direction = if order.side == PaperOrderSide::Buy {
-                1.0
-            } else {
-                -1.0
-            };
-            price += direction * ticks * order.instrument.tick_size;
+            price = order.instrument.slipped_price(price, order.side, ticks);
             // A limit is never filled worse than its price, whatever the slippage.
             if let Some(limit) = order.limit_price.filter(|_| {
                 matches!(
@@ -814,12 +816,10 @@ impl PaperTradingEngine {
         }
         let account = self.account(order.account_id)?;
         self.check_fill_funds(order, &account, quantity, price)?;
-        let commission = commission(
-            &account.settings.commission,
-            quantity,
-            price,
-            &order.instrument,
-        );
+        let commission = account
+            .settings
+            .commission
+            .of(quantity, price, &order.instrument);
         let fill = PaperFill {
             id: self.mint(),
             order_id: order.id,
@@ -890,8 +890,7 @@ impl PaperTradingEngine {
             let group = order.oco_group_id;
             self.cancel_oco_counterpart(order.id, group);
             if order.role == PaperOrderRole::Entry {
-                let (take_profit, stop_loss) = (order.take_profit, order.stop_loss);
-                self.create_bracket_children(order, take_profit, stop_loss);
+                self.create_bracket_children(order);
             }
         }
         Ok(())
@@ -910,7 +909,7 @@ impl PaperTradingEngine {
             self.snapshot.positions.push(PaperPosition {
                 account_id: fill.account_id,
                 instrument: fill.instrument.clone(),
-                signed_quantity: delta,
+                signed_quantity: fill.instrument.snap_quantity(delta),
                 average_entry_price: fill.price,
                 realized_gross_pnl: 0.0,
                 commissions: fill.commission,
@@ -993,12 +992,8 @@ impl PaperTradingEngine {
         gross
     }
 
-    fn create_bracket_children(
-        &mut self,
-        parent: &PaperOrder,
-        take_profit: Option<f64>,
-        stop_loss: Option<f64>,
-    ) {
+    fn create_bracket_children(&mut self, parent: &PaperOrder) {
+        let (take_profit, stop_loss) = (parent.take_profit, parent.stop_loss);
         if take_profit.is_none() && stop_loss.is_none() {
             return;
         }
@@ -1249,7 +1244,35 @@ impl PaperTradingEngine {
         Ok(())
     }
 
-    /// The price an entry order is sized at: its limit or stop, else what the quote offers.
+    /// Refuses an entry whose take profit or stop loss is on the wrong side of the price it enters
+    /// at: it would close the position the moment it opened.
+    fn check_exits(&self, order: &PaperOrder) -> Result<(), PaperTradingError> {
+        if order.role != PaperOrderRole::Entry {
+            return Ok(());
+        }
+        for (exit, name, is_take_profit) in [
+            (order.take_profit, "take profit", true),
+            (order.stop_loss, "stop loss", false),
+        ] {
+            let Some(exit) = exit else { continue };
+            // A market order with no price yet is refused for that.
+            let Ok(entry) = self.reference_price(order) else {
+                return Ok(());
+            };
+            if let Some(side) = misplaced_exit(order.side, entry, exit, is_take_profit) {
+                let word = match side {
+                    ExitSide::Above => "above",
+                    ExitSide::Below => "below",
+                };
+                return Err(PaperTradingError::InvalidPrice(format!(
+                    "The {name} must be {word} the entry price of {entry}."
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// The price an entry order enters at: its limit or stop, else what the quote offers.
     fn reference_price(&self, order: &PaperOrder) -> Result<f64, PaperTradingError> {
         if matches!(
             order.kind,
@@ -1276,36 +1299,13 @@ impl PaperTradingEngine {
     /// one-unit exits against a one-unit position would each reserve nothing, and the second to
     /// fill would open an unfunded short.
     fn reducible_quantity(&self, order: &PaperOrder) -> f64 {
-        let signed = self
-            .snapshot
-            .positions
-            .iter()
-            .find(|position| {
-                position.account_id == order.account_id
-                    && position.instrument.key == order.instrument.key
-            })
-            .map_or(0.0, |position| position.signed_quantity);
-        let reduces = (signed > 0.0 && order.side == PaperOrderSide::Sell)
-            || (signed < 0.0 && order.side == PaperOrderSide::Buy);
-        if !reduces {
-            return 0.0;
-        }
-        let claimed: f64 = self
-            .snapshot
-            .orders
-            .iter()
-            .filter(|other| {
-                other.id != order.id
-                    && other.account_id == order.account_id
-                    && other.instrument.key == order.instrument.key
-                    && other.side == order.side
-                    && other.role == PaperOrderRole::Entry
-                    && other.status.is_working()
-                    && (other.created_at, other.id) < (order.created_at, order.id)
-            })
-            .map(PaperOrder::remaining_quantity)
-            .sum();
-        (signed.abs() - claimed).max(0.0)
+        let claimed = self.snapshot.claimed_quantity(
+            order.account_id,
+            &order.instrument.key,
+            order.side,
+            Some(order),
+        );
+        (self.closable_quantity(order) - claimed).max(0.0)
     }
 
     fn leverage(account: &PaperAccount, instrument: &PaperInstrument) -> f64 {
@@ -1327,7 +1327,12 @@ impl PaperTradingEngine {
         if order.role != PaperOrderRole::Entry {
             return Ok((0.0, 0.0));
         }
-        let price = self.reference_price(order)?;
+        let price = order.instrument.funding_price(
+            self.reference_price(order)?,
+            order.side,
+            order.kind,
+            account.settings.slippage_ticks,
+        );
         let increase = order
             .instrument
             .snap_quantity(order.remaining_quantity() - self.reducible_quantity(order))
@@ -1337,12 +1342,11 @@ impl PaperTradingEngine {
         if increase == 0.0 {
             return Ok((margin, margin));
         }
-        let fee = commission(
-            &account.settings.commission,
-            order.remaining_quantity(),
-            price,
-            &order.instrument,
-        );
+        let fee =
+            account
+                .settings
+                .commission
+                .of(order.remaining_quantity(), price, &order.instrument);
         Ok((margin, margin + fee))
     }
 
@@ -1371,20 +1375,9 @@ impl PaperTradingEngine {
         if order.role != PaperOrderRole::Entry {
             return Ok(());
         }
-        let signed = self
-            .snapshot
-            .positions
-            .iter()
-            .find(|position| {
-                position.account_id == order.account_id
-                    && position.instrument.key == order.instrument.key
-            })
-            .map_or(0.0, |position| position.signed_quantity);
-        let reduces = (signed > 0.0 && order.side == PaperOrderSide::Sell)
-            || (signed < 0.0 && order.side == PaperOrderSide::Buy);
         let increase = order
             .instrument
-            .snap_quantity(quantity - if reduces { signed.abs() } else { 0.0 })
+            .snap_quantity(quantity - self.closable_quantity(order))
             .max(0.0);
         if increase == 0.0 {
             return Ok(());
@@ -1392,12 +1385,10 @@ impl PaperTradingEngine {
         let margin = increase * price * order.instrument.contract_multiplier
             / Self::leverage(account, &order.instrument);
         let needed = margin
-            + commission(
-                &account.settings.commission,
-                quantity,
-                price,
-                &order.instrument,
-            );
+            + account
+                .settings
+                .commission
+                .of(quantity, price, &order.instrument);
         let available = self.available_excluding(account.id, order.id);
         // A fill within a cent of the funds is not a deficit worth refusing over.
         if needed > available + 0.005 {
@@ -1544,22 +1535,6 @@ fn bookable(account: &PaperAccount, instrument: &PaperInstrument) -> bool {
     account.check_currency(instrument).is_ok() && instrument.point_value_is_current()
 }
 
-fn commission(
-    config: &PaperCommissionConfiguration,
-    quantity: f64,
-    price: f64,
-    instrument: &PaperInstrument,
-) -> f64 {
-    match config {
-        PaperCommissionConfiguration::None => 0.0,
-        PaperCommissionConfiguration::FixedPerOrder { value } => *value,
-        PaperCommissionConfiguration::Percentage { value } => {
-            quantity * price * instrument.contract_multiplier * value / 100.0
-        }
-        PaperCommissionConfiguration::PerContract { value } => quantity * value,
-    }
-}
-
 fn stop_eligible(order: &PaperOrder, executable: f64) -> bool {
     order.stop_price.is_some_and(|stop| {
         if order.side == PaperOrderSide::Buy {
@@ -1614,6 +1589,7 @@ mod step_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::paper::PaperCommissionConfiguration;
 
     fn instrument(symbol: &str) -> PaperInstrument {
         PaperInstrument::chart(symbol, symbol, degenview_market_core::DataSource::Binance)
@@ -2151,6 +2127,96 @@ mod tests {
         assert_eq!(find(&engine, stop).original_quantity, 1.0);
         engine.modify(stop, grow(0.5)).unwrap();
         assert_eq!(find(&engine, stop).original_quantity, 0.5);
+    }
+
+    #[test]
+    fn a_stop_loss_can_be_given_the_size_it_has() {
+        // 0.7 is 70,000,000 steps of 0.00000001, which multiply back to a hair more than 0.7.
+        for quantity in [0.03, 0.35, 0.7, 0.82] {
+            let (mut engine, account) = engine_with_account();
+            engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+            engine.submit(bracketed_buy(account, quantity)).unwrap();
+            let stop = working_protection(&engine)[1].id;
+            let same = PaperOrderChanges {
+                quantity: Some(quantity),
+                ..PaperOrderChanges::default()
+            };
+            assert_eq!(engine.modify(stop, same), Ok(()), "{quantity}");
+        }
+    }
+
+    #[test]
+    fn an_entry_cannot_be_placed_or_moved_past_its_own_exits() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        let long = PaperOrderRequest {
+            take_profit: Some(120.0),
+            stop_loss: Some(90.0),
+            ..request(account, PaperOrderType::Limit, 1.0)
+        };
+        let short = PaperOrderRequest {
+            side: PaperOrderSide::Sell,
+            limit_price: Some(130.0),
+            take_profit: Some(120.0),
+            stop_loss: Some(140.0),
+            ..long.clone()
+        };
+        for (order, past_the_stop, still_inside) in [(long, 80.0, 95.0), (short, 150.0, 135.0)] {
+            let id = engine.submit(order.clone()).unwrap();
+            let to = |price| PaperOrderChanges {
+                limit_price: Some(price),
+                ..PaperOrderChanges::default()
+            };
+            assert!(matches!(
+                engine.modify(id, to(past_the_stop)),
+                Err(PaperTradingError::InvalidPrice(_))
+            ));
+            assert_eq!(find(&engine, id).limit_price, order.limit_price);
+            engine.modify(id, to(still_inside)).unwrap();
+
+            let swapped = PaperOrderRequest {
+                take_profit: order.stop_loss,
+                stop_loss: order.take_profit,
+                ..order
+            };
+            assert!(matches!(
+                engine.submit(swapped),
+                Err(PaperTradingError::InvalidPrice(_))
+            ));
+        }
+    }
+
+    /// The other account may be one another Mac runs, which only that Mac changes.
+    #[test]
+    fn changing_an_order_whose_day_is_over_leaves_the_other_accounts_alone() {
+        let (mut engine, account) = engine_with_account();
+        let other = engine
+            .create_account(
+                "Other",
+                PaperCurrency::Usd,
+                100_000.0,
+                PaperAccountSettings::default(),
+            )
+            .unwrap();
+        engine.process(quote("Binance:BTCUSDT", 110.0)).unwrap();
+        let [own, theirs] = [account, other].map(|account| {
+            engine
+                .submit(PaperOrderRequest {
+                    time_in_force: PaperTimeInForce::Day,
+                    ..request(account, PaperOrderType::Limit, 1.0)
+                })
+                .unwrap()
+        });
+        for order in &mut engine.snapshot.orders {
+            order.created_at -= 2 * 86_400_000;
+        }
+        let change = PaperOrderChanges {
+            limit_price: Some(99.0),
+            ..PaperOrderChanges::default()
+        };
+        assert!(engine.modify(own, change).is_err());
+        assert_eq!(find(&engine, own).status, PaperOrderStatus::Expired);
+        assert_eq!(find(&engine, theirs).status, PaperOrderStatus::Working);
     }
 
     #[test]
