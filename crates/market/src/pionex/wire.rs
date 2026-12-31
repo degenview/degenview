@@ -4,7 +4,7 @@
 
 use super::Pionex;
 use crate::error::{ErrorKind, ProviderError, Statuses};
-use crate::ports::http::{Request, Retry};
+use crate::ports::http::{Pace, Request, Retry};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar;
 use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
@@ -26,12 +26,21 @@ const PAST_THE_HISTORY: &str = "MARKET_INVALID_TIME";
 
 const PERPETUAL_SUFFIX: &str = "_PERP";
 
+/// Pionex tells names apart by case and writes these two assets with a small letter, where an id
+/// of the app has capitals. A list's row whose name does not come back from its id is left out
+/// (`catalog::pair`).
+const MIXED_CASE: [&str; 2] = ["mBTC", "mETH"];
+
 /// Pionex's name of the market `id` names, `BTC_USDT` or `BTC_USDT_PERP`, and which of its
 /// markets that is. `None` for an id that is no pair of a quote the app reads.
 pub(super) fn native(id: &str) -> Option<(String, Market)> {
     let (pair, market) = split_market(id);
     let pair = pair.to_uppercase();
     let (base, quote) = grammar::of(DataSource::Pionex).split_pair(&pair)?;
+    let base = MIXED_CASE
+        .into_iter()
+        .find(|name| name.eq_ignore_ascii_case(base))
+        .unwrap_or(base);
     let suffix = match market {
         Market::Spot => "",
         Market::Perpetual => PERPETUAL_SUFFIX,
@@ -97,16 +106,22 @@ pub(super) fn rows(market: Market, body: &str, key: &str) -> Result<Vec<Value>, 
 }
 
 impl Pionex {
-    /// A request about `market`.
+    /// A request about `market`, which Pionex charges `weight`: 5 for a list of its markets, 1 for
+    /// anything else, perpetuals too. The specification of its futures API says 5 for those, but
+    /// the server's `x-ratelimit-tokens` counts 1 (measured 2026-12-31).
     pub(super) fn get(
         &self,
         market: Market,
         url: &str,
+        weight: u16,
         retry: Retry,
     ) -> Result<String, ProviderError> {
         self.http.fetch(
             listing(market),
-            &Request::get(url).retry(retry).statuses(STATUSES),
+            &Request::get(url)
+                .retry(retry)
+                .paced(Pace::Pionex { weight })
+                .statuses(STATUSES),
         )
     }
 }
@@ -123,6 +138,7 @@ mod tests {
             ("ETHBTC", "ETH_BTC", Market::Spot),
             ("BTCUSDT.P", "BTC_USDT_PERP", Market::Perpetual),
             ("USDTBTC.P", "USDT_BTC_PERP", Market::Perpetual),
+            ("MBTCUSDT", "mBTC_USDT", Market::Spot),
             ("龙虾USDT.P", "龙虾_USDT_PERP", Market::Perpetual),
         ] {
             assert_eq!(native(id), Some((symbol.to_owned(), market)));

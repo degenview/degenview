@@ -26,13 +26,23 @@ impl Http for NetHttp {
                 // The weight header counts the other budget.
                 spent: |_| {},
             },
+            Some(pace @ Pace::Pionex { .. }) => &HostTurn {
+                pause: rate_limit::pionex_pause(),
+                now: Instant::now,
+                sleep: std::thread::sleep,
+                budget: move || wait(pace),
+                spent: |_| {},
+            },
             _ => &AnyTurn,
         };
         send(
             request,
             |pace| {
-                // Binance's is waited for by each attempt, not once for them all.
-                if !matches!(pace, Pace::Binance { .. } | Pace::BinanceOpenInterest) {
+                // These are waited for by each attempt, not once for them all.
+                if !matches!(
+                    pace,
+                    Pace::Binance { .. } | Pace::BinanceOpenInterest | Pace::Pionex { .. }
+                ) {
                     wait(pace);
                 }
             },
@@ -105,7 +115,7 @@ pub(super) fn wait(pace: Pace) {
 /// What a request on `pace` takes from its host's budget.
 pub(super) fn weight(pace: Pace) -> usize {
     match pace {
-        Pace::Binance { weight, .. } => usize::from(weight),
+        Pace::Binance { weight, .. } | Pace::Pionex { weight } => usize::from(weight),
         _ => 1,
     }
 }
@@ -115,7 +125,7 @@ pub(super) fn weight(pace: Pace) -> usize {
 const MOST_PAUSE_WAIT: Duration = Duration::from_secs(5);
 
 /// How long a host that refused this address and said nothing of how long is left alone: Binance
-/// sends a `Retry-After` with both, so these are for when it does not.
+/// sends a `Retry-After` with both, so these are for when it does not, and a minute is Pionex's ban.
 fn default_pause(status: u16) -> Duration {
     if status == 418 {
         Duration::from_secs(120)
@@ -196,6 +206,7 @@ pub(super) fn limiter(pace: Pace) -> &'static RateLimiter {
         Pace::Alpaca { .. } => rate_limit::alpaca(),
         Pace::Binance { futures, .. } => rate_limit::binance(futures),
         Pace::BinanceOpenInterest => rate_limit::binance_open_interest(),
+        Pace::Pionex { .. } => rate_limit::pionex(),
         Pace::TwelveData { per_minute } => rate_limit::twelvedata(per_minute),
     }
 }

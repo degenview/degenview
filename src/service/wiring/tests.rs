@@ -218,6 +218,15 @@ mod transport {
         assert!(is_held(Pace::CryptoCap, false));
     }
 
+    #[test]
+    fn pionexs_budget_is_kept_by_every_thread_and_charged_by_weight() {
+        let list = Pace::Pionex { weight: 5 };
+        assert!(std::ptr::eq(limiter(list), rate_limit::pionex()));
+        assert_eq!(weight(list), 5);
+        // A search or a script would run into the ban as well as a chart.
+        assert!(is_held(list, false));
+    }
+
     /// What `send` handed to the transport, and when the wait for the host's turn came.
     #[derive(Debug, Eq, PartialEq)]
     enum Step {

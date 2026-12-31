@@ -2,7 +2,7 @@
 //! deadlines, heartbeat checks and reconnect pacing. What a venue's socket is (where it connects,
 //! what it subscribes to, how it is probed) is the venue's [`Session`]; this runs it.
 
-use super::{current, proxy};
+use super::{current, proxy, rate_limit};
 use degenview_market::venue::socket::{Frame, Keepalive, Session};
 use degenview_market_core::lock::lock;
 use std::collections::VecDeque;
@@ -433,6 +433,12 @@ fn run_session(
 ) {
     let mut backoff = Backoff::new();
     while !shutdown.load(Ordering::Acquire) {
+        if let Some(turns) = rate_limit::handshakes(&session.host) {
+            turns.wait_unless(shutdown);
+            if shutdown.load(Ordering::Acquire) {
+                return;
+            }
+        }
         if let Ok((mut socket, route)) = connect(&session.url, &session.host, session.port) {
             // Told to stop while the handshake was under way: signing in now would hold a venue's
             // one connection against whoever replaces this socket.
@@ -455,6 +461,8 @@ fn run_session(
                 let mut health = Health::new(session.max_data_silence, session.keepalive, route);
                 // Up once everything asked for on connecting has gone out.
                 let mut up = false;
+                // What is joined delivers while the rest is still being asked for.
+                let mut delivered = false;
                 let mut listening = true;
                 let mut held = session.after.as_ref();
                 while listening && !shutdown.load(Ordering::Acquire) {
@@ -484,17 +492,19 @@ fn run_session(
                                 held = None;
                             }
                             backoff.reset();
+                            delivered = true;
                             listening = on_frame(Frame::Text(text.as_str()));
                         }
                         Ok(Some(Message::Binary(bytes))) => {
                             backoff.reset();
+                            delivered = true;
                             listening = on_frame(Frame::Binary(&bytes));
                         }
                         Ok(Some(Message::Close(_))) | Err(_) => break,
                         Ok(_) => {}
                     }
                 }
-                if up {
+                if up || delivered {
                     on_link(false);
                 }
                 // Stopped, or given up for a new one: the venue hears of it either way.
@@ -646,6 +656,43 @@ mod tests {
         // Arrivals can bunch up on a busy machine; the whole cannot take less than its gaps.
         assert!(arrived[3].1 - arrived[0].1 >= GAP * 2);
         assert!(up_at.expect("came up") > arrived[2].1);
+    }
+
+    #[test]
+    fn a_connection_lost_while_still_asking_reports_the_break_of_what_it_delivered() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            socket.read().unwrap();
+            socket.send(Message::Text("data".into())).unwrap();
+            socket.close(None).unwrap();
+            while socket.read().is_ok() {}
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["one".to_owned(), "two".to_owned()],
+            message_gap: Some(Duration::from_secs(30)),
+            after: None,
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let shutdown = AtomicBool::new(false);
+        let mut heard = Vec::new();
+        run_linked(
+            &session,
+            &shutdown,
+            |up| {
+                heard.push(up);
+                shutdown.store(true, Ordering::Release);
+            },
+            |_| true,
+        );
+        assert_eq!(heard, [false]);
+        server.join().unwrap();
     }
 
     #[test]

@@ -8,7 +8,7 @@
 //! (`wire::Answer::PastTheHistory`).
 
 use super::wire::{listing, native, rows};
-use super::{BASE_URL, PAGE_PAUSE, Pionex};
+use super::{BASE_URL, Pionex};
 use crate::error::{ErrorKind, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
@@ -21,11 +21,13 @@ use degenview_market_core::market::bucket::next_bucket_start_ms;
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
+use std::time::Duration;
 
 const PAGING: Paging = Paging {
     page: 500,
     max_candles: 10_000,
-    pause: PAGE_PAUSE,
+    // The budget spaces them (`Pace::Pionex`).
+    pause: Duration::ZERO,
     history_start: HistoryStart::Rolling,
 };
 
@@ -47,6 +49,14 @@ fn interval(timeframe: Timeframe) -> Option<String> {
 impl KlineEndpoint for Pionex {
     const SOURCE: DataSource = DataSource::Pionex;
     const PAGING: Paging = PAGING;
+
+    /// The newest 10,000 candles are kept and a bar without trades has one too, so rows that begin
+    /// well inside that stretch began with the market. A twentieth of it is left for the time a
+    /// long read takes.
+    fn begins_market(&self, base: Timeframe, first_ms: i64) -> bool {
+        let kept = base.nominal_ms() * PAGING.max_candles as i64;
+        first_ms > self.clock.now_ms() - kept + kept / 20
+    }
 
     fn page(
         &self,
@@ -70,7 +80,7 @@ impl KlineEndpoint for Pionex {
         if let Some(before) = before.filter(|before| *before <= self.clock.now_ms()) {
             url.push_str(&format!("&endTime={}", before - 1));
         }
-        let body = self.get(market, &url, Retry::Transient)?;
+        let body = self.get(market, &url, 1, Retry::Transient)?;
         let mut candles = rows(market, &body, "klines")?
             .iter()
             .map(|row| candle(market, row, base))
@@ -221,6 +231,30 @@ mod tests {
         assert!(rig.http.sent().len() > 1, "a second page was asked for");
         assert_eq!(candles.last().unwrap().open_time, NOON);
         assert!(candles.len() >= 499);
+    }
+
+    /// A market listed this year has its first weeks and months, which a fold otherwise drops as
+    /// the edge of what is kept.
+    #[test]
+    fn a_new_markets_first_fold_is_whole_and_an_old_ones_is_dropped() {
+        const DAY: i64 = 86_400_000;
+        let today = NOON - NOON.rem_euclid(DAY);
+        let rig = Rig::new();
+        rig.http.on(
+            "interval=1D",
+            &answer((0..20).map(|back| today - (19 - back) * DAY)),
+        );
+        let symbol = VenueSymbol::new(DataSource::Pionex, "NEWUSDT.P");
+        let venue = Pionex::new(&rig.context());
+        let weeks = venue
+            .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::WEEK_1, 60))
+            .expect("candles");
+        let traded: f64 = weeks.iter().map(|week| week.volume).sum();
+        assert_eq!(traded, 200.0, "every day is in a week");
+
+        let minute = Timeframe::MINUTE_1;
+        assert!(venue.begins_market(minute, NOON - 9_000 * MINUTE));
+        assert!(!venue.begins_market(minute, NOON - 9_990 * MINUTE));
     }
 
     #[test]

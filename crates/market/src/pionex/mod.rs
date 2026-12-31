@@ -18,7 +18,7 @@ use self::catalog::Pair;
 use super::catalog::Catalog;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
-use super::ports::http::Http;
+use super::ports::http::{Http, Pace};
 use super::venue::Venue;
 use super::venue::candles::Candles;
 use super::venue::info::{Caching, OlderPages, VenueInfo};
@@ -29,13 +29,8 @@ use super::venue::streams::{CandleStream, QuoteStream};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
-use std::time::Duration;
 
 pub(crate) const BASE_URL: &str = "https://api.pionex.com/api/v1";
-
-/// Pionex allows an address 10 requests a second (a market list counts as five) and shuts it out
-/// for a minute past that. The pages of a long history take half of it.
-const PAGE_PAUSE: Duration = Duration::from_millis(200);
 
 pub struct Pionex {
     http: Arc<dyn Http>,
@@ -76,7 +71,8 @@ static INFO: VenueInfo = VenueInfo {
     id: DataSource::Pionex,
     caching: Caching::WhenFolded,
     older_pages: OlderPages::Reuse,
-    pace: None,
+    // The workers' lane; each request says its own weight.
+    pace: Some(Pace::Pionex { weight: 1 }),
 };
 
 impl Venue for Pionex {

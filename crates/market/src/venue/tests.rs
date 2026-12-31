@@ -303,6 +303,7 @@ fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
                 }
             ),
             (Kraken, Pace::Kraken),
+            (Pionex, Pace::Pionex { weight: 1 }),
             (CoinGecko, Pace::CoinGecko),
             (DexScreener, Pace::GeckoTerminal),
             (Alpaca, Pace::Alpaca { waits: true }),
@@ -530,10 +531,16 @@ fn a_price_step_is_read_from_each_exchanges_own_list() {
         (
             Pionex,
             "BTCUSDT",
-            &[(
-                "type=SPOT",
-                r#"{"result":true,"data":{"symbols":[{"symbol":"BTC_USDT","enable":true,"quotePrecision":2}]}}"#,
-            )],
+            &[
+                (
+                    "common/symbols?type=SPOT",
+                    r#"{"result":true,"data":{"symbols":[{"symbol":"BTC_USDT","enable":true,"quotePrecision":2}]}}"#,
+                ),
+                (
+                    "market/tickers?type=SPOT",
+                    r#"{"result":true,"data":{"tickers":[{"symbol":"BTC_USDT"}]}}"#,
+                ),
+            ],
             0.01,
         ),
         (
