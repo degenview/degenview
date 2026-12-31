@@ -1,7 +1,7 @@
 use super::*;
+use crate::host::testing::{asked, rest, two_windows};
 use crate::model::app_theme::{CustomTheme, SLOTS_KEY};
 use crate::ui::theme::RestoreDefaultTheme;
-use crate::ui::window::testing::TwoWindows;
 
 const NORD: AppThemeRef = AppThemeRef::BuiltIn(AppBuiltIn::Nord);
 
@@ -206,10 +206,26 @@ fn a_placeholder_host_never_undoes_what_is_worn() {
 fn themes_that_changed_outside_a_window_reach_every_open_one() {
     let _theme = RestoreDefaultTheme;
     let store = Store::open_in_memory().expect("open");
-    let windows = TwoWindows::open();
+    let ctx = two_windows();
     let host = loaded(&store);
-    host.attach(&windows.ctx);
-    windows.draw();
+    host.attach(&ctx);
+    rest(&ctx, true);
+
+    // As after iCloud Sync.
     host.reload(&store);
-    assert!(windows.second_was_asked());
+    assert_eq!(asked(&ctx), [true, true]);
+    rest(&ctx, true);
+
+    host.select(NORD);
+    assert_eq!(asked(&ctx), [true, true]);
+    rest(&ctx, true);
+
+    // The save a moment later, and nothing after it: a wake that went on would keep every
+    // window drawing.
+    let due = Instant::now() + SAVE_DELAY;
+    host.tick(&store, due);
+    assert_eq!(asked(&ctx), [true, true]);
+    rest(&ctx, true);
+    host.tick(&store, due + SAVE_DELAY);
+    assert_eq!(asked(&ctx), [false, false]);
 }

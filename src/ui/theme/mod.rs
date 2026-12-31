@@ -16,7 +16,6 @@ use crate::model::ChartAppearance;
 use crate::model::app_theme::{AppBuiltIn, AppColor, AppPalette};
 use crate::model::chart::look::Palette;
 use crate::model::editor_theme::{Rgba, contrast::contrast_ratio};
-use crate::ui::window;
 use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Color32};
 
@@ -474,14 +473,13 @@ pub fn install_offscreen(ctx: &egui::Context) {
     });
 }
 
-/// Takes the colours worn in a dark and in a light appearance, and repaints every window of
-/// `ctx` with them.
+/// Takes the colours worn in a dark and in a light appearance, and gives them to `ctx`. Asking
+/// the windows for a frame is the caller's ([`crate::host::wake_all`]).
 pub fn wear(ctx: Option<&egui::Context>, dark: &AppPalette, light: &AppPalette) {
     state::set_colors(false, resolve(dark));
     state::set_colors(true, resolve(light));
     if let Some(ctx) = ctx {
         set_visuals(ctx);
-        window::repaint_all(ctx);
     }
 }
 

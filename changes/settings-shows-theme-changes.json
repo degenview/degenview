@@ -3,14 +3,14 @@
     "kind": "fixed-rc",
     "rank": 2,
     "text": {
-      "en": "Settings and the other open windows show a theme that iCloud Sync added, changed or removed at once, not only after you move the mouse over them.",
-      "de": "Die Einstellungen und die anderen offenen Fenster zeigen ein von iCloud Sync hinzugefügtes, geändertes oder entferntes Theme sofort und nicht erst, wenn du die Maus darüber bewegst.",
-      "es": "Los ajustes y las demás ventanas abiertas muestran al instante un tema que iCloud Sync añadió, cambió o quitó, y no solo cuando pasas el ratón por encima.",
-      "hi": "iCloud Sync से जुड़ी, बदली या हटी थीम सेटिंग्स और बाकी खुली विंडो में तुरंत दिखती है, केवल माउस ले जाने पर नहीं।",
-      "pl": "Ustawienia i pozostałe otwarte okna od razu pokazują motyw dodany, zmieniony lub usunięty przez iCloud Sync, a nie dopiero po najechaniu myszą.",
-      "ru": "Настройки и другие открытые окна сразу показывают тему, которую iCloud Sync добавил, изменил или удалил, а не только после наведения мыши.",
-      "zh": "iCloud Sync 添加、更改或移除主题后，设置和其他打开的窗口会立即显示，而不必等到鼠标移到窗口上。",
-      "zh-Hant": "iCloud Sync 新增、變更或移除主題後，設定和其他開啟的視窗會立即顯示，而不必等到滑鼠移到視窗上。"
+      "en": "A theme you pick or change, or one iCloud Sync brings, shows in every open window at once, not only after you move the mouse over it.",
+      "de": "Ein Theme, das du wählst oder änderst oder das iCloud Sync bringt, erscheint sofort in jedem offenen Fenster und nicht erst, wenn du die Maus darüber bewegst.",
+      "es": "Un tema que eliges o cambias, o que llega con iCloud Sync, se ve al instante en todas las ventanas abiertas, y no solo cuando pasas el ratón por encima.",
+      "hi": "आपकी चुनी या बदली हुई, या iCloud Sync से आई थीम हर खुली विंडो में तुरंत दिखती है, केवल माउस ले जाने पर नहीं।",
+      "pl": "Motyw, który wybierzesz lub zmienisz albo który przyniesie iCloud Sync, od razu widać w każdym otwartym oknie, a nie dopiero po najechaniu myszą.",
+      "ru": "Тема, которую вы выбрали или изменили либо которую принёс iCloud Sync, сразу видна во всех открытых окнах, а не только после наведения мыши.",
+      "zh": "你选择或修改的主题，以及 iCloud Sync 带来的主题，会立即显示在每个打开的窗口中，而不必等到鼠标移到窗口上。",
+      "zh-Hant": "你選擇或修改的主題，以及 iCloud Sync 帶來的主題，會立即顯示在每個開啟的視窗中，而不必等到滑鼠移到視窗上。"
     }
   }
 ]

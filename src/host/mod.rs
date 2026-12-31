@@ -62,6 +62,16 @@ pub fn wake(ctx: &egui::Context, window: egui::ViewportId) {
     }
 }
 
+/// Asks for a frame of every open window, for a change they all show, like the themes.
+/// `Context::request_repaint` names one window: the others showed the change only at their next
+/// input.
+pub fn wake_all(ctx: &egui::Context) {
+    let windows: Vec<_> = ctx.input(|input| input.raw.viewports.keys().copied().collect());
+    for window in windows {
+        wake(ctx, window);
+    }
+}
+
 /// A context with two windows, to see which of them a wake reaches.
 #[cfg(test)]
 pub(crate) mod testing {
@@ -180,6 +190,18 @@ mod tests {
         });
         rest(&ctx, true);
         finish_on_a_job_thread(notify.into_inner().expect("the window drew"));
+        assert_eq!(asked(&ctx), [true, false]);
+    }
+
+    #[test]
+    fn a_change_that_every_window_shows_wakes_all_that_are_open() {
+        let ctx = two_windows();
+        wake_all(&ctx);
+        assert_eq!(asked(&ctx), [true, true]);
+
+        // A window that closed is still in the input of a frame not drawn since.
+        rest(&ctx, false);
+        wake_all(&ctx);
         assert_eq!(asked(&ctx), [true, false]);
     }
 

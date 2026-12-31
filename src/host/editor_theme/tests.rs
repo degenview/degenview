@@ -1,10 +1,10 @@
 use super::*;
+use crate::host::testing::{asked, rest, two_windows};
 use crate::model::editor_theme::{LineHeight, SyntaxRole};
 use crate::service::editor_theme::fonts::FontEntry;
 use crate::service::work_queue::JOB_DEADLINE;
 use crate::ui::editor_appearance::{RestorePublished, current, editor_font, of_built_in};
 use crate::ui::theme::RestoreDefaultTheme;
-use crate::ui::window::testing::TwoWindows;
 
 const KEYWORD: ColorKey = ColorKey::Syntax(SyntaxRole::Keyword);
 
@@ -869,9 +869,25 @@ fn themes_that_changed_outside_a_window_reach_every_open_one() {
     let _theme = RestoreDefaultTheme;
     let _published = RestorePublished;
     let (host, store) = host();
-    let windows = TwoWindows::open();
-    host.attach(&windows.ctx);
-    windows.draw();
+    let ctx = two_windows();
+    host.attach(&ctx);
+    rest(&ctx, true);
+
+    // As after iCloud Sync.
     host.reload(&store);
-    assert!(windows.second_was_asked());
+    assert_eq!(asked(&ctx), [true, true]);
+    rest(&ctx, true);
+
+    host.select(ThemeSelection::BuiltIn(BuiltInTheme::Dracula));
+    assert_eq!(asked(&ctx), [true, true]);
+    rest(&ctx, true);
+
+    // The save a moment later, and nothing after it: a wake that went on would keep every
+    // window drawing.
+    let due = Instant::now() + SAVE_DELAY;
+    host.tick(&store, due);
+    assert_eq!(asked(&ctx), [true, true]);
+    rest(&ctx, true);
+    host.tick(&store, due + SAVE_DELAY);
+    assert_eq!(asked(&ctx), [false, false]);
 }
