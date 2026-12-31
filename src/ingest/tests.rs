@@ -4,6 +4,7 @@ use super::backend::{Access, Backend, keep, registered, still_allowed};
 use super::journal::Journal;
 use super::server::Server;
 use super::token;
+use crate::http_server::port_is_freed;
 use crate::store::Store;
 use degenview_data::mapping::Mapping;
 use degenview_data::push::{ApiError, MAX_BODY_BYTES, Permissions};
@@ -306,9 +307,7 @@ fn guessing_is_slowed_down_and_a_good_token_is_not() {
 
 #[test]
 fn stopping_frees_the_port() {
-    // The system may hand a freed port to another test or program before it is bound again here.
-    // One that a stopped server still held would be in use every time.
-    let freed = (0..10).any(|_| {
+    let freed = port_is_freed(|| {
         let api = start();
         let port = api.server.port();
         drop(api.server);
