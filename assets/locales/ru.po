@@ -29770,6 +29770,10 @@ msgstr "Шаблон с таким именем уже существует. П�
 msgid "Replaced “{name}”."
 msgstr "«{name}» заменён."
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Разные"
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Logs cleared"
 msgstr "Журналы очищены"

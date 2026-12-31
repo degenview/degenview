@@ -30574,3 +30574,7 @@ msgstr ""
 msgctxt "window button"
 msgid "Minimize"
 msgstr ""
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr ""

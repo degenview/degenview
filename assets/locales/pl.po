@@ -30654,6 +30654,10 @@ msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie obecny wygl�
 msgid "Replaced “{name}”."
 msgstr "Zamieniono „{name}”."
 
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Różne"
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Logs cleared"
 msgstr "Logi wyczyszczone"
