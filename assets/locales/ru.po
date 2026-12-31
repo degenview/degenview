@@ -13535,7 +13535,7 @@ msgstr "Прочитаны строки {start}–{end}"
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Read all"
-msgstr "Читать все"
+msgstr "Прочитать все"
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Read now"

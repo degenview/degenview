@@ -119,7 +119,7 @@ impl DataSourcesHost {
     fn collect_panel(&mut self, ctx: &egui::Context, state: &mut State) {
         match finished(ctx, &mut self.panel).flatten() {
             Some(Panel::Saved(Err(problem))) => {
-                state.message = Some(StatusMessage::error(problem));
+                state.say(StatusMessage::error(problem));
             }
             Some(Panel::Opened(opened)) => {
                 let Some(sheet) = state.sheet.as_mut() else {
@@ -227,7 +227,7 @@ impl DataSourcesHost {
             Action::AddMetaTrader => push::metatrader(store).map(|opened| match opened {
                 push::MetaTrader::Sheet(sheet) => state.push = Some(sheet),
                 push::MetaTrader::InUse => {
-                    state.message = Some(StatusMessage::ok(Words::Written(Arc::new(|| {
+                    state.say(StatusMessage::ok(Words::Written(Arc::new(|| {
                         tr!(
                             "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
                         )
@@ -249,21 +249,13 @@ impl DataSourcesHost {
                 supervisor().read_now(&id);
                 Ok(())
             }
-            Action::ReadAll => {
-                for source in store.data_sources() {
-                    if !matches!(source.connector, Connector::Push { .. }) {
-                        supervisor().read_now(&source.id);
-                    }
-                }
-                Ok(())
-            }
             Action::ClearData(id) => clear(store, &id),
             Action::Remove(id) => catalog::remove(store, &id)
                 .and_then(catalog::Changed::activate)
                 .map_err(|error| error.to_string()),
         };
         if let Err(error) = outcome {
-            state.message = Some(StatusMessage::error(tr!(
+            state.say(StatusMessage::error(tr!(
                 "Could not change the data sources: {error}",
                 error = error
             )));

@@ -429,6 +429,13 @@ where to make a new one (`push::metatrader`, `MetaTrader::InUse`). The bridge se
 
 dxFeed is a market source of its own, not a custom one: [dxFeed](dxfeed.md).
 
+With sources listed, **Read all** and **Add a source** stand above the cards. Read all sends each
+source it asks the same `ReadNow` as that card's button (`SourceRow::read_all_asks`): it leaves out
+disabled sources, push sources (they are sent to) and streams that are up or connecting, which a
+new request would disconnect. A stream that waits to reconnect or failed is connected again. The
+page's one message (a change that failed, MetaTrader 5 already set up) shows under those buttons,
+and the page scrolls to a new one (`State::say`).
+
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its
 symbols and their data; the file is never touched.
