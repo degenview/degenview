@@ -16845,10 +16845,6 @@ msgstr "Снимок экрана"
 msgid "Take profit"
 msgstr "Тейк-профит"
 
-#: src/ui/trade/order_sheet/form.rs
-msgid "Take profit / stop loss"
-msgstr "Тейк-профит / стоп-лосс"
-
 #: src/ui/settings/data_sources/words.rs
 msgid "Take the user and password out of the address and set them below."
 msgstr "Уберите имя и пароль из адреса и задайте их ниже."
@@ -29905,3 +29901,109 @@ msgstr "Публикации средней важности"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "Отмечаются янтарным цветом, а важные — красным."
+
+msgid "The exit levels cover more than the order."
+msgstr "Уровни выхода охватывают больше, чем весь ордер."
+
+msgid "Enter how much each exit level closes."
+msgstr "Укажите, сколько закрывает каждый уровень выхода."
+
+msgid "Enter a take profit."
+msgstr "Введите тейк-профит."
+
+msgid "Enter a stop loss."
+msgstr "Введите стоп-лосс."
+
+msgid "Drag to set a take profit"
+msgstr "Потяните, чтобы задать тейк-профит"
+
+msgid "Drag to set a stop loss"
+msgstr "Потяните, чтобы задать стоп-лосс"
+
+msgid "Remove the take profit"
+msgstr "Убрать тейк-профит"
+
+msgid "Remove the stop loss"
+msgstr "Убрать стоп-лосс"
+
+msgid "Type it as: {way}"
+msgstr "Вводить как: {way}"
+
+msgid "Exits"
+msgstr "Выходы"
+
+msgid "The part of the order that a stop loss closes."
+msgstr "Часть ордера, которую закрывает стоп-лосс."
+
+msgid "Protected size"
+msgstr "Защищённый объём"
+
+msgid "What is made if every take profit is hit, for each one lost if every stop loss is."
+msgstr "Сколько принесут все тейк-профиты на единицу убытка, если сработают все стоп-лоссы."
+
+msgid "Reward / risk"
+msgstr "Прибыль / риск"
+
+msgid "Level {number} • {share}"
+msgstr "Уровень {number} • {share}"
+
+msgid "Level {number}"
+msgstr "Уровень {number}"
+
+msgid "TP {price}"
+msgstr "TP {price}"
+
+msgid "SL {price}"
+msgstr "SL {price}"
+
+msgid "No exit"
+msgstr "Нет выхода"
+
+msgid "Remove this level"
+msgstr "Убрать этот уровень"
+
+msgid "% of order"
+msgstr "% ордера"
+
+msgid "% of price"
+msgstr "% цены"
+
+msgid "% of balance"
+msgstr "% баланса"
+
+msgid "Amount, {currency}"
+msgstr "Сумма, {currency}"
+
+msgid "{exit}: {way}"
+msgstr "{exit}: {way}"
+
+msgid "Enter the order's size first."
+msgstr "Сначала введите объём ордера."
+
+msgid "Margin, {currency}"
+msgstr "Маржа, {currency}"
+
+msgid "Risk, {currency}"
+msgstr "Риск, {currency}"
+
+msgid "Risk, % of balance"
+msgstr "Риск, % баланса"
+
+msgid "Set a stop loss for the whole order: the size is worked out from it."
+msgstr "Задайте стоп-лосс на весь ордер: по нему рассчитывается объём."
+
+msgctxt "order size"
+msgid "Units"
+msgstr "Единицы"
+
+msgctxt "exit"
+msgid "Price"
+msgstr "Цена"
+
+msgctxt "exit"
+msgid "Ticks"
+msgstr "Тики"
+
+msgctxt "exit"
+msgid "ticks"
+msgstr "тиков"

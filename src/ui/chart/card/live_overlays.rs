@@ -9,7 +9,7 @@ use crate::ui::calendar::release_popover;
 use crate::ui::chart::legend as legend_ui;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::session_menu;
-use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
+use crate::ui::paper::chart_trading::PaperTouches;
 use crate::ui::replay::overlay::PickTag;
 use crate::ui::{kit, theme};
 
@@ -29,7 +29,7 @@ pub(super) struct LiveOverlays<'a> {
     pub alert_moves: Vec<lines::AlertMove>,
     pub alert_toggled: Vec<crate::model::alert::AlertId>,
     pub alert_deleted: Vec<crate::model::alert::AlertId>,
-    pub paper: (Vec<PaperOverlayAction>, Option<MarkerMenu>),
+    pub paper: PaperTouches,
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
     pub scale_pick: Option<ScalePick>,

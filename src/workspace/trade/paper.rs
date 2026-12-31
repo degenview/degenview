@@ -1,11 +1,13 @@
 //! Paper trading on charts: quotes handed to the paper host, portfolio cards and chart orders.
 
 use crate::host::paper::PaperHost;
+use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::{PaperCurrency, PaperInstrument, PaperQuote};
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote, evaluate_freshness, is_shut};
 use crate::ui::paper::chart_trading::PaperOverlayAction;
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::{Chart, REFRESH_INTERVAL};
+use degenview_brokers::MarketRef;
 use degenview_market_core::{DataSource, InstrumentId};
 use std::time::{Duration, Instant};
 
@@ -101,6 +103,17 @@ impl ChartWorkspace {
             && self.trade.paper_panel.show_trading_on_charts()
             && account.is_some();
         let currency = account.map_or(PaperCurrency::Usd, |account| account.base_currency);
+        // The order being typed is drawn on the chart the sheet is about.
+        let draft = (self.trade.sheet_visible
+            && self.trade.venue == TradingVenue::Paper
+            && self.trade.paper_panel.show_trading_on_charts()
+            && !self.replay_blocks_trading())
+        .then(|| self.focused_market_chart())
+        .flatten()
+        .and_then(|chart| {
+            let draft = self.trade.sheet.chart_draft(&Self::market_ref(chart))?;
+            Some((chart.id, draft))
+        });
         for chart in &mut self.charts {
             let key = Self::paper_instrument(chart).key;
             let chart_enabled =
@@ -108,6 +121,12 @@ impl ChartWorkspace {
             chart.chart.paper.trading_enabled = chart_enabled;
             chart.chart.paper.show_markers = chart_enabled;
             chart.chart.paper.currency = currency;
+            chart.chart.paper.shows_orders =
+                account.is_some_and(|account| account.settings.show_orders_on_chart);
+            chart.chart.paper.draft = draft
+                .as_ref()
+                .filter(|(id, _)| *id == chart.id)
+                .map(|(_, draft)| draft.clone());
             chart.chart.paper.positions = host
                 .snapshot()
                 .positions
@@ -134,6 +153,14 @@ impl ChartWorkspace {
         }
     }
 
+    /// `chart`'s market as the order sheet names it.
+    pub(in crate::workspace) fn market_ref(chart: &Chart) -> MarketRef {
+        MarketRef {
+            source: chart.source.watchlist_slug().to_lowercase(),
+            symbol: chart.symbol.clone(),
+        }
+    }
+
     pub(in crate::workspace) fn paper_instrument(chart: &Chart) -> PaperInstrument {
         PaperInstrument::chart(&chart.symbol, chart.market_name(), chart.source)
     }
@@ -155,6 +182,18 @@ impl ChartWorkspace {
                     host.move_order(order_id, price)
                 }
                 PaperOverlayAction::CancelOrder(id) => host.cancel(id),
+                PaperOverlayAction::SetOrderExit {
+                    order_id,
+                    level,
+                    role,
+                    price,
+                } => host.set_order_exit(order_id, level, role, price),
+                PaperOverlayAction::ProtectPosition {
+                    account_id,
+                    instrument_key,
+                    role,
+                    price,
+                } => host.protect_position(account_id, &instrument_key, role, price),
             };
             if let Err(error) = result {
                 failures.push(error.to_string());
@@ -540,8 +579,7 @@ mod tests {
                 limit_price: None,
                 stop_price: None,
                 time_in_force: PaperTimeInForce::GoodTilCanceled,
-                take_profit: None,
-                stop_loss: None,
+                exits: Vec::new(),
             })
             .expect("order taken");
 

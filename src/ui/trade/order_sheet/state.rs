@@ -14,6 +14,7 @@ use crate::trading::draft::{CancelResult, SubmitResult, TradeDraft};
 use crate::trading::model::{Binding, OrderClass};
 use crate::trading::preview::PreviewSlot;
 use crate::trading::task::Task;
+use crate::ui::trade::order_sheet::chart_draft::Worked;
 use degenview_brokers::model::preview::PreviewGate;
 
 pub(super) enum Stage {
@@ -32,6 +33,14 @@ pub struct SheetState {
     pub(super) prefilled: bool,
     /// The prices in the draft came from a click and have not been put on the tick yet.
     pub(super) snap_prices: bool,
+    /// The exit level that is open for editing; the others are one line each.
+    pub(super) level: usize,
+    /// What the draft was worked out against in the last frame, for the chart. None while the venue
+    /// takes no exits with an order or no order can be typed.
+    pub(super) worked: Option<Worked>,
+    /// What an order that was placed left on the sheet ([`TradeDraft::key`]). Until something is
+    /// typed the chart draws no draft: it would lie on the placed order and pass for a part of it.
+    pub(super) left_over: Option<String>,
     pub(super) preview: PreviewSlot,
     pub(super) stage: Stage,
     pub(super) notice: Option<(String, bool, Instant)>,
@@ -53,6 +62,9 @@ impl Default for SheetState {
             venue: None,
             prefilled: false,
             snap_prices: false,
+            level: 0,
+            worked: None,
+            left_over: None,
             preview: PreviewSlot::default(),
             stage: Stage::Editing,
             notice: None,
@@ -71,6 +83,7 @@ impl SheetState {
     /// price where there is one. What was typed for another order is replaced.
     pub fn start(&mut self, side: Side, class: Option<OrderClass>, price: Option<Decimal>) {
         let class = class.unwrap_or(self.draft.class);
+        let typed_before = std::mem::replace(&mut self.draft, TradeDraft::new(side));
         self.draft = match price {
             Some(price) => TradeDraft::at_price(side, class, price),
             None => {
@@ -79,6 +92,9 @@ impl SheetState {
                 draft
             }
         };
+        self.draft.type_like(&typed_before);
+        self.level = 0;
+        self.left_over = None;
         self.prefilled = price.is_some();
         // A clicked price is a raw float: it goes onto the market's tick once the market is known.
         self.snap_prices = price.is_some();
@@ -89,6 +105,11 @@ impl SheetState {
     #[cfg(test)]
     pub(crate) fn button_enabled_for_test(&self) -> bool {
         self.button_enabled
+    }
+
+    #[cfg(test)]
+    pub(crate) fn market_for_test(&self) -> Option<MarketRef> {
+        self.market.clone()
     }
 
     /// The prices are typed, so the sheet need not fill one in from the market.
@@ -151,10 +172,10 @@ impl SheetState {
         if self.market.is_some() {
             self.draft.price_text.clear();
             self.draft.stop_text.clear();
-            self.draft.size_text.clear();
-            self.draft.take_profit_text.clear();
-            self.draft.stop_loss_text.clear();
+            self.draft.clear_amounts();
+            self.level = 0;
         }
+        self.left_over = None;
         self.market = Some(market.clone());
         self.venue = Some(venue);
         self.prefilled = false;
@@ -198,9 +219,9 @@ impl SheetState {
         match result {
             Ok(_) => {
                 // The order is on its way: what was typed for it is done with, the side and prices stay.
-                self.draft.size_text.clear();
-                self.draft.take_profit_text.clear();
-                self.draft.stop_loss_text.clear();
+                self.draft.clear_amounts();
+                self.level = 0;
+                self.left_over = Some(self.draft.key());
                 self.say(tr!("Order placed."), false);
             }
             Err(text) => self.say(text, true),

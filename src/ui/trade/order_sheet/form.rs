@@ -5,14 +5,16 @@ use std::time::{Duration, Instant};
 use degenview_brokers::{Decimal, MarketRef, Side};
 use eframe::egui::{self, vec2};
 
+use super::chart_draft::Worked;
 use super::state::{SheetState, Stage};
-use super::{open_orders, review, status};
+use super::{exits, open_orders, review, size, status};
 use crate::i18n::{tr, tr_c};
 use crate::model::broker::ticket::{self};
 use crate::trading::backend::TradingBackend;
 use crate::trading::confirm;
 use crate::trading::draft::{DraftCheck, DraftField, floor_to_increment};
 use crate::trading::model::{BackendState, MarketRules, OrderClass, VenueInfo, VenueKind};
+use crate::trading::sizing::Basis;
 use crate::ui::icons::{self, Icon};
 use crate::ui::trade::fields::{self, Edit, NumberInput};
 use crate::ui::trade::figures;
@@ -103,6 +105,26 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     // The type just picked may not last as long as the one before.
     state.draft.fit_to(&rules.caps);
 
+    let basis = rules
+        .caps
+        .brackets
+        .then(|| backend.sizing(market))
+        .flatten()
+        .map(|facts| Basis {
+            facts,
+            side: state.draft.side,
+            entry: state
+                .draft
+                .entry_price()
+                .or_else(|| quote.as_ref()?.reference(state.draft.side)),
+            price_increment: rules.price_increment,
+            size_increment: rules.size_increment,
+        });
+    state.draft.resolve(basis.as_ref());
+    state.worked = basis.filter(|_| !replay).map(|basis| Worked {
+        basis,
+        currency: rules.quote_asset.clone(),
+    });
     let check = backend.check(market, &state.draft);
     ui.add_space(14.0);
 
@@ -189,30 +211,34 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
             )
         })
     };
-    fields::label_row(ui, size_label, most.as_deref());
-    let step = if spends {
-        None
+    if let Some(basis) = &basis {
+        size::show(ui, state, basis, rules, &check, most.as_deref());
     } else {
-        Some(rules.size_increment)
-    };
-    let edit = number(
-        ui,
-        &mut state.draft.size_text,
-        &NumberInput {
-            scope: "size",
-            placeholder: "0.00",
-            unit: size_unit,
-            step,
-            start: Some(rules.min_size),
-        },
-        &check,
-        DraftField::Size,
-    );
-    if edit != Edit::None {
-        state.notice = None;
+        fields::label_row(ui, size_label, most.as_deref());
+        let step = if spends {
+            None
+        } else {
+            Some(rules.size_increment)
+        };
+        let edit = number(
+            ui,
+            &mut state.draft.size_text,
+            &NumberInput {
+                scope: "size",
+                placeholder: "0.00",
+                unit: size_unit,
+                step,
+                start: Some(rules.min_size),
+            },
+            &check,
+            DraftField::Size,
+        );
+        if edit != Edit::None {
+            state.notice = None;
+        }
     }
     ui.add_space(8.0);
-    presets(ui, state, context);
+    presets(ui, state, context, basis.as_ref());
     ui.add_space(14.0);
 
     if rules.caps.quote_sized_market && side == Side::Buy && draft_class == OrderClass::Market {
@@ -239,7 +265,10 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     summary(ui, side, quote_unit, &check, venue_fee, venue_total);
     ui.add_space(14.0);
 
-    options(ui, state, rules, &check);
+    options(ui, state, rules);
+    if let Some(basis) = &basis {
+        exits::show(ui, state, basis, rules, &check);
+    }
 
     // Ask the venue what it would do, once the order is complete and has settled.
     // The account and connection this order would go to, read once and used for the question, the
@@ -347,7 +376,12 @@ fn number(
 }
 
 /// 10%, 25%, 50%, 75% and 100% of what the account can afford.
-fn presets(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
+fn presets(
+    ui: &mut egui::Ui,
+    state: &mut SheetState,
+    context: &FormContext,
+    basis: Option<&Basis>,
+) {
     let FormContext {
         backend,
         market,
@@ -376,7 +410,7 @@ fn presets(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
         Some(most) => {
             let size = floor_to_increment(most * fraction, rules.size_increment);
             if size >= rules.min_size && size > Decimal::ZERO {
-                state.draft.size_text = plain(size);
+                state.draft.set_units(size, basis);
             } else {
                 state.say(
                     tr!("That is below the smallest order this market takes."),
@@ -443,9 +477,9 @@ fn summary(
     fields::summary_card(ui, &rows);
 }
 
-/// The venue-specific switches (post only, reduce only, take profit and stop loss) and the time in
-/// force: only what this venue can do.
-fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check: &DraftCheck) {
+/// The venue-specific switches (post only, reduce only) and the time in force: only what this venue
+/// can do.
+fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules) {
     let caps = &rules.caps;
     let lasting = caps.time_in_force_for(state.draft.class);
     if lasting.len() > 1 && state.draft.uses_limit_price() {
@@ -472,9 +506,6 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
     if caps.reduce_only {
         switches.push((tr!("Reduce only"), &mut state.draft.reduce_only));
     }
-    if caps.brackets {
-        switches.push((tr!("Take profit / stop loss"), &mut state.draft.bracket));
-    }
     for (label, value) in switches {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
@@ -487,54 +518,6 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
             ));
         });
         ui.add_space(10.0);
-    }
-    if caps.brackets && state.draft.bracket {
-        let unit = rules.price_unit.as_str();
-        ui.add_space(2.0);
-        ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.x = 10.0;
-            ui.columns(2, |columns| {
-                fields::labelled_icon(
-                    &mut columns[0],
-                    Icon::Target,
-                    theme::up(),
-                    tr!("Take profit"),
-                );
-                number(
-                    &mut columns[0],
-                    &mut state.draft.take_profit_text,
-                    &NumberInput {
-                        scope: "take-profit",
-                        placeholder: tr!("Optional"),
-                        unit,
-                        step: None,
-                        start: None,
-                    },
-                    check,
-                    DraftField::TakeProfit,
-                );
-                fields::labelled_icon(
-                    &mut columns[1],
-                    Icon::Shield,
-                    theme::down(),
-                    tr!("Stop loss"),
-                );
-                number(
-                    &mut columns[1],
-                    &mut state.draft.stop_loss_text,
-                    &NumberInput {
-                        scope: "stop-loss",
-                        placeholder: tr!("Optional"),
-                        unit,
-                        step: None,
-                        start: None,
-                    },
-                    check,
-                    DraftField::StopLoss,
-                );
-            });
-        });
-        ui.add_space(8.0);
     }
 }
 

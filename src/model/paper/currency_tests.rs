@@ -39,8 +39,7 @@ fn buy(account_id: u64, instrument: PaperInstrument, kind: PaperOrderType) -> Pa
         limit_price: (kind == PaperOrderType::Limit).then_some(100.0),
         stop_price: None,
         time_in_force: PaperTimeInForce::GoodTilCanceled,
-        take_profit: None,
-        stop_loss: None,
+        exits: Vec::new(),
     }
 }
 
@@ -143,8 +142,7 @@ fn stored_by_an_earlier_build() -> (PaperTradingSnapshot, u64) {
     let market = instrument(DataSource::Coinbase, "BTC-EUR");
     engine.process(quote(&market, 55_197.0)).unwrap();
     let mut entry = buy(id, market.clone(), PaperOrderType::Market);
-    entry.take_profit = Some(60_000.0);
-    entry.stop_loss = Some(50_000.0);
+    entry.exits = PaperExitLevel::whole(entry.quantity, Some(60_000.0), Some(50_000.0));
     engine.submit(entry).unwrap();
     engine
         .submit(buy(id, market, PaperOrderType::Limit))
@@ -264,8 +262,7 @@ fn stored_at_one_a_point() -> (PaperTradingSnapshot, u64) {
     let stand_in = instrument(DataSource::Binance, "BTCUSDT");
     old.process(quote(&stand_in, 2_000.0)).unwrap();
     let mut entry = buy(old_id, stand_in.clone(), PaperOrderType::Market);
-    entry.take_profit = Some(2_100.0);
-    entry.stop_loss = Some(1_900.0);
+    entry.exits = PaperExitLevel::whole(entry.quantity, Some(2_100.0), Some(1_900.0));
     old.submit(entry).unwrap();
     old.submit(buy(old_id, stand_in, PaperOrderType::Limit))
         .unwrap();

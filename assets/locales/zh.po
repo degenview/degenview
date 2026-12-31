@@ -15849,10 +15849,6 @@ msgstr "截取快照"
 msgid "Take profit"
 msgstr "止盈"
 
-#: src/ui/trade/order_sheet/form.rs
-msgid "Take profit / stop loss"
-msgstr "止盈 / 止损"
-
 #: src/ui/settings/data_sources/words.rs
 msgid "Take the user and password out of the address and set them below."
 msgstr "请把用户名和密码从网址中删除，在下方设置。"
@@ -27986,3 +27982,109 @@ msgstr "中重要性公布"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "以琥珀色标记；重要的以红色标记。"
+
+msgid "The exit levels cover more than the order."
+msgstr "退出档位的总量超过了订单。"
+
+msgid "Enter how much each exit level closes."
+msgstr "输入每个退出档位平仓的数量。"
+
+msgid "Enter a take profit."
+msgstr "输入止盈。"
+
+msgid "Enter a stop loss."
+msgstr "输入止损。"
+
+msgid "Drag to set a take profit"
+msgstr "拖动以设置止盈"
+
+msgid "Drag to set a stop loss"
+msgstr "拖动以设置止损"
+
+msgid "Remove the take profit"
+msgstr "移除止盈"
+
+msgid "Remove the stop loss"
+msgstr "移除止损"
+
+msgid "Type it as: {way}"
+msgstr "输入方式：{way}"
+
+msgid "Exits"
+msgstr "退出"
+
+msgid "The part of the order that a stop loss closes."
+msgstr "订单中由止损平仓的部分。"
+
+msgid "Protected size"
+msgstr "受保护数量"
+
+msgid "What is made if every take profit is hit, for each one lost if every stop loss is."
+msgstr "所有止盈触发时的盈利，与所有止损触发时每单位亏损之比。"
+
+msgid "Reward / risk"
+msgstr "收益 / 风险"
+
+msgid "Level {number} • {share}"
+msgstr "档位 {number} • {share}"
+
+msgid "Level {number}"
+msgstr "档位 {number}"
+
+msgid "TP {price}"
+msgstr "TP {price}"
+
+msgid "SL {price}"
+msgstr "SL {price}"
+
+msgid "No exit"
+msgstr "无退出"
+
+msgid "Remove this level"
+msgstr "移除此档位"
+
+msgid "% of order"
+msgstr "订单的 %"
+
+msgid "% of price"
+msgstr "价格的 %"
+
+msgid "% of balance"
+msgstr "余额的 %"
+
+msgid "Amount, {currency}"
+msgstr "金额，{currency}"
+
+msgid "{exit}: {way}"
+msgstr "{exit}：{way}"
+
+msgid "Enter the order's size first."
+msgstr "请先输入订单数量。"
+
+msgid "Margin, {currency}"
+msgstr "保证金，{currency}"
+
+msgid "Risk, {currency}"
+msgstr "风险，{currency}"
+
+msgid "Risk, % of balance"
+msgstr "风险，余额的 %"
+
+msgid "Set a stop loss for the whole order: the size is worked out from it."
+msgstr "请为整个订单设置止损：数量由它计算得出。"
+
+msgctxt "order size"
+msgid "Units"
+msgstr "数量"
+
+msgctxt "exit"
+msgid "Price"
+msgstr "价格"
+
+msgctxt "exit"
+msgid "Ticks"
+msgstr "跳动点"
+
+msgctxt "exit"
+msgid "ticks"
+msgstr "跳动点"

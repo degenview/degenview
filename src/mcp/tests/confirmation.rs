@@ -312,8 +312,7 @@ fn a_dry_run_is_never_asked_about() {
         limit_price: None,
         stop_price: None,
         time_in_force: Default::default(),
-        take_profit: None,
-        stop_loss: None,
+        exits: Vec::new(),
     });
     let order = |dry_run| {
         McpCommand::Paper(PaperCommand::PlaceOrder {
@@ -356,8 +355,7 @@ mod summaries {
             limit_price: limit,
             stop_price: None,
             time_in_force: PaperTimeInForce::GoodTilCanceled,
-            take_profit: None,
-            stop_loss: None,
+            exits: Vec::new(),
         }
     }
 

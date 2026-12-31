@@ -18696,10 +18696,6 @@ msgstr "Zrób zrzut ekranu"
 msgid "Take profit"
 msgstr "Bierz zysk"
 
-#: src/ui/trade/order_sheet/form.rs
-msgid "Take profit / stop loss"
-msgstr "Take profit / stop loss"
-
 #: src/ui/settings/data_sources/words.rs
 msgid "Take the user and password out of the address and set them below."
 msgstr "Wyjmij nazwę użytkownika i hasło z adresu i wpisz je poniżej."
@@ -30789,3 +30785,109 @@ msgstr "Publikacje o średnim znaczeniu"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "Oznaczane na bursztynowo; te ważne na czerwono."
+
+msgid "The exit levels cover more than the order."
+msgstr "Poziomy wyjścia obejmują więcej niż zlecenie."
+
+msgid "Enter how much each exit level closes."
+msgstr "Wprowadź, ile zamyka każdy poziom wyjścia."
+
+msgid "Enter a take profit."
+msgstr "Wprowadź take profit."
+
+msgid "Enter a stop loss."
+msgstr "Wprowadź stop loss."
+
+msgid "Drag to set a take profit"
+msgstr "Przeciągnij, aby ustawić take profit"
+
+msgid "Drag to set a stop loss"
+msgstr "Przeciągnij, aby ustawić stop loss"
+
+msgid "Remove the take profit"
+msgstr "Usuń take profit"
+
+msgid "Remove the stop loss"
+msgstr "Usuń stop loss"
+
+msgid "Type it as: {way}"
+msgstr "Wpisz jako: {way}"
+
+msgid "Exits"
+msgstr "Wyjścia"
+
+msgid "The part of the order that a stop loss closes."
+msgstr "Część zlecenia, którą zamyka stop loss."
+
+msgid "Protected size"
+msgstr "Zabezpieczona wielkość"
+
+msgid "What is made if every take profit is hit, for each one lost if every stop loss is."
+msgstr "Ile zyskujesz, gdy zadziała każdy take profit, na jednostkę straty, gdy zadziała każdy stop loss."
+
+msgid "Reward / risk"
+msgstr "Zysk / ryzyko"
+
+msgid "Level {number} • {share}"
+msgstr "Poziom {number} • {share}"
+
+msgid "Level {number}"
+msgstr "Poziom {number}"
+
+msgid "TP {price}"
+msgstr "TP {price}"
+
+msgid "SL {price}"
+msgstr "SL {price}"
+
+msgid "No exit"
+msgstr "Brak wyjścia"
+
+msgid "Remove this level"
+msgstr "Usuń ten poziom"
+
+msgid "% of order"
+msgstr "% zlecenia"
+
+msgid "% of price"
+msgstr "% ceny"
+
+msgid "% of balance"
+msgstr "% salda"
+
+msgid "Amount, {currency}"
+msgstr "Kwota, {currency}"
+
+msgid "{exit}: {way}"
+msgstr "{exit}: {way}"
+
+msgid "Enter the order's size first."
+msgstr "Najpierw wprowadź wielkość zlecenia."
+
+msgid "Margin, {currency}"
+msgstr "Margines, {currency}"
+
+msgid "Risk, {currency}"
+msgstr "Ryzyko, {currency}"
+
+msgid "Risk, % of balance"
+msgstr "Ryzyko, % salda"
+
+msgid "Set a stop loss for the whole order: the size is worked out from it."
+msgstr "Ustaw stop loss dla całego zlecenia: na jego podstawie obliczana jest wielkość."
+
+msgctxt "order size"
+msgid "Units"
+msgstr "Jednostki"
+
+msgctxt "exit"
+msgid "Price"
+msgstr "Cena"
+
+msgctxt "exit"
+msgid "Ticks"
+msgstr "Ticki"
+
+msgctxt "exit"
+msgid "ticks"
+msgstr "ticków"

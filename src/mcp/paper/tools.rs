@@ -19,8 +19,8 @@ use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{Caller, DegenViewMcp, McpSource, failure, invalid, parse_id, unexpected};
 use crate::model::mcp::Permission;
 use crate::model::paper::{
-    PaperInstrument, PaperOrderChanges, PaperOrderRequest, PaperOrderSide, PaperOrderType,
-    PaperTimeInForce,
+    PaperExitLevel, PaperInstrument, PaperOrderChanges, PaperOrderRequest, PaperOrderSide,
+    PaperOrderType, PaperTimeInForce,
 };
 use crate::model::watchlist::text::market_item;
 use rmcp::handler::server::wrapper::{Json, Parameters};
@@ -256,8 +256,11 @@ fn order_request(
             None | Some(TimeInForceArg::GoodTilCanceled) => PaperTimeInForce::GoodTilCanceled,
             Some(TimeInForceArg::Day) => PaperTimeInForce::Day,
         },
-        take_profit: optional_price("take_profit", params.take_profit)?,
-        stop_loss: optional_price("stop_loss", params.stop_loss)?,
+        exits: PaperExitLevel::whole(
+            quantity,
+            optional_price("take_profit", params.take_profit)?,
+            optional_price("stop_loss", params.stop_loss)?,
+        ),
     })
 }
 

@@ -17833,10 +17833,6 @@ msgstr "擷取快照"
 msgid "Take profit"
 msgstr "停利"
 
-#: src/ui/trade/order_sheet/form.rs
-msgid "Take profit / stop loss"
-msgstr "停利 / 停損"
-
 #: src/ui/settings/data_sources/words.rs
 msgid "Take the user and password out of the address and set them below."
 msgstr "請把使用者名稱和密碼從網址中移除，在下方設定。"
@@ -28153,3 +28149,109 @@ msgstr "中重要性公布"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "以琥珀色標示；重要的以紅色標示。"
+
+msgid "The exit levels cover more than the order."
+msgstr "出場檔位的總量超過了委託。"
+
+msgid "Enter how much each exit level closes."
+msgstr "輸入每個出場檔位平倉的數量。"
+
+msgid "Enter a take profit."
+msgstr "輸入停利。"
+
+msgid "Enter a stop loss."
+msgstr "輸入停損。"
+
+msgid "Drag to set a take profit"
+msgstr "拖曳以設定停利"
+
+msgid "Drag to set a stop loss"
+msgstr "拖曳以設定停損"
+
+msgid "Remove the take profit"
+msgstr "移除停利"
+
+msgid "Remove the stop loss"
+msgstr "移除停損"
+
+msgid "Type it as: {way}"
+msgstr "輸入方式：{way}"
+
+msgid "Exits"
+msgstr "出場"
+
+msgid "The part of the order that a stop loss closes."
+msgstr "委託中由停損平倉的部分。"
+
+msgid "Protected size"
+msgstr "受保護數量"
+
+msgid "What is made if every take profit is hit, for each one lost if every stop loss is."
+msgstr "所有停利觸發時的獲利，與所有停損觸發時每單位虧損之比。"
+
+msgid "Reward / risk"
+msgstr "報酬 / 風險"
+
+msgid "Level {number} • {share}"
+msgstr "檔位 {number} • {share}"
+
+msgid "Level {number}"
+msgstr "檔位 {number}"
+
+msgid "TP {price}"
+msgstr "TP {price}"
+
+msgid "SL {price}"
+msgstr "SL {price}"
+
+msgid "No exit"
+msgstr "無出場"
+
+msgid "Remove this level"
+msgstr "移除此檔位"
+
+msgid "% of order"
+msgstr "委託的 %"
+
+msgid "% of price"
+msgstr "價格的 %"
+
+msgid "% of balance"
+msgstr "餘額的 %"
+
+msgid "Amount, {currency}"
+msgstr "金額，{currency}"
+
+msgid "{exit}: {way}"
+msgstr "{exit}：{way}"
+
+msgid "Enter the order's size first."
+msgstr "請先輸入委託數量。"
+
+msgid "Margin, {currency}"
+msgstr "保證金，{currency}"
+
+msgid "Risk, {currency}"
+msgstr "風險，{currency}"
+
+msgid "Risk, % of balance"
+msgstr "風險，餘額的 %"
+
+msgid "Set a stop loss for the whole order: the size is worked out from it."
+msgstr "請為整筆委託設定停損：數量由它計算得出。"
+
+msgctxt "order size"
+msgid "Units"
+msgstr "數量"
+
+msgctxt "exit"
+msgid "Price"
+msgstr "價格"
+
+msgctxt "exit"
+msgid "Ticks"
+msgstr "跳動點"
+
+msgctxt "exit"
+msgid "ticks"
+msgstr "跳動點"

@@ -11,7 +11,7 @@ use crate::model::chart::session_choice;
 use crate::model::chart::sync::BarPeriod;
 use crate::ui::chart::time_tag;
 use crate::ui::kit::{click, loading};
-use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
+use crate::ui::paper::chart_trading::PaperTouches;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::cmc::LatestReading;
 use degenview_pine::time::bucket::seconds_of;
@@ -38,7 +38,7 @@ pub(super) struct OverlayResults {
     pub alert_moves: Vec<lines::AlertMove>,
     pub alert_toggled: Vec<crate::model::alert::AlertId>,
     pub alert_deleted: Vec<crate::model::alert::AlertId>,
-    pub paper: (Vec<PaperOverlayAction>, Option<MarkerMenu>),
+    pub paper: PaperTouches,
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
     pub scale_pick: Option<ScalePick>,
@@ -477,8 +477,7 @@ impl ChartCard {
         }
         self.alert_deletes.extend(alert_deleted);
         self.live.actions.extend(live);
-        self.paper.actions.extend(paper.0);
-        self.paper.menu = paper.1.or(self.paper.menu.take());
+        self.paper.take(paper);
         if let Some(action) = navigation {
             self.apply_navigation(action, bars);
         }
@@ -878,7 +877,7 @@ impl ChartCard {
             alert_moves: Vec::new(),
             alert_toggled: Vec::new(),
             alert_deleted: Vec::new(),
-            paper: (Vec::new(), None),
+            paper: PaperTouches::default(),
             live: Vec::new(),
             navigation: None,
             scale_pick: None,

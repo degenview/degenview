@@ -53,6 +53,7 @@ fn order(id: u64, symbol: &str, side: PaperOrderSide, kind: PaperOrderType) -> P
         role: PaperOrderRole::Entry,
         parent_order_id: None,
         oco_group_id: None,
+        exits: Vec::new(),
         stop_triggered: false,
         reserved_margin: 0.0,
         rejection_reason: None,

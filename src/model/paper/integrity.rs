@@ -84,6 +84,17 @@ impl PaperTradingSnapshot {
             {
                 note(format!("order {} has an invalid price", order.id));
             }
+            let exits_sound = order.exits.iter().all(|level| {
+                level.quantity.is_finite()
+                    && level.quantity > 0.0
+                    && [level.take_profit, level.stop_loss]
+                        .into_iter()
+                        .flatten()
+                        .all(|price| price.is_finite() && price > 0.0)
+            });
+            if !exits_sound {
+                note(format!("order {} has an invalid exit level", order.id));
+            }
             if !order.reserved_margin.is_finite() || order.reserved_margin < 0.0 {
                 note(format!("order {} has an invalid reserved margin", order.id));
             }
@@ -237,8 +248,8 @@ mod tests {
     use super::*;
     use crate::model::paper::engine::PaperTradingEngine;
     use crate::model::paper::{
-        PaperAccountSettings, PaperCurrency, PaperOrderRequest, PaperOrderSide, PaperOrderType,
-        PaperQuote, PaperTimeInForce,
+        PaperAccountSettings, PaperCurrency, PaperExitLevel, PaperOrderRequest, PaperOrderSide,
+        PaperOrderType, PaperQuote, PaperTimeInForce,
     };
     use degenview_market_core::DataSource;
 
@@ -272,8 +283,7 @@ mod tests {
             limit_price: limit,
             stop_price: None,
             time_in_force: PaperTimeInForce::GoodTilCanceled,
-            take_profit: Some(120.0),
-            stop_loss: Some(50.0),
+            exits: PaperExitLevel::whole(1.0, Some(120.0), Some(5.0)),
         };
         engine
             .submit(request(PaperOrderType::Market, None))

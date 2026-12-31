@@ -1,0 +1,44 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "Paper orders: drag take profit and stop loss straight from the order's line on the chart, with the profit and loss shown as you move them, before the order is sent or after.",
+      "de": "Paper-Orders: Ziehe Take-Profit und Stop-Loss direkt von der Orderlinie im Chart, vor oder nach dem Senden. Gewinn und Verlust siehst du dabei sofort.",
+      "es": "Órdenes simuladas: arrastra el take profit y el stop loss desde la línea de la orden en el gráfico, antes o después de enviarla, y ve la ganancia y la pérdida mientras los mueves.",
+      "hi": "पेपर ऑर्डर: चार्ट पर ऑर्डर की लाइन से ही टेक प्रॉफ़िट और स्टॉप लॉस खींचें, ऑर्डर भेजने से पहले या बाद में। खींचते समय मुनाफ़ा और नुकसान दिखता है।",
+      "pl": "Zlecenia symulowane: przeciągaj take profit i stop loss prosto z linii zlecenia na wykresie, przed wysłaniem lub po nim, i od razu widź zysk i stratę.",
+      "ru": "Демо-ордера: перетаскивайте тейк-профит и стоп-лосс прямо от линии ордера на графике, до отправки или после, и сразу видьте прибыль и убыток.",
+      "zh": "模拟订单：在图表上直接从订单线拖出止盈和止损，下单前后均可，拖动时会显示盈亏。",
+      "zh-Hant": "模擬委託：在圖表上直接從委託線拖出停利和停損，下單前後皆可，拖曳時會顯示損益。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "The paper order form takes a size as margin, a percentage of the balance or the amount you are willing to lose, and exits as a price, ticks, a percentage or an amount. An order can have several exit levels.",
+      "de": "Das Paper-Orderformular nimmt die Größe als Margin, als Prozent vom Guthaben oder als Betrag, den du riskieren willst, und Ausstiege als Preis, Ticks, Prozent oder Betrag. Eine Order kann mehrere Ausstiegsstufen haben.",
+      "es": "El formulario de órdenes simuladas acepta el tamaño como margen, como porcentaje del saldo o como el importe que estás dispuesto a perder, y las salidas como precio, ticks, porcentaje o importe. Una orden puede tener varios niveles de salida.",
+      "hi": "पेपर ऑर्डर फ़ॉर्म में साइज़ मार्जिन, बैलेंस के प्रतिशत या जितनी रकम आप गँवाने को तैयार हैं उसके रूप में डालें, और एग्ज़िट कीमत, टिक, प्रतिशत या रकम के रूप में। एक ऑर्डर में कई एग्ज़िट लेवल हो सकते हैं।",
+      "pl": "Formularz zleceń symulowanych przyjmuje wielkość jako margines, procent salda lub kwotę, którą możesz stracić, a wyjścia jako cenę, ticki, procent lub kwotę. Zlecenie może mieć kilka poziomów wyjścia.",
+      "ru": "В форме демо-ордера объём можно задать маржой, процентом баланса или суммой, которой вы готовы рискнуть, а выходы — ценой, тиками, процентом или суммой. У ордера может быть несколько уровней выхода.",
+      "zh": "模拟订单表单可以按保证金、余额百分比或愿意承担的亏损金额输入数量，按价格、跳动点、百分比或金额输入退出价。一个订单可以有多个退出档位。",
+      "zh-Hant": "模擬委託表單可以按保證金、餘額百分比或願意承擔的虧損金額輸入數量，按價格、跳動點、百分比或金額輸入出場價。一筆委託可以有多個出場檔位。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "A paper limit or stop order keeps its take profit and stop loss until it fills. They were lost when the order had to wait.",
+      "de": "Eine Paper-Limit- oder Stop-Order behält ihren Take-Profit und Stop-Loss, bis sie ausgeführt wird. Musste die Order warten, gingen sie verloren.",
+      "es": "Una orden simulada limitada o stop conserva su take profit y su stop loss hasta que se ejecuta. Se perdían cuando la orden tenía que esperar.",
+      "hi": "पेपर लिमिट या स्टॉप ऑर्डर अब पूरा होने तक अपना टेक प्रॉफ़िट और स्टॉप लॉस बनाए रखता है। ऑर्डर को इंतज़ार करना पड़ता था तो वे खो जाते थे।",
+      "pl": "Symulowane zlecenie z limitem lub stop zachowuje take profit i stop loss aż do realizacji. Wcześniej znikały, gdy zlecenie musiało czekać.",
+      "ru": "Лимитный или стоп-ордер на демо-счёте сохраняет тейк-профит и стоп-лосс до исполнения. Раньше они терялись, если ордеру приходилось ждать.",
+      "zh": "模拟限价单或止损单在成交前会保留其止盈和止损。以前订单需要等待时，它们会丢失。",
+      "zh-Hant": "模擬限價單或停損單在成交前會保留其停利和停損。以前委託需要等待時，它們會遺失。"
+    }
+  }
+]

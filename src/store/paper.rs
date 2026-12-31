@@ -172,8 +172,7 @@ mod tests {
             limit_price: None,
             stop_price: None,
             time_in_force: PaperTimeInForce::GoodTilCanceled,
-            take_profit: None,
-            stop_loss: None,
+            exits: Vec::new(),
         }
     }
 

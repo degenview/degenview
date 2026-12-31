@@ -3,6 +3,7 @@
 //! to `f64`, `UUID` to `u64` and `Date` to epoch milliseconds.
 
 pub mod engine;
+pub mod exits;
 pub mod export;
 pub mod format;
 pub mod integrity;
@@ -22,6 +23,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::currency::is_dollar_quote;
 use degenview_market_core::market::session;
+pub use exits::PaperExitLevel;
 pub use note::PaperNote;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -116,7 +118,7 @@ impl PaperOrderStatus {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PaperOrderRole {
     #[default]
@@ -428,10 +430,9 @@ pub struct PaperOrderRequest {
     pub stop_price: Option<f64>,
     #[serde(default)]
     pub time_in_force: PaperTimeInForce,
+    /// Where the position is closed once the order fills; none for no protection.
     #[serde(default)]
-    pub take_profit: Option<f64>,
-    #[serde(default)]
-    pub stop_loss: Option<f64>,
+    pub exits: Vec<PaperExitLevel>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -472,6 +473,10 @@ pub struct PaperOrder {
     pub parent_order_id: Option<u64>,
     #[serde(default)]
     pub oco_group_id: Option<u64>,
+    /// An entry's take-profit and stop-loss levels, kept with it until it fills: then they become
+    /// orders of their own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exits: Vec<PaperExitLevel>,
     #[serde(default)]
     pub stop_triggered: bool,
     #[serde(default)]
@@ -487,6 +492,15 @@ pub struct PaperOrder {
 impl PaperOrder {
     pub fn remaining_quantity(&self) -> f64 {
         (self.original_quantity - self.filled_quantity).max(0.0)
+    }
+
+    /// The price the order itself names to fill at; a market order names none.
+    pub fn expected_price(&self) -> Option<f64> {
+        match self.kind {
+            PaperOrderType::Market => None,
+            PaperOrderType::Limit | PaperOrderType::StopLimit => self.limit_price,
+            PaperOrderType::Stop => self.stop_price,
+        }
     }
 }
 
@@ -970,6 +984,7 @@ mod tests {
             role: PaperOrderRole::Entry,
             parent_order_id: None,
             oco_group_id: None,
+            exits: Vec::new(),
             stop_triggered: false,
             reserved_margin: 0.0,
             rejection_reason: None,

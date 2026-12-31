@@ -8,8 +8,8 @@
 use crate::i18n::{tr, tr_c};
 use crate::model::paper::format::{self as fmt, decimal_places};
 use crate::model::paper::{
-    PaperCommissionConfiguration, PaperInstrument, PaperOrderRequest, PaperOrderSide,
-    PaperOrderType, PaperTimeInForce,
+    PaperCommissionConfiguration, PaperExitLevel, PaperInstrument, PaperOrderRequest,
+    PaperOrderSide, PaperOrderType, PaperTimeInForce,
 };
 use std::collections::HashMap;
 
@@ -18,8 +18,19 @@ pub enum TicketField {
     Quantity,
     LimitPrice,
     StopPrice,
-    TakeProfit,
-    StopLoss,
+    /// How much the exit level with this index closes.
+    ExitQuantity(usize),
+    TakeProfit(usize),
+    StopLoss(usize),
+}
+
+/// One exit level as typed: how much it closes and where.
+#[derive(Clone, Debug, Default)]
+pub struct TicketExit {
+    /// Only read where the ticket has more than one level: a single one closes the whole order.
+    pub quantity_text: String,
+    pub take_profit_text: String,
+    pub stop_loss_text: String,
 }
 
 // MARK: Typed numbers
@@ -238,8 +249,7 @@ pub struct TicketDraft {
     pub quantity_text: String,
     pub limit_price_text: String,
     pub stop_price_text: String,
-    pub take_profit_text: String,
-    pub stop_loss_text: String,
+    pub exits: Vec<TicketExit>,
 }
 
 impl TicketDraft {
@@ -260,8 +270,7 @@ impl TicketDraft {
             quantity_text: String::new(),
             limit_price_text: String::new(),
             stop_price_text: String::new(),
-            take_profit_text: String::new(),
-            stop_loss_text: String::new(),
+            exits: Vec::new(),
         }
     }
 
@@ -310,12 +319,29 @@ impl TicketDraft {
         self.price(&self.stop_price_text)
     }
 
-    pub fn take_profit(&self) -> Option<f64> {
-        self.price(&self.take_profit_text)
+    /// How much the exit level with this index closes.
+    fn exit_quantity(&self, index: usize) -> Option<f64> {
+        if self.exits.len() == 1 {
+            self.quantity()
+        } else {
+            self.parse(&self.exits.get(index)?.quantity_text)
+        }
     }
 
-    pub fn stop_loss(&self) -> Option<f64> {
-        self.price(&self.stop_loss_text)
+    /// The levels that have an exit, as the order carries them.
+    fn exit_levels(&self) -> Vec<PaperExitLevel> {
+        self.exits
+            .iter()
+            .enumerate()
+            .filter_map(|(index, exit)| {
+                let level = PaperExitLevel {
+                    quantity: self.exit_quantity(index)?,
+                    take_profit: self.price(&exit.take_profit_text),
+                    stop_loss: self.price(&exit.stop_loss_text),
+                };
+                (!level.is_empty()).then_some(level)
+            })
+            .collect()
     }
 
     pub fn uses_limit_price(&self) -> bool {
@@ -400,28 +426,8 @@ impl TicketDraft {
     /// does not open covered in red.
     pub fn issues(&self) -> HashMap<TicketField, String> {
         let mut result = HashMap::new();
-        if !self.quantity_text.trim().is_empty() {
-            let instrument = &self.instrument;
-            let issue = match self.quantity() {
-                None => Some(tr!("Enter a number.").to_owned()),
-                Some(quantity) if quantity <= 0.0 => {
-                    Some(tr!("Must be greater than zero.").to_owned())
-                }
-                Some(quantity) if quantity < instrument.minimum_quantity => Some(tr!(
-                    "Minimum is {minimum}.",
-                    minimum = fmt::quantity(instrument.minimum_quantity, instrument)
-                )),
-                Some(quantity) if !is_aligned(quantity, instrument.quantity_increment) => {
-                    Some(tr!(
-                        "Must be a multiple of {step}.",
-                        step = fmt::quantity(instrument.quantity_increment, instrument)
-                    ))
-                }
-                Some(_) => None,
-            };
-            if let Some(issue) = issue {
-                result.insert(TicketField::Quantity, issue);
-            }
+        if let Some(issue) = self.quantity_issue(&self.quantity_text, self.quantity()) {
+            result.insert(TicketField::Quantity, issue);
         }
         if self.uses_limit_price()
             && let Some(issue) = self.price_issue(&self.limit_price_text, self.limit_price())
@@ -433,12 +439,34 @@ impl TicketDraft {
         {
             result.insert(TicketField::StopPrice, issue);
         }
-        if let Some(issue) = self.protection_issue(&self.take_profit_text, self.take_profit(), true)
-        {
-            result.insert(TicketField::TakeProfit, issue);
-        }
-        if let Some(issue) = self.protection_issue(&self.stop_loss_text, self.stop_loss(), false) {
-            result.insert(TicketField::StopLoss, issue);
+        let mut covered = 0.0;
+        for (index, exit) in self.exits.iter().enumerate() {
+            if exit.take_profit_text.trim().is_empty() && exit.stop_loss_text.trim().is_empty() {
+                continue;
+            }
+            for (field, text, is_take_profit) in [
+                (TicketField::TakeProfit(index), &exit.take_profit_text, true),
+                (TicketField::StopLoss(index), &exit.stop_loss_text, false),
+            ] {
+                if let Some(issue) = self.protection_issue(text, self.price(text), is_take_profit) {
+                    result.insert(field, issue);
+                }
+            }
+            if self.exits.len() == 1 {
+                continue;
+            }
+            let quantity = self.exit_quantity(index);
+            covered += quantity.unwrap_or(0.0);
+            let issue = self
+                .quantity_issue(&exit.quantity_text, quantity)
+                .or_else(|| {
+                    let order = self.quantity()?;
+                    (covered > order * (1.0 + 1e-9))
+                        .then(|| tr!("The exit levels cover more than the order.").to_owned())
+                });
+            if let Some(issue) = issue {
+                result.insert(TicketField::ExitQuantity(index), issue);
+            }
         }
         result
     }
@@ -482,9 +510,28 @@ impl TicketDraft {
                 None
             },
             time_in_force: self.time_in_force,
-            take_profit: self.take_profit(),
-            stop_loss: self.stop_loss(),
+            exits: self.exit_levels(),
         })
+    }
+
+    fn quantity_issue(&self, text: &str, value: Option<f64>) -> Option<String> {
+        if text.trim().is_empty() {
+            return None;
+        }
+        let instrument = &self.instrument;
+        match value {
+            None => Some(tr!("Enter a number.").to_owned()),
+            Some(quantity) if quantity <= 0.0 => Some(tr!("Must be greater than zero.").to_owned()),
+            Some(quantity) if quantity < instrument.minimum_quantity => Some(tr!(
+                "Minimum is {minimum}.",
+                minimum = fmt::quantity(instrument.minimum_quantity, instrument)
+            )),
+            Some(quantity) if !is_aligned(quantity, instrument.quantity_increment) => Some(tr!(
+                "Must be a multiple of {step}.",
+                step = fmt::quantity(instrument.quantity_increment, instrument)
+            )),
+            Some(_) => None,
+        }
     }
 
     fn price_issue(&self, text: &str, value: Option<f64>) -> Option<String> {
@@ -540,6 +587,46 @@ mod tests {
         instrument.minimum_quantity = 0.001;
         instrument.quantity_increment = 0.001;
         instrument
+    }
+
+    fn exit(take_profit: &str, stop_loss: &str) -> TicketExit {
+        TicketExit {
+            quantity_text: String::new(),
+            take_profit_text: take_profit.to_owned(),
+            stop_loss_text: stop_loss.to_owned(),
+        }
+    }
+
+    #[test]
+    fn exit_levels_must_fit_in_the_order_and_one_alone_is_all_of_it() {
+        let mut ticket = draft();
+        ticket.quantity_text = "1".to_owned();
+        ticket.exits = vec![exit("120", "90")];
+        assert_eq!(
+            ticket.request(1).unwrap().exits,
+            PaperExitLevel::whole(1.0, Some(120.0), Some(90.0))
+        );
+        ticket.exits.push(exit("130", ""));
+        ticket.exits[0].quantity_text = "0.4".to_owned();
+        ticket.exits[1].quantity_text = "0.6".to_owned();
+        assert!(ticket.issues().is_empty());
+        let quantities: Vec<f64> = ticket
+            .request(1)
+            .unwrap()
+            .exits
+            .iter()
+            .map(|level| level.quantity)
+            .collect();
+        assert_eq!(quantities, [0.4, 0.6]);
+        ticket.exits[1].quantity_text = "0.7".to_owned();
+        assert_eq!(
+            ticket.issues()[&TicketField::ExitQuantity(1)],
+            "The exit levels cover more than the order."
+        );
+        // A level with no exit in it closes nothing, so its size is nobody's business.
+        ticket.exits[1].take_profit_text.clear();
+        assert!(ticket.issues().is_empty());
+        assert_eq!(ticket.request(1).unwrap().exits.len(), 1);
     }
 
     fn draft() -> TicketDraft {
@@ -711,15 +798,14 @@ mod tests {
         ticket.kind = PaperOrderType::StopLimit;
         ticket.limit_price_text = shown.clone();
         ticket.stop_price_text = shown;
-        ticket.take_profit_text = "112.51562".into();
-        ticket.stop_loss_text = "111.98438".into();
+        ticket.exits = vec![exit("112.51562", "111.98438")];
         assert!(ticket.issues().is_empty(), "{:?}", ticket.issues());
         // The order is at the step itself, which is what the engine takes.
         let request = ticket.request(1).unwrap();
         assert_eq!(request.limit_price, Some(price));
         assert_eq!(request.stop_price, Some(price));
-        assert_eq!(request.take_profit, Some(112.515_625));
-        assert_eq!(request.stop_loss, Some(111.984_375));
+        assert_eq!(request.exits[0].take_profit, Some(112.515_625));
+        assert_eq!(request.exits[0].stop_loss, Some(111.984_375));
 
         // A price that is not how a step is written is still refused.
         for text in ["112.0156", "112.01561", "112.02"] {
@@ -921,18 +1007,16 @@ mod tests {
     fn protection_sits_on_the_right_side_of_the_entry() {
         let mut ticket = draft();
         ticket.quantity_text = "1".into();
-        ticket.take_profit_text = "100".into();
-        ticket.stop_loss_text = "110".into();
+        ticket.exits = vec![exit("100", "110")];
         let issues = ticket.issues();
-        assert_eq!(issues[&TicketField::TakeProfit], "Must be above 101.");
-        assert_eq!(issues[&TicketField::StopLoss], "Must be below 101.");
-        ticket.take_profit_text = "120".into();
-        ticket.stop_loss_text = "95".into();
+        assert_eq!(issues[&TicketField::TakeProfit(0)], "Must be above 101.");
+        assert_eq!(issues[&TicketField::StopLoss(0)], "Must be below 101.");
+        ticket.exits = vec![exit("120", "95")];
         assert!(ticket.issues().is_empty());
         ticket.side = PaperOrderSide::Sell;
         let issues = ticket.issues();
-        assert_eq!(issues[&TicketField::TakeProfit], "Must be below 99.");
-        assert_eq!(issues[&TicketField::StopLoss], "Must be above 99.");
+        assert_eq!(issues[&TicketField::TakeProfit(0)], "Must be below 99.");
+        assert_eq!(issues[&TicketField::StopLoss(0)], "Must be above 99.");
     }
 
     #[test]
@@ -965,12 +1049,12 @@ mod tests {
         ticket.quantity_text = "0.5".into();
         ticket.limit_price_text = "95".into();
         ticket.stop_price_text = "90".into();
-        ticket.take_profit_text = "120".into();
+        ticket.exits = vec![exit("120", "")];
         let request = ticket.request(7).unwrap();
         assert_eq!(request.account_id, 7);
         assert_eq!(request.quantity, 0.5);
         assert_eq!((request.limit_price, request.stop_price), (None, None));
-        assert_eq!(request.take_profit, Some(120.0));
+        assert_eq!(request.exits[0].take_profit, Some(120.0));
         ticket.kind = PaperOrderType::StopLimit;
         let request = ticket.request(7).unwrap();
         assert_eq!(

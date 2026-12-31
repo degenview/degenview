@@ -8,6 +8,7 @@ use eframe::egui;
 use super::state::SheetState;
 use crate::i18n::tr;
 use crate::trading::draft::{DraftCheck, DraftField};
+use crate::trading::exits::ExitKind;
 use crate::trading::model::VenueInfo;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
@@ -131,6 +132,9 @@ pub(super) fn why_not(
                 DraftField::Size => tr!("Enter an amount."),
                 DraftField::Price => tr!("Enter a price."),
                 DraftField::StopPrice => tr!("Enter a stop price."),
+                DraftField::ExitSize(_) => tr!("Enter how much each exit level closes."),
+                DraftField::Exit(_, ExitKind::TakeProfit) => tr!("Enter a take profit."),
+                DraftField::Exit(_, ExitKind::StopLoss) => tr!("Enter a stop loss."),
                 _ => tr!("The order is not complete."),
             }
             .to_owned(),

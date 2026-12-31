@@ -15,6 +15,7 @@ use crate::model::paper::{
 };
 use crate::ui::accessibility;
 use crate::ui::chart::card::PriceScale;
+use crate::ui::paper::chart_exits::{self, DraftAction, DraftOverlay};
 use crate::ui::paper::tables::{pnl_color, position_tint, side_tint};
 use crate::ui::theme;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
@@ -234,12 +235,29 @@ pub enum PaperOverlayAction {
         price: f64,
     },
     CancelOrder(u64),
+    /// An exit of an order that waits was set, moved or, with no price, taken off.
+    SetOrderExit {
+        order_id: u64,
+        /// None sets it for every level that has none.
+        level: Option<usize>,
+        role: PaperOrderRole,
+        price: Option<f64>,
+    },
+    /// An exit was dragged out of a position that had none.
+    ProtectPosition {
+        account_id: u64,
+        instrument_key: String,
+        role: PaperOrderRole,
+        price: f64,
+    },
 }
 
 pub struct PaperOverlayInput<'a> {
     pub positions: &'a [OverlayPosition<'a>],
     pub orders: &'a [PaperOrder],
     pub currency: PaperCurrency,
+    /// Whether `orders` are all there are, so a position without an exit among them has none.
+    pub shows_orders: bool,
 }
 
 /// A marker that was right-clicked, and where.
@@ -247,6 +265,16 @@ pub struct PaperOverlayInput<'a> {
 pub struct MarkerMenu {
     pub target: Target,
     pub at: Pos2,
+}
+
+/// What the user did to a card's paper trading in a frame.
+#[derive(Default)]
+pub struct PaperTouches {
+    pub actions: Vec<PaperOverlayAction>,
+    /// The marker that was right-clicked.
+    pub menu: Option<MarkerMenu>,
+    /// What was done to the order being typed.
+    pub draft: Vec<DraftAction>,
 }
 
 /// Draws the markers over `plot` and returns what the user did to them, and the marker they
@@ -259,6 +287,7 @@ pub(in crate::ui) fn show(
 ) -> (Vec<PaperOverlayAction>, Option<MarkerMenu>) {
     let mut actions = Vec::new();
     let mut menu = None;
+    let (mut position_pills, mut order_pills) = (Vec::new(), Vec::new());
     for entry in input.positions {
         let pill = position_pill(entry.position, entry.unrealized_pnl, input.currency);
         let y = scale.y(entry.position.average_entry_price);
@@ -282,6 +311,7 @@ pub(in crate::ui) fn show(
                 instrument_key: entry.position.instrument.key.clone(),
             });
         }
+        position_pills.push((entry.position, result.rect));
     }
     for order in input.orders {
         let Some(price) = marker_price(order) else {
@@ -290,12 +320,21 @@ pub(in crate::ui) fn show(
         let id = egui::Id::unique(("paper-order", order.id));
         let base_y = scale.y(price);
         // While dragging, the pill follows the pointer and shows the price it would land on.
-        let dragging_y = ui.ctx().data(|data| data.get_temp::<f32>(id.with("y")));
+        let dragging_y = chart_exits::held_y(ui, id);
         let shown_price = dragging_y
             .and_then(|y| dropped_price(scale, y, order))
             .unwrap_or(price);
         let y = dragging_y.unwrap_or(base_y);
-        let pill = order_pill(order, shown_price);
+        let mut pill = order_pill(order, shown_price);
+        let outcome =
+            chart_exits::exit_outcome(order, shown_price, input.positions, input.currency);
+        if let Some((entry, amount)) = outcome {
+            if dragging_y.is_some() {
+                let painter = ui.painter().with_clip_rect(plot);
+                chart_exits::paint_zone(&painter, plot, scale.y(entry), y, order.role);
+            }
+            pill.pnl = Some(amount);
+        }
         let result = marker(ui, plot, y, &pill, id, true);
         if let Some(at) = result.secondary {
             menu = Some(MarkerMenu {
@@ -308,21 +347,26 @@ pub(in crate::ui) fn show(
             actions.push(PaperOverlayAction::CancelOrder(order.id));
             continue;
         }
-        match result.drag {
-            Drag::Moving(y) => ui.ctx().data_mut(|data| {
-                data.insert_temp(id.with("y"), y);
-            }),
-            Drag::Dropped(y) => {
-                ui.ctx().data_mut(|data| data.remove::<f32>(id.with("y")));
-                if let Some(price) = dropped_price(scale, y, order) {
-                    actions.push(PaperOverlayAction::ModifyOrder {
-                        order_id: order.id,
-                        price,
-                    });
-                }
-            }
-            Drag::None => {}
+        let dropped = chart_exits::keep_drag(ui, id, &result.drag);
+        if let Some(price) = dropped.and_then(|y| dropped_price(scale, y, order)) {
+            actions.push(PaperOverlayAction::ModifyOrder {
+                order_id: order.id,
+                price,
+            });
         }
+        actions.extend(chart_exits::show_order_exits(ui, plot, scale, order, input));
+        order_pills.push((order, result.rect));
+    }
+    // Handles last: at a pill with another right beside it they would lie under that one.
+    if input.shows_orders {
+        for (position, pill) in position_pills {
+            let set = chart_exits::show_position_handles(ui, plot, scale, position, pill, input);
+            actions.extend(set);
+        }
+    }
+    for (order, pill) in order_pills {
+        let set = chart_exits::show_order_handles(ui, plot, scale, order, pill, input);
+        actions.extend(set);
     }
     (actions, menu)
 }
@@ -340,6 +384,8 @@ pub(in crate::ui) struct MarkerResult {
     pub(in crate::ui) secondary: Option<Pos2>,
     /// The pill's body was clicked (not dragged, not its close mark).
     pub(in crate::ui) clicked: bool,
+    /// Where the pill is.
+    pub(in crate::ui) rect: Rect,
 }
 
 /// A marker's pill, measured and placed.
@@ -528,6 +574,7 @@ pub(in crate::ui) fn marker(
         drag,
         secondary,
         clicked,
+        rect,
     }
 }
 
@@ -562,8 +609,13 @@ pub(in crate::ui) fn paint_markers(
         let Some(price) = marker_price(order) else {
             continue;
         };
-        let pill = order_pill(order, price);
+        let mut pill = order_pill(order, price);
+        pill.pnl = chart_exits::exit_outcome(order, price, input.positions, input.currency)
+            .map(|(_, amount)| amount);
         paint_resting_marker(painter, plot, scale.y(price), &pill, text_color);
+        if order.role == PaperOrderRole::Entry {
+            chart_exits::paint_order_exits(painter, plot, scale, order, input.currency, text_color);
+        }
     }
 }
 
@@ -590,7 +642,13 @@ pub struct PaperCardState {
     pub positions: Vec<(PaperPosition, f64)>,
     /// In: this card's working orders.
     pub orders: Vec<PaperOrder>,
+    /// In: `orders` holds every working order of the market, not none because they are hidden.
+    pub shows_orders: bool,
+    /// In: the order being typed on the order sheet, on the chart it is for.
+    pub draft: Option<DraftOverlay>,
     pub currency: PaperCurrency,
+    /// Out: what was done to the order being typed.
+    pub draft_actions: Vec<DraftAction>,
     /// Out: marker actions from the last frame.
     pub actions: Vec<PaperOverlayAction>,
     /// Out: the marker right-clicked in the last frame.
@@ -598,31 +656,52 @@ pub struct PaperCardState {
 }
 
 impl PaperCardState {
-    /// Draws the markers when they are on and there is something to mark, and returns what the
-    /// user did to them and the marker they right-clicked, if any.
+    /// Keeps what was done on the chart for the workspace.
+    pub(in crate::ui) fn take(&mut self, touches: PaperTouches) {
+        self.actions.extend(touches.actions);
+        self.draft_actions.extend(touches.draft);
+        self.menu = touches.menu.or(self.menu.take());
+    }
+
+    /// Draws the order being typed, and over it the markers when they are on and there is something
+    /// to mark, and returns what the user did to them.
     pub(in crate::ui) fn show_markers(
         &self,
         ui: &mut egui::Ui,
         plot: Rect,
         scale: &PriceScale,
-    ) -> (Vec<PaperOverlayAction>, Option<MarkerMenu>) {
-        if !self.show_markers || (self.positions.is_empty() && self.orders.is_empty()) {
-            return (Vec::new(), None);
+    ) -> PaperTouches {
+        let mut touches = PaperTouches::default();
+        let mut draft_pill = None;
+        if let Some(draft) = &self.draft {
+            chart_exits::paint_draft_zones(ui.painter(), plot, scale, draft);
+            let (actions, pill) = chart_exits::show_draft(ui, plot, scale, draft);
+            touches.draft = actions;
+            draft_pill = Some((draft, pill));
         }
-        let positions: Vec<OverlayPosition> = self
-            .positions
-            .iter()
-            .map(|(position, unrealized_pnl)| OverlayPosition {
-                position,
-                unrealized_pnl: *unrealized_pnl,
-            })
-            .collect();
-        let input = PaperOverlayInput {
-            positions: &positions,
-            orders: &self.orders,
-            currency: self.currency,
-        };
-        show(ui, plot, scale, &input)
+        if self.show_markers && !(self.positions.is_empty() && self.orders.is_empty()) {
+            let positions: Vec<OverlayPosition> = self
+                .positions
+                .iter()
+                .map(|(position, unrealized_pnl)| OverlayPosition {
+                    position,
+                    unrealized_pnl: *unrealized_pnl,
+                })
+                .collect();
+            let input = PaperOverlayInput {
+                positions: &positions,
+                orders: &self.orders,
+                currency: self.currency,
+                shows_orders: self.shows_orders,
+            };
+            (touches.actions, touches.menu) = show(ui, plot, scale, &input);
+        }
+        // The draft lies under what is placed, so it never hides a close mark; its handles do not.
+        if let Some((draft, pill)) = draft_pill {
+            let set = chart_exits::show_draft_handles(ui, plot, scale, draft, pill);
+            touches.draft.extend(set);
+        }
+        touches
     }
 
     /// What a snapshot of the chart shows of the account: the markers, when the chart shows them.
@@ -648,6 +727,7 @@ impl PaperCardState {
             positions: &positions,
             orders: &self.orders,
             currency: self.currency,
+            shows_orders: self.shows_orders,
         };
         paint_markers(painter, plot, scale, &input, text_color);
     }
@@ -683,6 +763,7 @@ mod tests {
             role,
             parent_order_id: None,
             oco_group_id: None,
+            exits: Vec::new(),
             stop_triggered: false,
             reserved_margin: 0.0,
             rejection_reason: None,

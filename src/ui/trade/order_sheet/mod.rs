@@ -5,9 +5,12 @@
 //! what the venue says an order would do. The sheet holds only what is typed and what the user is
 //! in the middle of (reviewing, sending).
 
+mod chart_draft;
+mod exits;
 mod form;
 mod open_orders;
 mod review;
+mod size;
 mod state;
 mod status;
 
@@ -77,6 +80,7 @@ pub enum SheetAction {
 pub fn show(ui: &mut egui::Ui, state: &mut SheetState, input: &SheetInput) -> Vec<SheetAction> {
     let mut actions = Vec::new();
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+    state.worked = None;
     #[cfg(test)]
     {
         state.button = None;

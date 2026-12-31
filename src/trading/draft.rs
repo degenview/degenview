@@ -7,7 +7,10 @@
 use crate::i18n::tr_c;
 use degenview_brokers::{Decimal, Side};
 
+use super::exits::{ExitKind, Exits};
 use super::model::{OrderClass, TicketCaps, TimeInForce};
+use super::sizing::{Basis, SizeEntry, SizeMode};
+use degenview_brokers::model::ticket::parse_decimal;
 
 /// Which input a problem belongs to.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -15,8 +18,10 @@ pub enum DraftField {
     Size,
     Price,
     StopPrice,
-    TakeProfit,
-    StopLoss,
+    /// How much the exit level with this index closes.
+    ExitSize(usize),
+    /// An exit of the level with this index.
+    Exit(usize, ExitKind),
     TimeInForce,
     /// The order as a whole (its type, the market).
     Order,
@@ -41,7 +46,10 @@ impl DraftIssue {
 pub struct TradeDraft {
     pub side: Side,
     pub class: OrderClass,
+    /// The size the order is sent with, in units: typed, or worked out from `size`.
     pub size_text: String,
+    /// How the size is typed.
+    pub size: SizeEntry,
     /// A market buy states an amount to spend (in the quote asset) rather than a size to buy.
     pub spend_in_quote: bool,
     /// The limit price (a limit, or the limit of a stop-limit).
@@ -50,10 +58,8 @@ pub struct TradeDraft {
     pub tif: TimeInForce,
     pub post_only: bool,
     pub reduce_only: bool,
-    /// The take-profit and stop-loss section is open: its prices are part of the order.
-    pub bracket: bool,
-    pub take_profit_text: String,
-    pub stop_loss_text: String,
+    /// Take profit and stop loss.
+    pub exits: Exits,
 }
 
 impl TradeDraft {
@@ -62,15 +68,14 @@ impl TradeDraft {
             side,
             class: OrderClass::Limit,
             size_text: String::new(),
+            size: SizeEntry::default(),
             spend_in_quote: false,
             price_text: String::new(),
             stop_text: String::new(),
             tif: TimeInForce::GoodTilCancelled,
             post_only: false,
             reduce_only: false,
-            bracket: false,
-            take_profit_text: String::new(),
-            stop_loss_text: String::new(),
+            exits: Exits::default(),
         }
     }
 
@@ -127,7 +132,7 @@ impl TradeDraft {
             self.reduce_only = false;
         }
         if !caps.brackets {
-            self.bracket = false;
+            self.exits.clear();
         }
         if !caps.quote_sized_market || self.side == Side::Sell || self.class != OrderClass::Market {
             self.spend_in_quote = false;
@@ -146,7 +151,127 @@ impl TradeDraft {
         if self.uses_stop_price() && self.stop_text.trim().is_empty() {
             missing.push(DraftField::StopPrice);
         }
+        for (index, level) in self.exits.levels().iter().enumerate() {
+            if !level.is_on() {
+                continue;
+            }
+            if self.exits.is_split() && level.size.units_text.trim().is_empty() {
+                missing.push(DraftField::ExitSize(index));
+            }
+            for kind in ExitKind::BOTH {
+                let entry = level.entry(kind);
+                if entry.on && entry.price_text.trim().is_empty() {
+                    missing.push(DraftField::Exit(index, kind));
+                }
+            }
+        }
         missing
+    }
+
+    /// The price the order itself names: what a resting order is expected to fill at.
+    pub fn entry_price(&self) -> Option<Decimal> {
+        let text = if self.uses_limit_price() {
+            &self.price_text
+        } else if self.uses_stop_price() {
+            &self.stop_text
+        } else {
+            return None;
+        };
+        parse_decimal(text)
+            .ok()
+            .flatten()
+            .filter(|price| *price > Decimal::ZERO)
+    }
+
+    /// The size in units, where it is a number.
+    pub fn units(&self) -> Option<Decimal> {
+        parse_decimal(&self.size_text).ok().flatten()
+    }
+
+    /// Works out what is typed as something else than units and prices, against the account and the
+    /// market as they are now. Without a `basis` (a venue that does not say its balance) sizes are
+    /// in units only.
+    pub fn resolve(&mut self, basis: Option<&Basis>) {
+        let Some(basis) = basis else {
+            self.size.mode = SizeMode::Units;
+            return;
+        };
+        // In this order: a size by risk needs the stops, and an exit by amount needs the size.
+        self.exits.resolve_prices(basis, self.units(), false);
+        if self.size.mode != SizeMode::Units {
+            let risk = self.exits.risk_per_unit(basis, None);
+            self.size_text = match parse_decimal(&self.size.typed) {
+                // Not a number: left as typed, for the check to say so.
+                Err(_) => self.size.typed.clone(),
+                Ok(None) => String::new(),
+                Ok(Some(value)) => self
+                    .size
+                    .mode
+                    .units(value, basis, risk)
+                    .map_or_else(String::new, |units| units.normalize().to_string()),
+            };
+        }
+        let units = self.units();
+        self.exits.resolve_sizes(units, basis.size_increment);
+        self.exits.resolve_prices(basis, units, true);
+    }
+
+    /// Sets the size to `units`, written the way it is typed. A mode that cannot say it (a risk,
+    /// with no stop) becomes plain units.
+    pub fn set_units(&mut self, units: Decimal, basis: Option<&Basis>) {
+        self.size_text = units.normalize().to_string();
+        if self.size.mode == SizeMode::Units {
+            return;
+        }
+        let value = basis.and_then(|basis| {
+            let risk = self.exits.risk_per_unit(basis, Some(units));
+            self.size.mode.value(units, basis, risk)
+        });
+        match value {
+            Some(value) => self.size.typed = self.size.mode.typed(value),
+            None => self.size.mode = SizeMode::Units,
+        }
+    }
+
+    /// Changes how the size is typed; the size stays. A size by risk is worked out from the stops,
+    /// so a stop typed as an amount (worked out from the size) becomes a price and the levels
+    /// become parts of the order.
+    pub fn set_size_mode(&mut self, mode: SizeMode, basis: &Basis) {
+        let units = self.units();
+        if self.size.shown == mode {
+            self.size.shown = self.size.mode;
+        }
+        if mode.is_risk() {
+            self.exits.free_from_size(basis, units);
+        }
+        self.size.mode = mode;
+        self.size.typed.clear();
+        let risk = self.exits.risk_per_unit(basis, units);
+        if let Some(value) = units.and_then(|units| mode.value(units, basis, risk)) {
+            self.size.typed = mode.typed(value);
+        } else if mode != SizeMode::Units {
+            self.size_text.clear();
+        }
+    }
+
+    /// The size is typed as a risk, but stops do not cover the whole order.
+    pub fn needs_stop_for_size(&self, basis: &Basis) -> bool {
+        self.size.mode.is_risk() && self.exits.risk_per_unit(basis, None).is_none()
+    }
+
+    /// Empties the size and the exits; how they are typed stays.
+    pub fn clear_amounts(&mut self) {
+        self.size_text.clear();
+        self.size.typed.clear();
+        self.exits.clear();
+    }
+
+    /// Takes over how the sizes and exits of `other` are typed, with nothing typed.
+    pub fn type_like(&mut self, other: &Self) {
+        self.size = other.size.clone();
+        self.size.typed.clear();
+        self.exits = other.exits.clone();
+        self.exits.clear();
     }
 
     /// What is typed, as it decides whether a fresh answer from the venue is needed: any change
@@ -161,7 +286,10 @@ pub fn floor_to_increment(value: Decimal, increment: Decimal) -> Decimal {
     if increment <= Decimal::ZERO {
         return value;
     }
-    (value / increment).floor() * increment
+    value
+        .checked_div(increment)
+        .and_then(|steps| steps.floor().checked_mul(increment))
+        .unwrap_or(value)
 }
 
 /// What an order would cost, as far as it can be known before the venue's own preview.
@@ -277,11 +405,11 @@ mod tests {
         draft.tif = TimeInForce::Day;
         draft.post_only = true;
         draft.reduce_only = true;
-        draft.bracket = true;
+        draft.exits.level_mut(0).unwrap().stop_loss.on = true;
         draft.fit_to(&caps(&[OrderClass::Limit, OrderClass::Market]));
         assert_eq!(draft.class, OrderClass::Limit);
         assert_eq!(draft.tif, TimeInForce::GoodTilCancelled);
-        assert!(!draft.post_only && !draft.reduce_only && !draft.bracket);
+        assert!(!draft.post_only && !draft.reduce_only && !draft.exits.any_on());
         // What it can do is left alone.
         let mut kept = TradeDraft::new(Side::Sell);
         kept.class = OrderClass::Market;
@@ -355,6 +483,74 @@ mod tests {
         assert_eq!(draft.missing(), vec![DraftField::Size]);
         draft.size_text = " 0.1 ".to_owned();
         assert!(draft.missing().is_empty());
+    }
+
+    #[test]
+    fn a_size_by_risk_follows_its_stop_and_needs_one() {
+        use crate::trading::sizing::tests::{basis, d};
+        let basis = basis();
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.class = OrderClass::Market;
+        draft.set_size_mode(SizeMode::Risk, &basis);
+        draft.size.typed = "50".to_owned();
+        draft.resolve(Some(&basis));
+        assert!(draft.needs_stop_for_size(&basis));
+        assert_eq!(draft.missing(), vec![DraftField::Size]);
+
+        let stop = &mut draft.exits.level_mut(0).unwrap().stop_loss;
+        stop.on = true;
+        stop.price_text = "50630.75".to_owned();
+        draft.resolve(Some(&basis));
+        assert_eq!(draft.units(), Some(d("0.1")));
+        // Half the distance is twice the size, for the same money at risk.
+        draft.exits.level_mut(0).unwrap().stop_loss.price_text = "50880.75".to_owned();
+        draft.resolve(Some(&basis));
+        assert_eq!(draft.units(), Some(d("0.2")));
+    }
+
+    #[test]
+    fn a_stop_by_amount_becomes_a_price_when_the_size_is_worked_out_from_it() {
+        use crate::trading::exits::ExitMode;
+        use crate::trading::sizing::tests::{basis, d};
+        let basis = basis();
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.size_text = "0.1".to_owned();
+        let stop = &mut draft.exits.level_mut(0).unwrap().stop_loss;
+        stop.on = true;
+        stop.mode = ExitMode::Amount;
+        stop.typed = "50".to_owned();
+        draft.resolve(Some(&basis));
+        draft.set_size_mode(SizeMode::Risk, &basis);
+        let stop = &draft.exits.levels()[0].stop_loss;
+        assert_eq!(
+            (stop.mode, stop.price()),
+            (ExitMode::Price, Some(d("50630.75")))
+        );
+        assert_eq!(draft.size.typed, "50");
+        draft.resolve(Some(&basis));
+        assert_eq!(draft.units(), Some(d("0.1")));
+    }
+
+    #[test]
+    fn a_size_in_percent_follows_the_price_and_a_word_is_left_for_the_check() {
+        use crate::trading::sizing::tests::{basis, d};
+        let mut basis = basis();
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.size_text = "0.088".to_owned();
+        draft.set_size_mode(SizeMode::BalancePercent, &basis);
+        assert_eq!(draft.size.typed, "8.992");
+        draft.size.typed = "9".to_owned();
+        draft.resolve(Some(&basis));
+        assert_eq!(draft.units(), Some(d("0.088")));
+        basis.entry = Some(d("102261.5"));
+        draft.resolve(Some(&basis));
+        assert_eq!(draft.units(), Some(d("0.044")));
+        draft.size.typed = "nine".to_owned();
+        draft.resolve(Some(&basis));
+        assert_eq!(draft.size_text, "nine");
+        // Another venue may say nothing of its balance: units, and nothing left to guess.
+        draft.resolve(None);
+        assert_eq!(draft.size.mode, SizeMode::Units);
     }
 
     #[test]

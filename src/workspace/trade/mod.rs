@@ -7,6 +7,7 @@ use crate::host::trading::TradingHub;
 use crate::model::broker::venue::TradingVenue;
 use crate::ui;
 use crate::ui::broker::panel::BrokerPanelState;
+use crate::ui::paper::chart_exits::DraftAction;
 use crate::ui::paper::panel::PaperPanel;
 use crate::ui::trade::order_sheet::SheetState;
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
@@ -66,6 +67,13 @@ impl TradeSide {
     /// Shows what paper orders placed from a chart had to say (why they failed) in the panel.
     pub(in crate::workspace) fn report_paper_messages(&mut self, messages: &[String]) {
         self.paper_panel.report_messages(messages);
+    }
+
+    /// Passes on to the order sheet what was done to its order on the chart.
+    pub(in crate::workspace) fn apply_draft_actions(&mut self, actions: Vec<DraftAction>) {
+        for action in actions {
+            self.sheet.apply_chart(action);
+        }
     }
 
     #[cfg(test)]

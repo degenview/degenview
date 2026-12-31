@@ -190,6 +190,7 @@ impl ChartWorkspace {
         // A click on an empty part of a plot lets go of the selected indicator.
         let mut deselect_indicator = false;
         let mut paper_actions = Vec::new();
+        let mut draft_actions = Vec::new();
         let mut quick_trade = None;
         let mut live_actions = Vec::new();
         let mut live_trade = None;
@@ -651,6 +652,7 @@ impl ChartWorkspace {
                     quick_trade = Some((chart_id, side, reference_price));
                 }
                 paper_actions.append(&mut self.charts[index].chart.paper.actions);
+                draft_actions.append(&mut self.charts[index].chart.paper.draft_actions);
                 live_actions.append(&mut self.charts[index].chart.live.actions);
                 if let Some(side) = drawn.live_trade {
                     live_trade = Some((chart_id, side));
@@ -809,6 +811,7 @@ impl ChartWorkspace {
         }
         let paper_failures = Self::apply_paper_overlay_actions(paper_host, paper_actions);
         self.trade.report_paper_messages(&paper_failures);
+        self.trade.apply_draft_actions(draft_actions);
         if let Some((_, side, _)) = quick_trade {
             self.start_order(
                 match side {

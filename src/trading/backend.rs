@@ -15,6 +15,7 @@ use super::model::{
     AccountStats, AccountStrip, Amount, BackendState, BalanceRow, Binding, ChartLines, FillRow,
     MarketAccess, Note, OrderRow, PositionRow, QuoteView, VenueInfo,
 };
+use super::sizing::SizingFacts;
 use super::task::Task;
 
 pub trait TradingBackend: Send + Sync {
@@ -32,6 +33,13 @@ pub trait TradingBackend: Send + Sync {
     /// What can be spent on an order of `side` in `market`: the quote asset to buy, the base asset
     /// to sell (a venue that nets positions counts its free funds either way).
     fn available(&self, market: &MarketRef, side: Side) -> Option<Amount>;
+
+    /// What sizes and exits typed as money or percentages are worked out from. `None` where a size
+    /// is only typed in units: an order of real money does not change size by itself as its price
+    /// moves.
+    fn sizing(&self, _market: &MarketRef) -> Option<SizingFacts> {
+        None
+    }
 
     /// Whether the chart's market is this venue's and what may be asked of it.
     fn market(&self, market: &MarketRef) -> MarketAccess;
