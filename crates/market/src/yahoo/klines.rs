@@ -38,6 +38,7 @@
 use super::Yahoo;
 use super::auth::Auth;
 use super::daily::{EVENING_DATE_AHEAD_MS, flatten_priceless};
+use super::pair_days::is_pair;
 use super::wire::{
     CHART_STATUSES, CHART_URL, api_error, is_charted, is_empty_range, is_symbol, json, listed_name,
     path_segment, price,
@@ -65,7 +66,7 @@ const FUTURE_SPAN_MS: i64 = 15 * DAY_MS / 2;
 
 /// The most bars one fetch keeps.
 const MAX_BARS: usize = 20_000;
-/// How far before a daily range of a future or pair is asked: past a weekend with a holiday.
+/// How far before a daily range of a future is asked: past a weekend with a holiday.
 const DAILY_CONTEXT_MS: i64 = 7 * DAY_MS;
 
 /// The `interval` Yahoo takes for a length it serves natively.
@@ -244,11 +245,17 @@ impl Yahoo {
             ));
         }
         let bar = plan.base();
+        if bar == Timeframe::DAY_1 && is_pair(symbol) {
+            let whole_from = asked.start;
+            let mut bars = self.pair_days(symbol, plan.grid(), asked, until, limit, now)?;
+            bars.drain(..bars.len().saturating_sub(limit));
+            return Ok(Bars { bars, whole_from });
+        }
         let window = window_ms(bar);
         let lead = lead_ms(bar);
         let earliest = earliest_start_ms(bar, now);
-        // Which day an evening's row is shows beside the days before it, so those of a future or
-        // pair are asked for too, and cut once the days are told apart.
+        // Which day an evening's row is shows beside the days before it, so those of a future are
+        // asked for too, and cut once the days are told apart.
         let told_apart = bar == Timeframe::DAY_1 && DataSource::Yahoo.contract(symbol).is_some();
         let start = if told_apart {
             asked.start.saturating_sub(DAILY_CONTEXT_MS)
@@ -418,7 +425,7 @@ impl Yahoo {
     /// The bars of `bar` that open from `asked.start` and before `before`, as one request over
     /// `asked` answers them (what an answer holds beyond that is not counted by whoever pages),
     /// and where the bar ends that was left out for coming first, if one was.
-    fn fetch_window(
+    pub(super) fn fetch_window(
         &self,
         symbol: &str,
         bar: Timeframe,
@@ -1172,13 +1179,8 @@ mod tests {
         let wait = now_s * 1_000 - rig.clock.now_ms();
         rig.clock
             .advance(Duration::from_millis(wait.unsigned_abs()));
-        let kind = if text.ends_with("=X") {
-            "CURRENCY"
-        } else {
-            "FUTURE"
-        };
         let answer =
-            |rows: &[PricedRow]| priced_as(text, exchange, kind, rows).replace("USD", currency);
+            |rows: &[PricedRow]| priced_as(text, exchange, "FUTURE", rows).replace("USD", currency);
         rig.http.on("interval=1d&", &answer(rows));
         // Once: a fetch asks for its half hours in one request.
         if let Some(halves) = halves {
@@ -1197,10 +1199,7 @@ mod tests {
                 value.and_then(|value| value.parse().ok()).expect("stamp")
             };
             let span_ms = (stamp("period2=") - stamp("period1=")) * 1_000;
-            assert!(
-                !text.ends_with("=F") || span_ms >= FUTURE_SPAN_MS,
-                "Yahoo answers no bar: {url}"
-            );
+            assert!(span_ms >= FUTURE_SPAN_MS, "Yahoo answers no bar: {url}");
         }
         let days = days
             .iter()
@@ -1679,40 +1678,6 @@ mod tests {
         assert_eq!(got, expected);
     }
 
-    /// A pair's row starts over at 23:00 UTC, two hours after its trading day opened here, so it
-    /// holds neither day whole (`GBPJPY=X` on 30 December 2026). Both are made from half hours.
-    #[test]
-    fn a_pairs_row_that_started_over_after_the_day_opened_is_neither_day() {
-        let (tuesday, wednesday) = (1_797_915_600, 1_798_002_000);
-        let tuesdays = (tuesday, [206.0, 207.0, 205.0, 206.5], 0);
-        // 17:00 New York on Wednesday, when the pair's next day opens.
-        let evening = 1_798_063_200;
-        let pair = ("GBPJPY=X", "CCY", "JPY");
-        let date = |stamp: i64| stamp / 86_400;
-        // A quiet hour, one that spans more than half of the finished day's range, and that one
-        // after a first hour that moved further than the finished day did.
-        for ([high, low], [top, bottom]) in [
-            ([206.32, 206.13], [206.9, 205.88]),
-            ([206.75, 206.13], [206.9, 205.88]),
-            ([206.75, 206.13], [207.6, 205.2]),
-        ] {
-            let halves = [
-                (evening - 43_200, [207.0, 207.25, 206.11, 206.3], 0),
-                (evening, [206.31, top, bottom, 206.25], 0),
-                (evening + 3_600, [206.19, high, low, 206.23], 0),
-            ];
-            let expected = [
-                (date(tuesday), tuesdays.1, 0.0),
-                (date(wednesday), halves[0].1, 0.0),
-                (date(wednesday) + 1, [206.31, top, bottom, 206.23], 0.0),
-            ];
-            let started_over = (wednesday, [206.21, high, low, 206.23], 0);
-            let rows = [tuesdays, started_over];
-            let (got, _) = evening_days(pair, evening + 4_800, &rows, Some(&halves[..]));
-            assert_eq!(got, expected, "{high} {low} after {top} {bottom}");
-        }
-    }
-
     /// Yahoo answers a future's short stretch with nothing, so 7.5 days are asked for and what
     /// was asked comes back. A pair is asked as it is.
     #[test]
@@ -1921,22 +1886,23 @@ mod tests {
 
     /// A future's, a currency pair's and a share's hours are Yahoo's own, which reach back two
     /// years where its half hours reach 59 days; a grain's (shut at quarter hours) and an index's
-    /// fold from half hours. Days and weeks come from Yahoo's days, which no fold of shorter bars could make for
-    /// more than two months.
+    /// fold from half hours. A future's days and weeks come from Yahoo's days, a pair's from its hours
+    /// (`pair_days`).
     #[test]
-    fn hours_are_asked_for_as_hours_where_they_nest_and_days_and_weeks_as_days() {
-        for (timeframe, interval) in [
-            (Timeframe::HOUR_1, "interval=1h&"),
-            (Timeframe::HOUR_4, "interval=1h&"),
-            (Timeframe::DAY_1, "interval=1d&"),
-            (Timeframe::WEEK_1, "interval=1d&"),
-            (Timeframe::MONTH_1, "interval=1d&"),
+    fn hours_are_asked_for_as_hours_where_they_nest_and_a_futures_days_and_weeks_as_days() {
+        for (timeframe, days) in [
+            (Timeframe::HOUR_1, "1h"),
+            (Timeframe::HOUR_4, "1h"),
+            (Timeframe::DAY_1, "1d"),
+            (Timeframe::WEEK_1, "1d"),
+            (Timeframe::MONTH_1, "1d"),
         ] {
             for (ticker, kind, currency, path) in [
                 ("GC=F", "FUTURE", "USD", "GC%3DF"),
                 ("NQ=F", "FUTURE", "USD", "NQ%3DF"),
                 ("EURUSD=X", "CURRENCY", "USD", "EURUSD%3DX"),
             ] {
+                let interval = if ticker == "EURUSD=X" { "1h" } else { days };
                 let rig = Rig::new();
                 rig.http.on(
                     "/v8/finance/chart/",
@@ -1949,7 +1915,7 @@ mod tests {
                 ));
                 let urls = rig.http.urls();
                 assert!(
-                    urls[0].contains(&format!("/chart/{path}?{interval}")),
+                    urls[0].contains(&format!("/chart/{path}?interval={interval}&")),
                     "{ticker} {timeframe:?}: {urls:?}"
                 );
             }

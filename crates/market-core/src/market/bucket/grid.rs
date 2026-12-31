@@ -480,8 +480,8 @@ impl Grid {
     /// forex grid only a base that divides the hour, and a day: the rollover is 21:00 or 22:00 UTC
     /// as New York changes its clocks, so a provider's longer bars (cut on the UTC day) straddle its
     /// buckets. A day is the one longer bar taken whole, as the trading day it is dated by
-    /// ([`Grid::dated_ms`]): Yahoo's, for a future (cut on that day) and a currency pair (cut two
-    /// hours from it). A provider that cuts its days on the UTC clock offers none here.
+    /// ([`Grid::dated_ms`]): Yahoo's, for a future (cut on that day) and a currency pair (made of
+    /// hours on that day, the oldest cut two hours from it). A provider that cuts its days on the UTC clock offers none here.
     fn aligns(self, base: Timeframe) -> bool {
         match self {
             Self::Forex | Self::Globex | Self::Grains => {
