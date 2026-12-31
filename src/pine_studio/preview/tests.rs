@@ -491,7 +491,9 @@ fn a_stock_without_a_login_asks_for_one_and_loads_as_soon_as_there_is_one() {
         source: DataSource::Alpaca,
     });
     let mut draw = |preview: &mut PreviewState| {
-        screen.run(Vec::new(), |ui| chart::chart(ui, preview, &indicator, &cmds));
+        screen.run(Vec::new(), |ui| {
+            chart::chart(ui, preview, &indicator, &cmds)
+        });
     };
     // As the first fetch leaves it, which found no login.
     preview.fetched_for = Some((preview.market.clone(), preview.timeframe));
