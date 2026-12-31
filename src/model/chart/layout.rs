@@ -40,7 +40,7 @@ pub struct ChartConfig {
 }
 
 /// The built-in indicators and Pine scripts on a chart, as a layout's fingerprint compares them.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct ChartStudies {
     /// The built-in indicators and which of them are hidden.
     pub indicators: IndicatorConfig,
@@ -48,6 +48,31 @@ pub struct ChartStudies {
     /// ([`PineInstance::without_pane_layout`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<PineInstance>,
+}
+
+/// The text and name of a saved or bundled script are the library's or the app's, not the layout's:
+/// a chart takes them when the script is saved and when it is loaded, and neither is a change to
+/// the layout.
+impl PartialEq for ChartStudies {
+    fn eq(&self, other: &Self) -> bool {
+        let same = |a: &PineInstance, b: &PineInstance| {
+            // Only a script put on the chart without being saved owns its text.
+            if a.script_id.is_none() {
+                return a == b;
+            }
+            let mut a = a.clone();
+            a.source = b.source.clone();
+            a.name.clone_from(&b.name);
+            a == *b
+        };
+        self.indicators == other.indicators
+            && self.scripts.len() == other.scripts.len()
+            && self
+                .scripts
+                .iter()
+                .zip(&other.scripts)
+                .all(|(a, b)| same(a, b))
+    }
 }
 
 impl ChartStudies {

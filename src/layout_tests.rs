@@ -1039,6 +1039,10 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
             "serde",
             "serde_json",
             "thiserror",
+            // Unpacks and checks the history files an exchange publishes; pure data.
+            "flate2",
+            "sha2",
+            "zip",
         ],
     ),
     ("market-core", &["serde", "serde_json", "thiserror"]),
@@ -1670,4 +1674,27 @@ fn views_start_no_background_work_of_their_own() {
         "these no longer start threads; remove them from KNOWN_OWN_THREADS:\n{}",
         settled.join("\n")
     );
+}
+
+/// The `metatrader5` crate can sign in, start the terminal and place orders; the app only reads.
+/// One file names it, so what it may call is checked in one place.
+#[test]
+fn the_metatrader_terminal_is_only_read() {
+    const ONLY: &str = "service/metatrader/terminal.rs";
+    const NEVER: &[&str] = &["order_send", "order_check", ".login(", "launch("];
+    for module in EVERY_MODULE {
+        for (file, text) in module_sources(module) {
+            let code = production_code(&text);
+            if file == ONLY {
+                for call in NEVER {
+                    assert!(!code.contains(call), "{ONLY} must not use `{call}`");
+                }
+            } else {
+                assert!(
+                    !code.contains("metatrader5::"),
+                    "{file} names the metatrader5 crate; only {ONLY} may"
+                );
+            }
+        }
+    }
 }

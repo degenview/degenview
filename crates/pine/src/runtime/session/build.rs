@@ -34,7 +34,7 @@ impl Session {
     ) -> Self {
         let mut program = program;
         // First, so every pass after it judges variables, not the names the script wrote.
-        rename_locals(&mut program, rename::Program::Script, &mut 0);
+        rename_locals(&mut program, rename::Program::Script, &mut HashMap::new());
         crate::runtime::call_binding::hoist::lazy_history(&mut program);
         crate::runtime::call_binding::bind(&mut program);
         let supplied_mintick = mintick
@@ -125,11 +125,14 @@ impl Session {
             .collect();
         let history_builtins =
             history_builtin_names(&program.statements, &linkage, &declared_builtins);
-        let security_slices = security_slice::build(&program.statements);
+        let security_slices = security_slice::build(&program.statements, &program.imports);
+        let changing_requests =
+            security_slice::changing_requests(&program.statements, &program.imports);
         let reclaim = Reclaimer::new(&program);
         // A call a script skips is replayed from the log (`request.security`), and a stock's periods
         // are named by the first bar the series has in them (`timeframe.change`).
         let keeps_series_bars = calls(&program, "request.security")
+            || calls(&program, "request.security_lower_tf")
             || (symbol.grid != Grid::Utc && calls(&program, "timeframe.change"));
         let keeps_known_bars = looks_ahead(&program);
         let mut inputs = inputs;
@@ -209,6 +212,8 @@ impl Session {
             intrabar_objects: Vec::new(),
             request_carried: FastMap::default(),
             request_path: Vec::new(),
+            request_contexts: Vec::new(),
+            request_options: FastMap::default(),
             intrabar_key: String::new(),
             slice_claims: Default::default(),
             halted: None,
@@ -217,6 +222,9 @@ impl Session {
             last_open_time: None,
             security_globals: None,
             security_slices,
+            call_path: Vec::new(),
+            request_scope: Default::default(),
+            changing_requests,
             theme: crate::compiler::program::ChartTheme::DARK,
             security_depth: 0,
             history_builtins,
@@ -272,6 +280,10 @@ impl Session {
                 .clone()
                 .unwrap_or_default(),
         );
+        broker.point_value = broker
+            .settings
+            .account_point_value(self.symbol.point_value, &self.symbol.currency);
+        broker.quantity_step = self.symbol.min_contract;
         broker.grid = self.symbol.grid;
         RuntimeState {
             broker,
@@ -282,8 +294,14 @@ impl Session {
 
 /// Gives the locals and parameters of the program and of each library it imports that share a name
 /// with anything else a name of their own (`syntax::rename`), so the variable table, keyed by name,
-/// never holds two variables of one name at once. `libraries` numbers the libraries depth first.
-fn rename_locals(program: &mut CompiledProgram, kind: rename::Program, libraries: &mut usize) {
+/// never holds two variables of one name at once. `libraries` numbers the libraries by path: one
+/// imported twice is renamed the same both times, so whichever copy runs reads the names the other
+/// declares.
+fn rename_locals(
+    program: &mut CompiledProgram,
+    kind: rename::Program,
+    libraries: &mut HashMap<String, usize>,
+) {
     rename::plan(
         &program.statements,
         &crate::compiler::symbol_catalog::is_variable,
@@ -293,8 +311,9 @@ fn rename_locals(program: &mut CompiledProgram, kind: rename::Program, libraries
     .apply(&mut program.statements);
     for import in &mut program.imports {
         if let Some(library) = &mut import.library {
-            *libraries += 1;
-            rename_locals(library, rename::Program::Library(*libraries), libraries);
+            let next = libraries.len() + 1;
+            let number = *libraries.entry(import.path.clone()).or_insert(next);
+            rename_locals(library, rename::Program::Library(number), libraries);
         }
     }
 }
@@ -406,7 +425,8 @@ fn history_builtin_names(
     ];
     let mut names: Vec<String> = Vec::new();
     let mut note = |name: &str| {
-        if crate::compiler::symbol_catalog::is_variable(name)
+        if (crate::compiler::symbol_catalog::is_variable(name)
+            || crate::compiler::registry::DRAWING_COLLECTIONS.contains(&name))
             && !ALWAYS_RECORDED.contains(&name)
             && !STRATEGY_SERIES.contains(&name)
             && !shadowed.iter().any(|shadow| shadow == name)

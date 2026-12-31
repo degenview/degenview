@@ -154,7 +154,8 @@ pub fn empty_orders(ui: &mut egui::Ui) {
 }
 
 /// The table of `rows`. `selected` holds the ids ticked for a bulk cancel; ids that are no longer
-/// working are dropped from it. Editing is offered only when `allow_edit`.
+/// working are dropped from it. Editing is offered only when `allow_edit`; a row that can neither be
+/// edited nor cancelled where nothing is allowed shows no buttons at all.
 pub fn orders(
     ui: &mut egui::Ui,
     scope: &str,
@@ -213,9 +214,7 @@ pub fn orders(
                         ui.allocate_exact_size(egui::Vec2::splat(20.0), egui::Sense::hover());
                     kit::chart_icon(ui, rect, &row.market, source, false);
                 }
-                ui.add(
-                    egui::Label::new(kit::text(&row.market, 12.5, kit::SEMIBOLD, dim)).truncate(),
-                );
+                ui.add(egui::Label::new(kit::text(&row.name, 12.5, kit::SEMIBOLD, dim)).truncate());
             }
             2 => grid::tag(
                 ui,
@@ -262,7 +261,7 @@ pub fn orders(
                     actions.push(OrderAction::Check(row.id.clone()));
                 }
             }
-            9 if row.working => {
+            9 if row.working && (allow_edit || row.can_cancel) => {
                 if allow_edit {
                     let hint = row.edit_hint.as_deref();
                     let pencil = ui
@@ -358,6 +357,7 @@ pub(crate) fn sample_row() -> OrderRow {
     OrderRow {
         id: "1".to_owned(),
         market: "BTC-USD".to_owned(),
+        name: "BTC-USD".to_owned(),
         side: Side::Buy,
         kind: "Limit".to_owned(),
         market_order: false,

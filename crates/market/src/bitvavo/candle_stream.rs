@@ -31,6 +31,7 @@ fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
         subscribe,
         // A thin market's candle is quiet for minutes: the answers to the pings say the socket is
         // alive.
+        after: None,
         max_data_silence: Duration::from_secs(600),
         keepalive: Keepalive::Frame,
     })

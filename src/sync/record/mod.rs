@@ -132,6 +132,9 @@ pub struct SyncRecord {
     pub revision: u64,
     pub origin_device: String,
     pub modified_ms: i64,
+    /// When iCloud saved this version, by its own clock; `None` for one not saved there yet, or
+    /// kept by an older build. Only times iCloud gave are ever compared with it.
+    pub server_modified_ms: Option<i64>,
     pub payload: Vec<u8>,
 }
 
@@ -281,6 +284,7 @@ mod tests {
             revision: 1,
             origin_device: "d".into(),
             modified_ms: 0,
+            server_modified_ms: None,
             payload: b"abc".to_vec(),
         };
         assert_eq!(

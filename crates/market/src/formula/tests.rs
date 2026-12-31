@@ -191,42 +191,167 @@ fn the_leg_that_reaches_back_least_is_asked_until_the_count_is_met() {
     assert_eq!(days(&all).len(), 8);
 }
 
-/// An hour of the day, opening `minute` past it.
-fn hour(at: i64, minute: i64) -> Kline {
-    const HOUR: i64 = 3_600_000;
-    let open_time = at * HOUR + minute * 60_000;
-    Kline {
-        open_time,
-        close_time: open_time + HOUR - 1,
-        ..bar(0, 10.0)
-    }
+const MINUTE: i64 = 60_000;
+const HOUR: i64 = 60 * MINUTE;
+/// Thursday 2026-12-10, a day New York is five hours behind UTC.
+const THURSDAY: i64 = 20_797 * DAY;
+
+/// Candles one after another from `from` until `to`, in minutes of [`THURSDAY`]. Each price is
+/// the minute it was made at, and the volume one.
+fn candles_of(minutes: i64, from: i64, to: i64) -> Vec<Kline> {
+    (from..to)
+        .step_by(minutes as usize)
+        .map(|minute| Kline {
+            open_time: THURSDAY + minute * MINUTE,
+            close_time: THURSDAY + (minute + minutes) * MINUTE - 1,
+            open: minute as f64,
+            high: (minute + minutes) as f64,
+            low: minute as f64,
+            close: (minute + minutes) as f64,
+            volume: 1.0,
+        })
+        .collect()
 }
 
-/// A share's hour opens on the half and pairs with the coin's hour half an hour later, also when
-/// the coin has to be paged back to the share's close.
+/// A share's session, 14:30 to 21:00 UTC, as Yahoo cuts its hours: the last is a half.
+fn share_hours() -> Vec<Kline> {
+    let mut hours = candles_of(60, 14 * 60 + 30, 20 * 60 + 30);
+    hours.extend(candles_of(30, 20 * 60 + 30, 21 * 60));
+    hours
+}
+
+/// The share's price less the coin's: zero where both are of the same minute.
+fn spread() -> VenueSymbol {
+    VenueSymbol::new(DataSource::Formula, "YAHOO:AAPL-BTCUSDT")
+}
+
+/// When each candle opens, as hours and minutes of [`THURSDAY`], and that both legs' prices in it
+/// are of the same time.
+fn opens(candles: &[Kline]) -> Vec<(i64, i64)> {
+    candles
+        .iter()
+        .map(|candle| {
+            assert_eq!((candle.open, candle.close), (0.0, 0.0));
+            let minute = (candle.open_time - THURSDAY) / MINUTE;
+            (minute.div_euclid(60), minute.rem_euclid(60))
+        })
+        .collect()
+}
+
+/// The coin's hours are made of its half hours, cut where the share's are and paged back to the
+/// share's close.
 #[test]
-fn a_shut_markets_last_hour_keeps_its_pair() {
+fn a_shares_hours_are_joined_with_the_same_hours_of_a_coin() {
     let rig = Rig::new();
+    rig.legs.answer("YAHOO:AAPL", Ok(share_hours()));
+    // Three days on from the close.
     rig.legs
-        .answer("YAHOO:AAPL", Ok((1..=4).map(|at| hour(at, 30)).collect()));
-    rig.legs.answer(
-        "BINANCE:BTCUSDT",
-        Ok((1..=40).map(|at| hour(at, 0)).collect()),
-    );
+        .answer("BINANCE:BTCUSDT", Ok(candles_of(30, 0, 4 * 24 * 60)));
     let venues = Venues::new(&rig.context());
-    let symbol = VenueSymbol::new(DataSource::Formula, "YAHOO:AAPL/BTCUSDT");
+    let symbol = spread();
     let candles = venues
         .venue(DataSource::Formula)
         .candles()
         .fetch(&CandleRequest::latest(&symbol, Timeframe::HOUR_1, 4))
         .unwrap();
+    assert_eq!(opens(&candles), [(17, 30), (18, 30), (19, 30), (20, 30)]);
+    assert_eq!(candles[3].close_time, THURSDAY + 21 * HOUR - 1);
+    let mut asked = rig.legs.asked();
+    asked.sort();
     assert_eq!(
-        candles
-            .iter()
-            .map(|c| c.open_time / 3_600_000)
-            .collect::<Vec<_>>(),
-        [2, 3, 4, 5]
+        asked,
+        [
+            "BINANCE:BTCUSDT 30m 10",
+            "BINANCE:BTCUSDT 30m 100",
+            "YAHOO:AAPL 1h 100",
+        ]
     );
+}
+
+/// The first bar a request cuts short is asked for whole, and left out where that fails or the
+/// leg's venue only gives its newest candles: the next older page ends where the bar after it
+/// opens, and brings it.
+#[test]
+fn a_first_hour_a_leg_sent_half_of_is_completed() {
+    for (rest, expected) in [
+        (None, vec![(18, 30), (19, 30), (20, 30)]),
+        (Some(ErrorKind::RateLimited), vec![(19, 30), (20, 30)]),
+        (Some(ErrorKind::NoTimeRange), vec![(19, 30), (20, 30)]),
+    ] {
+        let rig = Rig::new();
+        rig.legs.answer("YAHOO:AAPL", Ok(share_hours()));
+        rig.legs
+            .answer("BINANCE:BTCUSDT", Ok(candles_of(30, 0, 21 * 60)));
+        // Its newest candles start at 19:00, in the middle of the share's hour.
+        rig.legs.hold_from("BINANCE:BTCUSDT", THURSDAY + 19 * HOUR);
+        if let Some(kind) = rest {
+            rig.legs.fail_ranges(
+                "BINANCE:BTCUSDT",
+                ProviderError::new(DataSource::Binance, kind),
+            );
+        }
+        let venues = Venues::new(&rig.context());
+        let symbol = spread();
+        let candles = venues
+            .venue(DataSource::Formula)
+            .candles()
+            .fetch(&CandleRequest::latest(&symbol, Timeframe::HOUR_1, 3))
+            .unwrap();
+        assert_eq!(opens(&candles), expected);
+    }
+}
+
+/// Pages of history that end where the last one began meet with no bar cut or missing, and a range
+/// that ends inside a bar has all of it.
+#[test]
+fn pages_and_ranges_hold_whole_hours() {
+    let rig = Rig::new();
+    rig.legs.answer("YAHOO:AAPL", Ok(share_hours()));
+    rig.legs
+        .answer("BINANCE:BTCUSDT", Ok(candles_of(30, 0, 24 * 60)));
+    let venues = Venues::new(&rig.context());
+    let symbol = spread();
+    let page = |start_ms: i64, end_ms: i64, max: usize| {
+        let request = CandleRequest::between(&symbol, Timeframe::HOUR_1, start_ms, end_ms, max);
+        let candles = venues.venue(DataSource::Formula).candles().fetch(&request);
+        opens(&candles.unwrap())
+    };
+    let end = THURSDAY + 21 * HOUR;
+    assert_eq!(page(0, end, 3), [(18, 30), (19, 30), (20, 30)]);
+    let half = 30 * MINUTE;
+    assert_eq!(
+        page(0, THURSDAY + 18 * HOUR + half, 3),
+        [(15, 30), (16, 30), (17, 30)]
+    );
+    assert_eq!(page(0, THURSDAY + 15 * HOUR + half, 3), [(14, 30)]);
+    assert_eq!(
+        page(THURSDAY + 16 * HOUR, THURSDAY + 18 * HOUR, 9),
+        [(16, 30), (17, 30)]
+    );
+}
+
+/// New York and Paris trade together for two hours: both are asked for half hours, and a bar
+/// that reaches past the shut of one ends there for both.
+#[test]
+fn two_exchanges_are_joined_while_both_are_open() {
+    let rig = Rig::new();
+    rig.legs
+        .answer("YAHOO:AAPL", Ok(candles_of(30, 14 * 60 + 30, 21 * 60)));
+    rig.legs
+        .answer("YAHOO:DCAM.PA", Ok(candles_of(30, 8 * 60, 16 * 60 + 30)));
+    let venues = Venues::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Formula, "YAHOO:AAPL-YAHOO:DCAM.PA");
+    let fetch = |timeframe: &str| {
+        let timeframe = Timeframe::parse(timeframe).unwrap();
+        let request = CandleRequest::latest(&symbol, timeframe, 10);
+        let candles = venues.venue(DataSource::Formula).candles().fetch(&request);
+        candles.unwrap()
+    };
+    assert_eq!(opens(&fetch("1h")), [(14, 30), (15, 30)]);
+    let bar = &fetch("4h")[..];
+    assert_eq!(opens(bar), [(14, 30)]);
+    assert_eq!(bar[0].volume, 8.0, "four half hours of each");
+    assert!(rig.legs.asked().iter().all(|asked| asked.contains(" 30m ")));
 }
 
 /// A page that fails while topping up costs no bar already made; with none made it is the answer,
@@ -328,6 +453,40 @@ fn a_first_week_a_leg_sent_part_of_is_completed() {
     assert_eq!((weeks[0].volume, weeks[0].open_time), (10.0, 20_773 * DAY));
 }
 
+/// A venue that gives its newest candles only may leave the oldest week with a few of its days: it
+/// stays, as leaving it out would leave no year at all. An hour is not told from a whole one, so it
+/// goes.
+#[test]
+fn part_of_a_week_stays_where_a_venue_keeps_nothing_older_and_part_of_an_hour_does_not() {
+    let rig = Rig::new();
+    let days = |from: i64| Ok((from..12).map(|day| day_after_monday(day, 10.0)).collect());
+    rig.legs.answer("BINANCE:BTCUSDT", days(0));
+    rig.legs.answer("BINANCE:ETHUSDT", days(2));
+    let newest_only = || ProviderError::new(DataSource::Binance, ErrorKind::NoTimeRange);
+    rig.legs.fail_ranges("BINANCE:ETHUSDT", newest_only());
+    let venues = Venues::new(&rig.context());
+    let symbol = ratio();
+    let request = CandleRequest::latest(&symbol, Timeframe::WEEK_1, 5);
+    let weeks = venues.venue(DataSource::Formula).candles().fetch(&request);
+    let opens: Vec<i64> = weeks.unwrap().iter().map(|week| week.open_time).collect();
+    assert_eq!(opens, [20_773 * DAY, 20_780 * DAY]);
+
+    let rig = Rig::new();
+    // Two hours of the share's, and only the second half of the first from the coin.
+    let from = 17 * 60 + 30;
+    rig.legs
+        .answer("YAHOO:AAPL", Ok(candles_of(60, from, from + 120)));
+    rig.legs
+        .answer("BINANCE:BTCUSDT", Ok(candles_of(30, from + 30, 24 * 60)));
+    rig.legs.fail_ranges("BINANCE:BTCUSDT", newest_only());
+    let venues = Venues::new(&rig.context());
+    let symbol = spread();
+    let request = CandleRequest::latest(&symbol, Timeframe::HOUR_1, 5);
+    let hours = venues.venue(DataSource::Formula).candles().fetch(&request);
+    let opens: Vec<i64> = hours.unwrap().iter().map(|hour| hour.open_time).collect();
+    assert_eq!(opens, [THURSDAY + (from + 60) * MINUTE]);
+}
+
 #[test]
 fn a_range_from_a_week_takes_the_day_stamped_the_evening_before_it() {
     let rig = Rig::new();
@@ -388,7 +547,6 @@ fn a_venue_that_keeps_no_older_days_ends_at_a_whole_week() {
 /// range ends: it is not part of it, and does not push out the one that is.
 #[test]
 fn a_bar_stamped_at_the_end_of_a_range_is_not_in_it() {
-    const HOUR: i64 = 3_600_000;
     let rig = Rig::new();
     for (leg, evening) in [("BINANCE:BTCUSDT", 3), ("BINANCE:ETHUSDT", 2)] {
         rig.legs.answer(

@@ -10,9 +10,10 @@ use super::drawings::{Arg, DEFAULT_COLOR, FromName, bind, parse};
 use super::{
     ArrowOutput, CandleBar, CandleOutput, ColorOutput, DISPLAY_ALL, FillAnchors, FillGradient,
     FillOutput, HorizontalLine, LineStyle, MarkerKind, MarkerLocation, MarkerOutput, MarkerShape,
-    PlotOutput, PlotStyle, Size,
+    PlotLineStyle, PlotOutput, PlotStyle, Size,
 };
 use crate::builtins;
+use crate::compiler::signatures;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -80,7 +81,7 @@ pub fn call(
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     match name {
-        "plot" => plot(args, site, state),
+        "plot" => plot(args, site, state, range),
         "hline" => hline(args, site, state),
         "plotshape" | "plotchar" => plot_marker(name, args, site, state),
         "plotarrow" => plot_arrow(args, site, state),
@@ -127,6 +128,11 @@ fn last_bars(value: Option<&RuntimeValue>) -> Option<usize> {
         .map(|count| count as usize)
 }
 
+/// `editable`: true unless the script gave `false`.
+fn editable(bound: &HashMap<String, RuntimeValue>) -> bool {
+    !matches!(bound.get("editable"), Some(RuntimeValue::Bool(false)))
+}
+
 fn display_mask(value: Option<&RuntimeValue>) -> u32 {
     value
         .and_then(RuntimeValue::int_value)
@@ -148,33 +154,53 @@ fn plot_style(name: Option<&str>) -> PlotStyle {
     }
 }
 
-fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeValue, Diagnostic> {
-    let b = bind(
-        args,
-        &[
-            "series",
-            "title",
-            "color",
-            "linewidth",
-            "style",
-            "trackprice",
-            "histbase",
-            "offset",
-        ],
-    );
+/// `plot(linestyle =)`: solid when left out. TradingView takes the three `plot.linestyle_*`
+/// constants and nothing else, `line.style_*`, `hline.style_*` and `na` included; here the script
+/// stops on the first bar. A constant folds to its own name.
+fn plot_line_style(
+    value: Option<&RuntimeValue>,
+    range: SourceRange,
+) -> Result<PlotLineStyle, Diagnostic> {
+    match value.map(RuntimeValue::text_value) {
+        None | Some(Some("plot.linestyle_solid")) => Ok(PlotLineStyle::Solid),
+        Some(Some("plot.linestyle_dashed")) => Ok(PlotLineStyle::Dashed),
+        Some(Some("plot.linestyle_dotted")) => Ok(PlotLineStyle::Dotted),
+        Some(_) => Err(Diagnostic::error(
+            "PINE4047",
+            DiagnosticCategory::Runtime,
+            "Invalid argument 'linestyle' in 'plot' call. Possible values: \
+             plot.linestyle_solid, plot.linestyle_dashed, plot.linestyle_dotted.",
+            range,
+        )),
+    }
+}
+
+fn plot(
+    args: &[Arg],
+    site: usize,
+    state: &mut RuntimeState,
+    range: SourceRange,
+) -> Result<RuntimeValue, Diagnostic> {
+    let b = bind(args, &signatures::parameters("plot").unwrap_or_default());
+    let line_style = plot_line_style(b.get("linestyle"), range)?;
     let color = color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0);
     let output = state.plots.entry(site).or_insert_with(|| PlotOutput {
+        ahead: Default::default(),
         id: site,
         title: text(&b, "title"),
         values: Vec::new(),
         color,
         line_width: width(b.get("linewidth"), 1),
         style: plot_style(b.get("style").and_then(RuntimeValue::text_value)),
+        line_style,
         colors: Vec::new(),
         display: DISPLAY_ALL,
         hist_base: 0.0,
         offset: 0,
+        show_last: None,
         force_overlay: false,
+        editable: editable(&b),
+        drawn_from: 0,
     });
     output
         .values
@@ -185,6 +211,7 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         .get("offset")
         .and_then(RuntimeValue::int_value)
         .unwrap_or(0);
+    output.show_last = last_bars(b.get("show_last"));
     output.force_overlay = flag(b.get("force_overlay"));
     output.hist_base = b
         .get("histbase")
@@ -217,6 +244,7 @@ fn hline(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeV
                 style: hline_style(b.get("linestyle").and_then(RuntimeValue::text_value)),
                 width: width(b.get("linewidth"), 1).max(1),
                 display: display_mask(b.get("display")),
+                editable: editable(&b),
             },
         );
     }
@@ -262,6 +290,7 @@ fn plot_marker(
     // The reference gives no default for `textcolor` here; the default plot blue is assumed.
     let text_color = color_value(b.get("textcolor"), Some(DEFAULT_COLOR));
     let marker = state.markers.entry(site).or_insert_with(|| MarkerOutput {
+        ahead: Default::default(),
         id: site,
         kind: if is_shape {
             MarkerKind::Shape
@@ -295,6 +324,7 @@ fn plot_marker(
         show_last: None,
         display: DISPLAY_ALL,
         force_overlay: false,
+        editable: editable(&b),
     });
     let sample = b.get("series").cloned().unwrap_or(RuntimeValue::Na);
     marker
@@ -338,6 +368,7 @@ fn plot_arrow(
         ],
     );
     let output = state.arrows.entry(site).or_insert_with(|| ArrowOutput {
+        ahead: Default::default(),
         id: site,
         title: text(&b, "title"),
         values: Vec::new(),
@@ -488,6 +519,7 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         _ => return Ok(RuntimeValue::Void),
     };
     let output = state.fills.entry(site).or_insert_with(|| FillOutput {
+        ahead: Default::default(),
         id: site,
         anchors,
         constant: false,
@@ -495,8 +527,13 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         title: text(&b, "title"),
         gradients: Vec::new(),
         fill_gaps: flag(b.get("fillgaps")),
+        show_last: None,
         gap_index: None,
+        editable: editable(&b),
+        drawn_from: 0,
     });
+    // Only the flat fill between plots has the parameter; the other forms bind none.
+    output.show_last = last_bars(b.get("show_last"));
     if is_gradient {
         output.colors.push(None);
         output.gradients.push(gradient(&b));
@@ -533,42 +570,7 @@ fn plot_ohlc(
     state: &mut RuntimeState,
 ) -> Result<RuntimeValue, Diagnostic> {
     let is_bar = name == "plotbar";
-    let b = if is_bar {
-        bind(
-            args,
-            &[
-                "open",
-                "high",
-                "low",
-                "close",
-                "title",
-                "color",
-                "editable",
-                "show_last",
-                "display",
-                "format",
-                "precision",
-                "force_overlay",
-            ],
-        )
-    } else {
-        bind(
-            args,
-            &[
-                "open",
-                "high",
-                "low",
-                "close",
-                "title",
-                "color",
-                "wickcolor",
-                "editable",
-                "show_last",
-                "bordercolor",
-                "display",
-            ],
-        )
-    };
+    let b = bind(args, &signatures::parameters(name).unwrap_or_default());
     let output = state.candles.entry(site).or_insert_with(|| CandleOutput {
         id: site,
         title: text(&b, "title"),
@@ -580,7 +582,7 @@ fn plot_ohlc(
         force_overlay: false,
     });
     output.display = display_mask(b.get("display"));
-    output.editable = !matches!(b.get("editable"), Some(RuntimeValue::Bool(false)));
+    output.editable = editable(&b);
     output.show_last = last_bars(b.get("show_last"));
     output.force_overlay = flag(b.get("force_overlay"));
     let bar = match (
@@ -635,19 +637,23 @@ fn color_series(
             .backgrounds
             .entry(site)
             .or_insert_with(|| ColorOutput {
+                ahead: Default::default(),
                 id: site,
                 title: text(&b, "title"),
                 colors: Vec::new(),
                 offset: 0,
                 show_last: None,
+                editable: editable(&b),
             })
     } else {
         state.bar_colors.entry(site).or_insert_with(|| ColorOutput {
+            ahead: Default::default(),
             id: site,
             title: text(&b, "title"),
             colors: Vec::new(),
             offset: 0,
             show_last: None,
+            editable: editable(&b),
         })
     };
     output.offset = b
@@ -1154,8 +1160,31 @@ mod tests {
             candles.bars.iter().map(Option::is_some).collect::<Vec<_>>(),
             vec![false, false, true, true]
         );
-        let colours = state.bar_colors[&1].clone().finished();
+        let colours = state.bar_colors[&1].clone().finished_bar_colors();
         assert_eq!(colours.colors, vec![None, None, None, Some(0xFF00_00FF)]);
+    }
+
+    #[test]
+    fn plot_show_last_keeps_only_the_newest_bars() {
+        let mut state = RuntimeState::default();
+        for value in [1.0, 2.0, 3.0, 4.0] {
+            run(
+                &mut state,
+                "plot",
+                0,
+                &[arg(Float(value)), named("show_last", RuntimeValue::Int(2))],
+            )
+            .unwrap();
+        }
+        let plot = state.plots[&0].clone().shifted();
+        assert!(!plot.draws(0));
+        assert!(!plot.draws(1));
+        assert!(plot.draws(2));
+        assert!(plot.draws(3));
+        assert_eq!(plot.drawn_value(0), None);
+        assert_eq!(plot.drawn_value(1), None);
+        assert_eq!(plot.drawn_value(2), Some(3.0));
+        assert_eq!(plot.drawn_value(3), Some(4.0));
     }
 
     #[test]
@@ -1173,7 +1202,7 @@ mod tests {
             )
             .unwrap();
         }
-        let shifted = state.bar_colors[&0].clone().finished();
+        let shifted = state.bar_colors[&0].clone().finished_bar_colors();
         assert_eq!(
             shifted.colors,
             vec![None, Some(0xFF00_00FF), Some(0x00FF_00FF)],

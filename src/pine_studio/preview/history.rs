@@ -7,6 +7,7 @@ use crate::service;
 use crate::service::work_queue::{self, Pending};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::CandleRequest;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::history::{
     self, FULL_CANDLES, OlderHistory, PAGE, SCRIPT_DEPTH,
 };
@@ -31,6 +32,8 @@ pub(super) struct Backfill {
     older: Vec<Kline>,
     wanted: usize,
     pages: usize,
+    /// The feed revision of the candles the stretch goes in front of.
+    pub(super) feed: u64,
     /// The page on its way.
     inbox: Option<Pending<Result<Vec<Kline>, ProviderError>>>,
 }
@@ -110,6 +113,16 @@ impl PreviewState {
         }
     }
 
+    /// The market's grid where the preview's bars are days or longer: they are named by their
+    /// trading date, whatever the script does.
+    pub(in crate::pine_studio) fn daily_grid(&self) -> Option<Grid> {
+        (!self.timeframe.is_intraday()).then(|| {
+            self.market
+                .source
+                .session_grid(&self.market.ticker, self.card.session())
+        })
+    }
+
     /// The bars behind the strategy figures on screen: those of the run that made them, which is
     /// not always over the candles now held.
     pub(in crate::pine_studio) fn coverage(&self) -> Option<Coverage> {
@@ -131,6 +144,10 @@ impl PreviewState {
         if !self.range.keeps_history() {
             return None;
         }
+        let feed = self.market.source.feed_revision(&self.market.ticker);
+        if self.candles_feed.is_some_and(|held| held != feed) {
+            return None;
+        }
         if self.backfill.is_none() {
             let held = self.candles.len();
             let missing = self.range.bars().saturating_sub(held);
@@ -141,6 +158,7 @@ impl PreviewState {
             self.older.started();
             self.backfill = Some(Backfill {
                 wanted: missing.min(CHUNK),
+                feed,
                 ..Backfill::default()
             });
         }
@@ -149,7 +167,10 @@ impl PreviewState {
             return None;
         }
         let end = history::page_end(&stretch.older).unwrap_or(oldest);
-        Some((end, (stretch.wanted - stretch.older.len()).min(PAGE)))
+        Some((
+            end,
+            (stretch.wanted - stretch.older.len()).min(history::page(self.market.source)),
+        ))
     }
 
     pub(super) fn request_older(&mut self, ctx: &egui::Context) {
@@ -197,6 +218,12 @@ impl PreviewState {
         let Some(stretch) = &mut self.backfill else {
             return;
         };
+        // A page of another feed than the candles it was to go in front of is dropped, with
+        // what was collected.
+        if stretch.feed != self.market.source.feed_revision(&self.market.ticker) {
+            self.forget_older();
+            return;
+        }
         stretch.inbox = None;
         stretch.pages += 1;
         let failed = result.is_err();

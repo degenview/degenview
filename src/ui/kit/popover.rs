@@ -145,7 +145,7 @@ pub fn show_moved(
     ctx.data_mut(|data| data.insert_temp(key, frame));
     // A menu or colour picker opened from inside is not "outside": its clicks and its Esc are its
     // own.
-    let nested_open = egui::Popup::is_any_open(ctx);
+    let nested_open = crate::ui::kit::focus::any_menu_open(ctx);
     let (rect, offset) = panel(
         ctx, id, anchor, placement, width, padding, true, offset, body,
     );
@@ -153,8 +153,12 @@ pub fn show_moved(
     // already.
     let seen = seen_before(ctx, id, frame, rect);
 
+    // Only a panel that was on screen can be pressed outside of. In its first frame the press read
+    // is the one that opened it, which a quick click or a trackpad's tap brings together with its
+    // release.
     let pressed_outside = !nested_open
         && !moved
+        && seen != Rect::NOTHING
         && ctx.input(|input| {
             input.pointer.any_pressed()
                 && input.pointer.interact_pos().is_some_and(|pos| {
@@ -549,5 +553,46 @@ mod tests {
         }
         assert_eq!(ran, 2);
         assert!(!dismissed);
+    }
+
+    /// A panel chosen from a menu row by a quick click or a trackpad's tap reads that click in its
+    /// own first frame, and can stand clear of the row.
+    #[test]
+    fn the_click_that_opened_it_does_not_dismiss_it() {
+        let ctx = Context::default();
+        let anchor = Rect::from_min_size(pos2(100.0, 400.0), vec2(120.0, 18.0));
+        let elsewhere = pos2(700.0, 50.0);
+        let frame = |events| {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
+                events,
+                ..Default::default()
+            };
+            let mut dismissed = false;
+            let mut output = ctx.run_ui(input, |ui| {
+                let id = Id::unique("popover-test");
+                dismissed = show(ui.ctx(), id, anchor, 200.0, 8, false, |ui| {
+                    ui.label("Body");
+                });
+            });
+            output.textures_delta.clear();
+            dismissed
+        };
+        let button = |pressed| egui::Event::PointerButton {
+            pos: elsewhere,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let click = || {
+            vec![
+                egui::Event::PointerMoved(elsewhere),
+                button(true),
+                button(false),
+            ]
+        };
+        assert!(!frame(click()), "the click that opened it");
+        assert!(!frame(Vec::new()));
+        assert!(frame(click()), "the next click outside");
     }
 }

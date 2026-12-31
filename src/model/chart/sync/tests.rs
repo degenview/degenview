@@ -1,8 +1,11 @@
 use super::*;
 use crate::model::chart::viewport::{BarAxis, MIN_VISIBLE};
-use degenview_market_core::TimeUnit;
+use degenview_market::ports::fakes::Rig;
+use degenview_market::venue::candles::CandleRequest;
+use degenview_market::venues::Venues;
 use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::bucket::{Calendar, Grid};
+use degenview_market_core::{DataSource, TimeUnit, VenueSymbol};
 
 const MINUTE: i64 = 60_000;
 const HOUR: i64 = 60 * MINUTE;
@@ -149,17 +152,20 @@ fn bars_that_close_as_they_open_last_as_long_as_their_spacing() {
 }
 
 #[test]
-fn the_first_point_takes_the_spacing_to_the_next_and_the_last_the_one_before() {
-    let data = [T0, T0 + 5 * MINUTE, T0 + 20 * MINUTE].map(|open_time| Kline {
-        close_time: open_time,
-        ..bar(open_time, 1)
-    });
+fn a_line_runs_on_past_either_end_at_its_usual_spacing() {
+    // A gap after the oldest point, and a newest one stamped when it was taken.
+    let data = [0, 15, 20, 25, 30, 38]
+        .map(|minute| T0 + minute * MINUTE)
+        .map(|open_time| Kline {
+            close_time: open_time,
+            ..bar(open_time, 1)
+        });
     let axis = TimeAxis::new(&data);
     assert_eq!(axis.time_at(-1.0), Some((T0 - 5 * MINUTE) as f64));
-    assert_eq!(axis.time_at(3.0), Some((T0 + 35 * MINUTE) as f64));
-    assert_eq!(axis.time_at(4.0), Some((T0 + 50 * MINUTE) as f64));
+    assert_eq!(axis.time_at(6.0), Some((T0 + 43 * MINUTE) as f64));
+    assert_eq!(axis.time_at(7.0), Some((T0 + 48 * MINUTE) as f64));
     let mut last = f64::NEG_INFINITY;
-    for step in -8..24 {
+    for step in -8..30 {
         let time = axis.time_at(f64::from(step) * 0.5).expect("time");
         assert!(time > last, "time stalled or reversed");
         last = time;
@@ -1123,6 +1129,150 @@ fn a_line_stamped_after_the_boundary_is_matched_to_its_own_point() {
     assert_eq!(marked(&late, 1.5, &hours), 1.0);
     assert_eq!(marked(&late, 1.5, &other), 1.0);
     assert_eq!(marked(&other, 1.5, &late), 1.0);
+}
+
+/// A 720-point hourly line thinned to 500 has its points one and two hours apart. Empty space
+/// keeps that density and not the shorter step, which the median would pick.
+#[test]
+fn a_thinned_line_runs_on_at_its_density() {
+    let bars: Vec<Kline> = (0..500)
+        .map(|i| {
+            let hour = (f64::from(i) * 719.0 / 499.0).round() as i64;
+            points(date(0) + hour * HOUR, 0, 1).remove(0)
+        })
+        .collect();
+    let axis = TimeAxis::new(&bars);
+    let newest = bars[499].open_time as f64;
+    let ahead = axis.time_at(600.0).expect("time") - newest;
+    let drawn = 100.0 * 719.0 / 499.0 * HOUR as f64;
+    assert!(
+        (ahead / drawn - 1.0).abs() < 0.1,
+        "{} hours for 100 slots",
+        ahead / HOUR as f64
+    );
+}
+
+/// A daily Polymarket line's newest point is stamped when it was fetched, 35 hours after the one
+/// before it. A date weeks ahead is still marked that many days ahead.
+#[test]
+fn a_date_ahead_of_a_line_is_not_moved_by_when_its_newest_point_was_taken() {
+    let newest = date(3) + 11 * HOUR + 2 * MINUTE + 23_000;
+    let stamps = (-20..=2)
+        .map(|day| date(day) + 38_000)
+        .chain([newest])
+        .map(|open| points(open, 0, 1).remove(0));
+    let bars: Vec<Kline> = stamps.collect();
+    let last = bars.len() as f64 - 1.0;
+    let line = TimeAxis::new(Box::leak(bars.into_boxed_slice())).of_points(Some(Timeframe::DAY_1));
+    let session = |day: i64| BarPeriod {
+        from: date(day),
+        until: date(day + 1),
+        dated: true,
+        opens: date(day) + 14 * HOUR + HOUR / 2,
+    };
+    // 54 days from 4 December to 27 January.
+    assert_eq!(line.slot_of(session(3 + 54)), Some(last + 54.0));
+}
+
+/// A daily line as a fetch hands it to a chart: a sample each day, the price at the time of asking
+/// as the newest point, and the ask written onto that one, which makes it close when the ask was
+/// read and not as it opens.
+fn fetched_line(source: DataSource) -> Vec<Kline> {
+    let now = Rig::NOON / 1_000;
+    let midnight = now - now.rem_euclid(86_400);
+    let samples: Vec<i64> = (-20..=0)
+        .map(|day| midnight + day * 86_400 + 38)
+        .chain([now - 1])
+        .collect();
+    fetched(source, &samples)
+}
+
+/// What a fetch of `source` makes of samples taken at these times, in seconds.
+fn fetched(source: DataSource, samples: &[i64]) -> Vec<Kline> {
+    let rig = Rig::new();
+    let symbol = if source == DataSource::Polymarket {
+        let data: Vec<String> = samples
+            .iter()
+            .map(|at| format!(r#"{{"timestamp":{at},"price":0.5}}"#))
+            .collect();
+        rig.http.on(
+            "/prices-history?",
+            &format!(r#"{{"data":[{}]}}"#, data.join(",")),
+        );
+        rig.http.on("/price?token_id=123", r#"{"price":"0.61"}"#);
+        "123"
+    } else {
+        let data: Vec<String> = samples
+            .iter()
+            .map(|at| format!(r#"{{"end_period_ts":{at},"price":{{"close_dollars":"0.5"}}}}"#))
+            .collect();
+        rig.http.on(
+            "/candlesticks?",
+            &format!(r#"{{"candlesticks":[{}]}}"#, data.join(",")),
+        );
+        rig.http.on(
+            "/markets/KXBTC-26NOV16-T100",
+            r#"{"market":{"yes_ask_dollars":"0.61"}}"#,
+        );
+        "KXBTC/KXBTC-26NOV16-T100"
+    };
+    let symbol = VenueSymbol::new(source, symbol);
+    Venues::new(&rig.context())
+        .venue(source)
+        .candles()
+        .fetch(&CandleRequest::latest(&symbol, Timeframe::DAY_1, 500))
+        .expect("a line")
+}
+
+/// The ask written onto the newest point is a second after its sample here. That is not a slot:
+/// dates ahead are still a day each.
+#[test]
+fn a_fetched_line_is_spaced_by_its_points_not_by_when_its_ask_was_read() {
+    for source in [DataSource::Polymarket, DataSource::Kalshi] {
+        let bars = fetched_line(source);
+        let newest = bars.last().expect("a point").clone();
+        assert_eq!(newest.close, 0.61, "{source:?}");
+        assert!(newest.close_time > newest.open_time, "{source:?}");
+        let len = bars.len();
+        let axis = TimeAxis::new(&bars).of_points(Some(Timeframe::DAY_1));
+        let today = newest.open_time.div_euclid(DAY);
+        let session = |ahead: i64| {
+            let day = (today + ahead) * DAY;
+            BarPeriod {
+                from: day,
+                until: day + DAY,
+                dated: true,
+                opens: day + 14 * HOUR + HOUR / 2,
+            }
+        };
+        for ahead in [1, 30, 54] {
+            assert_eq!(
+                axis.slot_of(session(ahead)),
+                Some((len - 1) as f64 + ahead as f64),
+                "{source:?}, {ahead} days ahead"
+            );
+        }
+        let period = axis.bar_period((len - 1) as f64).expect("a period");
+        assert_eq!(period.until - period.from, DAY, "{source:?}");
+    }
+}
+
+/// A market just opened has one point, and the ask is written onto it: it is the oldest too, so
+/// only its source says it is a point. The slot past it lasts what its timeframe asks of points.
+#[test]
+fn a_line_of_one_point_runs_on_at_its_timeframe_not_at_its_asks_age() {
+    for source in [DataSource::Polymarket, DataSource::Kalshi] {
+        let bars = fetched(source, &[Rig::NOON / 1_000 - 40_000]);
+        assert_eq!(bars.len(), 1, "{source:?}");
+        assert!(bars[0].close_time > bars[0].open_time, "{source:?}");
+        for (timeframe, step) in [(Timeframe::DAY_1, DAY), (Timeframe::MONTH_1, 7 * DAY)] {
+            let axis = TimeAxis::new(&bars).of_points(Some(timeframe));
+            let ahead = (bars[0].open_time + 3 * step) as f64;
+            assert_eq!(axis.x_at(ahead), Some(3.0), "{source:?} {timeframe}");
+            let period = axis.bar_period(0.0).expect("a period");
+            assert_eq!(period.until - period.from, step, "{source:?} {timeframe}");
+        }
+    }
 }
 
 /// As Polymarket and Kalshi answer: gaps of hours in an hourly line, and daily points seconds

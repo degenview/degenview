@@ -5,6 +5,7 @@ use super::wire::LIST_STATUSES;
 use super::{BASE_URL, Bitvavo};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::ProviderError;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, NamedAssets, SymbolSearch};
 use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,9 @@ pub(super) struct Pair {
     quote: String,
     #[serde(default)]
     base_name: Option<String>,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 impl ListedMarket for Pair {
@@ -38,6 +42,10 @@ impl ListedMarket for Pair {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -82,6 +90,7 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
                 base: field("base")?.to_owned(),
                 quote: field("quote")?.to_owned(),
                 base_name: None,
+                tick: field("tickSize").map(str::to_owned),
             })
         })
         .collect())
@@ -96,6 +105,12 @@ fn parse_names(body: &str) -> HashMap<String, String> {
             Some((field("symbol")?.to_owned(), field("name")?.to_owned()))
         })
         .collect()
+}
+
+impl PriceSteps for Bitvavo {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        search::price_step(&self.catalog, symbol, || self.download_pairs())
+    }
 }
 
 #[cfg(test)]

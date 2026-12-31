@@ -5,7 +5,8 @@
 //! (`strategy.position_size`, …) are read through [`strategy_value`], which the session's
 //! identifier resolver calls — they are not function calls.
 
-use super::broker::{Broker, OcaKind, Order, OrderKind, RiskLimit};
+use super::broker::{Broker, CLOSE_POSITION, OcaKind, Order, OrderKind, RiskLimit};
+use super::total;
 use crate::outputs::drawings::{Arg, bind};
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::RuntimeValue;
@@ -54,9 +55,10 @@ pub fn call(
         "strategy.exit" => place_exit(args, state, range),
         "strategy.close" => place_close(args, state),
         "strategy.close_all" => {
-            let mut placed = order(OrderKind::CloseAll, "Close position order".to_owned());
-            placed.comment =
-                comment_of(bind(args, &["comment"]).get("comment")).unwrap_or_default();
+            let mut placed = order(OrderKind::CloseAll, CLOSE_POSITION.to_owned());
+            let b = bind(args, &["comment", "alert_message", "immediately"]);
+            placed.comment = comment_of(b.get("comment")).unwrap_or_default();
+            placed.immediately = b.get("immediately") == Some(&RuntimeValue::Bool(true));
             state.broker.place(placed);
             Ok(RuntimeValue::Void)
         }
@@ -193,6 +195,13 @@ pub const OPEN_TRADE_PROPERTIES: [&str; 13] = [
     "max_drawdown_percent",
 ];
 
+/// A trade's comment as a script reads it: an order that gave none, or an empty one, has its ID
+/// there, as on TradingView.
+fn comment_or_id(comment: &str, id: &str) -> RuntimeValue {
+    let text = if comment.is_empty() { id } else { comment };
+    RuntimeValue::String(text.to_owned())
+}
+
 /// `strategy.closedtrades.exit_price(n)`, `strategy.opentrades.profit(n)`, …: one property of the
 /// `trade_number`th trade (0 is the oldest). `na` for a trade that does not exist. None when `name`
 /// is not a property this engine tracks (per-trade run-up and drawdown are not).
@@ -207,8 +216,9 @@ pub fn trade_property(
     let index = trade_number.and_then(|n| usize::try_from(n).ok());
     let float = |value: f64| RuntimeValue::Float(value);
     let signed = |is_long: bool, quantity: f64| if is_long { quantity } else { -quantity };
+    // Of what the entry was worth: its price on every contract's every point.
     let percent = |profit: f64, price: f64, quantity: f64| {
-        profit_percent(profit, price, quantity).map_or(RuntimeValue::Na, float)
+        profit_percent(profit, price, quantity * broker.point_value).map_or(RuntimeValue::Na, float)
     };
     if let Some(property) = closed {
         let known = CLOSED_TRADE_PROPERTIES.contains(&property);
@@ -230,8 +240,8 @@ pub fn trade_property(
             "size" => float(signed(trade.is_long, trade.quantity)),
             "profit" => float(trade.profit),
             "profit_percent" => percent(trade.profit, trade.entry_price, trade.quantity),
-            "entry_comment" => RuntimeValue::String(trade.entry_comment.clone()),
-            "exit_comment" => RuntimeValue::String(trade.exit_comment.clone()),
+            "entry_comment" => comment_or_id(&trade.entry_comment, &trade.entry_id),
+            "exit_comment" => comment_or_id(&trade.exit_comment, &trade.exit_id),
             "max_runup" => float(trade.max_runup),
             "max_runup_percent" => percent(trade.max_runup, trade.entry_price, trade.quantity),
             "max_drawdown" => float(trade.max_drawdown),
@@ -248,8 +258,8 @@ pub fn trade_property(
     let Some(trade) = index.and_then(|i| broker.open_trades.get(i)) else {
         return Some(RuntimeValue::Na);
     };
-    let profit =
-        if trade.is_long { 1.0 } else { -1.0 } * (close - trade.entry_price) * trade.quantity;
+    let value = trade.quantity * broker.point_value;
+    let profit = if trade.is_long { 1.0 } else { -1.0 } * (close - trade.entry_price) * value;
     Some(match property {
         "entry_bar_index" => RuntimeValue::Int(trade.entry_bar as i64),
         "entry_id" => RuntimeValue::String(trade.entry_id.clone()),
@@ -258,9 +268,9 @@ pub fn trade_property(
         "size" => float(signed(trade.is_long, trade.quantity)),
         "profit" => float(profit),
         "profit_percent" => percent(profit, trade.entry_price, trade.quantity),
-        "entry_comment" => RuntimeValue::String(trade.entry_comment.clone()),
+        "entry_comment" => comment_or_id(&trade.entry_comment, &trade.entry_id),
         "max_runup" | "max_runup_percent" | "max_drawdown" | "max_drawdown_percent" => {
-            let (runup, drawdown) = trade.excursions();
+            let (runup, drawdown) = trade.excursions(broker.point_value);
             let amount = if property.contains("runup") {
                 runup
             } else {
@@ -307,12 +317,19 @@ fn share(value: f64, whole: f64) -> RuntimeValue {
 /// The statistics over the closed trades and the equity curve. `na` where there is nothing to
 /// average. Losses are negative numbers, so the average losing trade is negative while
 /// `strategy.grossloss` is a positive total (inferred; the reference does not give the sign).
+/// Counts and averages are of closed trades; the money totals also carry what the open trades paid
+/// to get in ([`Broker::gross_loss`], [`Broker::net_profit`]).
 fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
     let trades = &broker.closed_trades;
     let wins = || trades.iter().filter(|trade| trade.profit > 0.0);
     let losses = || trades.iter().filter(|trade| trade.profit < 0.0);
-    let percent =
-        |trade: &super::Trade| profit_percent(trade.profit, trade.entry_price, trade.quantity);
+    let percent = |trade: &super::Trade| {
+        profit_percent(
+            trade.profit,
+            trade.entry_price,
+            trade.quantity * broker.point_value,
+        )
+    };
     let initial = broker.settings.initial_capital;
     Some(match name {
         "strategy.avg_trade" => mean(trades.iter().map(|trade| trade.profit)),
@@ -324,14 +341,12 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
         "strategy.eventrades" => {
             RuntimeValue::Int(trades.iter().filter(|trade| trade.profit == 0.0).count() as i64)
         }
-        "strategy.grossprofit_percent" => share(wins().map(|trade| trade.profit).sum(), initial),
-        "strategy.netprofit_percent" => share(broker.net_profit, initial),
-        "strategy.grossloss_percent" => {
-            share(-losses().map(|trade| trade.profit).sum::<f64>(), initial)
-        }
-        // Unrealized profit against the equity the closed trades have realized.
+        "strategy.grossprofit_percent" => share(broker.gross_profit(), initial),
+        "strategy.netprofit_percent" => share(broker.net_profit(), initial),
+        "strategy.grossloss_percent" => share(broker.gross_loss(), initial),
+        // Unrealized profit against the equity it comes on top of.
         "strategy.openprofit_percent" => {
-            share(broker.open_profit(close), initial + broker.net_profit)
+            share(broker.open_profit(close), initial + broker.net_profit())
         }
         "strategy.max_drawdown" => RuntimeValue::Float(broker.equity_extremes(close).max_drawdown),
         "strategy.max_drawdown_percent" => {
@@ -374,14 +389,16 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
         ),
         // Every closed trade is kept, so the oldest is trade 0.
         "strategy.closedtrades.first_index" => RuntimeValue::Int(0),
-        // What the open trades put in; there is no margin, so none of it is borrowed.
-        "strategy.opentrades.capital_held" => RuntimeValue::Float(
+        "strategy.margin_liquidation_price" => broker
+            .margin_liquidation_price()
+            .map_or(RuntimeValue::Na, RuntimeValue::Float),
+        // What the open trades put in: their whole value, whatever share of it margin asks for.
+        "strategy.opentrades.capital_held" => RuntimeValue::Float(total(
             broker
                 .open_trades
                 .iter()
-                .map(|trade| trade.entry_price * trade.quantity)
-                .sum(),
-        ),
+                .map(|trade| trade.entry_price * trade.quantity * broker.point_value),
+        )),
         _ => return None,
     })
 }
@@ -401,7 +418,7 @@ pub fn strategy_value(name: &str, broker: &Broker, close: f64) -> Option<Runtime
             }
         }
         "strategy.equity" => Some(RuntimeValue::Float(broker.equity(close))),
-        "strategy.netprofit" => Some(RuntimeValue::Float(broker.net_profit)),
+        "strategy.netprofit" => Some(RuntimeValue::Float(broker.net_profit())),
         "strategy.openprofit" => Some(RuntimeValue::Float(broker.open_profit(close))),
         "strategy.initial_capital" => Some(RuntimeValue::Float(broker.settings.initial_capital)),
         "strategy.closedtrades" => Some(RuntimeValue::Int(broker.closed_trades.len() as i64)),
@@ -420,22 +437,8 @@ pub fn strategy_value(name: &str, broker: &Broker, close: f64) -> Option<Runtime
                 .filter(|trade| trade.profit < 0.0)
                 .count() as i64,
         )),
-        "strategy.grossprofit" => Some(RuntimeValue::Float(
-            broker
-                .closed_trades
-                .iter()
-                .filter(|trade| trade.profit > 0.0)
-                .map(|trade| trade.profit)
-                .sum(),
-        )),
-        "strategy.grossloss" => Some(RuntimeValue::Float(
-            -broker
-                .closed_trades
-                .iter()
-                .filter(|trade| trade.profit < 0.0)
-                .map(|trade| trade.profit)
-                .sum::<f64>(),
-        )),
+        "strategy.grossprofit" => Some(RuntimeValue::Float(broker.gross_profit())),
+        "strategy.grossloss" => Some(RuntimeValue::Float(broker.gross_loss())),
         _ => None,
     }
 }
@@ -457,16 +460,23 @@ fn order(kind: OrderKind, id: String) -> Order {
         is_long: false,
         quantity: None,
         quantity_percent: None,
+        reversal: 0.0,
+        waiting: 0.0,
         limit: None,
         stop: None,
         from_entry: None,
         profit_ticks: None,
         loss_ticks: None,
         sequence: 0,
+        called: 0,
         comment: String::new(),
         comment_profit: None,
         comment_loss: None,
         oca: None,
+        placed: None,
+        covered_side: None,
+        overridden: Vec::new(),
+        immediately: false,
     }
 }
 
@@ -600,7 +610,17 @@ fn place_exit(
 }
 
 fn place_close(args: &[Arg], state: &mut RuntimeState) -> Result<RuntimeValue, Diagnostic> {
-    let b = bind(args, &["id", "comment", "qty", "qty_percent"]);
+    let b = bind(
+        args,
+        &[
+            "id",
+            "comment",
+            "qty",
+            "qty_percent",
+            "alert_message",
+            "immediately",
+        ],
+    );
     let Some(id) = b
         .get("id")
         .and_then(RuntimeValue::text_value)
@@ -612,6 +632,7 @@ fn place_close(args: &[Arg], state: &mut RuntimeState) -> Result<RuntimeValue, D
     placed.comment = comment_of(b.get("comment")).unwrap_or_default();
     placed.quantity = positive(b.get("qty"));
     placed.quantity_percent = positive(b.get("qty_percent"));
+    placed.immediately = b.get("immediately") == Some(&RuntimeValue::Bool(true));
     state.broker.place(placed);
     Ok(RuntimeValue::Void)
 }
@@ -689,8 +710,9 @@ mod tests {
     #[test]
     fn close_all_and_cancel() {
         let mut state = RuntimeState::default();
+        // Flat, there is nothing to close and no order.
         run(&mut state, "strategy.close_all", &[], true).unwrap();
-        assert_eq!(state.broker.orders[0].kind, OrderKind::CloseAll);
+        assert!(state.broker.orders.is_empty());
         run(
             &mut state,
             "strategy.entry",

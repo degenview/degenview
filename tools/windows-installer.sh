@@ -6,7 +6,8 @@
 # Writes dist/DegenView-<tag>-windows-<arch>-setup.exe (arch defaults to x64: the CPU the exe is built
 # for, which decides what Windows the installer accepts). Runs in Git Bash on a Windows runner with Inno
 # Setup installed (`choco install innosetup`); the release workflow and the installer check share it
-# so they cannot drift.
+# so they cannot drift. With DEGENVIEW_SIGNTOOL set to a command (Inno's `$q` for a quote, `$f` for
+# the file), Inno signs the installer and the uninstaller with it.
 set -euo pipefail
 
 usage="usage: windows-installer.sh <tag> <path-to-degenview.exe> [x64|arm64]"
@@ -33,7 +34,9 @@ done
 export MSYS2_ARG_CONV_EXCL='*'
 out="dist/DegenView-${tag}-windows-${arch}-setup.exe"
 rm -f "$out"
-"$iscc" /Q "/DAppVersion=${version}" "/DTag=${tag}" "/DArch=${arch}" \
+sign=()
+[ -z "${DEGENVIEW_SIGNTOOL:-}" ] || sign=("/Ssign=${DEGENVIEW_SIGNTOOL}" "/DSign")
+"$iscc" /Q ${sign[@]+"${sign[@]}"} "/DAppVersion=${version}" "/DTag=${tag}" "/DArch=${arch}" \
   "/DExePath=$(cygpath -w "$(realpath "$exe")")" \
   "$(cygpath -w packaging/windows/degenview.iss)"
 

@@ -35,6 +35,11 @@ Limit restyling to the requested screens.
   are `theme::floating()`, lighter than the surface in dark, so they stand out from the scrim and the
   chart behind them (the same surface would vanish into it). A scroll fade inside one fades to
   `floating()`, not `chrome()`. Menus and popovers (`kit::menu_fill()`) are the same colour in dark; light keeps its near-white.
+- **Floating over a chart is below what is lifted.** A bar or in-place editor that belongs to the chart
+  (drawing toolbar, text editor, point prompt, favorites bar) uses `kit::CHART_FLOAT_ORDER`, never
+  `Order::Foreground`: that is the layer of menus, popovers, dialogs and sheets, where the latest shown
+  wins, so the bar would cover a sheet that was already open. A dialog of your own (`egui::Window`) sets
+  `Order::Foreground`.
 - **The showing tab is part of the bar under it.** The strip is `theme::tab_strip()`, darker than the
   surface in dark and light, the showing tab `theme::chrome()` like the bar below, with curved feet. A
   hairline runs under the strip and round the showing tab, never between it and the bar
@@ -46,7 +51,11 @@ Limit restyling to the requested screens.
   dimming never costs legibility; keep it that way when you change either colour.
 - **Native window controls.** Secondary windows (Settings, Alerts) keep the platform title bar and
   close / minimise / zoom. Only tab windows draw their own strip (`ui::window::chrome`). Never draw an
-  in-window title bar, gear-and-title header or close button in a window that has one.
+  in-window title bar, gear-and-title header or close button in a window that has one. On Windows,
+  egui-winit turns a title bar dark only once the window exists, and on some systems the bar keeps
+  the old colour until the next activation (white on light when Windows is light and the app dark).
+  The `title_bars` plugin that `native_bridge::install` adds redraws it, in every window: a new
+  window needs no call of its own.
 - **Finished.** Design ships complete: every state (empty, loading, error, hover, disabled, long text) is designed, spacing and alignment are exact, and you have looked at it in a picture before pushing.
 - **Busy states.** Use `kit::loading::LoadingIndicator` throughout. Square size below 20 gives
   three candles, 20 adds wicks, 28 adds `theme::UP`/ `DOWN`; smaller sizes use
@@ -80,6 +89,10 @@ Limit restyling to the requested screens.
 - **Buttons inside a row.** Their ids come from `kit::child_button_id(row_id, button)`, never `row_id.with(index_or_enum)`: that is the id egui gives the row's tooltip, and a debug build panics when it opens.
 - **Links are gray.** Underlined `theme::text_secondary()` for hyperlinks and link-like text, never blue. Add no decorative accent use; do not change selection/focus colours unless asked.
 - **Dialogs.** `kit::confirm`, `kit::alert` or `kit::notice` through `ui::kit::dialog::show`; never custom modal frames or stacked full-width buttons. Layout: tinted title badge, message, close button, bottom-right Cancel/action. `Dialog::destructive` for destructive actions (red, Cancel focused), `cautious` when Enter must not approve, `body` for extra content, `leading` for a third left-side button. Tint only the badge, never blue. Large forms go in `ui::kit::sheet`. Verify in `gallery_of_the_dialogs`.
+- **Esc under a sheet.** A press while a sheet or dialog is up is its own. Whatever lies under one
+  (the charts, their drawings, a chart mode such as Select portion) reads Esc with
+  `kit::focus::escape_uncovered`, never with `key_pressed`, so a new sheet needs nothing of its own
+  for this. A cancel that only works while the button is held (a drag) may read the key itself.
 - **Ids in a sheet are per window.** All windows draw with one egui context, which keys widget state (scroll positions among it) by id alone, so the same sheet open in two windows must not share ids. `kit::sheet::modal` and `kit::dialog::show` handle it; a bare `egui::Modal` takes `kit::sheet::window_id(ctx, id)`. A text field's cursor and undo history need nothing at the field, whatever its id: `kit::window_text` (installed once on the context) keeps each window's own.
 - **Text fields are `kit::TextEdit`**, never `egui::TextEdit` or `ui.text_edit_singleline`: it repairs egui's glyph list, without which deleting a word panics on Arabic, Hindi, Tamil and other text ([Localization](../localization.md)). A test enforces it.
 
@@ -116,6 +129,7 @@ content they act on.
 | Tabs (`tab_bar`) | `tab_bar`, `tab_bar_slim`, `tab_bar_regular`, `tab_bar_fitting` (shrinks to the width on offer), `tab_bar_tight` (five short choices in one row: shrinks into its well instead of overflowing) |
 | Menus (`menu/`) | see Menus above, plus `menu_picker` (outlined pull-down) |
 | Buttons (`button`) | `push_button`, `sheet_button`, `footer_button`, `large_button`, `large_prominent_button`, `neutral_button` (32 pt: a near-white / near-black plate for a window's main action, or a quiet fill; `busy`), `tinted_button`, `cta_button`, `destructive_sheet_button`, `destructive_button` (red text), `open_button` (opens a URL), `hover_button` |
+| Text fields (`text_edit`) | `TextEdit`: every text field. Right-click opens Cut, Copy, Paste, Select All; a field with a context menu of its own says `own_context_menu`. That menu is not an egui popup, so ask `focus::any_menu_open`, not `Popup::is_any_open` |
 | Fields (`field`) | `field` (labelled, with a reveal eye for secrets), `search_field`, `plain_field`, `input_frame`, `field_frame`, `FIELD_HEIGHT`; saving as typed: `Autosave` (`autosave`) |
 | Form controls (`form`) | `switch`, `paint_switch`, `segmented`, `segments` (per-choice tooltip and disabled, focus ring), `stepper`, `color_well`; by path `ruler` (a dial of sliding ticks) |
 | Cards (`card`) | `card_frame`, `CARD_RADIUS`, `paint_card_badge`, `paint_well`, `divider` (hairline across), `panel_divider` (a docked panel's separator line) |

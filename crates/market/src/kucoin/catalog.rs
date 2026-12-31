@@ -5,6 +5,7 @@ use super::{BASE_URL, KuCoin};
 use crate::catalog::search::{self, ListedMarket};
 use crate::error::{Asked, ProviderError};
 use crate::ports::http::Retry;
+use crate::venue::price_steps::PriceSteps;
 use crate::venue::search::{Found, NamedAssets, SymbolSearch};
 use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
@@ -33,6 +34,9 @@ pub(super) struct Pair {
     base_name: Option<String>,
     #[serde(default)]
     quote_name: Option<String>,
+    /// The smallest step its price moves in, as written.
+    #[serde(default)]
+    tick: Option<String>,
 }
 
 impl ListedMarket for Pair {
@@ -40,6 +44,10 @@ impl ListedMarket for Pair {
 
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn price_step(&self) -> Option<&str> {
+        self.tick.as_deref()
     }
 
     fn sides(&self) -> Option<(&str, &str)> {
@@ -101,9 +109,16 @@ fn pairs(symbols: &Value, names: &HashMap<String, String>) -> Result<Vec<Pair>, 
                 quote_name: names.get(&quote).cloned(),
                 base,
                 quote,
+                tick: field("priceIncrement").map(str::to_owned),
             })
         })
         .collect())
+}
+
+impl PriceSteps for KuCoin {
+    fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
+        search::price_step(&self.catalog, symbol, || self.download_pairs())
+    }
 }
 
 #[cfg(test)]

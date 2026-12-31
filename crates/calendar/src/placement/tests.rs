@@ -146,6 +146,31 @@ fn a_currency_day_stamped_by_its_date_takes_the_releases_of_its_trading_day() {
 }
 
 #[test]
+fn a_release_after_a_lines_ask_was_read_is_on_its_newest_point() {
+    let at = |hour: i64| days_from_civil(2024, 8, 9) * DAY_MS + hour * HOUR_MS;
+    let point = |open_time, close_time| Kline {
+        open_time,
+        close_time,
+        open: 0.5,
+        high: 0.5,
+        low: 0.5,
+        close: 0.5,
+        volume: 0.0,
+    };
+    // An hourly line, the ask on its newest point read five minutes after the sample.
+    let bars = [point(at(10), at(10)), point(at(11), at(11) + 300_000)];
+    // A line has no clock of its own; its releases are marked by the forex week.
+    let hours = Calendar {
+        grid: Grid::Forex,
+        timeframe: Timeframe::HOUR_1,
+    };
+    assert_eq!(
+        bar_of_instant(at(11) + HOUR_MS / 2, &bars, hours, true),
+        Some(1)
+    );
+}
+
+#[test]
 fn a_release_of_an_unknown_time_stays_to_the_end_of_its_date() {
     let date = days_from_civil(2024, 8, 9) * DAY_MS;
     let held = [release_at(date, false), release_at(date, true)];

@@ -32,7 +32,7 @@ pub fn offered(source: DataSource, symbol: &str) -> Option<Offer> {
     let kind = source.syminfo_kind(symbol);
     if matches!(kind, "crypto" | "forex" | "futures")
         || source.crypto_cap(symbol).is_some()
-        || source.biquote_class(symbol) == Some(biquote::Class::Index)
+        || source.market_class(symbol) == Some(biquote::Class::Index)
     {
         return Some(Offer::Marked);
     }
@@ -47,7 +47,7 @@ pub fn countries(source: DataSource, symbol: &str) -> Vec<&'static str> {
     if offered(source, symbol).is_none() {
         return Vec::new();
     }
-    if source.biquote_class(symbol) == Some(biquote::Class::Index) {
+    if source.market_class(symbol) == Some(biquote::Class::Index) {
         return index_economy(source, symbol).into_iter().collect();
     }
     let base = match source.contract(symbol) {

@@ -7,10 +7,10 @@
 //!
 //! Figures come from the `indicative` feed, which every account has: its trades are 15 minutes
 //! late and its quotes are derived, not OPRA's own. Real-time OPRA needs a paid plan and a signed
-//! agreement, and the app does not know the account's plan.
+//! agreement, which the share plan the app looks up says nothing of.
 
 use super::Alpaca;
-use super::wire::MARKET_STATUSES;
+use super::wire::{MARKET_STATUSES, bars_statuses};
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use crate::ports::http::{Pace, Request, Retry};
 use crate::url::encode_component;
@@ -20,6 +20,7 @@ use crate::venue::ticker::{json, number};
 use degenview_market_core::DataSource;
 use degenview_market_core::calendar::{iso8601, parse_iso8601};
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::feed::AlpacaFeed;
 use degenview_market_core::market::option::{self, Right};
 use degenview_market_core::market::quote::{SourceQuote, VolumeKind};
 use degenview_market_core::market::session;
@@ -206,9 +207,24 @@ impl Alpaca {
 
     /// The last price of the share the contracts are on.
     fn share_price(&self, ticker: &str) -> Option<f64> {
-        let url = format!("{}/snapshots?symbols={ticker}&feed=iex", super::BARS_URL);
+        let paid = self
+            .signed_in()
+            .is_ok_and(|(auth, stamp)| self.plan(&auth, stamp).is_paid());
+        let feed = if paid { "sip" } else { "iex" };
+        let url = format!("{}/snapshots?symbols={ticker}&feed={feed}", super::BARS_URL);
+        let statuses = if paid {
+            bars_statuses(AlpacaFeed::Sip)
+        } else {
+            MARKET_STATUSES
+        };
         let value = self
-            .get(&url, MARKET_STATUSES, Retry::Transient, false)
+            .get(&url, statuses, Retry::Transient, false)
+            // The paid plan has lapsed: the next request asks which it is.
+            .inspect_err(|error| {
+                if error.kind == ErrorKind::NotInPlan {
+                    self.forget_plan();
+                }
+            })
             .ok()?;
         let snapshot = value.get(ticker)?;
         number(snapshot.pointer("/latestTrade/p"))
@@ -491,6 +507,27 @@ mod tests {
                 Some(Pace::Alpaca { waits: true }),
             ]
         );
+    }
+
+    #[test]
+    fn a_share_price_refused_on_the_paid_plan_asks_about_the_plan_again() {
+        let rig = Rig::new();
+        rig.http
+            .fail(
+                "symbols=MSFT&feed=sip",
+                crate::ports::http::Error::Status(403),
+            )
+            .fail(
+                "symbols=AAPL&feed=sip",
+                crate::ports::http::Error::Status(403),
+            )
+            .on("symbols=MSFT&feed=iex", SHARE);
+        let alpaca = venue(&rig);
+        alpaca.assume_plan(degenview_market_core::market::feed::AlpacaPlan::AlgoTraderPlus);
+        assert_eq!(alpaca.share_price("MSFT"), None);
+        alpaca.share_price("MSFT");
+        let urls = rig.http.urls();
+        assert!(urls.last().unwrap().contains("feed=iex"), "{urls:?}");
     }
 
     #[test]

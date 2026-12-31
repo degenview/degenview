@@ -60,8 +60,9 @@ The formulas are TradingView's published ones ("How to use long and short positi
 - Quantity (in lots): the smaller of the **risk quantity** `risk size / (stop distance x point value) / lot`
   and the **leverage quantity** `account x leverage / (entry x point value) / lot`, rounded to the
   quantity precision. TradingView words the second as "divided by entry price, times point value, divided by
-  lot size"; with a point value of one the readings agree, and this one keeps a quantity's unit. The
-  point value is one: no market here has a contract multiplier to follow.
+  lot size"; with a lot of one the readings agree, and this one keeps a quantity's unit. The
+  point value is the market's, in money (`DataSource::money_point_value`): a future's contract
+  size, an option's hundred, else one. A price in US cents is sized in dollars.
 - Profit at the target is `distance x quantity x point value x lot`, the loss at the stop the same with
   its distance; the **Amount** on each tag is the account after it.
 - Reward over risk: `(target - entry) / (entry - stop)` for a long, with the entry first for a short.
@@ -70,8 +71,8 @@ The formulas are TradingView's published ones ("How to use long and short positi
   side is a loss and is shown as one. Nothing is NaN or infinite.
 - **Ticks** are steps of the last place the chart prints the price to (`PriceFormat::tick_size`: `1` for 67,432,
   `0.01` for 12.34). This build has no market's real tick size, so these are not an exchange's.
-- **How it stood**: a bar is within the drawing's time span when it opened within it, which is where
-  the chart draws it; a time between two bars is not rounded to either. Entry is the first such bar
+- **How it stood**: the span judged runs from the market's candle that holds the entry's time to the
+  one that holds the right edge's, both included. Entry is the first such bar
   whose low/high contains the entry price. A span that starts before the first loaded bar says
   nothing (`P&L: —`) until older history is loaded, as the entry could be there. Before entry,
   no outcome or progress is shown: earlier TP/SL touches do not count.
@@ -116,8 +117,10 @@ of the account or an amount), leverage (1) and quantity precision (**lib** defau
 **Position forecast** is the source, the target and what happens between. It shows the source's price
 and the target's price change, percentage, bars and time; once the bars have reached the target it
 says Success, and once the time has run out without that, Failure (**inferred**: TradingView says the forecast "will
-automatically be deemed a success or a failure" and not how). The bars judged are those that opened after the
-source's time and no later than the target's; none, or a source before the first loaded bar, and it says neither.
+automatically be deemed a success or a failure" and not how). The bars judged are
+those after the one that holds the source's time, up to the one that holds the target's. The time has
+run out once a bar has opened at or after the target's own time. With no such bar, or a source before
+the first loaded bar, it says neither.
 It claims no probability.
 
 ## Bars pattern
@@ -259,8 +262,8 @@ move a position's stop and draw another ghost run (each uploads one record), and
 - **No account integration**: the account size is typed, never the paper account's; no "trade this" action, since
   no order-from-drawing flow exists to reuse (the only drawing-to-action path is an alert at a horizontal line's price, which
   opens the alert editor without saving).
-- **No contract specifications**: no tick size, lot size, multiplier or quote currency is known for any market, so a
-  position's point value is one and its amounts carry no currency.
+- **Few contract specifications**: a position takes the market's point value, but no lot size, and its amounts carry
+  no currency.
 - **Not offered**: a position's reverse action, its alerts, "Open P&L" for a position whose entry no bar
   has traded, one drawn in the future included (TradingView shows one; here `P&L: —`), the volume
   profile's developing lines and value labels, anchored VWAP's other band modes, a measurer's extend

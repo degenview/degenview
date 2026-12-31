@@ -43,6 +43,7 @@ impl Store {
                 base_payload BLOB,
                 system_fields BLOB,
                 cloud_modified_ms INTEGER,
+                server_modified_ms INTEGER,
                 deleted INTEGER NOT NULL DEFAULT 0,
                 deleted_ms INTEGER,
                 local_hash TEXT,
@@ -72,6 +73,7 @@ impl Store {
                 revision INTEGER NOT NULL DEFAULT 0,
                 origin_device TEXT NOT NULL DEFAULT '',
                 modified_ms INTEGER NOT NULL DEFAULT 0,
+                server_modified_ms INTEGER,
                 received_ms INTEGER NOT NULL
             );
             CREATE TABLE IF NOT EXISTS sync_conflict (
@@ -110,6 +112,8 @@ impl Store {
         // Databases created by an earlier development build lack these columns.
         self.add_column("sync_state", "id_tag", "INTEGER NOT NULL DEFAULT 0")?;
         self.add_column("sync_entity", "local_hash", "TEXT")?;
+        self.add_column("sync_entity", "server_modified_ms", "INTEGER")?;
+        self.add_column("sync_inbox", "server_modified_ms", "INTEGER")?;
         self.assign_missing_id_tag()?;
         Ok(())
     }

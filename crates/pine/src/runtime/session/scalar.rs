@@ -9,9 +9,10 @@ use crate::builtins::{number_format, strings, ta};
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::ast::Argument;
+use crate::time::bucket::timeframe_of;
 use crate::time::timezone::{self, Zone};
 use crate::{Diagnostic, DiagnosticCategory, SourceRange};
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 
 /// The `timezone` argument of a call that gives one, at position `index` or by name: `""` for `na`.
 fn given_zone<'a>(arguments: &[Argument], bound: &'a Bound, index: usize) -> Option<&'a str> {
@@ -66,6 +67,16 @@ impl Session {
         self.request_grid.unwrap_or(self.symbol.grid)
     }
 
+    /// The length of a `timeframe.*` function's argument. `""` is the running series' own
+    /// timeframe (inside a request, the requested one); `None` until that is known.
+    fn seconds_of_argument(&self, text: &str) -> Option<f64> {
+        if text.is_empty() {
+            Some(self.bar_seconds).filter(|seconds| *seconds > 0.0)
+        } else {
+            crate::time::seconds_of_timeframe(text)
+        }
+    }
+
     /// Names the period of `seconds` that holds the bar opening at `bar`, for comparing periods: the
     /// start of its bucket on a 24/7 market. A market with closing hours has no bar at the start of
     /// a day, week or month, so there it is the first bar the series has in the bucket: a day and
@@ -98,16 +109,26 @@ impl Session {
                 self.arg_value(arguments, 0, None, context)?.is_na(),
             ))),
             "nz" => {
-                let v = self.arg_value(arguments, 0, None, context)?;
+                let v = self.arg_value(arguments, 0, Some("source"), context)?;
                 if !v.is_na() {
                     return Ok(Some(v));
                 }
-                let replacement = self.arg_value(arguments, 1, None, context)?;
-                Ok(Some(if replacement.is_na() {
-                    RuntimeValue::Float(0.0)
-                } else {
-                    replacement
-                }))
+                let replacement = self.arg_value(arguments, 1, Some("replacement"), context)?;
+                if !replacement.is_na() {
+                    return Ok(Some(replacement));
+                }
+                // Sites are numbered per source: a library's are looked up under the library.
+                let int_sites = match &context.scope {
+                    None => Some(&self.program.int_nz),
+                    Some(library) => self.linkage.int_nz.get(library),
+                };
+                Ok(Some(
+                    if int_sites.is_some_and(|sites| sites.contains(&site)) {
+                        RuntimeValue::Int(0)
+                    } else {
+                        RuntimeValue::Float(0.0)
+                    },
+                ))
             }
             // `int(x)` truncates toward zero; only `na` and non-finite values have no integer.
             "int" => Ok(Some(
@@ -196,9 +217,9 @@ impl Session {
             "timeframe.in_seconds" => {
                 let timeframe = self.arg_value(arguments, 0, Some("timeframe"), context)?;
                 let seconds = match timeframe {
-                    RuntimeValue::String(text) => crate::time::seconds_of_timeframe(&text),
-                    // No argument: the chart's own bar length.
-                    RuntimeValue::Na if self.bar_seconds > 0.0 => Some(self.bar_seconds),
+                    RuntimeValue::String(text) => self.seconds_of_argument(&text),
+                    // No argument, or `na`, means what `""` does.
+                    RuntimeValue::Na => self.seconds_of_argument(""),
                     _ => None,
                 };
                 Ok(Some(match seconds {
@@ -209,11 +230,7 @@ impl Session {
             "timeframe.change" => {
                 let timeframe = self.arg_value(arguments, 0, Some("timeframe"), context)?;
                 let seconds = match timeframe {
-                    // An empty timeframe is the running series' own.
-                    RuntimeValue::String(text) if text.is_empty() => {
-                        Some(self.bar_seconds).filter(|seconds| *seconds > 0.0)
-                    }
-                    RuntimeValue::String(text) => crate::time::seconds_of_timeframe(&text),
+                    RuntimeValue::String(text) => self.seconds_of_argument(&text),
                     _ => None,
                 };
                 Ok(Some(match seconds {
@@ -271,7 +288,7 @@ impl Session {
             _ if crate::time::PART_NAMES.contains(&name) => {
                 let bound = self.bind_named(arguments, &["time", "timezone"], context)?;
                 let stamp = if arguments.is_empty() {
-                    Some(context.bar.open_time)
+                    Some(context.time)
                 } else {
                     bound.get("time").and_then(RuntimeValue::int_value)
                 };
@@ -293,7 +310,7 @@ impl Session {
             "time" => {
                 let bound =
                     self.bind_named(arguments, &["timeframe", "session", "timezone"], context)?;
-                let mut start = context.bar.open_time;
+                let mut start = context.time;
                 if let Some(RuntimeValue::String(text)) = bound.get("timeframe")
                     && !text.is_empty()
                 {
@@ -307,7 +324,12 @@ impl Session {
                     };
                     // The chart's own timeframe keeps the bar's real open.
                     if seconds != self.bar_seconds {
-                        start = crate::time::bucket::start(self.symbol.grid, start, seconds);
+                        let grid = self.running_grid();
+                        start = crate::time::bucket::start(grid, start, seconds);
+                        // A stock's longer period is dated at a midnight, as its candle is.
+                        if let Some(timeframe) = timeframe_of(seconds) {
+                            start = Calendar { grid, timeframe }.opens_at(start);
+                        }
                     }
                 }
                 let zone = session_zone(name, &bound, range)?;
@@ -351,8 +373,9 @@ impl Session {
                         range,
                     ));
                 };
-                let grid = self.symbol.grid;
-                let start = crate::time::bucket::start(grid, context.bar.open_time, seconds);
+                let grid = self.running_grid();
+                let open = context.time;
+                let start = crate::time::bucket::start(grid, open, seconds);
                 Ok(Some(RuntimeValue::Int(crate::time::bucket::end(
                     grid, start, seconds,
                 ))))

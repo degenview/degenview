@@ -402,6 +402,33 @@ pub fn paint_swatch_on(
     );
 }
 
+/// The swatch of a colour that follows the price change until one is picked: the rising colour
+/// over the falling one, split from corner to corner.
+pub fn paint_split_swatch(painter: &Painter, rect: Rect, [up, down]: [Color32; 2], radius: f32) {
+    let rect = rect.round_to_pixels(painter.ctx().pixels_per_point());
+    painter.rect_filled(rect, radius, up);
+    // The falling half, down the rounded corners from the middle of the top left one to the
+    // middle of the bottom right one.
+    let inner = rect.shrink(radius);
+    let corner = |center: Pos2, from: f32, to: f32| {
+        (0..=4).map(move |step| {
+            let angle = (from + (to - from) * step as f32 / 4.0).to_radians();
+            center + radius * vec2(angle.cos(), angle.sin())
+        })
+    };
+    let half = corner(inner.left_top(), 225.0, 180.0)
+        .chain(corner(inner.left_bottom(), 180.0, 90.0))
+        .chain(corner(inner.right_bottom(), 90.0, 45.0))
+        .collect();
+    painter.add(Shape::convex_polygon(half, down, Stroke::NONE));
+    painter.rect_stroke(
+        rect,
+        radius,
+        Stroke::new(1.0, theme::ink(36)),
+        StrokeKind::Inside,
+    );
+}
+
 fn paint_square(painter: &Painter, rect: Rect, hue: f32) {
     let pure = Color32::from(Hsv::new(hue, 1.0, 1.0, 1.0));
     let mut across = Mesh::default();

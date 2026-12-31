@@ -9,6 +9,7 @@ use crate::i18n::tr;
 use crate::model::chart::session_choice::hours;
 use crate::ui::{accessibility, kit, theme};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::feed::AlpacaPlan;
 use degenview_market_core::market::session::SessionMode;
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontId, Id, Key, Modifiers, Rect, RectAlign, Sense, Ui, Vec2,
@@ -84,7 +85,7 @@ impl SessionButton {
             DataSource::Yahoo => {
                 lines.push(tr!("Yahoo reports no volume outside regular hours.").to_owned());
             }
-            DataSource::Alpaca => lines.push(
+            DataSource::Alpaca if !AlpacaPlan::current().is_paid() => lines.push(
                 tr!("On Alpaca's free plan, bars outside regular hours are 15 minutes late.")
                     .to_owned(),
             ),
@@ -94,6 +95,12 @@ impl SessionButton {
         match (source, session) {
             (DataSource::Alpaca, SessionMode::Hours24) => {
                 lines.push(tr!("The night is Blue Ocean's, one overnight venue.").to_owned());
+                // Blue Ocean is taken as late on every plan; the free plan's line says so above.
+                if AlpacaPlan::current().is_paid() {
+                    lines.push(
+                        tr!("Intraday bars of this session may be 15 minutes late.").to_owned(),
+                    );
+                }
             }
             (DataSource::Alpaca, SessionMode::Hours23) => {
                 lines.push(tr!("The night is the exchanges' own trading.").to_owned());

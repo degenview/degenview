@@ -101,6 +101,10 @@ fn bytes(value: &Value, key: &str) -> Result<Vec<u8>, String> {
     base64_decode(&text(value, key)?).ok_or_else(|| format!("`{key}` is not base64"))
 }
 
+fn server_modified(value: &Value) -> Option<i64> {
+    value.get("server_modified_ms").and_then(Value::as_i64)
+}
+
 fn raw_record(value: &Value) -> Result<RawRecord, String> {
     Ok(RawRecord {
         name: text(value, "name")?,
@@ -120,6 +124,7 @@ fn raw_record(value: &Value) -> Result<RawRecord, String> {
             .unwrap_or(0),
         payload: bytes(value, "payload")?,
         system_fields: bytes(value, "system_fields").unwrap_or_default(),
+        server_modified_ms: server_modified(value),
     })
 }
 
@@ -201,6 +206,7 @@ pub fn event_from_json(text_json: &str) -> Result<TransportEvent, String> {
                                 .ok_or("missing `seq`")?,
                             name: text(item, "name")?,
                             system_fields: bytes(item, "system_fields").unwrap_or_default(),
+                            server_modified_ms: server_modified(item),
                         })
                     })
                     .collect::<Result<_, String>>()?,
@@ -302,6 +308,8 @@ pub struct NativeApi {
     ) -> *mut c_void,
     pub command: unsafe extern "C" fn(handle: *mut c_void, json: *const u8, len: usize),
     pub destroy: unsafe extern "C" fn(handle: *mut c_void),
+    /// Milliseconds, or -1 when the fields say nothing.
+    pub server_modified: unsafe extern "C" fn(system_fields: *const u8, len: usize) -> i64,
 }
 
 /// Receives the bridge's events. Runs on a CloudKit thread: it only decodes and forwards, never
@@ -372,6 +380,12 @@ impl SyncTransport for NativeTransport {
         // what it keeps.
         unsafe { (self.api.command)(self.handle, json.as_ptr(), json.len()) };
     }
+
+    fn server_modified(&self, system_fields: &[u8]) -> Option<i64> {
+        // SAFETY: the buffer is valid for the call, and Swift copies what it reads.
+        let ms = unsafe { (self.api.server_modified)(system_fields.as_ptr(), system_fields.len()) };
+        (ms >= 0).then_some(ms)
+    }
 }
 
 impl Drop for NativeTransport {
@@ -389,6 +403,10 @@ struct Inert;
 
 impl SyncTransport for Inert {
     fn send(&mut self, _: TransportCommand) {}
+
+    fn server_modified(&self, _: &[u8]) -> Option<i64> {
+        None
+    }
 }
 
 /// Connects the app to CloudKit through the Swift bridge, once the signature has been checked.
@@ -436,6 +454,7 @@ pub fn sample_record(name: &str, payload: &[u8]) -> SyncRecord {
         revision: 1,
         origin_device: "device".into(),
         modified_ms: 5,
+        server_modified_ms: None,
         payload: payload.to_vec(),
     }
 }

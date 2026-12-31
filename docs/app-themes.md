@@ -19,6 +19,10 @@ person can duplicate any of them and change its colours. The Pine editor has its
 
 - **A colour is read through `theme::`** (`theme::background()`, `theme::color(AppColor::…)`,
   `theme::up()`), never a literal. A literal does not follow a theme.
+- **Fill and ink change together.** Theme text goes on a theme fill. Ink on a fill a theme (app,
+  chart or editor) can change is taken from that fill (`price_text::on_color`, `theme::text_on`, and
+  `theme::inks_on` for text on a chart's own background). A fixed
+  dark fill under theme text, or fixed white on a theme fill, is unreadable in the other appearance.
 - **A new token** goes into `AppColor`, its group and label, every built-in (`builtin.rs`, and
   `seeds.rs` for those derived from a few colours) and every catalog. Its key is stored in theme
   files and in iCloud: never rename one.
@@ -57,10 +61,13 @@ replaces a theme. Files over 256 KB are refused.
 Custom themes follow the Templates switch; `appTheme` and `app.themeSlots` follow Preferences. With
 Preferences on and Templates off, a slot can name a theme that never arrives, and the built-in shows.
 
+What arrives is laid under this Mac's unsaved changes (`model::editor_theme::lay_over`, shared with the
+editor's themes): an edit beats a delete, and a change to the theme open in the editor becomes what
+*Reset Changes* goes back to.
+
 ## Limits
 
 - Secondary windows' native title bars are only light or dark.
-- Pine's `chart.bg_color` and `chart.fg_color` stay TradingView's fixed light and dark values.
 - Brand logos, picture headers, snapshot backgrounds and status colours do not follow a theme.
 
 ## Looking at it

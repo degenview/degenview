@@ -2,7 +2,7 @@
 
 use crate::host::paper::PaperHost;
 use crate::model::paper::{PaperCurrency, PaperInstrument, PaperQuote};
-use crate::model::watchlist::quote::{Freshness, WatchlistQuote, evaluate_freshness};
+use crate::model::watchlist::quote::{Freshness, WatchlistQuote, evaluate_freshness, is_shut};
 use crate::ui::paper::chart_trading::PaperOverlayAction;
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::{Chart, REFRESH_INTERVAL};
@@ -22,11 +22,13 @@ impl ChartWorkspace {
         let shared_timeframe = self.shared_timeframe;
         let mut snapshot_demand = Vec::new();
         for chart in &mut self.charts {
-            if !chart.is_market() || !chart.source.has_tradable_price() {
+            if !chart.is_market() || !chart.source.has_tradable_price_of(&chart.symbol) {
                 continue;
             }
             let timeframe = chart.timeframe_in(shared_timeframe);
             let instrument = Self::paper_instrument(chart);
+            // The order sheet sends a market by its id alone.
+            host.name_instrument(&instrument);
             if !self.trade.panel_visible && !host.tracks(&instrument.key) {
                 continue;
             }
@@ -38,11 +40,14 @@ impl ChartWorkspace {
                     .source
                     .bars_are_real_time(&chart.symbol, timeframe, chart.shown_session)
             {
-                chart.candles.last().and_then(|candle| {
+                let close = chart
+                    .market_close()
+                    .filter(|_| !chart.candles_aged_out(wall_clock) && !chart.of_another_feed());
+                close.and_then(|close| {
                     paper_quote(
                         instrument.key,
                         (&chart.symbol, chart.source),
-                        candle.close,
+                        close,
                         chart.last_data_ms,
                         wall_clock,
                     )
@@ -51,7 +56,12 @@ impl ChartWorkspace {
                 let market = InstrumentId::new(chart.source, chart.symbol.as_str());
                 let snapshot = self.quote_book.get(&market);
                 snapshot_demand.push(market);
-                snapshot_quote(instrument.key, chart.source, snapshot.as_ref(), wall_clock)
+                snapshot_quote(
+                    instrument.key,
+                    (&chart.symbol, chart.source),
+                    snapshot.as_ref(),
+                    wall_clock,
+                )
             };
             let Some(quote) = quote else {
                 continue;
@@ -93,7 +103,8 @@ impl ChartWorkspace {
         let currency = account.map_or(PaperCurrency::Usd, |account| account.base_currency);
         for chart in &mut self.charts {
             let key = Self::paper_instrument(chart).key;
-            let chart_enabled = enabled && chart.is_market() && chart.source.has_tradable_price();
+            let chart_enabled =
+                enabled && chart.is_market() && chart.source.has_tradable_price_of(&chart.symbol);
             chart.chart.paper.trading_enabled = chart_enabled;
             chart.chart.paper.show_markers = chart_enabled;
             chart.chart.paper.currency = currency;
@@ -124,11 +135,7 @@ impl ChartWorkspace {
     }
 
     pub(in crate::workspace) fn paper_instrument(chart: &Chart) -> PaperInstrument {
-        PaperInstrument::chart(
-            &chart.symbol,
-            chart.source.display_symbol(&chart.symbol),
-            chart.source,
-        )
+        PaperInstrument::chart(&chart.symbol, chart.market_name(), chart.source)
     }
 
     /// Runs what the chart overlay asked for and returns why any of it failed, for the panel to
@@ -177,7 +184,7 @@ pub(in crate::workspace) fn paper_quote_owner(workspace_id: u64) -> u64 {
 /// age limit sees how old it is.
 fn snapshot_quote(
     instrument_key: String,
-    source: DataSource,
+    (symbol, source): (&str, DataSource),
     snapshot: Option<&WatchlistQuote>,
     now_ms: i64,
 ) -> Option<PaperQuote> {
@@ -186,7 +193,8 @@ fn snapshot_quote(
         .last
         .filter(|price| price.is_finite() && *price > 0.0)?;
     let is_market_open = match snapshot.freshness {
-        Freshness::Live => true,
+        // The label is of when the quote arrived: the market may have stopped since.
+        Freshness::Live => !is_shut((symbol, source), now_ms),
         Freshness::MarketClosed => false,
         _ => return None,
     };
@@ -310,7 +318,7 @@ mod tests {
             ..snapshot(Some(50.95), Freshness::Live)
         };
         let stamp = |source| {
-            snapshot_quote("x".into(), source, Some(&tick), 100_000)
+            snapshot_quote("x".into(), ("EURUSD", source), Some(&tick), 100_000)
                 .expect("quote")
                 .timestamp
         };
@@ -328,23 +336,37 @@ mod tests {
         }
     }
 
+    // 2024-01-15 (Monday) 15:00 UTC = 10:00 in New York.
+    const TRADING: i64 = 1_705_330_800_000;
+    const AAPL: (&str, DataSource) = ("AAPL", DataSource::Alpaca);
+
     #[test]
     fn a_current_snapshot_prices_a_late_chart_stamped_with_the_read_time() {
         let live = snapshot(Some(200.0), Freshness::Live);
-        let quote = snapshot_quote("alpaca:AAPL".into(), DataSource::Alpaca, Some(&live), 5_000)
-            .expect("quote");
+        let quote =
+            snapshot_quote("alpaca:AAPL".into(), AAPL, Some(&live), TRADING).expect("quote");
         assert_eq!(quote.last, Some(200.0));
-        assert_eq!(quote.timestamp, 5_000);
+        assert_eq!(quote.timestamp, TRADING);
         assert!(quote.is_market_open);
         let closed = snapshot(Some(200.0), Freshness::MarketClosed);
-        let quote = snapshot_quote(
-            "alpaca:AAPL".into(),
-            DataSource::Alpaca,
-            Some(&closed),
-            5_000,
-        )
-        .expect("quote");
+        let quote =
+            snapshot_quote("alpaca:AAPL".into(), AAPL, Some(&closed), TRADING).expect("quote");
         assert!(!quote.is_market_open);
+    }
+
+    #[test]
+    fn a_snapshot_still_labelled_live_fills_nothing_once_the_market_stops() {
+        let live = snapshot(Some(2_650.0), Freshness::Live);
+        let gold = ("GC=F", DataSource::Yahoo);
+        let open_at = |now| {
+            snapshot_quote("yahoo:GC=F".into(), gold, Some(&live), now)
+                .expect("quote")
+                .is_market_open
+        };
+        // Gold rests 17:00 to 18:00 in New York, published 10 minutes late.
+        let five_pm = TRADING + 7 * 3_600_000;
+        assert!(open_at(five_pm + 9 * 60_000));
+        assert!(!open_at(five_pm + 11 * 60_000));
     }
 
     #[test]
@@ -357,15 +379,7 @@ mod tests {
             Some(snapshot(Some(f64::NAN), Freshness::Live)),
             None,
         ] {
-            assert!(
-                snapshot_quote(
-                    "alpaca:AAPL".into(),
-                    DataSource::Alpaca,
-                    quote.as_ref(),
-                    5_000
-                )
-                .is_none()
-            );
+            assert!(snapshot_quote("alpaca:AAPL".into(), AAPL, quote.as_ref(), TRADING).is_none());
         }
     }
 
@@ -379,6 +393,62 @@ mod tests {
             .quotes
             .get(&key)
             .and_then(|quote| quote.last)
+    }
+
+    #[test]
+    fn a_prediction_market_ordered_from_the_sheet_goes_by_its_question() {
+        use crate::trading::backend::TradingBackend;
+        use crate::trading::draft::TradeDraft;
+        use crate::trading::model::{MarketAccess, OrderClass};
+        use crate::trading::paper::backend::{PaperBackend, order_row};
+        use degenview_brokers::{MarketRef, Side};
+        use std::sync::{Arc, Mutex};
+        let token = "55115078421062885512";
+        let mut workspace = empty_workspace(7);
+        let ctx = egui::Context::default();
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Polymarket, token), &ctx);
+        let chart = workspace.charts.last_mut().expect("chart");
+        chart.set_prediction("Will it rain?".to_owned(), Vec::new());
+
+        let host = Arc::new(Mutex::new(PaperHost::load(workspace.store.clone())));
+        {
+            let mut host = host.lock().unwrap();
+            host.ensure_default_account().expect("account");
+            workspace.sync_paper_quotes(&mut host);
+        }
+        // The sheet names the market by source and id alone.
+        let backend = PaperBackend::new(Arc::clone(&host));
+        let market = MarketRef {
+            source: "polymarket".to_owned(),
+            symbol: token.to_owned(),
+        };
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.class = OrderClass::Limit;
+        draft.price_text = "0.4".to_owned();
+        draft.size_text = "10".to_owned();
+        let binding = backend.binding();
+        let _ = backend.submit(&market, &draft, &binding);
+
+        // The order sheet's words for the market: its question, and shares of it.
+        let MarketAccess::Ready(rules) = backend.market(&market) else {
+            panic!("a prediction market can be paper traded");
+        };
+        assert_eq!(rules.name, "Will it rain?");
+        assert_eq!(rules.base_asset, "shares");
+
+        let host = host.lock().unwrap();
+        let order = &host.snapshot().orders[0];
+        assert_eq!(order_row(order).name, "Will it rain?");
+        assert_eq!(order_row(order).market, token);
+        // And so is the chart in a question an MCP client's change asks.
+        let chart = workspace.charts[0].id;
+        let question = crate::host::mcp::confirmation::remove_chart(&workspace, chart)
+            .expect("a chart to remove");
+        assert!(
+            question.target.starts_with("Will it rain?"),
+            "{}",
+            question.target
+        );
     }
 
     fn workspace_with_alpaca_chart(timeframe: Timeframe, close: f64) -> ChartWorkspace {

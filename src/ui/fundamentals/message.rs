@@ -30,10 +30,10 @@ pub fn error(error: &Error) -> String {
             "Connect {provider} in Settings to load corporate events.",
             provider = provider
         ),
-        Error::MissingContact => {
-            tr!("Add your email under Settings ▸ SEC EDGAR to load earnings and filings.")
-                .to_owned()
-        }
+        Error::MissingContact => tr!(
+            "Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings and filings."
+        )
+        .to_owned(),
         Error::NoCompany(reason) => no_company(*reason).to_owned(),
         Error::Unauthorized(provider) => tr!(
             "{provider} did not accept the saved login.",

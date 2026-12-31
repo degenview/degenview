@@ -36,6 +36,7 @@ fn sessions(market: Market, symbols: &[VenueSymbol], base: Timeframe) -> Option<
             port: 443,
             subscribe,
             // A thin market's kline is quiet for minutes: the pong says the socket is alive.
+            after: None,
             max_data_silence: Duration::from_secs(600),
             keepalive: KEEPALIVE,
         })

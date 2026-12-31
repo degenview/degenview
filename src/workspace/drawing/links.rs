@@ -230,7 +230,7 @@ impl ChartWorkspace {
             .lock()
             .ok()
             .and_then(|store| store.setting::<ContentPrefs>(ContentPrefs::KEY))
-            .is_some_and(|prefs| prefs.previews)
+            .is_some_and(|prefs| prefs.previews_with_avatar_service)
     }
 
     pub(in crate::workspace) fn allow_previews(&mut self) {
@@ -238,7 +238,9 @@ impl ChartWorkspace {
             .store
             .lock()
             .map(|store| {
-                let prefs = ContentPrefs { previews: true };
+                let prefs = ContentPrefs {
+                    previews_with_avatar_service: true,
+                };
                 store.set_setting(ContentPrefs::KEY, &prefs).is_ok()
             })
             .unwrap_or(false);
@@ -303,7 +305,7 @@ impl ChartWorkspace {
             }
         };
         self.content.links.inbox = None;
-        let meta = match fetched.result {
+        let mut meta = match fetched.result {
             Ok(meta) => meta,
             Err(error) => {
                 self.say(error.message(), true);
@@ -318,6 +320,14 @@ impl ChartWorkspace {
         };
         if card.link != fetched.link {
             return;
+        }
+        // A picture already kept for this author stays when this fetch could not have one.
+        if meta.avatar.is_none() {
+            meta.avatar = card
+                .meta
+                .take()
+                .filter(|old| old.author == meta.author)
+                .and_then(|old| old.avatar);
         }
         card.meta = Some(meta);
         self.apply_drawing_commands(

@@ -43,22 +43,6 @@ msgstr ""
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr ""
 
-#: src/model/labels.rs
-msgid "$100K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$10K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$1K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$1M and up"
-msgstr ""
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr ""
@@ -298,7 +282,7 @@ msgstr ""
 msgid "56 characters, ending in a letter or digit"
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "5th percentile"
 msgstr ""
 
@@ -326,7 +310,7 @@ msgstr ""
 msgid "95% interval"
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "95th percentile"
 msgstr ""
 
@@ -414,8 +398,20 @@ msgid ""
 "of the chart's last 20 bars."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid ""
+"A chart shows its newest candles at once, then loads the rest. MetaTrader may "
+"answer nothing else while it downloads them."
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "A chart type DegenView doesn’t draw: your usual one is used"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"A chart you opened before shows at once, also while MetaTrader is busy or "
+"closed. Settings ▸ Storage removes them."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -431,6 +427,12 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "A date, used for {placeholder} until there is data."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: India's National Stock Exchange trades from 09:15 to "
+"15:30 in Mumbai."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -701,11 +703,6 @@ msgid ""
 "place it."
 msgstr ""
 
-#: src/host/custom/mod.rs
-msgid ""
-"A series called {code} already exists. Remove it first, or use another symbol."
-msgstr ""
-
 #: src/ui/workspace/snapshot_menu.rs
 #: src/workspace/chart/snapshot/select.rs
 #: src/workspace/chart/snapshot/studio/mod.rs
@@ -772,6 +769,10 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "A volume-weighted RSI, 0 to 100."
+msgstr ""
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -871,6 +872,18 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "About"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -998,7 +1011,6 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/drawing/content/sheet.rs
-#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -1063,6 +1075,12 @@ msgstr ""
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Add a Pine script that calls the log functions and its messages appear here."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs,"
+" metals and coins. The free plan is enough."
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -1158,6 +1176,10 @@ msgstr ""
 msgid "Add an API key to trade"
 msgstr ""
 
+#: src/ui/settings/brokers.rs
+msgid "Add an API key to view your account"
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Add an indicator to a chart"
 msgstr ""
@@ -1212,14 +1234,6 @@ msgstr ""
 msgid "Add context to the chart without changing its underlying data."
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "Add dxFeed"
-msgstr ""
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Add dxFeed…"
-msgstr ""
-
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Add expression, e.g. close - open"
 msgstr ""
@@ -1235,6 +1249,10 @@ msgstr ""
 
 #: src/ui/webhook/picker.rs
 msgid "Add in Settings"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/quotes.rs
+msgid "Add it to see its price"
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
@@ -1385,9 +1403,22 @@ msgstr ""
 msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Add your dxFeed address and token in Settings"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid ""
-"Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
+"Add your email under Settings ▸ Market Data ▸ SEC EDGAR to load earnings "
+"and filings."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
@@ -1481,6 +1512,10 @@ msgstr ""
 
 #: src/ui/portfolio/transactions.rs
 msgid "Adjustment"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -1581,7 +1616,13 @@ msgstr ""
 msgid "Alerts send their final message as the request body."
 msgstr ""
 
-#: src/ui/alert/center.rs
+#: src/platform.rs
+msgid ""
+"Alerts still fire and are logged here, but Windows will not show them. Turn on"
+" notifications for DegenView in Windows Settings."
+msgstr ""
+
+#: src/platform.rs
 msgid ""
 "Alerts still fire and are logged here, but macOS will not show them. Allow "
 "DegenView in System Settings."
@@ -1994,6 +2035,10 @@ msgstr ""
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr ""
 
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr ""
+
 #: src/trading/broker/backend.rs
 msgid "An estimate: {assets} could not be priced and is left out."
 msgstr ""
@@ -2057,6 +2102,10 @@ msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Annual report"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
 msgstr ""
 
 #: src/mcp/transport/tls.rs
@@ -2353,7 +2402,6 @@ msgid ""
 "uptrend."
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Around the clock"
 msgstr ""
@@ -2594,11 +2642,16 @@ msgstr ""
 
 #: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/graphics.rs
+#: src/ui/settings/metatrader.rs
 msgid "Automatic"
 msgstr ""
 
 #: src/service/update/install/app_bundle.rs
 msgid "Automatic updates are not available on this platform."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
@@ -2624,8 +2677,16 @@ msgstr ""
 msgid "Available funds as a share of equity"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "Available margin"
+msgstr ""
+
 #: src/ui/alert/pine_editor.rs
 msgid "Available placeholders: {placeholders}"
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "Available {available}, used {used}"
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -2644,6 +2705,13 @@ msgstr ""
 msgid "Average high-low"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Average monthly return of the trades above the risk-free rate, divided by how "
+"much the returns vary. Runs under three months use daily returns. Needs at "
+"least two trades. Higher is better."
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Averaged over the market's bars, as of the newest."
 msgstr ""
@@ -2652,9 +2720,12 @@ msgstr ""
 msgid "Avg Cost"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Avg trade"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/detail.rs
@@ -2991,6 +3062,12 @@ msgid ""
 " it was."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Bind the key to this computer's public IP address. Bitget then refuses the key"
+" from anywhere else."
+msgstr ""
+
 #: src/model/portfolio/mod.rs
 msgid "Bitcoin"
 msgstr ""
@@ -3076,6 +3153,12 @@ msgstr ""
 #: src/model/app_theme/color.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Borders"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Both are kept in the system's password storage. Leave empty to keep the saved "
+"ones."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -3193,6 +3276,14 @@ msgstr ""
 msgid "British Pound"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Broker"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Broker clock"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Broker's figure for the changed order: {total}"
 msgstr ""
@@ -3306,6 +3397,10 @@ msgstr ""
 msgid "Buy"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid "Buy & hold"
+msgstr ""
+
 #: src/ui/portfolio/empty.rs
 msgid "Buy BTC"
 msgstr ""
@@ -3371,8 +3466,22 @@ msgstr ""
 msgid "C"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr ""
+
+#: src/pine_studio/drawer/figures.rs
+msgid ""
+"CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily "
+"returns."
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "CCI"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
 msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
@@ -3441,6 +3550,10 @@ msgstr ""
 msgid "Calls"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr ""
+
 #: src/ui/settings/mcp/clients.rs
 msgid "Can be used from other machines"
 msgstr ""
@@ -3462,6 +3575,10 @@ msgstr ""
 msgid "Can't be negative."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr ""
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
 msgstr ""
@@ -3475,6 +3592,8 @@ msgstr ""
 #: src/ui/alert/editor.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/go_to_sheet/mod.rs
+#: src/ui/chart/go_to_sheet/tests.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/content/sheet.rs
@@ -3495,7 +3614,6 @@ msgstr ""
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
 #: src/ui/settings/alpaca_sign_in.rs
-#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
@@ -3658,10 +3776,6 @@ msgstr ""
 msgid "Candle down"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "Candle length"
-msgstr ""
-
 #: src/model/app_theme/color.rs
 msgid "Candle up"
 msgstr ""
@@ -3675,14 +3789,8 @@ msgstr ""
 msgid "Candles"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid ""
-"Candles from dxFeed's market data. Each symbol becomes a series called "
-"{example}, on charts, in watchlists, scripts and alerts."
-msgstr ""
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Candles from dxFeed, the public demo or your own account."
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
 msgstr ""
 
 #: src/ui/chart/settings/mod.rs
@@ -3755,7 +3863,7 @@ msgstr ""
 msgid "Chaikin Money Flow"
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "Chance of a loss"
 msgstr ""
 
@@ -3960,6 +4068,12 @@ msgstr ""
 msgid "Chart"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgid ""
+"Chart US shares and funds from Trader Workstation or IB Gateway, with the "
+"prices your Interactive Brokers account has."
+msgstr ""
+
 #: src/model/app_theme/color.rs
 msgid "Chart background"
 msgstr ""
@@ -3980,6 +4094,12 @@ msgstr ""
 msgid "Chart grid lines"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgid ""
+"Chart markets from dxFeed: its public demo, or the data your dxFeed or "
+"tastytrade account has."
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Chart patterns"
 msgstr ""
@@ -3997,6 +4117,7 @@ msgstr ""
 msgid "Chart template"
 msgstr ""
 
+#: src/ui/replay/date_sheet.rs
 #: src/ui/settings/appearance.rs
 msgid "Chart time zone"
 msgstr ""
@@ -4039,6 +4160,21 @@ msgstr ""
 msgid "Charts"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid ""
+"Charts and prices come from the program's market data: real-time where your "
+"Interactive Brokers account has the subscription, delayed otherwise. US shares"
+" and funds, regular session. DegenView holds no key or password for "
+"Interactive Brokers."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr ""
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Charts that already use it keep their look."
 msgstr ""
@@ -4072,6 +4208,10 @@ msgstr ""
 msgid "Check every (seconds)"
 msgstr ""
 
+#: src/native_bridge.rs
+msgid "Check for Updates…"
+msgstr ""
+
 #: src/model/labels.rs
 msgid "Check the formula at “{text}”."
 msgstr ""
@@ -4088,6 +4228,10 @@ msgstr ""
 #: src/ui/portfolio/asset_picker.rs
 #: src/ui/portfolio/holdings.rs
 msgid "Check the spelling or try a new search."
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -4163,7 +4307,9 @@ msgid "Choose Folder…"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Choose Read-Only, or Read-Write and tick Spot Trade if you want to place orders from DegenView."
+msgid ""
+"Choose Read-Only, or Read-Write and tick Spot Trade if you want to place "
+"orders from DegenView."
 msgstr ""
 
 #: src/host/tradingview/mod.rs
@@ -4578,6 +4724,10 @@ msgstr ""
 msgid "Client name, e.g. Claude Desktop"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "Client: {name} ({id})"
 msgstr ""
@@ -4599,6 +4749,7 @@ msgstr ""
 
 #: src/pine_studio/editor/diff_view.rs
 #: src/pine_studio/editor/find.rs
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/indicator_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
@@ -4737,8 +4888,7 @@ msgstr ""
 msgid "Closed P&L: {amount}"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Closed trades"
 msgstr ""
 
@@ -4766,6 +4916,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Code block: lines {first}–{last}"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
 msgstr ""
 
 #: src/trading/paper/backend.rs
@@ -4886,6 +5040,7 @@ msgid "Comments"
 msgstr ""
 
 #: src/ui/paper/account_sheet.rs
+#: src/ui/pine/metric_help.rs
 msgid "Commission"
 msgstr ""
 
@@ -5020,6 +5175,10 @@ msgstr[1] ""
 msgid "Compiling the draft"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "Computer"
+msgstr ""
+
 #: src/model/indicators/catalog.rs
 msgid ""
 "Computes a Supertrend with an ATR length of 10 and a multiplier of 3 and marks"
@@ -5071,7 +5230,7 @@ msgstr ""
 msgid "Connect Alpaca in Settings to use stock charts."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid "Connect Alpaca to chart US stocks and ETFs in DegenView."
 msgstr ""
 
@@ -5079,20 +5238,26 @@ msgstr ""
 msgid "Connect MetaTrader 5"
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid "Connect Oanda to chart forex, metals and index CFDs in DegenView."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid ""
 "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with "
 "their history kept on this computer."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid ""
 "Connect a Bitpanda Fusion API key to search and chart the crypto markets "
 "Bitpanda trades."
+msgstr ""
+
+#: src/ui/settings/market_data.rs
+msgid ""
+"Connect a Twelve Data API key to search and chart US stocks and ETFs, forex "
+"pairs, metals and coins. The free plan is enough."
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -5102,7 +5267,20 @@ msgid ""
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr ""
+
+#: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to trade here."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
+"Connect the services DegenView reads market data and company filings from."
+msgstr ""
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -5131,6 +5309,10 @@ msgstr ""
 msgid "Connected"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "Connected to Trader Workstation or IB Gateway."
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid ""
 "Connected, but the key could not be saved, so it will be forgotten when you "
@@ -5138,11 +5320,22 @@ msgid ""
 "start: {error}"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Connected. Nothing is saved: connect again after restarting DegenView."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/settings/data_sources/words.rs
+#: src/ui/settings/metatrader.rs
 msgid "Connecting"
 msgstr ""
 
@@ -5284,7 +5477,9 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
 #: src/ui/chart/object_tree/mod.rs
+#: src/ui/doji/transcript.rs
 #: src/ui/drawing/layer/menu.rs
+#: src/ui/kit/text_edit/menu.rs
 #: src/ui/settings/about.rs
 #: src/ui/settings/mcp/server.rs
 #: src/ui/watchlist/sidebar/mod.rs
@@ -5435,6 +5630,12 @@ msgstr ""
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Copy the API key, the secret key (shown once) and the passphrase into the "
+"fields below."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Copy the API key, the secret key (shown once) and your passphrase into the "
 "fields below."
 msgstr ""
 
@@ -5827,6 +6028,10 @@ msgstr ""
 msgid "Couldn't find this pair's network"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Couldn't load: {message}"
 msgstr ""
@@ -5959,11 +6164,17 @@ msgid "Create Your First Script"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Create a System-generated API key (HMAC). Self-generated (RSA) keys are not supported."
+msgid ""
+"Create a System-generated API key (HMAC). Self-generated (RSA) keys are not "
+"supported."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Create a free Alpaca account."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Create a free Twelve Data account."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -5978,6 +6189,24 @@ msgstr ""
 msgid ""
 "Create a key with the Read scope. Add the Trade scope only if you want to "
 "trade from DegenView. Leave Transfer off."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a new API key, preferably on a sub-account: BingX uses the same key for"
+" its demo and for real trading."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a new API key. BingX makes a new key read-only, and that is what "
+"DegenView needs: it only reads your futures account."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a new API key. BingX makes a new key read-only: it can read balances "
+"and orders and nothing else."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -6047,6 +6276,13 @@ msgstr ""
 msgid ""
 "Create an API key. Tick Query Funds, Query open orders & trades and Query "
 "closed orders & trades: DegenView reads balances, orders and fills with them."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Create an OAuth application with the read scope at tastytrade (Manage ▸ My "
+"Profile ▸ API), then a grant for it. DegenView fetches the daily quote token"
+" itself."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -6209,6 +6445,10 @@ msgstr ""
 msgid "Crypto market caps have no tradable price, so paper trading skips them."
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgid "Crypto markets"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/dashboards.rs
 msgid "Crypto sentiment"
 msgstr ""
@@ -6308,8 +6548,17 @@ msgstr ""
 msgid "Custom"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+#: src/ui/settings/window.rs
+msgid "Custom Sources"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Custom pattern"
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Custom range"
 msgstr ""
 
 #: src/model/mcp/activity.rs
@@ -6330,6 +6579,7 @@ msgstr ""
 #: src/native_bridge.rs
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
+#: src/ui/kit/text_edit/menu.rs
 msgid "Cut"
 msgstr ""
 
@@ -6364,6 +6614,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "DEX & aggregators"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
 msgstr ""
 
 #: src/ui/settings/network/dns.rs
@@ -6405,9 +6659,8 @@ msgstr ""
 msgid "Dashed"
 msgstr ""
 
-#: src/model/mcp/mod.rs
-#: src/ui/settings/window.rs
-msgid "Data Sources"
+#: src/ui/settings/metatrader.rs
+msgid "Data"
 msgstr ""
 
 #: src/ui/chart/card/header.rs
@@ -6431,6 +6684,8 @@ msgstr ""
 msgid "Database name"
 msgstr ""
 
+#: src/pine_studio/debug/panel/bar_break.rs
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/chart/settings/appearance.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/import_preview.rs
@@ -6497,10 +6752,6 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Days it happened"
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "Days of history"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -6622,6 +6873,19 @@ msgstr ""
 
 #: src/native_bridge.rs
 msgid "DegenView on GitHub"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"DegenView only reads the demo account. The same key also reaches your real "
+"account and may trade there, so restrict it to your IP address and keep it "
+"private."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"DegenView only reads this account. Withdrawal and transfer permissions are "
+"never needed."
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -6877,8 +7141,8 @@ msgstr ""
 
 #: src/ui/settings/storage.rs
 msgid ""
-"Deletes downloaded logos and saved lookups. Your charts, watchlists, "
-"portfolios, alerts and scripts are not affected. Logos and lookups download "
+"Deletes downloaded logos, saved lookups and kept candles. Your charts, "
+"watchlists, portfolios, alerts and scripts are not affected. They download "
 "again as needed."
 msgstr ""
 
@@ -6914,6 +7178,11 @@ msgstr ""
 
 #: src/model/forecast/style.rs
 msgid "Delta"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Demo keys read and trade the demo account only. No real money is involved."
 msgstr ""
 
 #: src/model/cursor/mod.rs
@@ -7166,6 +7435,18 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid ""
+"Do not enable withdrawals or transfers. DegenView never moves funds and does "
+"not need them."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Do not enable withdrawals, universal (account-to-account) transfers or "
+"internal transfers. DegenView never moves funds and does not need them."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
 "Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to "
 "add or change withdrawal addresses. DegenView never moves funds and does not "
 "need them."
@@ -7186,7 +7467,9 @@ msgid "Do not tick Withdraw. DegenView never moves funds and does not need it."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView never moves funds and does not need them."
+msgid ""
+"Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView "
+"never moves funds and does not need them."
 msgstr ""
 
 #: src/ui/pine/settings_popover.rs
@@ -7419,6 +7702,10 @@ msgstr ""
 msgid "Draw every line in the median's color."
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+msgid "Draw horizontal line at {price}"
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Draw on a chart"
 msgstr ""
@@ -7454,7 +7741,7 @@ msgid ""
 "Draw with the tools on the left or add an indicator, and it is listed here."
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "Drawdown, worst 5%"
 msgstr ""
 
@@ -7730,6 +8017,7 @@ msgid ""
 " one works too."
 msgstr ""
 
+#: src/ui/settings/market_data.rs
 #: src/ui/setup/words.rs
 msgid "Earnings dates and filings"
 msgstr ""
@@ -7982,6 +8270,13 @@ msgstr ""
 msgid "Enable logging."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enable reading and perpetual futures trading, which BingX asks for on its "
+"demo. Leave withdrawals and every transfer permission off. DegenView only "
+"reads your demo account."
+msgstr ""
+
 #: src/ui/settings/data_sources/mod.rs
 #: src/ui/webhook/editor.rs
 msgid "Enabled"
@@ -8078,6 +8373,10 @@ msgstr ""
 msgid "Enter a percent, for example 0.5"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "Enter a port number between 1 and 65535, or leave it empty."
+msgstr ""
+
 #: src/model/broker/ticket.rs
 #: src/ui/trade/order_sheet/status.rs
 msgid "Enter a price."
@@ -8133,6 +8432,14 @@ msgstr ""
 msgid "Enter the address uploads are sent to."
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Enter the date as YYYY-MM-DD."
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid "Enter the proxy's host name or address."
 msgstr ""
@@ -8155,6 +8462,10 @@ msgstr ""
 
 #: src/ui/settings/network/mod.rs
 msgid "Enter the server's host and port to start using it."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Enter the whole address, starting with wss://"
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -8183,6 +8494,7 @@ msgstr ""
 msgid "Entire layout"
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/paper/tables.rs
 msgid "Entry"
@@ -8440,6 +8752,11 @@ msgstr ""
 
 #: src/ui/watchlist/rows.rs
 msgid "Expand section"
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid ""
+"Experimental: reads your {broker} account. Orders are not placed from here."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -8950,8 +9267,7 @@ msgstr ""
 msgid "Filters"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Final equity"
 msgstr ""
 
@@ -9199,6 +9515,12 @@ msgid ""
 "Empty sends none."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"For a server that must accept the sign-in before it takes a subscription, such"
+" as {example}. Empty sends every message at once."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For figures released late. Charts and backtests see them only from then."
 msgstr ""
@@ -9228,10 +9550,10 @@ msgid "Foreground only"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
-#: src/ui/settings/data_sources/dxfeed.rs
 msgid "Forex"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
 #: src/ui/setup/words.rs
 msgid "Forex history kept on this computer"
 msgstr ""
@@ -9244,6 +9566,7 @@ msgstr ""
 msgid "Forex pairs, metals and index CFDs, live and with history"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
 #: src/ui/setup/words.rs
 msgid "Forex, metals and index CFDs"
 msgstr ""
@@ -9292,12 +9615,21 @@ msgstr ""
 msgid "Free cash flow yield"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+#: src/ui/setup/words.rs
+msgid "Free demo"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid "Free plan"
 msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "Free practice account"
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "Free to open new positions"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -9313,6 +9645,7 @@ msgstr ""
 msgid "Frequency"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/mcp/activity.rs
 msgid "From"
 msgstr ""
@@ -9341,7 +9674,7 @@ msgstr ""
 msgid "From the loaded bars only"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/dxfeed.rs
 msgid "From your dxFeed welcome letter."
 msgstr ""
 
@@ -9375,7 +9708,6 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
-#: src/ui/settings/data_sources/dxfeed.rs
 msgid "Futures"
 msgstr ""
 
@@ -9383,8 +9715,22 @@ msgstr ""
 msgid "Futures day"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, EU summer"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, US summer"
+msgstr ""
+
 #: src/ui/settings/graphics.rs
 msgid "GPU"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Gain or loss of the positions still open at the last bar. It is not final "
+"until they close."
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -9471,6 +9817,10 @@ msgstr ""
 msgid "Getting ready"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "Getting set up"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Getting your credentials"
 msgstr ""
@@ -9500,6 +9850,19 @@ msgstr ""
 msgid "Give the client a short name"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Give the key read access to Unified account management, and read and write "
+"access to Unified account trade."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Give the key read-only access to Unified account management and Unified "
+"account trade. To place orders from DegenView, make Unified account trade read"
+" and write."
+msgstr ""
+
 #: src/model/chart/template/mod.rs
 msgid "Give the template a name."
 msgstr ""
@@ -9526,6 +9889,11 @@ msgstr ""
 msgid "Global (okx.com)"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+#: src/ui/chart/go_to_sheet/tests.rs
+msgid "Go to"
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Go to API keys and create a Secret API key for the portfolio you want to "
@@ -9536,6 +9904,14 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Go to Definition"
+msgstr ""
+
+#: src/ui/chart/buttons.rs
+msgid "Go to date"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Go to date…"
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
@@ -9623,6 +9999,12 @@ msgstr ""
 
 #: src/workspace/chart/context/mod.rs
 msgid "Groups nest up to {number} deep."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Growth of the account per year, compounded, over all the bars of the run, "
+"those before the first trade included."
 msgstr ""
 
 #: src/ui/fundamentals/financials/dividends.rs
@@ -9725,6 +10107,10 @@ msgstr ""
 msgid "Held back: the maximum does not allow this"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "Held by open positions and orders"
+msgstr ""
+
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Held to the remote ceiling, and every change waits for your approval."
 msgstr ""
@@ -9774,14 +10160,6 @@ msgstr ""
 
 #: src/native_bridge.rs
 msgid "Hide Others"
-msgstr ""
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr ""
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
 msgstr ""
 
 #: src/pine_studio/menu_bar/view.rs
@@ -9864,6 +10242,10 @@ msgstr ""
 msgid "Hide trading on charts"
 msgstr ""
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide trading panel"
+msgstr ""
+
 #: src/native_bridge.rs
 msgid "Hide {app}"
 msgstr ""
@@ -9887,6 +10269,18 @@ msgstr ""
 #: src/ui/portfolio/statistics/range.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "High"
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
 msgstr ""
 
 #: src/ui/calendar/mod.rs
@@ -10106,18 +10500,10 @@ msgstr ""
 msgid "Hours go from 1 to {max}"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "Hours of the market"
-msgstr ""
-
 #: src/ui/chart/settings/appearance.rs
 msgid ""
 "How every chart writes dates and times, on the crosshair, the time tags and "
 "the time axis."
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "How far back the first read goes. Empty takes the usual for the length."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -10152,6 +10538,18 @@ msgstr ""
 msgid "How many rows the range is cut into."
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"How many ticks worse market and stop orders fill, as the script sets it. With "
+"none, the result assumes perfect fills."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"How many trades were closed. The fewer there are, the less the other figures "
+"prove. A partial exit counts as a trade of its own."
+msgstr ""
+
 #: src/pine_studio/bar.rs
 msgid "How much history the script runs over"
 msgstr ""
@@ -10166,6 +10564,12 @@ msgstr ""
 msgid ""
 "How much of the time axis the image shows. Drag the ruler left to zoom in, "
 "right to zoom out; double-click to reset."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"How much the daily returns vary, scaled to a year, open positions included. "
+"Lower means a steadier account. A bar longer than a day gives one return."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -10265,7 +10669,8 @@ msgstr ""
 msgid ""
 "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two "
 "leading spans shifted forward. Price above the cloud is bullish, below is "
-"bearish, inside is indecision. The lagging span is not drawn."
+"bearish, inside is indecision. The lagging span is the close, drawn back by "
+"the same distance."
 msgstr ""
 
 #: src/model/app_theme/color.rs
@@ -10466,6 +10871,12 @@ msgstr ""
 msgid "In editor"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid ""
+"In its settings, open API ▸ Settings and turn on Enable ActiveX and Socket "
+"Clients."
+msgstr ""
+
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "In profit"
 msgstr ""
@@ -10555,6 +10966,14 @@ msgstr ""
 #: src/model/chart/price_scale.rs
 #: src/ui/chart/settings/compare.rs
 msgid "Indexed to 100"
+msgstr ""
+
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
 msgstr ""
 
 #: src/model/pine/script.rs
@@ -10684,6 +11103,10 @@ msgstr ""
 msgid "Interval"
 msgstr ""
 
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr ""
+
 #: src/model/watchlist/mod.rs
 msgid "Invalid Name"
 msgstr ""
@@ -10712,6 +11135,12 @@ msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "It filled before the cancel arrived."
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid ""
+"It is not available in every country, and it refuses a client that asks too "
+"often."
 msgstr ""
 
 #: src/ui/settings/app_themes/editor.rs
@@ -10840,6 +11269,10 @@ msgstr ""
 msgid "Keep Local Only"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Keep data for (days)"
 msgstr ""
@@ -10951,10 +11384,14 @@ msgstr ""
 msgid "Kept in the system's password storage and sent only to {server}."
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Kept in the system's password storage."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr ""
 
 #: src/platform.rs
@@ -11032,8 +11469,20 @@ msgstr ""
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "LIQUIDATION"
+msgstr ""
+
 #: src/ui/trade/venue_pill.rs
 msgid "LIVE"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE LONG"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE SHORT"
 msgstr ""
 
 #: src/ui/broker/chart_trading.rs
@@ -11044,6 +11493,7 @@ msgstr ""
 msgid "LIVE · {name}"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Label"
 msgstr ""
@@ -11065,6 +11515,7 @@ msgstr ""
 msgid "Label position"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/fib_pages.rs
@@ -11160,8 +11611,17 @@ msgid "Last payment date"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Last price"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Last price label"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Last price line"
 msgstr ""
 
 #: src/ui/settings/data_sources/detail.rs
@@ -11250,13 +11710,30 @@ msgid ""
 "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid ""
+"Leave Read-Only API on: DegenView only reads prices and never places orders."
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty for this computer."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
-msgid "Leave empty to decide by the size of each value."
+msgid ""
+"Leave empty to follow the smallest price step, or the size of each value "
+"without one."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Leave empty to keep the stored one."
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid ""
+"Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two programs "
+"use."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -11269,6 +11746,13 @@ msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Leave the user name and password out of the address."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Leave trading, withdrawals and every transfer permission off. If BingX then "
+"refuses to show your futures account, enable perpetual futures trading for the"
+" key: BingX may require it even to read. DegenView still sends no order."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -11357,6 +11841,7 @@ msgstr ""
 msgid "Levels based on log scale"
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/tests.rs
 #: src/ui/paper/account_sheet.rs
@@ -11402,6 +11887,12 @@ msgid ""
 "divergence. It needs volume."
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Like the Sharpe ratio, but only returns below the risk-free rate count as "
+"risk. Higher is better."
+msgstr ""
+
 #: src/model/broker/ticket.rs
 msgid "Limit"
 msgstr ""
@@ -11420,6 +11911,7 @@ msgstr ""
 msgid "Limited"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/overlay.rs
 #: src/ui/drawing/properties/style.rs
 msgid "Line"
@@ -11606,6 +12098,7 @@ msgstr ""
 msgid "Linear Regression Bands"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
 #: src/model/drawings/tool.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Lines"
@@ -11663,6 +12156,10 @@ msgstr ""
 msgid "Links with a user name or port are not supported."
 msgstr ""
 
+#: src/ui/broker/positions.rs
+msgid "Liquidation"
+msgstr ""
+
 #: src/ui/market_flow/mod.rs
 #: src/ui/market_flow/tests.rs
 msgid "Liquidations"
@@ -11713,6 +12210,12 @@ msgid ""
 "bearer tokens over plain HTTP"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Lists its markets in the symbol search. DXFEED: before a symbol searches it "
+"alone."
+msgstr ""
+
 #: src/model/watchlist/quote.rs
 #: src/ui/alert/editor.rs
 #: src/ui/chart/card/crosshair.rs
@@ -11733,6 +12236,10 @@ msgstr ""
 msgid "Live market value"
 msgstr ""
 
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
+msgstr ""
+
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
 msgstr ""
@@ -11741,6 +12248,10 @@ msgstr ""
 msgid ""
 "Live quotes and candles for US stocks and ETFs from an official feed, with "
 "years of intraday history"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Live quotes and candles, searched with DXFEED: before a symbol"
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -11805,7 +12316,7 @@ msgstr ""
 msgid "Load a chart with data first."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid "Load earnings dates and company filings from the SEC."
 msgstr ""
 
@@ -11862,6 +12373,10 @@ msgstr ""
 msgid "Loading older candles for the replay…"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Loading older history…"
+msgstr ""
+
 #: src/ui/portfolio/overview/hero.rs
 msgid "Loading portfolio value…"
 msgstr ""
@@ -11888,10 +12403,6 @@ msgstr ""
 #: src/ui/fundamentals/labels.rs
 #: src/ui/fundamentals/summary/mod.rs
 msgid "Loading…"
-msgstr ""
-
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -12142,6 +12653,10 @@ msgid "Make your own"
 msgstr ""
 
 #: src/trading/broker/backend.rs
+msgid "Maker / taker"
+msgstr ""
+
+#: src/trading/broker/backend.rs
 msgid "Maker / taker, {tier}"
 msgstr ""
 
@@ -12178,6 +12693,7 @@ msgid ""
 "automatically."
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/trade/order_sheet/form.rs
 msgid "Margin"
 msgstr ""
@@ -12194,6 +12710,7 @@ msgstr ""
 msgid "Margins"
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/paper/tables.rs
 msgid "Mark"
 msgstr ""
@@ -12215,9 +12732,14 @@ msgstr ""
 #: src/trading/edit/mod.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/positions.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/trade/tables.rs
 msgid "Market"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid "Market Data"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -12241,6 +12763,10 @@ msgid ""
 "chart sharing and live trading."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Market open"
 msgstr ""
@@ -12249,11 +12775,12 @@ msgstr ""
 msgid "Market orders, changing an order and Cancel all always ask."
 msgstr ""
 
+#: src/ui/settings/market_data.rs
 #: src/ui/setup/words.rs
 msgid "Market sentiment charts"
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/market_data.rs
 msgid "Market sentiment charts, with optional higher API rate limits."
 msgstr ""
 
@@ -12328,8 +12855,7 @@ msgstr ""
 msgid "Max"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Max drawdown"
 msgstr ""
 
@@ -12389,11 +12915,11 @@ msgstr ""
 msgid "Median color"
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "Median drawdown"
 msgstr ""
 
-#: src/pine_studio/drawer/simulation.rs
+#: src/ui/pine/metric_help.rs
 msgid "Median result"
 msgstr ""
 
@@ -12443,6 +12969,10 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
 msgid "Messages to send once connected, one a line"
 msgstr ""
 
@@ -12450,10 +12980,43 @@ msgstr ""
 msgid "MetaTrader 5"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid ""
 "MetaTrader 5 is already set up. To connect it again, use More ▸ New token…"
 " on its card."
+msgstr ""
+
+#: src/ui/chart/card/body.rs
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -12774,7 +13337,7 @@ msgstr ""
 msgid "My Template"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/dxfeed.rs
 msgid "My account"
 msgstr ""
 
@@ -12933,9 +13496,12 @@ msgstr ""
 msgid "Net proceeds"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Net profit"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
 msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
@@ -13252,6 +13818,10 @@ msgstr ""
 msgid "No account"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "No account needed for the demo, which runs about 15 minutes late"
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "No alerts yet"
 msgstr ""
@@ -13329,8 +13899,12 @@ msgstr ""
 msgid "No data arrived. The server's last message: {message}"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
+msgstr ""
+
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -13501,6 +14075,7 @@ msgstr ""
 msgid "No open position — the transactions below net to zero."
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/paper/tables.rs
 msgid "No open positions"
 msgstr ""
@@ -13705,6 +14280,7 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/pine/report.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -13731,6 +14307,10 @@ msgstr ""
 #: src/ui/settings/sync.rs
 #: src/ui/setup/mod.rs
 msgid "Not Now"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr ""
 
 #: src/model/watchlist/text.rs
@@ -13803,6 +14383,7 @@ msgid "Not compiled"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
+#: src/ui/settings/market_data.rs
 #: src/ui/settings/sec_edgar.rs
 msgid "Not configured"
 msgstr ""
@@ -13824,6 +14405,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Not in any line"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -14124,6 +14709,7 @@ msgstr ""
 msgid "Notifications"
 msgstr ""
 
+#: src/service/alert/macos_notifications.rs
 #: src/ui/alert/center.rs
 msgid "Notifications are turned off"
 msgstr ""
@@ -14237,6 +14823,8 @@ msgstr ""
 #: src/ui/chart/settings/scripts/rows.rs
 #: src/ui/replay/bar.rs
 #: src/ui/settings/data_sources/words.rs
+#: src/ui/settings/market_data.rs
+#: src/ui/settings/metatrader.rs
 #: src/ui/settings/network/mod.rs
 #: src/ui/settings/sync.rs
 #: src/ui/webhook/picker.rs
@@ -14296,6 +14884,11 @@ msgstr ""
 msgid "Older half {older} · newer half {newer} · the halves differ"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/tests.rs
+#: src/workspace/go_to/mod.rs
+msgid "Older history could not be loaded. Try again."
+msgstr ""
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Older versions are not listed here."
 msgstr ""
@@ -14310,6 +14903,14 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Oldest rows come first"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr ""
+
+#: src/ui/settings/market_data.rs
+msgid "On"
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
@@ -14579,8 +15180,12 @@ msgstr ""
 msgid "Open Layout"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
 msgid "Open P&L"
 msgstr ""
 
@@ -14610,6 +15215,7 @@ msgstr ""
 #: src/pine_studio/preview/chart.rs
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/card/error_state.rs
 #: src/ui/chart/symbol_picker/notice.rs
 #: src/ui/doji/transcript.rs
 #: src/ui/trade/order_sheet/mod.rs
@@ -14618,6 +15224,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Open Tiingo’s API page"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Open Twelve Data’s API keys page"
 msgstr ""
 
 #: src/pine_studio/workspace.rs
@@ -14668,8 +15278,20 @@ msgstr ""
 msgid "Open orders"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "Open positions"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Open the API Keys section of the dashboard and generate a key."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the API keys page of your dashboard and copy your key."
 msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
@@ -14988,6 +15610,11 @@ msgid ""
 msgstr ""
 
 #: src/model/paper/note.rs
+msgid ""
+"PAPER order for {symbol} canceled: it was not placed at the contract's size"
+msgstr ""
+
+#: src/model/paper/note.rs
 msgid "PAPER order modified"
 msgstr ""
 
@@ -14995,6 +15622,12 @@ msgstr ""
 msgid ""
 "PAPER position of {quantity} {symbol} removed with no profit or loss: it is "
 "priced in {quote}, which a {currency} account cannot book"
+msgstr ""
+
+#: src/model/paper/note.rs
+msgid ""
+"PAPER position of {quantity} {symbol} removed with no profit or loss: it was "
+"not opened at the contract's size"
 msgstr ""
 
 #: src/model/paper/note.rs
@@ -15034,7 +15667,6 @@ msgid "Panning one chart moves the others to the same point in time."
 msgstr ""
 
 #: src/model/mcp/mod.rs
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr ""
 
@@ -15137,6 +15769,7 @@ msgstr ""
 #: src/native_bridge.rs
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
+#: src/ui/kit/text_edit/menu.rs
 msgid "Paste"
 msgstr ""
 
@@ -15682,6 +16315,10 @@ msgid "Popular"
 msgstr ""
 
 #: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr ""
+
+#: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
 msgstr ""
 
@@ -15692,6 +16329,7 @@ msgstr ""
 
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/ibkr.rs
 #: src/ui/settings/mcp/server.rs
 #: src/ui/settings/network/mod.rs
 msgid "Port"
@@ -15776,6 +16414,8 @@ msgstr ""
 msgid "Position on screen"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+#: src/ui/broker/panel.rs
 #: src/ui/paper/tables.rs
 msgid "Positions"
 msgstr ""
@@ -15783,6 +16423,20 @@ msgstr ""
 #: src/ui/portfolio/holdings.rs
 msgid "Positions appear once a transaction leaves you holding an asset."
 msgstr ""
+
+#: src/ui/broker/positions.rs
+msgid "Positions not read yet"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgid "Positions opened at the broker show up here."
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "Positions were last read {count} second ago."
+msgid_plural "Positions were last read {count} seconds ago."
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/trading/paper/stats.rs
 msgid "Positions {positions} · Orders {orders}"
@@ -16198,9 +16852,18 @@ msgstr ""
 msgid "Profiling… {done} of {total} bars"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Profit factor"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Profit of the closed trades after costs. The percentage also counts open "
+"positions."
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "Profit or loss of the open positions at the mark price"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -16236,7 +16899,7 @@ msgstr ""
 msgid "Public API mode"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/dxfeed.rs
 msgid "Public demo"
 msgstr ""
 
@@ -16436,6 +17099,10 @@ msgstr ""
 msgid "Read & write"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Read a data source again"
 msgstr ""
@@ -16568,7 +17235,24 @@ msgid "Read {name}'s instructions"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
+msgid ""
+"Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade "
+"lets it place, change and cancel spot orders. Withdrawal and transfer "
+"permissions are never needed."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read-only lets DegenView read balances and orders. Enabling spot trading lets "
+"it place and cancel spot orders. Withdrawal and transfer permissions are never"
+" needed."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read-only lets DegenView read balances and orders. Read and write trading lets"
+" it place, change and cancel spot orders. Withdrawal and transfer permissions "
+"are never needed."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -16705,6 +17389,10 @@ msgstr ""
 msgid "Recession"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgid "Recommended"
+msgstr ""
+
 #: src/ui/settings/data_sources/mod.rs
 msgid "Reconnect"
 msgstr ""
@@ -16721,6 +17409,10 @@ msgstr ""
 msgid "Reconnecting ({reason}). New orders are paused."
 msgstr ""
 
+#: src/trading/broker/backend.rs
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr ""
+
 #: src/ui/market_flow/book/mod.rs
 msgid "Reconnecting to {exchange}"
 msgstr ""
@@ -16735,6 +17427,10 @@ msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Record date"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -16764,6 +17460,10 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Refresh"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
 msgstr ""
 
 #: src/ui/settings/data_sources/detail.rs
@@ -16956,6 +17656,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Remove charts"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -17267,6 +17971,7 @@ msgid "Replace {market}"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/drawing/properties/tests.rs
 msgid "Replace “{name}”?"
 msgstr ""
 
@@ -17311,6 +18016,10 @@ msgstr ""
 msgid "Replay stopped: no {timeframe} history to replay."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
+msgstr ""
+
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/fundamentals/event_popover.rs
 msgid "Report"
@@ -17353,7 +18062,6 @@ msgid "Research & development"
 msgstr ""
 
 #: src/ui/calendar/panel.rs
-#: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/kit/matching.rs
 #: src/ui/settings/mcp/mod.rs
@@ -17577,6 +18285,12 @@ msgstr[1] ""
 msgid "Restoring puts these lines back where they were deleted."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Restrict the key to this computer's public IP address. BingX then refuses the "
+"key from anywhere else."
+msgstr ""
+
 #: src/trading/confirm.rs
 msgid "Rests; never takes"
 msgstr ""
@@ -17640,6 +18354,12 @@ msgstr ""
 msgid "Return"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Return from buying at the first trade's entry price and holding to the last "
+"bar, without costs."
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Return of capital"
 msgstr ""
@@ -17666,6 +18386,13 @@ msgstr ""
 
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Returns and debt"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Returns of the good days added up, divided by those of the bad days, open "
+"positions included. Above 1 the good days outweigh the bad. A bar longer than "
+"a day counts as one."
 msgstr ""
 
 #: src/ui/portfolio/tab/bar.rs
@@ -17833,6 +18560,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Risk"
+msgstr ""
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -18008,6 +18739,7 @@ msgstr ""
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/drawing/properties/tests.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
@@ -18421,6 +19153,7 @@ msgstr ""
 msgid "Search stocks and crypto"
 msgstr ""
 
+#: src/ui/chart/card/header.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Search symbol"
 msgstr ""
@@ -18580,6 +19313,7 @@ msgid "Select"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
+#: src/ui/kit/text_edit/menu.rs
 msgid "Select All"
 msgstr ""
 
@@ -18705,7 +19439,11 @@ msgid ""
 "chat channel."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/platform.rs
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr ""
+
+#: src/platform.rs
 msgid "Send alerts through Notification Center, including in the background."
 msgstr ""
 
@@ -18819,12 +19557,6 @@ msgstr ""
 msgid "Separate window"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid ""
-"Separated by commas or spaces, as dxFeed writes them. One it does not know "
-"shows nothing."
-msgstr ""
-
 #: src/ui/settings/network/mod.rs
 msgid ""
 "Separated by commas. A name also covers its subdomains; use 192.168.1.* for a "
@@ -18922,6 +19654,10 @@ msgstr ""
 msgid "Set up Tiingo to search forex"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Twelve Data to search its markets"
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
 msgstr ""
@@ -18932,6 +19668,11 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid ""
+"Set up your Twelve Data API key in Settings before using Twelve Data charts."
 msgstr ""
 
 #: src/app/window.rs
@@ -18965,6 +19706,10 @@ msgstr ""
 msgid "Setup needed"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shade between each band and its mirror."
 msgstr ""
@@ -18983,6 +19728,18 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Share count unknown"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Share of the closed trades that made money. How large the wins and losses are "
+"matters as much."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Share of the runs that ended with less than the starting capital. Zero does "
+"not rule out a loss in trading."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -19008,6 +19765,10 @@ msgstr ""
 
 #: src/ui/settings/snapshots.rs
 msgid "Sharing to {host}"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
 msgstr ""
 
 #: src/model/app_theme/color.rs
@@ -19084,10 +19845,6 @@ msgstr ""
 msgid "Show Next Tab"
 msgstr ""
 
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
 msgstr ""
@@ -19119,6 +19876,14 @@ msgstr ""
 
 #: src/ui/drawing/properties/style.rs
 msgid "Show an emoji on the marker at the anchor."
+msgstr ""
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr ""
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -19214,6 +19979,10 @@ msgstr ""
 msgid "Show problems"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Show settings"
 msgstr ""
@@ -19258,6 +20027,10 @@ msgstr ""
 msgid "Show trading on charts"
 msgstr ""
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show trading panel"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Show working orders on charts"
 msgstr ""
@@ -19281,6 +20054,14 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Showing the newest {shown} of {total}"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API key management page of your account"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API management page of your account"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -19338,6 +20119,7 @@ msgstr ""
 
 #: src/trading/confirm.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/positions.rs
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/paper/tables.rs
@@ -19405,12 +20187,31 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid ""
+"Sign in to bingx.com and open the API management page of your account (Account"
+" > API management)."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to bitget.com and open API key management. Create a system-generated "
+"API key and choose a passphrase."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
 "Sign in to bitvavo.com and open Settings, then API "
 "(account.bitvavo.com/user/api)."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Sign in to bybit.com and open Account > API. Only the global bybit.com works: accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or Kazakhstan sites) use other servers."
+msgid ""
+"Sign in to bybit.com and open Account > API. Only the global bybit.com works: "
+"accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or "
+"Kazakhstan sites) use other servers."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -19462,6 +20263,10 @@ msgstr ""
 msgid "Signed in"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr ""
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in with Alpaca."
 msgstr ""
@@ -19472,6 +20277,10 @@ msgstr ""
 
 #: src/service/alpaca_sign_in/loopback.rs
 msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -19521,6 +20330,7 @@ msgstr ""
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/positions.rs
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/paper/tables.rs
@@ -19578,6 +20388,10 @@ msgstr[1] ""
 msgid "Skull"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid "Slippage"
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Slowest"
 msgstr ""
@@ -19608,6 +20422,10 @@ msgstr ""
 
 #: src/ui/replay/date_sheet.rs
 msgid "Snaps to the bar at {date} {time}"
+msgstr ""
+
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -19657,6 +20475,10 @@ msgstr ""
 #: src/ui/watchlist/sidebar/header.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Sort By"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
 msgstr ""
 
 #: src/ui/alert/editor.rs
@@ -19807,6 +20629,18 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Start Syncing"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid ""
+"Start Trader Workstation or IB Gateway and sign in to your Interactive Brokers"
+" account."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid ""
+"Start Trader Workstation or IB Gateway and turn on its API to use Interactive "
+"Brokers charts"
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -20026,6 +20860,10 @@ msgstr ""
 msgid "Stocks could not be searched"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgid "Stocks, forex, metals and coins"
+msgstr ""
+
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -20085,6 +20923,10 @@ msgstr ""
 
 #: src/model/broker/ticket.rs
 msgid "Stop-limit"
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "Stop-market"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
@@ -20345,10 +21187,6 @@ msgstr ""
 msgid "Symbol: {symbol}. Search for another"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "Symbols"
-msgstr ""
-
 #: src/ui/settings/sync.rs
 msgid "Sync DegenView data with iCloud"
 msgstr ""
@@ -20505,6 +21343,14 @@ msgstr ""
 msgid "Take the user and password out of the address and set them below."
 msgstr ""
 
+#: src/model/broker/ticket.rs
+msgid "Take-profit"
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit market"
+msgstr ""
+
 #: src/ui/settings/provider_card.rs
 msgid "Taken from {variable}. Type one to use it instead."
 msgstr ""
@@ -20571,12 +21417,17 @@ msgstr ""
 msgid "Templates"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr ""
+
 #: src/ui/settings/provider_card.rs
 #: src/ui/webhook/settings.rs
 msgid "Test"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
+#: src/ui/settings/ibkr.rs
 msgid "Test Connection"
 msgstr ""
 
@@ -20955,6 +21806,10 @@ msgstr ""
 msgid "The TradingView app’s data wasn’t found on this computer."
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr ""
+
 #: src/ui/trade/order_sheet/form.rs
 msgid "The account cannot afford the smallest order here."
 msgstr ""
@@ -21005,6 +21860,12 @@ msgid ""
 "The average price weighted by volume since the start of the day, with bands a "
 "multiple of the volume-weighted standard deviation away. Traders use it as the"
 " fair price of the session. It needs volume."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"The average winning trade divided by the average losing one. Below 1 the "
+"strategy has to win more often than it loses."
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
@@ -21094,6 +21955,10 @@ msgstr ""
 msgid "The broker's check of this change is out of date. Review it again."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
+msgstr ""
+
 #: src/ui/settings/storage.rs
 msgid "The cache was already empty."
 msgstr ""
@@ -21138,6 +22003,7 @@ msgstr ""
 msgid "The chart changed while the menu was open, so nothing was done."
 msgstr ""
 
+#: src/workspace/go_to/mod.rs
 #: src/workspace/pine/logs/mod.rs
 msgid "The chart has no bars to scroll to."
 msgstr ""
@@ -21224,6 +22090,7 @@ msgid "The connection dropped, trying again"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
+#: src/ui/settings/ibkr.rs
 msgid "The connection test stopped unexpectedly."
 msgstr ""
 
@@ -21233,6 +22100,14 @@ msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "The corner the arc is centred on"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -21383,6 +22258,10 @@ msgstr ""
 msgid "The first page must be a whole number."
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "The first time DegenView connects, the program may ask you to accept it."
+msgstr ""
+
 #: src/model/labels.rs
 msgid "The formula is not finished."
 msgstr ""
@@ -21399,6 +22278,12 @@ msgstr ""
 msgid ""
 "The heartbeat needs a message without the key, and a whole number of seconds "
 "from 1 to 3600."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"The highest and lowest prices in view: their labels on the price axis and "
+"their lines across the chart."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -21485,6 +22370,12 @@ msgstr ""
 msgid "The key stays in this computer's secure storage."
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"The largest fall of the equity from a peak, in percent of that peak and in "
+"money. Smaller is better."
+msgstr ""
+
 #: src/ui/workspace/toolbar.rs
 msgid "The last autosave could not be written. Choose Save layout."
 msgstr ""
@@ -21565,6 +22456,15 @@ msgstr ""
 msgid "The messages hold no rows that can be read: {error}"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"The middle result of the simulation: half the runs ended above it, half below."
+msgstr ""
+
 #: src/pine_studio/ai/mod.rs
 #: src/ui/settings/ai.rs
 msgid "The model list stopped unexpectedly."
@@ -21595,6 +22495,12 @@ msgstr ""
 msgid "The name is also the tab title."
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"The newest price: its label on the price axis and its line across the chart. "
+"It takes the color of the price change."
+msgstr ""
+
 #: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr ""
@@ -21609,6 +22515,14 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The number of the line the caret is on."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when creating the key"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -21796,10 +22710,10 @@ msgstr ""
 msgid "The provider returned no quote"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/dxfeed.rs
 msgid ""
-"The public demo has US stocks and ETFs, about 15 minutes late. It needs no "
-"account."
+"The public demo has a few US stocks, ETFs and indices, about 15 minutes late. "
+"It needs no account."
 msgstr ""
 
 #: src/host/custom/mod.rs
@@ -21875,6 +22789,10 @@ msgstr ""
 msgid ""
 "The saved MCP credentials do not match the seal kept in the Keychain, so they "
 "were changed outside DegenView. The server stays off."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -22094,6 +23012,10 @@ msgstr ""
 msgid "The start is after the end, so nothing matches."
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "The start of the range is after its end."
+msgstr ""
+
 #: src/pine_studio/drawer/simulation.rs
 msgid ""
 "The strategy has closed {have}; the simulation takes up to {max} so the tab "
@@ -22125,6 +23047,10 @@ msgid ""
 "The time left in the forming bar, under the last price. Not shown on Renko, "
 "Kagi, Line Break, Point & Figure and Range charts, in a replay, or for markets"
 " without clock-cut bars."
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The token could not be saved: {error}"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -22308,6 +23234,10 @@ msgstr ""
 msgid "They keep their own copies and will offer to upload them again."
 msgstr ""
 
+#: src/ui/broker/positions.rs
+msgid "They show up once the broker answers."
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid ""
 "They stay on this Mac. Shortening a very long Pine script or a long trading "
@@ -22318,6 +23248,7 @@ msgstr ""
 msgid "Thick line"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/levels.rs
 #: src/ui/drawing/properties/style.rs
@@ -22430,6 +23361,10 @@ msgstr ""
 msgid "This chart has no bars that close on a clock"
 msgstr ""
 
+#: src/workspace/go_to/mod.rs
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr ""
+
 #: src/model/broker/chart.rs
 msgid "This chart has no market to trade."
 msgstr ""
@@ -22452,6 +23387,11 @@ msgstr ""
 
 #: src/ui/settings/graphics.rs
 msgid "This computer"
+msgstr ""
+
+#: src/model/broker/chart.rs
+#: src/trading/broker/backend.rs
+msgid "This connection only reads. Orders are not placed from here."
 msgstr ""
 
 #: src/service/system/entitlements.rs
@@ -22667,11 +23607,11 @@ msgstr ""
 msgid ""
 "This series has no update schedule, so only a value from the last {count} "
 "minute can set off an alert. Set “New data expected every” in Settings ▸"
-" Data Sources."
+" Custom Sources."
 msgid_plural ""
 "This series has no update schedule, so only a value from the last {count} "
 "minutes can set off an alert. Set “New data expected every” in Settings "
-"▸ Data Sources."
+"▸ Custom Sources."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -22864,7 +23804,7 @@ msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr ""
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
+msgid "Time of the replay cursor"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -22883,12 +23823,12 @@ msgstr ""
 msgid "Time zone"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet/mod.rs
-msgid "Time zone of the data"
+#: src/ui/settings/appearance.rs
+msgid "Time zone for charts, replay, order history and alerts."
 msgstr ""
 
-#: src/ui/settings/appearance.rs
-msgid "Time zone shown on chart scales and tooltips."
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Time zone of the data"
 msgstr ""
 
 #: src/ui/chart/table_view.rs
@@ -22936,6 +23876,7 @@ msgstr ""
 msgid "Tiny"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/mcp/activity.rs
 msgid "To"
 msgstr ""
@@ -22952,20 +23893,28 @@ msgid ""
 " key."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"To place orders from DegenView, also enable spot trading for the key. Leave "
+"futures trading off: DegenView trades spot only."
+msgstr ""
+
 #: src/workspace/chart/snapshot/mod.rs
 msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
-msgid ""
-"To show its text and the author's picture, DegenView sends this post's link to"
-" {host}, asks X's embed service for the author's picture and downloads it from"
-" X's image server. The few lines and the picture it gets back are kept on the "
-"card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr ""
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
 msgstr ""
 
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
+#: src/ui/chart/go_to_sheet/mod.rs
+#: src/ui/chart/go_to_sheet/tests.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
 #: src/ui/kit/date_picker.rs
 msgid "Today"
@@ -22975,7 +23924,7 @@ msgstr ""
 msgid "Toggle Comment"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/dxfeed.rs
 msgid "Token"
 msgstr ""
 
@@ -22989,6 +23938,10 @@ msgstr ""
 
 #: src/pine_studio/drawer/simulation.rs
 msgid "Too many closed trades to reshuffle here"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
@@ -23083,6 +24036,12 @@ msgstr ""
 msgid "Total debt"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Total gains divided by total losses. Above 1 the trades made money, below 1 "
+"they lost it."
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Total liabilities"
 msgstr ""
@@ -23119,8 +24078,18 @@ msgstr ""
 msgid "Traded"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
+msgstr ""
+
 #: src/model/indicators/catalog.rs
 msgid "Traded volume under the candles."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid ""
+"Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign"
+" in there"
 msgstr ""
 
 #: src/pine_studio/drawer/trades.rs
@@ -23156,6 +24125,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Trading hours"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -23297,6 +24270,7 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/pine_studio/profiler/ui.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/card/error_state.rs
 #: src/ui/kit/menu/model.rs
 #: src/ui/settings/ai.rs
 #: src/ui/trade/order_sheet/status.rs
@@ -23325,6 +24299,10 @@ msgstr ""
 msgid "Turn built-in indicators on a chart and set their period."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid "Turn off anything you want to keep on this Mac only."
 msgstr ""
@@ -23337,8 +24315,16 @@ msgstr ""
 msgid "Turn on Indicator titles to show inputs."
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
+msgstr ""
+
 #: src/host/snapshot/mod.rs
 msgid "Turn on a snapshot host in Settings ▸ Snapshots to share."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Turn on dxFeed in Settings to use its charts"
 msgstr ""
 
 #: src/ui/chart/settings/scripts/rows.rs
@@ -23384,6 +24370,10 @@ msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Tweet image"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -23434,15 +24424,7 @@ msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
-msgid "Type at least one symbol, such as SPY."
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
 msgid "Type the database and the user."
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid "Type the days of history as a whole number from 1 to {max}."
 msgstr ""
 
 #: src/host/custom/mod.rs
@@ -23468,10 +24450,6 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid "Type the token for your dxFeed account."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -23500,6 +24478,10 @@ msgstr ""
 msgid "US regular hours"
 msgstr ""
 
+#: src/ui/settings/market_data.rs
+msgid "US shares and funds"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid ""
 "US stock data comes from Alpaca. A free account is enough: connect it here. "
@@ -23514,12 +24496,17 @@ msgstr ""
 msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "US stocks"
+#: src/ui/settings/market_data.rs
+#: src/ui/setup/words.rs
+msgid "US stocks and ETFs"
 msgstr ""
 
 #: src/ui/setup/words.rs
-msgid "US stocks and ETFs"
+msgid "US stocks and indices"
+msgstr ""
+
+#: src/ui/settings/market_data.rs
+msgid "US stocks, indices, forex and futures"
 msgstr ""
 
 #: src/model/session_stats/mod.rs
@@ -23559,7 +24546,10 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
-msgid "Under IP restrictions, link the key to this computer's public IP address. Bybit then refuses the key anywhere else, and expires keys that have no IP address after a while."
+msgid ""
+"Under IP restrictions, link the key to this computer's public IP address. "
+"Bybit then refuses the key anywhere else, and expires keys that have no IP "
+"address after a while."
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
@@ -23637,11 +24627,13 @@ msgstr ""
 msgid "Unpacking and checking it…"
 msgstr ""
 
+#: src/ui/broker/positions.rs
 #: src/ui/paper/tables.rs
 #: src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
 msgstr ""
 
+#: src/trading/broker/backend.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/overview/summary.rs
 msgid "Unrealized P&L"
@@ -23853,12 +24845,12 @@ msgstr ""
 msgid "Use an https:// address. Plain http:// is only for this computer."
 msgstr ""
 
-#: src/ui/settings/data_sources/words.rs
-msgid "Use at most {count} symbols in one source."
-msgstr ""
-
 #: src/ui/webhook/picker.rs
 msgid "Use default"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Use dxFeed"
 msgstr ""
 
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -23959,6 +24951,10 @@ msgid "Used in {count} header"
 msgid_plural "Used in {count} headers"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/trading/broker/backend.rs
+msgid "Used margin"
+msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid "Used {count} tool"
@@ -24525,7 +25521,7 @@ msgstr ""
 msgid "Web API"
 msgstr ""
 
-#: src/ui/settings/data_sources/dxfeed.rs
+#: src/ui/settings/dxfeed.rs
 msgid "WebSocket address"
 msgstr ""
 
@@ -24615,6 +25611,12 @@ msgstr ""
 msgid "What could go wrong with this logic?"
 msgstr ""
 
+#: src/ui/pine/metric_help.rs
+msgid ""
+"What each order is charged, as the script sets it. With none, the result "
+"leaves out fees a real account pays."
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid "What goes through the proxy"
 msgstr ""
@@ -24633,6 +25635,12 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "What syncs"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"What the account made, divided by its largest drawdown in money. Above 1 it "
+"made more than that fall, below 0 it lost."
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -24720,6 +25728,12 @@ msgid ""
 "bottom."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "Where the close sits inside the recent range, 0 to 100."
 msgstr ""
@@ -24732,6 +25746,10 @@ msgstr ""
 msgid "Where the preview chart sits next to the code"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "Where the program listens"
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Where the time goes"
 msgstr ""
@@ -24740,6 +25758,17 @@ msgstr ""
 msgid ""
 "Which API starts the app first. A change needs a restart; if it cannot start, "
 "the app falls back to another."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"While in demo trading, open API key management and create a Demo API key with "
+"a passphrase. A demo key works only for demo trading; a live key is refused "
+"here."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -24809,9 +25838,12 @@ msgstr ""
 msgid "Win Rate"
 msgstr ""
 
-#: src/pine_studio/drawer/figures.rs
-#: src/ui/pine/report.rs
+#: src/ui/pine/metric_help.rs
 msgid "Win rate"
+msgstr ""
+
+#: src/platform.rs
+msgid "Windows Notifications"
 msgstr ""
 
 #: src/mcp/transport/tls_protect.rs
@@ -24901,6 +25933,12 @@ msgstr ""
 msgid "Write out the zeros"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"Write the reply to wait for as a JSON Pointer, =, and a value, such as "
+"{example}, and the messages to send after it."
+msgstr ""
+
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
 msgstr ""
@@ -24953,10 +25991,6 @@ msgstr ""
 msgid "XABCD pattern"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/results.rs
-msgid "Yahoo Finance lists no options on it."
-msgstr ""
-
 #: src/ui/chart/session_menu.rs
 msgid "Yahoo reports no volume outside regular hours."
 msgstr ""
@@ -24972,6 +26006,12 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Yearly candles"
+msgstr ""
+
+#: src/ui/pine/metric_help.rs
+msgid ""
+"Yearly growth divided by the deepest fall from a peak in percent. Above 1 a "
+"year's growth exceeds that fall, below 0 the account shrank."
 msgstr ""
 
 #: src/model/tab/link/mod.rs
@@ -25047,6 +26087,25 @@ msgstr ""
 msgid "Your Alpaca plan does not include this data"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Your Bitget account must be a Unified Trading Account. A Classic account can "
+"be upgraded on bitget.com."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid ""
+"Your Interactive Brokers market data subscriptions do not include this data"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr ""
+
 #: src/pine_studio/library/unsaved.rs
 msgid "Your changes will be lost if you close this tab without saving."
 msgstr ""
@@ -25090,17 +26149,17 @@ msgstr ""
 #: src/ui/doji/transcript.rs
 msgid ""
 "Your messages, and what Doji reads to answer them (prices, drawings, scripts "
-"and chart pictures), are sent to Anthropic by the Claude Code on this "
-"computer, under your own Claude sign-in, which Doji never sees or keeps. "
-"Anthropic decides what a subscription may be used for: if in doubt, use an API"
-" key instead."
+"and chart pictures), are sent to the AI provider you chose in Settings ▸ AI."
+" {stored}"
 msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid ""
 "Your messages, and what Doji reads to answer them (prices, drawings, scripts "
-"and chart pictures), are sent to the AI provider you chose in Settings ▸ AI."
-" {stored}"
+"and chart pictures), go to whoever answers: your AI provider from Settings ▸"
+" AI, or Anthropic through Claude Code under your own Claude sign-in, which "
+"Doji never sees or keeps. Anthropic decides what a subscription may be used "
+"for: if in doubt, use an API key."
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -25325,8 +26384,22 @@ msgstr ""
 msgid "could not measure it ({error})"
 msgstr ""
 
-#: src/ui/settings/data_sources/kinds.rs
-msgid "dxFeed"
+#: src/service/provider_message.rs
+msgid "dxFeed could not be reached"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "dxFeed refused your token. Check it in Settings"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"dxFeed's public demo charts a few US stocks, ETFs and indices without an "
+"account. With a dxFeed account of your own you get the markets it includes."
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -25517,7 +26590,7 @@ msgstr ""
 msgid "loading older bars…"
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/platform.rs
 msgid "macOS Notifications"
 msgstr ""
 
@@ -25685,6 +26758,18 @@ msgstr[1] ""
 msgid "ta.sma, plot, input.int and the other functions Pine provides."
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "the clock change makes this time unclear"
 msgstr ""
@@ -25812,6 +26897,10 @@ msgstr ""
 msgid "{amount} (spend)"
 msgstr ""
 
+#: src/model/labels.rs
+msgid "{amount} and up"
+msgstr ""
+
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
 msgid_plural "{amount} bars"
@@ -25823,6 +26912,14 @@ msgid "{amount} day"
 msgid_plural "{amount} days"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr ""
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr ""
 
 #: src/ui/portfolio/cards/value_chart.rs
 msgid "{amount} vs invested"
@@ -25850,6 +26947,10 @@ msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "{assets} · {unpriced} unpriced"
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "{asset} equity"
 msgstr ""
 
 #: src/ui/market_flow/flow.rs
@@ -26717,6 +27818,12 @@ msgid_plural "{count} templates"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/model/alert/mod.rs
 msgid "{count} time"
 msgid_plural "{count} times"
@@ -27113,6 +28220,7 @@ msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/chart/session_stats_view/parts.rs
+#: src/ui/pine/metric_help.rs
 msgid "{label}: {value}"
 msgstr ""
 
@@ -27359,13 +28467,13 @@ msgstr ""
 
 #: src/ui/kit/card.rs
 #: src/ui/kit/disclosure.rs
-#: src/ui/settings/brokers.rs
+#: src/ui/settings/fold_card.rs
 msgid "{name}, collapsed"
 msgstr ""
 
 #: src/ui/kit/card.rs
 #: src/ui/kit/disclosure.rs
-#: src/ui/settings/brokers.rs
+#: src/ui/settings/fold_card.rs
 msgid "{name}, expanded"
 msgstr ""
 
@@ -27531,7 +28639,12 @@ msgstr ""
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr ""
+
 #: src/service/provider_message.rs
+#: src/ui/chart/card/error_state.rs
 msgid "{provider} refused the request"
 msgstr ""
 
@@ -27551,12 +28664,20 @@ msgstr ""
 msgid "{provider} refused your API key. Check it in Settings"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid "{provider} sent an answer DegenView cannot read."
 msgstr ""
 
 #: src/service/provider_message.rs
 msgid "{provider} sent an answer DegenView could not read"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -27721,6 +28842,14 @@ msgstr ""
 msgid "{signed} from the current price"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price} · out of date"
+msgstr ""
+
 #: src/ui/doji/transcript.rs
 msgid "{size} KB"
 msgstr ""
@@ -27788,16 +28917,6 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "{symbol} alert: {condition} {target}, {status}"
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid "{symbol} and another symbol would be the same series."
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid ""
-"{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ -"
-" only, up to 24 of them."
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -28035,6 +29154,10 @@ msgid_plural ""
 "out before then."
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "{venue} lists no options on it."
+msgstr ""
 
 #: src/ui/portfolio/history_notice.rs
 msgid ""
@@ -28734,6 +29857,11 @@ msgctxt "fill with the market price"
 msgid "Market"
 msgstr ""
 
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr ""
+
 #: src/pine_studio/debug/panel/lists.rs
 msgctxt "hit count field"
 msgid "n"
@@ -28782,6 +29910,21 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 msgctxt "logpoint tag"
 msgid "log"
+msgstr ""
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Cross"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Isolated"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
@@ -29061,9 +30204,29 @@ msgctxt "order type in a sentence"
 msgid "StopLimit"
 msgstr ""
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr ""
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr ""
+
 #: src/model/labels.rs
 msgctxt "overnight price tag"
 msgid "Overnight"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "LONG"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "SHORT"
 msgstr ""
 
 #: src/model/labels.rs
@@ -29080,6 +30243,11 @@ msgstr ""
 #: src/model/labels.rs
 msgctxt "price"
 msgid "Close"
+msgstr ""
+
+#: src/ui/settings/market_data.rs
+msgctxt "price"
+msgid "Free"
 msgstr ""
 
 #: src/model/chart/table.rs

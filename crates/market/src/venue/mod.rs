@@ -17,6 +17,7 @@ pub mod flows;
 pub mod info;
 pub mod options;
 pub(crate) mod prediction;
+pub mod price_steps;
 pub mod quotes;
 pub mod search;
 pub mod socket;
@@ -31,6 +32,7 @@ use coins::CoinDirectory;
 use exchange::ExchangeVenue;
 use info::VenueInfo;
 use options::OptionChains;
+use price_steps::PriceSteps;
 use quotes::{PoolChains, QuoteSource};
 use search::{NamedAssets, SymbolSearch, TraditionalListings, Trending};
 use streams::{CandleStream, QuoteStream};
@@ -50,6 +52,11 @@ pub trait Venue: Send + Sync {
 
     /// The venue's busiest markets, when it can say.
     fn trending(&self) -> Option<&dyn Trending> {
+        None
+    }
+
+    /// The price step it publishes for each of its markets.
+    fn price_steps(&self) -> Option<&dyn PriceSteps> {
         None
     }
 

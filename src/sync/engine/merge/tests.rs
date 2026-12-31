@@ -679,11 +679,3 @@ fn a_drawing_can_be_renumbered_inside_its_chart() {
     assert!(!renumber_drawing(&mut layout, 3, 1, 9));
     assert!(!renumber_drawing(&mut layout, 77, 1, 9));
 }
-
-#[test]
-fn the_next_drawing_id_avoids_both_sides() {
-    let layout = layout_with_drawings(&[1, 5]);
-    assert_eq!(next_drawing_id(&layout, 2, &[]), 6);
-    assert_eq!(next_drawing_id(&layout, 2, &[40]), 41);
-    assert_eq!(next_drawing_id(&layout, 3, &[]), 1);
-}

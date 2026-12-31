@@ -57,6 +57,7 @@ fn mark_once_blocks(tokens: &mut [Token]) {
                         tokens[before].kind,
                         TokenKind::Newline
                             | TokenKind::Indent
+                            | TokenKind::OverIndent
                             | TokenKind::Dedent
                             | TokenKind::Comma
                             | TokenKind::Arrow
@@ -173,6 +174,9 @@ impl<'source> Lexer<'source> {
             } else {
                 self.lex_indentation(leading, line, state);
             }
+        } else if state.delimiter_depth == 0 && Self::indent_width(line, leading).is_multiple_of(4)
+        {
+            self.lex_block_indented_continuation(leading, line, state);
         }
 
         let mut index = leading;
@@ -208,22 +212,58 @@ impl<'source> Lexer<'source> {
                 .is_some_and(|token| token.kind == TokenKind::Newline)
     }
 
+    /// A line after one that does not end, indented by a multiple of four, which outside brackets
+    /// marks a block and never a wrapped line (measured on TradingView 2026-12-30). After a comma
+    /// it is taken at its word, as a line of its own: the comma only separated statements. After
+    /// an operator it is a mistake.
+    fn lex_block_indented_continuation(
+        &self,
+        leading: usize,
+        line: &SourceLine,
+        state: &mut State,
+    ) {
+        match state.tokens.last() {
+            Some(last) if last.kind == TokenKind::Comma => {
+                let end = SourceRange::new(last.range.end, last.range.end);
+                state.tokens.push(Token::new(TokenKind::Newline, end));
+                self.lex_indentation(leading, line, state);
+            }
+            _ => state.diagnostics.push(Diagnostic::error(
+                "PINE1006",
+                DiagnosticCategory::Lexical,
+                "A wrapped line cannot be indented by a multiple of four spaces.",
+                line.range(0, leading.max(1)),
+            )),
+        }
+    }
+
     fn lex_indentation(&self, leading: usize, line: &SourceLine, state: &mut State) {
         let width = Self::indent_width(line, leading);
-        if !width.is_multiple_of(4) {
+        // Later lines indented by anything else are wrapped ones and never get here.
+        if state.tokens.is_empty() && width > 0 {
+            // TradingView reads less than a level on the first line as no indentation at all.
+            if width < 4 {
+                return;
+            }
             state.diagnostics.push(Diagnostic::error(
                 "PINE1002",
                 DiagnosticCategory::Lexical,
-                "Indentation must use multiples of four spaces.",
-                line.range(0, leading.max(1)),
+                "The first line of a script cannot be indented by four spaces or more.",
+                line.range(0, leading),
             ));
         }
 
-        if width > *state.indents.last().expect("indent stack is never empty") {
+        let current = *state.indents.last().expect("indent stack is never empty");
+        if width > current {
             state.indents.push(width);
             state
                 .tokens
                 .push(Token::new(TokenKind::Indent, line.range(0, leading)));
+            if width > current + 4 {
+                state
+                    .tokens
+                    .push(Token::new(TokenKind::OverIndent, line.range(0, leading)));
+            }
         }
         while width < *state.indents.last().expect("indent stack is never empty") {
             state.indents.pop();
@@ -848,7 +888,7 @@ mod tests {
 
     #[test]
     fn joins_operator_bracket_and_wrapped_continuations() {
-        for source in ["x =\n    1", "x = (\n    1 +\n    2\n)", "x = 1\n  + 2"] {
+        for source in ["x =\n  1", "x = (\n    1 +\n    2\n)", "x = 1\n  + 2"] {
             let result = lex(source);
             assert!(result.diagnostics.is_empty(), "{source:?}");
             assert_eq!(
@@ -870,13 +910,13 @@ mod tests {
     }
 
     #[test]
-    fn reports_invalid_indentation_on_first_logical_line() {
-        let result = lex("  x = 1");
+    fn reports_an_indented_first_logical_line() {
+        let result = lex("    x = 1");
         assert_eq!(result.diagnostics.len(), 1);
         assert_eq!(result.diagnostics[0].code, "PINE1002");
         assert_eq!(
             result.diagnostics[0].range,
-            SourceLine::new("  x = 1", 1, 0).range(0, 2)
+            SourceLine::new("    x = 1", 1, 0).range(0, 4)
         );
         assert!(
             result

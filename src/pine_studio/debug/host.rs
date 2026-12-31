@@ -8,13 +8,13 @@ use eframe::egui;
 
 use super::marks::GutterEvent;
 use super::{Notice, PanelAction, StartMode};
+use crate::host::main_window_notify;
 use crate::i18n::tr;
 use crate::model::pine::script::{CompileStatus, ScriptType};
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
-use crate::ui::theme;
 use degenview_pine::compiler;
 use degenview_pine::debug::{DebugCommand, SourceMap};
 use degenview_pine::syntax::token::Limits;
@@ -36,8 +36,10 @@ impl PineStudio {
         }
         self.debug.picking_bar = self.preview.is_picking_bar();
         let bars = self.preview.bar_key();
-        if self.debug.bars_key != bars {
-            self.debug.set_bars(self.preview.bar_open_times(), bars);
+        let calendar = Some(self.preview.bar_calendar());
+        if self.debug.bars_key != bars || self.debug.bar_calendar != calendar {
+            self.debug
+                .set_bars(self.preview.bar_open_times(), calendar, bars);
         }
         if let Some(picked) = self.preview.take_picked_bar() {
             self.debug
@@ -134,10 +136,7 @@ impl PineStudio {
             return;
         }
         let source = open.editor.source.clone();
-        let Some(feed) = self
-            .preview
-            .debug_feed(crate::clock::now_ms(), theme::is_light())
-        else {
+        let Some(feed) = self.preview.debug_feed(crate::clock::now_ms()) else {
             self.debug.notice = Some(Notice {
                 text: tr!("The preview chart has no bars yet. Wait for it to load.").to_owned(),
                 error: true,
@@ -146,8 +145,8 @@ impl PineStudio {
             return;
         };
         self.refresh_debug_map();
-        let ctx = ctx.clone();
-        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || ctx.request_repaint());
+        let done = main_window_notify(ctx);
+        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || done.notify());
         self.debug
             .start(&source, feed, mode, Box::new(LibraryRegistry), wake);
         self.prefs.debug_open = true;

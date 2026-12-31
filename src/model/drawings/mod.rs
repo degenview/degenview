@@ -11,6 +11,7 @@ pub mod filing;
 pub mod groups;
 pub mod layers;
 pub mod market;
+pub mod own;
 pub mod patch;
 pub mod regression;
 pub mod style;
@@ -562,6 +563,15 @@ impl Geometry {
             Self::Curve { .. } => Tool::Curve,
             Self::DoubleCurve { .. } => Tool::DoubleCurve,
         }
+    }
+
+    /// Whether its anchors are points on bars. The corner of a picture or a post's card is wherever
+    /// its size puts it, and strokes from before `smooth` were thinned between bars.
+    pub fn stands_on_bars(&self) -> bool {
+        !matches!(
+            self,
+            Self::Highlighter { smooth: false, .. } | Self::Image(_) | Self::Card { .. }
+        )
     }
 
     /// Every anchor, in the order they were placed.
@@ -1308,6 +1318,9 @@ pub enum Drawing {
         id: u64,
         a: Anchor,
         b: Anchor,
+        /// The script pane it measures in, as [`Filing::pane`]; `None` on the price plot.
+        #[serde(default)]
+        pane: Option<u64>,
     },
     /// Every other tool.
     Shape {
@@ -1376,6 +1389,8 @@ impl Drawing {
                 at,
                 from_ms: anchors[0].time_ms,
                 to_ms: anchors[0].time_ms + 4 * 60_000,
+                days: None,
+                intraday: true,
                 bars,
                 mode: Default::default(),
                 mirrored: false,
@@ -1459,6 +1474,7 @@ impl Drawing {
                 id,
                 a: at(0)?,
                 b: at(1)?,
+                pane: None,
             },
             Tool::Brush => {
                 if anchors.is_empty()
@@ -1501,6 +1517,14 @@ impl Drawing {
         } = self
         {
             *smooth = true;
+        }
+    }
+
+    /// [`Geometry::stands_on_bars`] for any drawing.
+    pub fn stands_on_bars(&self) -> bool {
+        match self {
+            Self::Brush { smooth, .. } => *smooth,
+            _ => self.geometry().is_none_or(Geometry::stands_on_bars),
         }
     }
 
@@ -1579,6 +1603,25 @@ impl Drawing {
         match self {
             Self::Brush { filing, .. } | Self::Shape { filing, .. } => Some(filing),
             Self::Ruler { .. } | Self::Unreadable(_) => None,
+        }
+    }
+
+    /// The script pane the drawing is on, `None` on the price plot (and for a row this build
+    /// cannot read, which is never drawn).
+    pub fn pane(&self) -> Option<u64> {
+        match self {
+            Self::Brush { filing, .. } | Self::Shape { filing, .. } => filing.pane,
+            Self::Ruler { pane, .. } => *pane,
+            Self::Unreadable(_) => None,
+        }
+    }
+
+    /// Puts the drawing on script pane `pane`, or back on the price plot.
+    pub fn set_pane(&mut self, value: Option<u64>) {
+        match self {
+            Self::Brush { filing, .. } | Self::Shape { filing, .. } => filing.pane = value,
+            Self::Ruler { pane, .. } => *pane = value,
+            Self::Unreadable(_) => {}
         }
     }
 
@@ -1662,6 +1705,32 @@ impl Drawing {
             Self::Brush { points, .. } => points.clone(),
             Self::Shape { geometry, .. } => geometry.anchors(),
             Self::Unreadable(_) => Vec::new(),
+        }
+    }
+
+    /// The times and prices its points name, which a selected drawing marks on the axes. A
+    /// coordinate its shape does not use is left out, and so is a freehand stroke, which has
+    /// no points anyone placed.
+    pub fn axis_values(&self) -> (Vec<i64>, Vec<f64>) {
+        let anchors = self.anchors();
+        let times = || anchors.iter().map(|anchor| anchor.time_ms);
+        let prices = || anchors.iter().map(|anchor| anchor.price);
+        match self.geometry() {
+            _ if matches!(self, Self::Brush { .. }) => (Vec::new(), Vec::new()),
+            Some(Geometry::Highlighter { .. }) => (Vec::new(), Vec::new()),
+            Some(Geometry::HorizontalLine { .. }) => (Vec::new(), prices().collect()),
+            Some(Geometry::VerticalLine { .. }) => (times().collect(), Vec::new()),
+            // The level edge's handle stands mid-way along the sloped one.
+            Some(Geometry::FlatChannel { .. }) => (times().take(2).collect(), prices().collect()),
+            // The third point only says how wide the box is, and no corner stands on it.
+            Some(Geometry::RotatedRectangle { .. }) => {
+                (times().take(2).collect(), prices().take(2).collect())
+            }
+            // The plate's height is where it was put to be read.
+            Some(Geometry::Signpost { .. }) => {
+                (times().take(1).collect(), prices().take(1).collect())
+            }
+            _ => (times().collect(), prices().collect()),
         }
     }
 
@@ -1944,7 +2013,12 @@ fn replace_list(drawings: &mut Vec<Drawing>, next: Option<Vec<Drawing>>) -> bool
 /// 2: every drawing carries the market it was drawn on ([`market::MarketDrawings`]).
 /// 3: a drawing may carry a name and the groups it is in ([`filing::Filing`]); only one that
 /// does says so, so the others stay readable to older builds.
-pub const DRAWING_FORMAT: u32 = FILED_FORMAT;
+/// 4: a drawing may be on a script pane ([`filing::Filing::pane`]): an older build would show its
+/// pane values as prices on the price plot, so only a pane drawing says 4 and an older build
+/// keeps it unread.
+pub const DRAWING_FORMAT: u32 = PANE_FORMAT;
+/// What a drawing on a script pane is written as.
+pub const PANE_FORMAT: u32 = 4;
 /// What a drawing with a name or a group is written as.
 pub const FILED_FORMAT: u32 = 3;
 /// What every other drawing is written as.
@@ -3027,6 +3101,7 @@ mod tests {
             id: 9,
             a: anchor(0, 1.0),
             b: anchor(5, 2.0),
+            pane: None,
         };
         let mut drawings = vec![rect(1)];
         assert!(!apply_commands(

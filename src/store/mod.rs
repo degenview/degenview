@@ -23,12 +23,14 @@ mod deferred;
 pub mod doji;
 pub mod drawing_favorites;
 pub mod drawing_template;
+mod dxfeed;
 pub mod editor_theme;
 pub mod frame_cache;
 pub mod identity;
 pub mod indicator_picker;
 pub mod language;
 pub mod mcp;
+pub mod metatrader;
 pub mod moment_format;
 pub mod new_tab;
 #[cfg(test)]

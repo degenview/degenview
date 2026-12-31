@@ -4,6 +4,7 @@
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
+use crate::service::watchlist_quotes::QuoteAccess;
 use crate::ui::chart::symbol_picker::{self, Env, Output};
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
 use degenview_market::venue::search::SearchResult;
@@ -61,13 +62,14 @@ impl ChartWorkspace {
             self.symbol_picker
                 .set_own_series(symbol_picker::search::own_series());
         }
-        // Only the market under the highlight is priced.
-        let highlighted = self.symbol_picker.highlighted();
-        self.quote_coordinator
-            .set_demand(owner, highlighted.iter().cloned().collect(), true);
-        let quote = highlighted
-            .as_ref()
-            .and_then(|market| self.quote_book.get(market));
+        let quote = self.symbol_picker.highlighted_quote(
+            ctx,
+            &QuoteAccess {
+                book: self.quote_book.clone(),
+                coordinator: self.quote_coordinator.clone(),
+            },
+            owner,
+        );
         let on_tab: Vec<InstrumentId> = self
             .charts
             .iter()
@@ -126,6 +128,9 @@ impl ChartWorkspace {
             Some(Output::OpenTiingoSettings) => actions.push(WorkspaceAction::OpenTiingoSettings),
             Some(Output::OpenBitpandaSettings) => {
                 actions.push(WorkspaceAction::OpenBitpandaSettings)
+            }
+            Some(Output::OpenTwelveDataSettings) => {
+                actions.push(WorkspaceAction::OpenTwelveDataSettings)
             }
             None => {}
         }

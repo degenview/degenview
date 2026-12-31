@@ -4,9 +4,10 @@
 //! sheet shows what it is doing and why a picture was refused.
 
 use crate::i18n::tr;
-use crate::model::annotation::link_card::{FETCH_HOST, Link, LinkError, SERVICE};
+use crate::model::annotation::link_card::{AVATAR_HOST, FETCH_HOST, Link, LinkError, SERVICE};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, size};
+use crate::ui::settings::brokers::gray_link_sized;
 use crate::ui::{kit::sheet, theme};
 use eframe::egui::{self, Align2, Id, Key, Rect, Sense, Stroke, vec2};
 
@@ -208,7 +209,7 @@ pub enum ConsentAction {
     Cancel,
 }
 
-/// Asks once whether links may be sent to X to fetch a preview.
+/// Asks once whether a post's link and author may be sent out to fetch a preview.
 pub fn show_consent(ctx: &egui::Context) -> ConsentAction {
     let mut action = ConsentAction::None;
     sheet::show(ctx, Id::unique("link-consent-sheet"), WIDTH, |ui| {
@@ -224,13 +225,22 @@ pub fn show_consent(ctx: &egui::Context) -> ConsentAction {
             ui.add_space(14.0);
             ui.label(kit::text(
                 tr!(
-                    "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts.",
-                    host = FETCH_HOST
+                    "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts.",
+                    host = FETCH_HOST,
+                    avatar_host = AVATAR_HOST
                 ),
                 size::SUBHEADLINE,
                 REGULAR,
                 theme::text_secondary(),
             ));
+            ui.add_space(8.0);
+            // The service asks for this credit where its pictures are shown.
+            gray_link_sized(
+                ui,
+                tr!("Avatars provided by Unavatar"),
+                &format!("https://{AVATAR_HOST}"),
+                size::SUBHEADLINE,
+            );
         });
         ui.add_space(18.0);
         sheet::footer(ui, |ui| {

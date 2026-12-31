@@ -47,6 +47,9 @@ impl BarFlags {
 #[derive(Clone, Debug)]
 pub struct RuntimeContext {
     pub bar: Kline,
+    /// The bar's `time`: when it opens, which is not the stamp of a stock's day or longer bar
+    /// (`Session::bar_opens`). What a script is told comes from here, never from the stamp.
+    pub time: i64,
     pub flags: BarFlags,
     /// Names declared `varip` in this bar's run, which persist across realtime ticks.
     pub intrabar_names: HashSet<String>,
@@ -56,8 +59,6 @@ pub struct RuntimeContext {
     pub depth: usize,
     /// The library whose code is running (`user/name/version`); None for the script itself.
     pub scope: Option<String>,
-    /// Inside a library function: the names that are variables there.
-    pub locals: Option<std::sync::Arc<HashSet<String>>>,
     /// Inside a user function: the locals the body reads a history of (`value[1]`), which keep a
     /// series per call site.
     pub history_locals: Option<std::sync::Arc<HashSet<String>>>,
@@ -66,13 +67,13 @@ pub struct RuntimeContext {
 impl RuntimeContext {
     pub fn new(bar: Kline, flags: BarFlags) -> Self {
         Self {
+            time: bar.open_time,
             bar,
             flags,
             intrabar_names: HashSet::new(),
             site_prefix: 0,
             depth: 0,
             scope: None,
-            locals: None,
             history_locals: None,
         }
     }

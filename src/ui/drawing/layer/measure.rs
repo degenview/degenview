@@ -14,6 +14,8 @@ pub(super) struct Measure {
     from: Anchor,
     to: Anchor,
     phase: Phase,
+    /// The script pane it is made on, `None` on the price plot.
+    pane: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,6 +65,7 @@ impl DrawingLayer {
             id: 0,
             a: measure.from,
             b: measure.to,
+            pane: measure.pane,
         })
     }
 
@@ -74,7 +77,7 @@ impl DrawingLayer {
         ui: &egui::Ui,
         response: &Response,
     ) -> bool {
-        if self.measure.is_none() || !crate::ui::kit::focus::escape_below_popups(ui.ctx()) {
+        if self.measure.is_none() || !crate::ui::kit::focus::escape_uncovered(ui.ctx()) {
             return false;
         }
         self.measure = None;
@@ -127,6 +130,7 @@ impl DrawingLayer {
             from: anchor,
             to: anchor,
             phase,
+            pane: proj.pane,
         });
     }
 

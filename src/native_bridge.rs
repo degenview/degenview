@@ -7,6 +7,8 @@ pub enum NativeCommand {
     /// File ▸ New Script, for the focused Pine Studio.
     NewScript,
     OpenSettings,
+    /// DegenView ▸ Check for Updates….
+    CheckForUpdates,
     /// View ▸ Pine Studio.
     OpenPineStudio,
     /// View ▸ Portfolio.
@@ -137,6 +139,7 @@ mod menu_titles {
             // The application menu. winit makes the standard items in English; they are titled
             // again here by their selectors, which stay the system's.
             "openSettings:" => tr!("Settings…").to_string(),
+            "checkForUpdates:" => tr!("Check for Updates…").to_string(),
             "hide:" => tr!("Hide {app}", app = APP_NAME),
             "hideOtherApplications:" => tr!("Hide Others").to_string(),
             "unhideAllApplications:" => tr!("Show All").to_string(),
@@ -312,6 +315,10 @@ mod platform {
         if let Some(ctx) = CONTEXT.get() {
             ctx.request_repaint();
         }
+    }
+
+    extern "C-unwind" fn check_for_updates(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
+        push(NativeCommand::CheckForUpdates);
     }
 
     extern "C-unwind" fn open_pine_studio(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
@@ -616,6 +623,7 @@ mod platform {
         install_action(delegate_class, sel!(newWindowForTab:), new_window_for_tab);
         install_action(delegate_class, sel!(newScript:), new_script);
         install_action(delegate_class, sel!(openSettings:), open_settings);
+        install_action(delegate_class, sel!(checkForUpdates:), check_for_updates);
         install_action(delegate_class, sel!(openPineStudio:), open_pine_studio);
         install_action(delegate_class, sel!(openPortfolio:), open_portfolio);
         install_action(delegate_class, sel!(toggleDoji:), toggle_doji);
@@ -727,14 +735,18 @@ mod platform {
                 menu
             };
         remove_about_item(&app_menu);
-        if let Some(existing) = item_sending(&app_menu, sel!(openSettings:)) {
-            unsafe { existing.setTarget(Some(delegate)) };
+        let settings = if let Some(existing) = item_sending(&app_menu, sel!(openSettings:)) {
             existing.setKeyEquivalent(ns_string!(","));
+            existing
         } else {
             let settings = menu_item(mtm, sel!(openSettings:), ns_string!(","));
-            unsafe { settings.setTarget(Some(delegate)) };
             app_menu.insertItem_atIndex(&settings, 0);
-        }
+            settings
+        };
+        unsafe { settings.setTarget(Some(delegate)) };
+        let updates = menu_item(mtm, sel!(checkForUpdates:), ns_string!(""));
+        unsafe { updates.setTarget(Some(delegate)) };
+        app_menu.insertItem_atIndex(&updates, app_menu.indexOfItem(&settings) + 1);
 
         let file_menu = submenu(mtm, menu_titles::FILE);
         for (selector, key) in [
@@ -1018,27 +1030,12 @@ pub fn round_window_corners() {
     round_corners::apply();
 }
 
-/// DWM draws a window's rounded corners, antialiased and square again when maximized or
-/// fullscreen, so unlike Linux nothing is painted by the app. A tab window hides its native frame
-/// (winit keeps the overlapped-window style, `WS_CAPTION` included, and draws no frame) and comes
-/// out square, and egui has no hook for a deferred viewport's handle, so the app's windows are
-/// found by their thread. Every one is asked, including those with a native title bar, which
-/// DWM rounds anyway. The preference is write-only (`DwmGetWindowAttribute` fails with
-/// `E_INVALIDARG` for it), so the windows already handled are remembered here instead of read
-/// back. Windows 10 does not know the attribute: setting it fails, and its windows keep the
-/// square corners every window there has.
+/// The windows the calling thread owns, as handle values.
 #[cfg(windows)]
-mod round_corners {
-    use std::cell::RefCell;
-    use std::collections::HashSet;
+mod thread_windows {
     use std::ffi::c_void;
 
-    type Hwnd = *mut c_void;
-
-    /// `DWMWA_WINDOW_CORNER_PREFERENCE`.
-    const WINDOW_CORNER_PREFERENCE: u32 = 33;
-    /// `DWMWCP_ROUND`: round, whatever the window's style.
-    const ROUND: u32 = 2;
+    pub type Hwnd = *mut c_void;
 
     #[link(name = "user32")]
     unsafe extern "system" {
@@ -1047,13 +1044,41 @@ mod round_corners {
             callback: unsafe extern "system" fn(Hwnd, isize) -> i32,
             data: isize,
         ) -> i32;
-        fn IsWindow(window: Hwnd) -> i32;
     }
 
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetCurrentThreadId() -> u32;
     }
+
+    pub fn all() -> Vec<isize> {
+        let mut windows: Vec<isize> = Vec::new();
+        let data = &raw mut windows as isize;
+        // SAFETY: `data` points at a local that outlives the synchronous enumeration, and only the
+        // callback touches it while it runs.
+        unsafe { EnumThreadWindows(GetCurrentThreadId(), collect, data) };
+        windows
+    }
+
+    unsafe extern "system" fn collect(window: Hwnd, data: isize) -> i32 {
+        // SAFETY: `data` is the `Vec<isize>` `all` passed, alive and unaliased during the
+        // enumeration.
+        unsafe { (*(data as *mut Vec<isize>)).push(window as isize) };
+        1
+    }
+}
+
+#[cfg(windows)]
+mod round_corners {
+    use super::thread_windows::{self, Hwnd};
+    use std::cell::RefCell;
+    use std::collections::HashSet;
+    use std::ffi::c_void;
+
+    /// `DWMWA_WINDOW_CORNER_PREFERENCE`.
+    const WINDOW_CORNER_PREFERENCE: u32 = 33;
+    /// `DWMWCP_ROUND`: round, whatever the window's style.
+    const ROUND: u32 = 2;
 
     #[link(name = "dwmapi")]
     unsafe extern "system" {
@@ -1073,47 +1098,136 @@ mod round_corners {
 
     /// Rounds every window this thread owns that has not been handled yet.
     pub fn apply() {
-        HANDLED.with(|handled| {
-            let mut handled = handled.borrow_mut();
+        let windows = thread_windows::all();
+        HANDLED.with_borrow_mut(|handled| {
             // A closed window's handle value can be reused by a later window.
-            // SAFETY: `IsWindow` accepts any handle value, live or not.
-            handled.retain(|window| unsafe { IsWindow(*window as Hwnd) } != 0);
-            let data = std::ptr::from_mut(&mut *handled) as isize;
-            // SAFETY: `data` points at the set borrowed for this call, which outlives the
-            // synchronous enumeration; the callback is its only user meanwhile.
-            unsafe { EnumThreadWindows(GetCurrentThreadId(), round_unhandled, data) };
+            handled.retain(|window| windows.contains(window));
+            for window in windows {
+                // `insert` is false for a window seen before.
+                if handled.insert(window) {
+                    let round = ROUND;
+                    // SAFETY: `window` is a live window of this thread, and the attribute is set
+                    // from a pointer to a local of the stated size. The result is not used:
+                    // Windows 10 refuses the attribute and stays square.
+                    unsafe {
+                        DwmSetWindowAttribute(
+                            window as Hwnd,
+                            WINDOW_CORNER_PREFERENCE,
+                            (&raw const round).cast(),
+                            size_of::<u32>() as u32,
+                        );
+                    }
+                }
+            }
         });
     }
+}
 
-    unsafe extern "system" fn round_unhandled(window: Hwnd, data: isize) -> i32 {
-        // SAFETY: `data` is the `HashSet<isize>` `apply` passed, alive and not aliased during the
-        // enumeration; `window` is a live handle for it; the attribute is set from a pointer to
-        // a local of the stated size.
-        unsafe {
-            let handled = &mut *(data as *mut HashSet<isize>);
-            // `insert` is false for a window seen before.
-            if handled.insert(window as isize) {
-                let round = ROUND;
-                // The result is not used: Windows 10 refuses the attribute and stays square.
-                DwmSetWindowAttribute(
-                    window,
-                    WINDOW_CORNER_PREFERENCE,
-                    (&raw const round).cast(),
-                    size_of::<u32>() as u32,
-                );
-            }
-        }
-        1
+/// egui-winit turns a title bar dark once its window exists, and has it redrawn in the same
+/// instant. Some systems then draw the caption text in the new colour but leave the bar in the old
+/// one until the window is next activated: white text on a light bar when Windows is light and the
+/// app is dark. This plugin has the bar drawn again on a later pass, in every window.
+#[cfg(windows)]
+mod title_bars {
+    use super::thread_windows::{self, Hwnd};
+    use eframe::egui;
+    use std::collections::HashMap;
+    use std::ffi::c_void;
+
+    /// `DWMWA_USE_IMMERSIVE_DARK_MODE`.
+    const USE_IMMERSIVE_DARK_MODE: u32 = 20;
+    const WM_NCACTIVATE: u32 = 0x0086;
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn GetForegroundWindow() -> Hwnd;
+        fn GetWindowRect(window: Hwnd, rect: *mut [i32; 4]) -> i32;
+        fn GetClientRect(window: Hwnd, rect: *mut [i32; 4]) -> i32;
+        fn GetDpiForWindow(window: Hwnd) -> u32;
+        fn DefWindowProcW(window: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize;
     }
 
-    #[cfg(test)]
-    mod tests {
-        use super::*;
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmGetWindowAttribute(
+            window: Hwnd,
+            attribute: u32,
+            value: *mut c_void,
+            size: u32,
+        ) -> i32;
+    }
 
-        #[test]
-        fn the_corner_preference_is_the_documented_attribute() {
-            // dwmapi.h: DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2.
-            assert_eq!((WINDOW_CORNER_PREFERENCE, ROUND), (33, 2));
+    pub fn install(ctx: &egui::Context) {
+        ctx.add_plugin(TitleBars::default());
+    }
+
+    #[derive(Default)]
+    struct TitleBars {
+        /// Whether each window's title bar (by handle value) was last drawn dark.
+        drawn: HashMap<isize, bool>,
+    }
+
+    impl egui::Plugin for TitleBars {
+        fn debug_name(&self) -> &'static str {
+            "title_bars"
+        }
+
+        fn on_begin_pass(&mut self, _ui: &mut egui::Ui) {
+            let windows = thread_windows::all();
+            self.drawn.retain(|window, _| windows.contains(window));
+            for window in windows {
+                let handle = window as Hwnd;
+                let dark = is_dark(handle);
+                // A window starts out light.
+                let changed = self.drawn.insert(window, dark).unwrap_or(false) != dark;
+                if changed && has_title_bar(handle) {
+                    redraw(handle);
+                }
+            }
+        }
+    }
+
+    fn is_dark(window: Hwnd) -> bool {
+        let mut dark = 0_i32;
+        // SAFETY: the attribute is read into a local of the size given. A system that does not know
+        // the attribute fails the call and leaves the local at zero.
+        unsafe {
+            DwmGetWindowAttribute(
+                window,
+                USE_IMMERSIVE_DARK_MODE,
+                (&raw mut dark).cast(),
+                size_of::<i32>() as u32,
+            );
+        }
+        dark != 0
+    }
+
+    /// A tab window draws its own title bar: its client area is the whole window or, maximized,
+    /// short of it by the frame alone (16 pixels at 96 DPI). A title bar adds its caption to that.
+    fn has_title_bar(window: Hwnd) -> bool {
+        const LEAST_HEIGHT_AT_96_DPI: u32 = 24;
+        let (mut outer, mut client) = ([0; 4], [0; 4]);
+        // SAFETY: each rectangle call writes one `RECT` (four `i32`s) into a local; asking for a
+        // window's DPI passes no pointer.
+        let (read, dpi) = unsafe {
+            (
+                GetWindowRect(window, &raw mut outer) != 0
+                    && GetClientRect(window, &raw mut client) != 0,
+                GetDpiForWindow(window),
+            )
+        };
+        let taken = (outer[3] - outer[1]) - (client[3] - client[1]);
+        read && taken >= (LEAST_HEIGHT_AT_96_DPI * dpi / 96) as i32
+    }
+
+    /// Hands the messages straight to the system's own handling, which draws the title bar: sent to
+    /// the window, they would read as losing and regaining focus.
+    fn redraw(window: Hwnd) {
+        // SAFETY: `window` is a live window of this thread; the messages carry no pointers.
+        unsafe {
+            let active = GetForegroundWindow() == window;
+            DefWindowProcW(window, WM_NCACTIVATE, usize::from(!active), 0);
+            DefWindowProcW(window, WM_NCACTIVATE, usize::from(active), 0);
         }
     }
 }
@@ -1133,6 +1247,8 @@ pub fn drag_window() -> bool {
 
 pub fn install(ctx: &egui::Context) {
     platform::install(ctx);
+    #[cfg(windows)]
+    title_bars::install(ctx);
 }
 
 /// Titles the menu bar again when the interface language changed. The app calls it every frame.
@@ -1464,8 +1580,9 @@ mod menu_title_tests {
     use crate::i18n::{Locale, with_locale};
 
     /// Every action the menus send, as `install_menus` builds them.
-    const ACTIONS: [&str; 28] = [
+    const ACTIONS: [&str; 29] = [
         "openSettings:",
+        "checkForUpdates:",
         "hide:",
         "hideOtherApplications:",
         "unhideAllApplications:",

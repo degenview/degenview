@@ -342,6 +342,27 @@ impl Converter {
         })
     }
 
+    /// Whether `record` is a candle with no bar in it: open, high, low and close are all there and
+    /// all written blank (an empty cell, `NaN`, `-`). Feeds send such a row as a marker (dxFeed ends
+    /// each snapshot with one), so it is a gap and not a row that could not be read. A column the
+    /// record does not have is not blank but wrongly named, which [`Self::observation`] reports,
+    /// and a single price written blank stays refused: it is more likely a mistake than a marker.
+    pub fn holds_nothing(&self, record: &Record<'_>) -> bool {
+        let ValueColumns::Candles {
+            open,
+            high,
+            low,
+            close,
+            ..
+        } = &self.mapping.values
+        else {
+            return false;
+        };
+        [open, high, low, close].iter().all(
+            |column| matches!(record.get(column), Some(Cell::Text(text)) if is_blank(text.trim())),
+        )
+    }
+
     /// The series a record names, when the data holds several.
     pub fn symbol_of(&self, record: &Record<'_>) -> Option<String> {
         match record.get(self.mapping.symbol.as_deref()?)? {

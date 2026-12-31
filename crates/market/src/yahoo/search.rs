@@ -47,7 +47,7 @@ impl SymbolSearch for Yahoo {
         }
         let hits = index::matching(query)
             .map(index_hit)
-            .chain(contract::matching(query).map(contract_hit))
+            .chain(contract::matching(DataSource::Yahoo, query).map(contract_hit))
             .chain(option::parse(query).map(|contract| option_hit(query, &contract)))
             .collect();
         Found::ranked(hits, query.to_uppercase(), Cut::First(HITS))
@@ -100,7 +100,9 @@ impl Yahoo {
         // and none of them is listed on an exchange of its own.
         let named = index::find(ticker)
             .map(|index| index.name.to_owned())
-            .or_else(|| contract::find(ticker).map(|contract| contract.name.to_owned()))
+            .or_else(|| {
+                contract::find(DataSource::Yahoo, ticker).map(|contract| contract.name.to_owned())
+            })
             .or_else(|| option::parse(ticker).map(|contract| contract.name()));
         if let Some(company) = named {
             return Ok(Some(StockListing {

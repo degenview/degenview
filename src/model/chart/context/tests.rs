@@ -12,6 +12,15 @@ fn context(price: Option<f64>) -> ChartContext {
     }
 }
 
+/// The entry of `command`, in the menu or in one of its submenus.
+fn find_nested<'a>(entries: &'a [Entry], command: &Command) -> Option<&'a Item> {
+    find(entries, command).or_else(|| {
+        items(entries)
+            .into_iter()
+            .find_map(|item| find_nested(&item.children, command))
+    })
+}
+
 fn items(entries: &[Entry]) -> Vec<&Item> {
     entries
         .iter()
@@ -117,13 +126,14 @@ fn the_background_menu_carries_the_clicked_price_and_symbol() {
         find(&menu, &Command::ResetChartView).unwrap().hint,
         Some(Hint::ResetView)
     );
-    assert_eq!(labels[1], "Copy price 118,151");
-    assert_eq!(labels[2], "Paste");
-    assert_eq!(labels[3], "Add alert on BTCUSD at 118,151…");
-    assert_eq!(labels[4], "Sell 0.5 BTCUSD @ 118,151 limit");
-    assert_eq!(labels[5], "Buy 0.5 BTCUSD @ 118,151 stop");
-    assert_eq!(labels[6], "Add order on BTCUSD at 118,151…");
-    assert_eq!(labels[7], "Lock vertical cursor line by time");
+    assert_eq!(labels[1], "Go to date…");
+    assert_eq!(labels[2], "Copy price 118,151");
+    assert_eq!(labels[3], "Paste");
+    assert_eq!(labels[4], "Add alert on BTCUSD at 118,151…");
+    assert_eq!(labels[5], "Sell 0.5 BTCUSD @ 118,151 limit");
+    assert_eq!(labels[6], "Buy 0.5 BTCUSD @ 118,151 stop");
+    assert_eq!(labels[7], "Add order on BTCUSD at 118,151…");
+    assert_eq!(labels[8], "Lock vertical cursor line by time");
     assert!(labels.contains(&"Remove 17 drawings".to_owned()));
     assert!(labels.contains(&"Remove 5 indicators".to_owned()));
     assert_eq!(labels.last().unwrap(), "Settings…");
@@ -133,8 +143,8 @@ fn the_background_menu_carries_the_clicked_price_and_symbol() {
 fn below_the_market_the_entries_flip() {
     let menu = menu(&context(Some(117_000.0)), &facts());
     let labels = labels(&menu);
-    assert_eq!(labels[4], "Buy 0.5 BTCUSD @ 117,000 limit");
-    assert_eq!(labels[5], "Sell 0.5 BTCUSD @ 117,000 stop");
+    assert_eq!(labels[5], "Buy 0.5 BTCUSD @ 117,000 limit");
+    assert_eq!(labels[6], "Sell 0.5 BTCUSD @ 117,000 stop");
 }
 
 #[test]
@@ -142,7 +152,7 @@ fn quantity_is_never_invented() {
     let mut facts = facts();
     facts.quantity.clear();
     let menu = menu(&context(Some(118_150.0)), &facts);
-    assert_eq!(labels(&menu)[4], "Sell BTCUSD @ 118,150 limit");
+    assert_eq!(labels(&menu)[5], "Sell BTCUSD @ 118,150 limit");
 }
 
 #[test]
@@ -428,7 +438,22 @@ fn axes_get_their_own_menus_not_the_background_one() {
             "Percent",
             "Indexed to 100",
             "Logarithmic",
-            "Countdown to bar close"
+            "Labels",
+            "Lines"
+        ]
+    );
+    let inside: Vec<_> = items(&menu_price)
+        .into_iter()
+        .flat_map(|item| labels(&item.children))
+        .collect();
+    assert_eq!(
+        inside,
+        [
+            "Last price label",
+            "High and low price labels",
+            "Countdown to bar close",
+            "Last price line",
+            "High and low price lines"
         ]
     );
     // One mode is marked, the active one, and each row sets exactly its own.
@@ -444,7 +469,10 @@ fn axes_get_their_own_menus_not_the_background_one() {
 
     let mut time = context(None);
     time.target = Target::TimeAxis;
-    assert_eq!(labels(&super::menu(&time, &facts)), ["Reset chart view"]);
+    assert_eq!(
+        labels(&super::menu(&time, &facts)),
+        ["Reset chart view", "Go to date…"]
+    );
 }
 
 #[test]
@@ -461,7 +489,7 @@ fn the_price_axis_menu_marks_what_the_range_fits() {
     assert!(!checked(&facts, Command::ToggleScaleChartOnly));
 
     facts.scale_auto = false;
-    facts.status.scale_chart_only = true;
+    facts.canvas.scale_chart_only = true;
     assert!(!checked(&facts, Command::ToggleAutoScale));
     assert!(checked(&facts, Command::ToggleScaleChartOnly));
 }
@@ -471,7 +499,7 @@ fn the_price_axis_menu_marks_the_countdown_and_greys_it_out_where_there_is_none(
     let mut price = context(None);
     price.target = Target::PriceAxis;
     let countdown = |facts: &Facts| {
-        find(&super::menu(&price, facts), &Command::ToggleBarCountdown)
+        find_nested(&super::menu(&price, facts), &Command::ToggleBarCountdown)
             .expect("the entry is always offered")
             .clone()
     };
@@ -480,8 +508,15 @@ fn the_price_axis_menu_marks_the_countdown_and_greys_it_out_where_there_is_none(
     assert!(entry.checked, "on by default");
     assert_eq!(entry.disabled, None);
 
-    facts.bar_countdown = false;
+    facts.canvas.bar_countdown = false;
     assert!(!countdown(&facts).checked);
+
+    facts.canvas.last_price_label = false;
+    assert_eq!(
+        countdown(&facts).disabled,
+        None,
+        "it stands without the price"
+    );
 
     facts.bar_countdown_eligible = false;
     let entry = countdown(&facts);
@@ -489,6 +524,36 @@ fn the_price_axis_menu_marks_the_countdown_and_greys_it_out_where_there_is_none(
         entry.disabled.is_some(),
         "a Renko chart has no bars on a clock"
     );
+}
+
+#[test]
+fn the_price_axis_menu_marks_the_parts_of_the_last_price_that_are_shown() {
+    let mut price = context(None);
+    price.target = Target::PriceAxis;
+    let marked = |facts: &Facts| {
+        [Command::ToggleLastPriceLabel, Command::ToggleLastPriceLine].map(|command| {
+            find_nested(&super::menu(&price, facts), &command)
+                .expect("the entry is always offered")
+                .checked
+        })
+    };
+    let mut facts = facts();
+    assert_eq!(marked(&facts), [true, true], "both by default");
+    facts.canvas.last_price_label = false;
+    assert_eq!(marked(&facts), [false, true]);
+    facts.canvas.last_price_line = false;
+    assert_eq!(marked(&facts), [false, false]);
+
+    let high_low = |facts: &Facts| {
+        [Command::ToggleHighLowLabel, Command::ToggleHighLowLine].map(|command| {
+            find_nested(&super::menu(&price, facts), &command)
+                .expect("the entry is always offered")
+                .checked
+        })
+    };
+    assert_eq!(high_low(&facts), [false, false], "off by default");
+    facts.canvas.high_low_line = true;
+    assert_eq!(high_low(&facts), [false, true]);
 }
 
 #[test]
@@ -856,7 +921,7 @@ fn the_status_line_menu_checks_what_is_on() {
     let mut status = ChartCanvas::default();
     status.toggle(StatusItem::Inputs);
     let facts = Facts {
-        status,
+        canvas: status,
         ..Facts::default()
     };
     let mut asked = context(None);
@@ -888,7 +953,7 @@ fn the_status_line_menu_greys_inputs_while_titles_are_off() {
     let mut status = ChartCanvas::default();
     status.toggle(StatusItem::Titles);
     let facts = Facts {
-        status,
+        canvas: status,
         ..Facts::default()
     };
     let mut asked = context(None);
@@ -902,4 +967,47 @@ fn the_status_line_menu_greys_inputs_while_titles_are_off() {
         .collect();
     // Greyed, and still checked: the choice is kept for when the titles come back.
     assert_eq!(greyed, [("Indicator inputs".to_owned(), true)]);
+}
+
+fn plus(price: f64, pane: Option<PaneLevel>) -> ChartContext {
+    ChartContext {
+        target: Target::PriceAdd { pane },
+        ..context(Some(price))
+    }
+}
+
+#[test]
+fn the_plus_button_offers_the_alert_the_orders_and_the_line() {
+    let menu = menu(&plus(117_000.0, None), &facts());
+    assert_eq!(
+        labels(&menu),
+        [
+            "Add alert on BTCUSD at 117,000…",
+            "Buy 0.5 BTCUSD @ 117,000 limit",
+            "Sell 0.5 BTCUSD @ 117,000 stop",
+            "Add order on BTCUSD at 117,000…",
+            "Draw horizontal line at 117,000",
+        ]
+    );
+    let hints: Vec<_> = items(&menu).iter().map(|item| item.hint).collect();
+    assert_eq!(
+        hints,
+        [
+            Some(Hint::AddAlert),
+            Some(Hint::BuyLimit),
+            None,
+            Some(Hint::AddOrder),
+            Some(Hint::HorizontalLine),
+        ]
+    );
+}
+
+#[test]
+fn a_panes_plus_button_offers_only_the_line_at_the_panes_value() {
+    let level = PaneLevel {
+        instance: 7,
+        label: "52.00".to_owned(),
+    };
+    let menu = menu(&plus(52.0, Some(level)), &facts());
+    assert_eq!(labels(&menu), ["Draw horizontal line at 52.00"]);
 }

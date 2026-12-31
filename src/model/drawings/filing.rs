@@ -48,11 +48,18 @@ pub struct Filing {
     /// chart's own. Never written: a shared drawing's row says it ([`super::synced::Scope`]).
     #[serde(skip)]
     pub reach: Option<Reach>,
+    /// The script pane the drawing is on, by the script's instance id ([`PineInstance::id`]);
+    /// `None` on the price plot. Its anchors' prices are then the pane's values. A pane drawing
+    /// belongs to its chart alone (never shared) and goes with the script.
+    ///
+    /// [`PineInstance::id`]: crate::model::pine::instance::PineInstance::id
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pane: Option<u64>,
 }
 
 impl Filing {
     pub fn is_empty(&self) -> bool {
-        !self.is_filed() && self.z.is_none()
+        !self.is_filed() && self.z.is_none() && self.pane.is_none()
     }
 
     /// Whether the user named the drawing or put it in a group.

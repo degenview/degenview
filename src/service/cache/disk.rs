@@ -28,6 +28,8 @@ pub const IMAGE_MAX_AGE: Duration = Duration::from_secs(90 * 86_400);
 /// Soft cap on `images/`; pruning evicts the oldest files down to `PRUNE_TARGET_PERCENT` of it.
 pub const IMAGE_MAX_BYTES: u64 = 128 * 1024 * 1024;
 const PRUNE_TARGET_PERCENT: u64 = 75;
+/// Soft cap on `candles/`: a few hundred charts' histories.
+pub const CANDLE_MAX_BYTES: u64 = 128 * 1024 * 1024;
 /// A temporary file older than this belongs to a write that died.
 const STALE_TEMPORARY: Duration = Duration::from_secs(3_600);
 const TEMPORARY_SUFFIX: &str = ".tmp";
@@ -40,10 +42,18 @@ pub enum Kind {
     Fx,
     /// The fundamentals service's own database.
     Fundamentals,
+    /// Charts' candles, where the user asks for them to be kept.
+    Candles,
 }
 
 impl Kind {
-    pub const ALL: [Self; 4] = [Self::Images, Self::Lookups, Self::Fx, Self::Fundamentals];
+    pub const ALL: [Self; 5] = [
+        Self::Images,
+        Self::Lookups,
+        Self::Fx,
+        Self::Fundamentals,
+        Self::Candles,
+    ];
 
     fn directory(self) -> &'static str {
         match self {
@@ -51,6 +61,7 @@ impl Kind {
             Self::Lookups => "lookups",
             Self::Fx => "fx",
             Self::Fundamentals => "fundamentals",
+            Self::Candles => "candles",
         }
     }
 }
@@ -77,7 +88,7 @@ pub struct Usage {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct CacheStats {
     pub images: Usage,
-    /// Persisted lookups, FX rates and fundamentals.
+    /// Persisted lookups, FX rates, fundamentals and kept candles.
     pub lookups: Usage,
     pub location: Option<PathBuf>,
 }
@@ -223,7 +234,7 @@ impl DiskCache {
             }
             usage
         };
-        let other = [Kind::Lookups, Kind::Fx, Kind::Fundamentals].map(usage);
+        let other = [Kind::Lookups, Kind::Fx, Kind::Fundamentals, Kind::Candles].map(usage);
         CacheStats {
             images: usage(Kind::Images),
             lookups: Usage {
@@ -262,25 +273,35 @@ impl DiskCache {
             }
         }
 
-        let mut images: Vec<File> = walk(&root.join(Kind::Images.directory()))
-            .into_iter()
-            .filter(|file| !is_temporary(&file.path))
-            .collect();
-        images
-            .retain(|file| age(now, file.modified) <= limits.max_age || !remove(file, &mut report));
-        let mut total: u64 = images.iter().map(|file| file.len).sum();
-        if total > limits.max_bytes {
-            let target = limits.max_bytes / 100 * PRUNE_TARGET_PERCENT;
-            images.sort_by_key(|file| file.modified);
-            for file in &images {
+        // The oldest go first once a folder is over its cap, down to a share of it.
+        let trim = |mut files: Vec<File>, max_bytes: u64, report: &mut PruneReport| {
+            let mut total: u64 = files.iter().map(|file| file.len).sum();
+            if total <= max_bytes {
+                return;
+            }
+            let target = max_bytes / 100 * PRUNE_TARGET_PERCENT;
+            files.sort_by_key(|file| file.modified);
+            for file in &files {
                 if total <= target {
                     break;
                 }
-                if remove(file, &mut report) {
+                if remove(file, report) {
                     total -= file.len;
                 }
             }
-        }
+        };
+        let cached = |kind: Kind| -> Vec<File> {
+            walk(&root.join(kind.directory()))
+                .into_iter()
+                .filter(|file| !is_temporary(&file.path))
+                .collect()
+        };
+
+        let mut images = cached(Kind::Images);
+        images
+            .retain(|file| age(now, file.modified) <= limits.max_age || !remove(file, &mut report));
+        trim(images, limits.max_bytes, &mut report);
+        trim(cached(Kind::Candles), CANDLE_MAX_BYTES, &mut report);
         report
     }
 

@@ -21,7 +21,7 @@ use crate::i18n::tr;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::currency::is_dollar_quote;
-use degenview_market_core::market::{option, session};
+use degenview_market_core::market::session;
 pub use note::PaperNote;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
@@ -271,31 +271,36 @@ impl PaperInstrument {
         source: DataSource,
     ) -> Self {
         let symbol = symbol.into();
-        let contract = source.contract(&symbol).map(|contract| contract.kind);
         // Shares and contracts are whole; a currency pair is traded in any amount.
-        let whole_units = contract.map_or(source.trades_whole_units(&symbol), |kind| {
+        let kind = source.contract_kind(&symbol);
+        let whole_units = kind.map_or(source.trades_whole_units(&symbol), |kind| {
             kind == ContractKind::Future
         });
-        let asset_class = match contract {
+        let asset_class = match kind {
             Some(ContractKind::Future) => PaperAssetClass::Futures,
             Some(ContractKind::Currency) => PaperAssetClass::Forex,
             None if whole_units => PaperAssetClass::Stock,
             None if source.is_prediction_market() => PaperAssetClass::Prediction,
             None => PaperAssetClass::Crypto,
         };
-        // A market whose quoted places are known is counted in them; any other has no tick of its
-        // own here, and is counted finely enough for any price.
+        // A market whose tick is known is counted in it, one whose quoted places are known in
+        // them; any other has no tick of its own here, and is counted finely enough for any price.
         // A premium is quoted for one share of the hundred a contract is on, and the contract ends
         // with the session of its expiry date.
         let option = source.option(&symbol);
-        let multiplier = option.as_ref().map_or(1.0, |_| option::MULTIPLIER);
+        let multiplier = source.money_point_value(&symbol);
         let expiration = option.map(|option| session::close_ms(option.expiry_day));
         let tick_size = match source {
             DataSource::Polymarket => 0.001,
             DataSource::Kalshi => 0.01,
             _ => source
-                .quoted_decimals(&symbol)
-                .map_or(0.000_000_01, |places| 1.0 / 10f64.powi(i32::from(places))),
+                .min_tick(&symbol)
+                .or_else(|| {
+                    source
+                        .quoted_decimals(&symbol)
+                        .map(|places| 1.0 / 10f64.powi(i32::from(places)))
+                })
+                .unwrap_or(0.000_000_01),
         };
         let (minimum_quantity, quantity_increment) = if whole_units {
             (1.0, 1.0)
@@ -317,16 +322,48 @@ impl PaperInstrument {
         }
     }
 
-    /// The market's name as it is shown: `EURUSD` for the `eurusd` Tiingo files it under. The
-    /// raw `symbol` is the id, which is not always how a name is written.
-    pub fn written(&self) -> String {
-        self.source.display_symbol(&self.symbol)
+    /// Whether a stored copy values a point as the market does. An earlier build booked every
+    /// future at one.
+    pub fn point_value_is_current(&self) -> bool {
+        let value = self.source.money_point_value(&self.symbol);
+        self.contract_multiplier == value && self.point_value == value
     }
 
-    /// What the market's prices are in. Read from the market every time and never stored: rows
-    /// written by earlier builds say dollars for every market.
-    pub fn quote_currency(&self) -> String {
+    /// The market's name as it is shown: `EURUSD` for the `eurusd` Tiingo files it under. The
+    /// raw `symbol` is the id, which is not always how a name is written, and where it says
+    /// nothing at all the market goes by [`Self::display_name`].
+    pub fn written(&self) -> String {
+        match self.given_name() {
+            Some(name) if self.source.is_opaque(&self.symbol) => name.to_owned(),
+            _ => self.source.readable_symbol(&self.symbol),
+        }
+    }
+
+    /// [`Self::display_name`], where it is more than the id over again.
+    pub fn given_name(&self) -> Option<&str> {
+        Some(self.display_name.as_str()).filter(|name| !name.is_empty() && *name != self.symbol)
+    }
+
+    /// What the market's prices are written in. Read from the market every time and never
+    /// stored: rows written by earlier builds say dollars for every market.
+    pub fn price_unit(&self) -> String {
         self.source.price_currency(&self.symbol)
+    }
+
+    /// What its value, profit and margin are counted in; not [`Self::price_unit`] for a price
+    /// in cents.
+    pub fn money_currency(&self) -> String {
+        self.source.money_currency(&self.symbol)
+    }
+
+    /// The price a given one means. A step written in fewer places than it has (a Treasury's,
+    /// [`Contract::typed`]) is that step, so a price can be given as the app shows it.
+    ///
+    /// [`Contract::typed`]: degenview_market_core::market::contract::Contract::typed
+    pub fn typed_price(&self, value: f64) -> f64 {
+        self.source
+            .contract(&self.symbol)
+            .map_or(value, |contract| contract.typed(value))
     }
 }
 
@@ -351,7 +388,7 @@ pub struct PaperAccount {
 impl PaperAccount {
     /// Refuses a market this account cannot book: see [`PaperCurrency::books`].
     pub fn check_currency(&self, instrument: &PaperInstrument) -> Result<(), PaperTradingError> {
-        let quote = instrument.quote_currency();
+        let quote = instrument.money_currency();
         if self.base_currency.books(&quote) {
             Ok(())
         } else {
@@ -766,9 +803,19 @@ impl PaperTradingError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::market::price_step;
 
     fn instrument(source: DataSource) -> PaperInstrument {
         PaperInstrument::chart("BTCUSDT", "Bitcoin", source)
+    }
+
+    #[test]
+    fn a_market_is_counted_in_the_tick_its_exchange_publishes() {
+        let chart =
+            || PaperInstrument::chart("PAPERSTEPUSDT", "PAPERSTEPUSDT", DataSource::Binance);
+        assert_eq!(chart().tick_size, 0.000_000_01);
+        price_step::publish(DataSource::Binance, "PAPERSTEPUSDT", 0.5);
+        assert_eq!(chart().tick_size, 0.5);
     }
 
     #[test]
@@ -791,7 +838,9 @@ mod tests {
         let chart = |symbol| PaperInstrument::chart(symbol, symbol, DataSource::Yahoo);
         let gold = chart("GC=F");
         assert_eq!(gold.asset_class, PaperAssetClass::Futures);
-        assert_eq!((gold.tick_size, gold.minimum_quantity), (0.01, 1.0));
+        assert_eq!((gold.tick_size, gold.minimum_quantity), (0.1, 1.0));
+        assert_eq!(chart("ES=F").tick_size, 0.25);
+        assert_eq!(chart("ZN=F").tick_size, 1.0 / 64.0);
         let euro = chart("EURUSD=X");
         assert_eq!(euro.asset_class, PaperAssetClass::Forex);
         assert_eq!(
@@ -799,6 +848,72 @@ mod tests {
             (0.000_01, 0.000_000_01)
         );
         assert_eq!(chart("AAPL").asset_class, PaperAssetClass::Stock);
+    }
+
+    #[test]
+    fn a_yahoo_future_is_worth_its_contract_size_a_point() {
+        // Dollars a whole point, from each exchange's contract unit. Corn, wheat, soybeans and
+        // soybean oil are quoted in cents: 5,000 bushels and 60,000 pounds of a cent.
+        for (symbol, value) in [
+            ("ES=F", 50.0),
+            ("NQ=F", 20.0),
+            ("YM=F", 5.0),
+            ("RTY=F", 50.0),
+            ("GC=F", 100.0),
+            ("SI=F", 5_000.0),
+            ("CL=F", 1_000.0),
+            ("BZ=F", 1_000.0),
+            ("NG=F", 10_000.0),
+            ("HG=F", 25_000.0),
+            ("PL=F", 50.0),
+            ("PA=F", 100.0),
+            ("ZT=F", 2_000.0),
+            ("ZF=F", 1_000.0),
+            ("ZN=F", 1_000.0),
+            ("ZB=F", 1_000.0),
+            ("ZC=F", 50.0),
+            ("ZW=F", 50.0),
+            ("KE=F", 50.0),
+            ("ZS=F", 50.0),
+            ("ZM=F", 100.0),
+            ("ZL=F", 600.0),
+        ] {
+            let future = PaperInstrument::chart(symbol, symbol, DataSource::Yahoo);
+            assert_eq!(
+                (future.contract_multiplier, future.point_value),
+                (value, value),
+                "{symbol}"
+            );
+            assert_eq!(future.money_currency(), "USD", "{symbol}");
+        }
+        let corn = PaperInstrument::chart("ZC=F", "Corn", DataSource::Yahoo);
+        assert_eq!(corn.price_unit(), "USX");
+    }
+
+    #[test]
+    fn a_dxfeed_future_is_whole_contracts_of_its_size() {
+        let chart = |symbol| PaperInstrument::chart(symbol, symbol, DataSource::DxFeed);
+        let micro = chart("/MNQH27:XCME");
+        assert_eq!(micro.asset_class, PaperAssetClass::Futures);
+        assert_eq!((micro.tick_size, micro.minimum_quantity), (0.25, 1.0));
+        assert_eq!((micro.contract_multiplier, micro.point_value), (2.0, 2.0));
+        let corn = chart("/ZCH27:XCBT");
+        assert_eq!(
+            (corn.point_value, corn.money_currency().as_str()),
+            (50.0, "USD")
+        );
+    }
+
+    #[test]
+    fn a_vietnamese_future_is_whole_contracts_of_100_000_dong_a_point() {
+        let future = PaperInstrument::chart("VN30F1M", "VN30F1M", DataSource::Vci);
+        assert_eq!(future.asset_class, PaperAssetClass::Futures);
+        assert_eq!((future.tick_size, future.minimum_quantity), (0.1, 1.0));
+        assert_eq!(
+            (future.contract_multiplier, future.point_value),
+            (100_000.0, 100_000.0)
+        );
+        assert_eq!(future.expiration, None);
     }
 
     #[test]

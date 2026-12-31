@@ -37,6 +37,8 @@
 use crate::i18n::tr;
 use degenview_market_core::Kline;
 use degenview_market_core::calendar::days_from_civil;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::index::IndexHours;
 use degenview_market_core::market::session;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::yahoo_listing::SessionDays;
@@ -380,6 +382,9 @@ pub enum MarketHours {
     /// A Colombian listing: the trading date on the Bogotá clock, which for a session from 09:30
     /// to 16:00 New York time (13:30 to 21:00 UTC over the year) is the UTC date.
     ColombianDays,
+    /// A National Stock Exchange of India listing: the trading date on India's clock, which for a
+    /// session from 09:15 to 15:30 (03:45 to 10:00 UTC) is the UTC date.
+    IndianDays,
 }
 
 impl MarketHours {
@@ -388,7 +393,8 @@ impl MarketHours {
     pub fn for_source(source: degenview_market_core::DataSource) -> Self {
         match source {
             degenview_market_core::DataSource::Alpaca
-            | degenview_market_core::DataSource::Yahoo => Self::UsStock,
+            | degenview_market_core::DataSource::Yahoo
+            | degenview_market_core::DataSource::Ibkr => Self::UsStock,
             _ => Self::Continuous,
         }
     }
@@ -398,7 +404,7 @@ impl MarketHours {
     pub fn for_market(source: degenview_market_core::DataSource, symbol: &str) -> Self {
         let (source, symbol) = source.hours_market(symbol);
         let symbol = &*symbol;
-        if source.contract(symbol).is_some() {
+        if source.trading_day_contract(symbol).is_some() {
             Self::TradingDay
         } else if source == degenview_market_core::DataSource::Yahoo
             && let Some(listing) = degenview_market_core::market::yahoo_listing::find(symbol)
@@ -408,7 +414,22 @@ impl MarketHours {
                 SessionDays::Toronto => Self::TorontoStock,
                 SessionDays::Riyadh => Self::SaudiDays,
                 SessionDays::Bogota => Self::ColombianDays,
+                SessionDays::Kolkata => Self::IndianDays,
             }
+        } else if source
+            .index(symbol)
+            .is_some_and(|index| index.hours == IndexHours::Nse)
+        {
+            Self::IndianDays
+        } else if matches!(
+            source,
+            degenview_market_core::DataSource::TwelveData
+                | degenview_market_core::DataSource::DxFeed
+        ) && source.market_class(symbol)
+            == Some(degenview_market_core::market::grammar::biquote::Class::Stock)
+        {
+            // Its shares are the US session's; its pairs and coins keep the UTC days.
+            Self::UsStock
         } else {
             Self::for_source(source)
         }
@@ -425,6 +446,7 @@ impl MarketHours {
             Self::ExchangeDays => "exchange days",
             Self::SaudiDays => "Saudi exchange days",
             Self::ColombianDays => "Colombian exchange days",
+            Self::IndianDays => "Indian exchange days",
         }
     }
 
@@ -443,6 +465,7 @@ impl MarketHours {
             Self::ExchangeDays => tr!("Exchange days"),
             Self::SaudiDays => tr!("Saudi exchange days"),
             Self::ColombianDays => tr!("Colombian exchange days"),
+            Self::IndianDays => tr!("Indian exchange days"),
         }
     }
 }
@@ -646,7 +669,7 @@ fn usable(bar: &Kline) -> bool {
 }
 
 /// Groups the usable bars into sessions. `bars` is oldest first, as the chart holds it.
-fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
+fn sessions(bars: &[Kline], hours: MarketHours, grid: Grid, intraday: bool) -> Vec<Day> {
     let exchange = if hours == MarketHours::TorontoStock {
         MarketSessions::toronto()
     } else {
@@ -658,8 +681,9 @@ fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
             continue;
         }
         let date = if !intraday {
-            // A daily bar is its UTC date: Alpaca stamps it 04:00 or 05:00 UTC, crypto 00:00.
-            let c = calendar::components(bar.open_time);
+            // A daily bar's date is its market's: a day that opens at Mumbai's or Moscow's
+            // midnight is still the day before in UTC.
+            let c = calendar::components(grid.trading_day(bar.open_time) * DAY_MS);
             (c.year, c.month, c.day)
         } else if hours.is_stock_session() {
             // Its own end, not a length after its open: a bar cut short at 09:30 (`^VIX`'s) holds
@@ -810,6 +834,7 @@ pub fn compute_shown(
     bars: &[Kline],
     bar_ms: i64,
     hours: MarketHours,
+    grid: Grid,
     shown: SessionMode,
     outcome: Outcome,
     filter: &Filter,
@@ -823,15 +848,16 @@ pub fn compute_shown(
     if mixed {
         return Err(Unavailable::ExtendedBars);
     }
-    compute(bars, bar_ms, hours, outcome, filter)
+    compute(bars, bar_ms, hours, grid, outcome, filter)
 }
 
 /// `bar_ms` is the bar length: under a day the bars are grouped into sessions, at a day each bar
-/// is one session, and anything longer is refused.
+/// is one session, and anything longer is refused. `grid` is the market's, which dates a day's bar.
 pub fn compute(
     bars: &[Kline],
     bar_ms: i64,
     hours: MarketHours,
+    grid: Grid,
     outcome: Outcome,
     filter: &Filter,
 ) -> Result<Stats, Unavailable> {
@@ -845,7 +871,7 @@ pub fn compute(
     if outcome.needs_intraday() && !intraday {
         return Err(Unavailable::NeedsIntraday);
     }
-    let days = sessions(bars, hours, intraday);
+    let days = sessions(bars, hours, grid, intraday);
     if days.is_empty() {
         return Err(Unavailable::NoBars);
     }

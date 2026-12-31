@@ -4,6 +4,7 @@
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::AssetNames;
+use degenview_market_core::market::grammar::biquote::Class;
 
 /// The Description column: what the market trades. A pool or a forex pair is named on both
 /// sides, since neither side is a given; a prediction market says which event it belongs to.
@@ -11,8 +12,11 @@ pub fn column(result: &SearchResult, names: &AssetNames) -> String {
     if result.source.is_prediction_market() {
         return event_title(result).to_owned();
     }
-    if matches!(result.source, DataSource::DexScreener | DataSource::Biquote)
-        || result.source.is_forex()
+    if matches!(
+        result.source,
+        DataSource::DexScreener | DataSource::Biquote | DataSource::MetaTrader
+    ) || result.source.is_forex()
+        || result.source.market_class(&result.full_symbol) == Some(Class::Forex)
     {
         both(names)
     } else {
@@ -27,7 +31,11 @@ pub fn pair_line(result: &SearchResult) -> String {
     }
     if matches!(
         result.source,
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::CoinGecko | DataSource::CoinMarketCap
+        DataSource::Alpaca
+            | DataSource::Yahoo
+            | DataSource::Ibkr
+            | DataSource::CoinGecko
+            | DataSource::CoinMarketCap
     ) {
         return String::new();
     }

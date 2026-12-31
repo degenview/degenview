@@ -5,7 +5,7 @@
 mod tests;
 
 use crate::model::PriceFormat;
-use crate::model::watchlist::quote::compact_number;
+use crate::model::watchlist::quote::{compact_number, compact_tick};
 
 /// What a value reads where the indicator has none on the bar.
 pub const NO_VALUE: &str = "∅";
@@ -44,11 +44,13 @@ impl ValueFormat {
         }
     }
 
-    /// A scale's label at `value`, with `step` from one label to the next. A price takes its
-    /// places from the step; a declared format writes a label as it writes a value.
+    /// A scale's label at `value`, with `step` from one label to the next. A price and a volume
+    /// take their places from the step; another declared format writes a label as it writes a
+    /// value.
     pub fn tick(self, value: f64, step: f64) -> String {
         match self {
             Self::Price(format) => format.format_tick(value, step),
+            Self::Volume if value.is_finite() => compact_tick(value, step),
             _ => self.text(Some(value)),
         }
     }

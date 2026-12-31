@@ -5,7 +5,7 @@ charted as `CUSTOM:NAME` symbols, like any other [custom data](custom-data.md).
 
 ## Setting up
 
-Settings ▸ Data Sources ▸ Add a source ▸ Add a push source. The source gets a token, shown once.
+Settings ▸ Custom Sources ▸ Add a source ▸ Add a push source. The source gets a token, shown once.
 DegenView keeps only its SHA-256, so a lost token is replaced with More ▸ New token.
 
 DegenView listens on `http://127.0.0.1:8766` (the port can be changed) only while the app is open
@@ -114,7 +114,8 @@ source. Version 1 only gains fields, routes and codes.
 
 ## Security
 
-- Loopback only. Requests with an `Origin` header (web pages) or another `Host` are refused.
+- Loopback only. Requests with an `Origin` header (web pages) are refused, and so are requests
+  whose one `Host` header is not `127.0.0.1` or `localhost`, with or without the port.
 - A token grants its own source only, and removing data needs a permission that is off by default.
 - Wrong tokens are rate limited; a good token is not slowed by them.
 - Keep the token out of source control. Any program that has it can write to that source.

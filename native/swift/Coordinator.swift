@@ -378,6 +378,7 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
                     saved.append([
                         "seq": entry.seq, "name": record.recordID.recordName,
                         "system_fields": Codec.systemFields(of: record).base64EncodedString(),
+                        "server_modified_ms": Codec.serverModified(record),
                     ])
                 }
             }

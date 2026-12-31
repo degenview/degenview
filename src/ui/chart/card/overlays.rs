@@ -26,13 +26,14 @@ use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::scale::{Mapping, legend_value, mappings};
 use crate::model::overlay::{ChartOverlay, OverlayId, OverlayList};
 use crate::ui::chart::canvas::CanvasStyle;
+use crate::ui::chart::price_text::{on_color, stack};
 use crate::ui::{
     chart::{price_text, series},
     theme,
 };
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Kline, Timeframe};
-use eframe::egui::{Align2, Color32, Painter, Pos2, Rect, Stroke};
+use eframe::egui::{Align2, Color32, Painter, Pos2, Rect, Stroke, StrokeKind};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -179,18 +180,6 @@ impl OverlayFrame<'_> {
 
 fn color32(color: Rgba) -> Color32 {
     Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a)
-}
-
-/// Black or white text, whichever reads on `fill`: dark on the greens and lighter colours white
-/// text washes out on, white on reds and darker fills.
-pub(super) fn on_color(fill: Color32) -> Color32 {
-    let luminance =
-        0.299 * f32::from(fill.r()) + 0.587 * f32::from(fill.g()) + 0.114 * f32::from(fill.b());
-    if luminance > 140.0 {
-        Color32::BLACK
-    } else {
-        Color32::WHITE
-    }
 }
 
 impl ChartCard {
@@ -467,13 +456,13 @@ impl ChartCard {
         view: &View,
         style: &CanvasStyle,
         last_price_tag: Option<TagBand>,
-        session: Option<SessionTag>,
+        price_tags: Vec<PriceTag>,
         delayed_tag: Option<TagBand>,
     ) {
         let half = style.tag_half_height();
         let format = self.appearance.price_format();
         let mode = view.scale.mode;
-        let mut axis: Vec<(f32, Color32, String)> = Vec::new();
+        let mut axis: Vec<AxisTag<(String, Option<&'static str>, bool)>> = Vec::new();
         let mut inside: Vec<(f32, Color32, String)> = Vec::new();
         for line in frame
             .lines
@@ -489,16 +478,34 @@ impl ChartCard {
             if !plot.y_range().contains(y) {
                 continue;
             }
-            let tag = (y, line.color(), line.text(value, mode, format));
+            let text = line.text(value, mode, format);
             match line.mapping {
-                Mapping::Main { .. } => axis.push(tag),
-                _ => inside.push(tag),
+                Mapping::Main { .. } => axis.push((y, line.color(), (text, None, false))),
+                _ => inside.push((y, line.color(), text)),
             }
         }
-        if let Some(session) = &session {
-            axis.push((session.y, session.color, session.price.clone()));
-        }
-        for (y, fill, text) in spread(axis, half, plot, last_price_tag) {
+        axis.extend(
+            price_tags
+                .into_iter()
+                .map(|tag| (tag.y, tag.color, (tag.price, tag.name, tag.outlined))),
+        );
+        for (y, fill, (text, name, outlined)) in spread(axis, half, plot, last_price_tag) {
+            if outlined {
+                let tag = Rect::from_min_max(
+                    Pos2::new(plot.right() + 3.0, y - half),
+                    Pos2::new(rect.right() - 3.0, y + half),
+                );
+                axis_painter.rect_stroke(tag, 3.0, Stroke::new(1.0, fill), StrokeKind::Inside);
+                price_text::paint(
+                    axis_painter,
+                    tag.center(),
+                    Align2::CENTER_CENTER,
+                    &text,
+                    style.price_font(),
+                    fill,
+                );
+                continue;
+            }
             let tag = price_text::axis_tag(
                 axis_painter,
                 (plot.right(), rect.right()),
@@ -506,14 +513,10 @@ impl ChartCard {
                 &[&text],
                 &style.price_font(),
             );
-            // "Pre" or "Post" beside the session's tag, wherever it was placed.
-            if let Some(session) = session
-                .as_ref()
-                .filter(|session| session.color == fill && session.price == text)
-            {
+            // The word beside a named tag ("Pre", "High"), wherever it was placed.
+            if let Some(name) = name {
                 let ink = on_color(fill);
-                let name =
-                    axis_painter.layout_no_wrap(session.name.to_owned(), style.price_font(), ink);
+                let name = axis_painter.layout_no_wrap(name.to_owned(), style.price_font(), ink);
                 let chip = Rect::from_min_max(
                     Pos2::new(tag.left() - name.size().x - 10.0, y - half),
                     Pos2::new(tag.left() - 2.0, y + half),
@@ -591,16 +594,20 @@ pub(super) struct TagBand {
     pub left: f32,
 }
 
-/// The tag of an extended-hours price, and the word that stands beside it.
-pub(super) struct SessionTag {
+/// A price the chart itself tags on the axis besides the last one: an extended-hours price, the
+/// highest or lowest price in view, or a price-based chart's own last close.
+pub(super) struct PriceTag {
     pub y: f32,
     pub color: Color32,
     pub price: String,
-    pub name: &'static str,
+    /// The word that stands beside it.
+    pub name: Option<&'static str>,
+    /// Framed in its colour instead of filled: a price the market did not last trade at.
+    pub outlined: bool,
 }
 
 /// One tag on the axis: where it is centred, what it is filled with, what it says.
-type AxisTag = (f32, Color32, String);
+type AxisTag<T> = (f32, Color32, T);
 
 /// Pushes tags apart so neighbours do not stack, keeping them in the plot and clear of `avoid`
 /// (the last price's tag, which the chart itself draws); top to bottom.
@@ -610,12 +617,12 @@ type AxisTag = (f32, Color32, String);
 /// other, nearest first, so no tag is ever pushed back over `avoid` by the edge of the plot. Only
 /// when there are more tags than the axis holds do they stack over the whole plot, as when there
 /// is nothing to avoid.
-pub(super) fn spread(
-    tags: Vec<AxisTag>,
+pub(super) fn spread<T>(
+    tags: Vec<AxisTag<T>>,
     half: f32,
     plot: Rect,
     avoid: Option<TagBand>,
-) -> Vec<AxisTag> {
+) -> Vec<AxisTag<T>> {
     let Some(band) = avoid else {
         return stack(tags, half, plot);
     };
@@ -675,28 +682,4 @@ impl Span {
             Pos2::new(plot.right(), self.bottom.max(self.top)),
         )
     }
-}
-
-/// Spreads tags that sit closer than a tag is tall, top to bottom, inside the plot: pushed down
-/// from the top, then back up from the bottom, so a pile at an edge keeps its spacing instead
-/// of collapsing onto one height.
-fn stack(mut tags: Vec<AxisTag>, half: f32, plot: Rect) -> Vec<AxisTag> {
-    let pitch = 2.0 * half + 1.0;
-    let (lowest, highest) = (plot.top() + half, plot.bottom() - half);
-    tags.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut floor = lowest;
-    for tag in &mut tags {
-        tag.0 = tag.0.max(floor);
-        floor = tag.0 + pitch;
-    }
-    let mut ceiling = highest;
-    for tag in tags.iter_mut().rev() {
-        tag.0 = tag.0.min(ceiling);
-        ceiling = tag.0 - pitch;
-    }
-    // More tags than the plot holds: they overlap, but stay in it.
-    for tag in &mut tags {
-        tag.0 = tag.0.clamp(lowest, highest.max(lowest));
-    }
-    tags
 }

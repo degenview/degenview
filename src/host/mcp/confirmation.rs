@@ -27,6 +27,7 @@ use crate::model::Drawing;
 use crate::model::alert::AlertId;
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome, is_in_app_client};
+use crate::model::paper::PaperInstrument;
 use crate::model::paper::{PaperOrderChanges, PaperOrderRequest, PaperOrderType};
 use crate::model::watchlist::new_id;
 use crate::store::watchlist::{ListChanges, WatchlistStore, preview_edit};
@@ -403,7 +404,7 @@ fn chart_label(workspace: &ChartWorkspace, chart_id: u64) -> Result<String, McpE
         .chart_summaries()
         .into_iter()
         .find(|chart| chart.id == chart_id)
-        .map(|chart| chart.display_symbol)
+        .map(|chart| chart.market_name)
         .ok_or_else(|| super::chart::no_chart(workspace, chart_id))
 }
 
@@ -505,7 +506,7 @@ pub fn remove_pine_instance(
         tr!(
             "{script} on {chart}",
             script = name,
-            chart = summary.display_symbol
+            chart = summary.market_name
         ),
     ))
 }
@@ -514,6 +515,13 @@ pub fn save_script(name: &str) -> Summary {
     Summary::new(Operation::SaveScript, format!("“{name}”")).with_note(tr!(
         "The saved source is overwritten and cannot be undone from here."
     ))
+}
+
+/// What the order's market is called, when the request names it by id alone.
+fn named(host: &PaperHost, instrument: &PaperInstrument) -> String {
+    let mut instrument = instrument.clone();
+    host.give_name(&mut instrument);
+    instrument.written()
 }
 
 pub fn place_order(host: &PaperHost, request: &PaperOrderRequest) -> Result<Summary, McpError> {
@@ -534,7 +542,7 @@ pub fn place_order(host: &PaperHost, request: &PaperOrderRequest) -> Result<Summ
             "{side} {quantity} {market} {kind} on “{account}”",
             side = request.side.label(),
             quantity = number(request.quantity),
-            market = request.instrument.display_name,
+            market = named(host, &request.instrument),
             kind = kind_text(request.kind, request.limit_price, request.stop_price),
             account = account
         ),
@@ -570,7 +578,7 @@ pub fn modify_order(
             "{side} {quantity} {market} on “{account}”: {changes}",
             side = order.side.label(),
             quantity = number(order.original_quantity),
-            market = order.instrument.display_name,
+            market = order.instrument.written(),
             account = account,
             changes = changed.join(", ")
         ),
@@ -639,7 +647,7 @@ pub fn close_positions(
         Some(_) => match open.first() {
             Some(position) => tr!(
                 "{market} on “{account}”",
-                market = position.instrument.display_name,
+                market = position.instrument.written(),
                 account = account
             ),
             None => {

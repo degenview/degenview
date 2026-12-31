@@ -11,7 +11,7 @@ For US stocks:
 
 - dividends and splits (Alpaca's corporate actions, with the Alpaca sign-in while one is saved, else the saved keys),
 - earnings: the days results became public (SEC EDGAR), once an address is saved under
-  Settings ▸ SEC EDGAR (`sec.contact`, this computer only; `DEGENVIEW_SEC_CONTACT` while none is
+  Settings ▸ Market Data ▸ SEC EDGAR (`sec.contact`, this computer only; `DEGENVIEW_SEC_CONTACT` while none is
   saved). Without it nothing is asked of the SEC.
 
 ## Parts in the app

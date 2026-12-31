@@ -313,6 +313,7 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Bybit,
             DataSource::Bitget,
             DataSource::KuCoin,
+            DataSource::BingX,
             DataSource::Gate,
             DataSource::Mexc,
             DataSource::Bitvavo,
@@ -322,7 +323,10 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Hyperliquid,
             DataSource::DexScreener,
             DataSource::Oanda,
+            DataSource::TwelveData,
+            DataSource::DxFeed,
             DataSource::Biquote,
+            DataSource::MetaTrader,
             DataSource::Deriv,
         ]
     );
@@ -347,6 +351,8 @@ fn biquote_publishes_no_hours_so_it_counts_down_only_while_said_open() {
         !counts(DataSource::Biquote, false),
         "the market may be shut"
     );
+    // dxFeed's indices sit on the UTC clock, so nothing but its quote says they are shut.
+    assert!(!counts(DataSource::DxFeed, false));
     assert!(
         counts(DataSource::Binance, false),
         "a market that never shuts is not asked"
@@ -713,4 +719,55 @@ fn only_stocks_on_a_known_session_count_down() {
         "AAPL261218C00200000"
     ));
     assert!(!eligible(candles, DataSource::Yahoo, "VWCE.DE"));
+}
+
+/// An Indian share trades 09:15 to 15:30 in Mumbai (03:45 to 10:00 UTC), and shows no candle on a
+/// holiday: its count ends with the session and waits for a candle of the day.
+#[test]
+fn an_indian_share_counts_down_within_its_session() {
+    let grid = DataSource::Yahoo.market_grid("RELIANCE.NS");
+    let count = |timeframe: Timeframe, newest_at: i64, now_ms: i64| {
+        let open_time = grid.bucket_start_ms(timeframe, newest_at);
+        let newest = Kline {
+            open_time,
+            close_time: grid.next_bucket_start_ms(timeframe, open_time) - 1,
+            ..candle(timeframe, newest_at)
+        };
+        Countdown::resolve(&CountdownInput {
+            source: DataSource::Yahoo,
+            symbol: "RELIANCE.NS",
+            ..input(timeframe, Some(&newest), now_ms)
+        })
+        .map(|count| count.close_ms)
+    };
+    // Monday 28 December 2026, and Thursday the 24th before the holiday.
+    let monday = |hour, minute| utc(2026, 12, 28, hour, minute, 0);
+    let thursday = utc(2026, 12, 24, 9, 0, 0);
+    let close = monday(10, 0);
+    // The hour from 09:15 ends at 10:15, the one from 15:15 and the day at 15:30, the week on
+    // Friday.
+    assert_eq!(
+        count(Timeframe::HOUR_1, monday(4, 0), monday(4, 0)),
+        Some(monday(4, 45))
+    );
+    assert_eq!(
+        count(Timeframe::HOUR_1, monday(9, 50), monday(9, 50)),
+        Some(close)
+    );
+    assert_eq!(
+        count(Timeframe::DAY_1, monday(5, 0), monday(5, 0)),
+        Some(close)
+    );
+    assert_eq!(
+        count(Timeframe::WEEK_1, monday(5, 0), monday(5, 0)),
+        Some(utc(2027, 1, 1, 10, 0, 0))
+    );
+    for timeframe in [Timeframe::HOUR_1, Timeframe::DAY_1] {
+        // Shut before the open and after the close.
+        assert_eq!(count(timeframe, thursday, monday(3, 40)), None);
+        assert_eq!(count(timeframe, monday(9, 50), monday(10, 0)), None);
+        // A holiday: inside the hours, with no candle of the day.
+        let christmas = utc(2026, 12, 25, 5, 0, 0);
+        assert_eq!(count(timeframe, thursday, christmas), None);
+    }
 }

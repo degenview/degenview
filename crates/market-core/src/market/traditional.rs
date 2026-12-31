@@ -22,7 +22,9 @@ impl DataSource {
     /// Whether `symbol` is a perpetual on an exchange that lists perpetuals of traditional assets
     /// beside coins, so that only the listing says which it is.
     pub fn may_be_traditional(self, symbol: &str) -> bool {
-        matches!(self, Self::Binance | Self::Bybit | Self::Bitget)
-            && split_market(symbol).1 == Market::Perpetual
+        matches!(
+            self,
+            Self::Binance | Self::Bybit | Self::Bitget | Self::BingX
+        ) && split_market(symbol).1 == Market::Perpetual
     }
 }

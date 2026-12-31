@@ -67,29 +67,6 @@ impl ChartWorkspace {
         }
     }
 
-    /// Opens the interval box with the digit the person just typed, when nothing else is taking
-    /// the keyboard: no text field, popup or picker, and a chart a pick would reach.
-    pub(super) fn open_interval_jump_on_typing(&mut self, ui: &egui::Ui) {
-        if self.interval_jump.is_some()
-            || self.symbol_picker.is_open()
-            || self.indicator_picker.is_open()
-            || self.market_charts() == 0
-            || !self.can_pick_timeframe()
-            // What a press of Esc would be for keeps what is typed too.
-            || self.covered_for_keys(ui.ctx())
-            || !crate::ui::kit::focus::keys_reach(ui)
-            // A selected table cell starts editing with what is typed.
-            || crate::ui::table_cell_selected(ui.ctx())
-        {
-            return;
-        }
-        let seed = ui.input_mut(|input| {
-            let modifiers = input.modifiers;
-            IntervalJump::take_seed(&mut input.events, modifiers)
-        });
-        self.interval_jump = seed.map(|seed| IntervalJump::new(seed, self.id));
-    }
-
     /// Closes the interval box on Esc, before the charts are drawn: they would take the same press
     /// to deselect a drawing or put the armed tool down.
     pub(super) fn reserve_escape_for_interval_jump(&mut self, ctx: &egui::Context) {

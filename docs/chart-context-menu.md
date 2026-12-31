@@ -14,7 +14,7 @@ A right-click is answered by exactly one menu, chosen by what is under the point
 | A paper order or position tag | Cancel order / Close position, Show in Paper panel. |
 | A price alert's arrow or pill | Edit, Pause or Resume, Delete (the pause and play icons mark the toggle). |
 | A script's pane | Settings, Hide or Show, Visual order, Pine logs, Open Pine Studio, Remove from chart. |
-| The price axis | Auto (fits data to screen), Scale price chart only and Invert scale (checks; [what the range fits](price-scale.md#what-the-automatic-range-fits)), then the four [price scale modes](price-scale.md) (Regular, Percent, Indexed to 100, Logarithmic; the active one checked), then Countdown to bar close (a check; greyed out where the chart's type or market has no bars that close on a clock, see [chart canvas](chart-canvas.md#countdown-to-bar-close)). |
+| The price axis | Auto (fits data to screen), Scale price chart only and Invert scale (checks; [what the range fits](price-scale.md#what-the-automatic-range-fits)), then the four [price scale modes](price-scale.md) (Regular, Percent, Indexed to 100, Logarithmic; the active one checked), then the *Labels* submenu (Last price label, High and low price labels, Countdown to bar close) and the *Lines* submenu (Last price line, High and low price lines), all checks; the countdown is greyed out where the chart's type or market has no bars that close on a clock, see [chart canvas](chart-canvas.md#countdown-to-bar-close)). |
 | The time axis | Reset chart view (⌥R / Alt+R). |
 | Empty plot | The background menu (below). |
 
@@ -33,6 +33,35 @@ Demonstration, Eraser) the first right-click opens the menu. Observed on Trading
 Zoom In armed, Stay in drawing mode on and off, mid-measure): plot puts the tool down, the next click
 opens the menu; both axes open theirs with the tool still armed. Inferred, not seen: script panes
 (treated as the plot), alert and paper tags (they keep their own menu), polylines.
+
+**A menu's own click never closes it.** A quick click or a trackpad's tap brings the press and the
+release in one frame, so a menu or panel drawn by hand in that frame reads the click that opened it.
+It must not count that press as one outside itself: the drawing menu skips the check in its first
+frame, `kit::popover` asks it only of a panel that was on screen the frame before, and the chart menu
+spends its first frame measuring. egui's own `Popup` (`kit::context_popup`, `fitted_context_menu`)
+already closes only on a press that began while it was open.
+
+### The plus button
+
+While the pointer is on the price plot or a script pane, a plus button sits on the crosshair's level
+line, against the price axis (`ui::chart::card::plus_button`). A click opens its menu under it,
+right edges level; a second click, Esc or a click elsewhere shuts it. The level stays marked while
+the menu is open. The button is not offered with a drawing tool or Zoom In armed, during a replay or
+script-point pick, during Select portion, under a cursor without axis tags, or in Pine Studio's
+preview, and a snapshot never has it.
+
+| Where | Entries |
+| --- | --- |
+| Price plot | Add alert (⌥A), the order entries of the background menu (limit ⌥⇧B or ⌥⇧S), Add order (⇧T), Draw horizontal line at *p* (⌥H). |
+| Script pane | Draw horizontal line at *v*, on the pane's own scale. |
+
+With the button on screen those keys act at its level (`ChartWorkspace::handle_plus_keys`): each
+runs the menu's own row, so it does nothing where the row is missing or greyed out, and live broker
+orders have no key. Elsewhere ⌥H arms the Horizontal line tool, as before. Verified on
+TradingView (December 2026): where the button shows, hides over the price axis and with a tool
+armed, the menu's rows on the plot and on an RSI pane, the second click closing it, and Alt+H placing
+the line at once. TradingView also offers Add alert on an indicator pane; this app's price alerts
+are on the market's price only, so a pane has none.
 
 ### The background menu
 
@@ -121,7 +150,7 @@ One row per bar the chart draws, newest first (the time header flips it): Time, 
 Close, Volume where the source has them, then a column per visible built-in indicator and per
 visible script plot. It reads the same bars the painter does, so a price-based chart type shows its
 constructed bars and replay shows only revealed ones, and it writes numbers with the chart's own
-price format, the compact volume, and the chart's UTC times. Only the rows on screen are laid out.
+price format, the compact volume, and the chart's times in its time zone (a day and longer: the trading date). Only the rows on screen are laid out.
 
 ## Object tree
 
@@ -140,8 +169,8 @@ popover, the market's popover, the Indicators page for a built-in indicator). Th
 gear for EMA only among the built-ins; the tree offers the page for all of them.
 
 A drawing's row is led by its tool's icon and says what is its own, never the tool's name: the name
-given to it, else its words, else its prices (a vertical line its date and time, UTC as on its
-axis tag), with a second quieter value after. The filter still finds a drawing by its tool's name, and a screen reader is told it.
+given to it, else its words, else its prices (a vertical line its date and time, as on its
+axis tag, in the chart's time zone), with a second quieter value after. The filter still finds a drawing by its tool's name, and a screen reader is told it.
 A drawing this version cannot read (from a newer build) is a row too, "From a newer version", with
 only Delete: it is not drawn or selectable, and nothing else changes it.
 

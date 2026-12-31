@@ -6,6 +6,8 @@
 //! a native one. On Windows `winit` makes the client area cover the whole window, but for one row
 //! at the top.
 
+#[cfg(not(target_os = "macos"))]
+use crate::build_info::{APP_ICON_PNG, APP_ID};
 use crate::i18n::{tr, tr_c};
 use crate::native_bridge;
 use crate::ui::theme;
@@ -29,18 +31,13 @@ pub enum Control {
     Close,
 }
 
-/// The window's application id (Wayland `app_id`, X11 class): what a Linux launcher or taskbar
-/// matches to the `.desktop` file, and so to its icon. Permanent; see `docs/flatpak.md`.
-pub const APP_ID: &str = "es.nico.degenview";
-
 /// The app icon with its corners rounded, for the window systems that draw an icon as it is.
 #[cfg(not(target_os = "macos"))]
 pub fn app_icon() -> std::sync::Arc<egui::IconData> {
     use std::sync::{Arc, OnceLock};
     static ICON: OnceLock<Arc<egui::IconData>> = OnceLock::new();
     Arc::clone(ICON.get_or_init(|| {
-        let bytes = include_bytes!("../../../assets/brand/DegenView-512-rounded.png");
-        Arc::new(eframe::icon_data::from_png_bytes(bytes).expect("the bundled icon decodes"))
+        Arc::new(eframe::icon_data::from_png_bytes(APP_ICON_PNG).expect("the bundled icon decodes"))
     }))
 }
 

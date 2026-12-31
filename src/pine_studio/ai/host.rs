@@ -20,9 +20,9 @@ use crate::service::keychain::ai_keys::{self, AiKeyStore};
 use crate::service::llm::models::ModelList;
 use crate::service::llm::prefs::{AiMissing, AiPrefs};
 use crate::service::llm::{ChatRequest, HttpProvider, LlmProvider, ProviderKind};
+use crate::service::notify::Notify;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::doji::{claude_models, problem_text};
-use crate::ui::theme;
 use degenview_pine::compiler;
 use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
@@ -370,14 +370,12 @@ impl PineStudio {
         let mode = self.ai.mode;
         // The assistant works on a copy of what is in the editor now; the editor itself is not
         // touched until the user applies a proposal.
-        let feed = self
-            .preview
-            .debug_feed(crate::clock::now_ms(), theme::is_light());
+        let feed = self.preview.debug_feed(crate::clock::now_ms());
         let tools = ToolBox::new(mode, &source, diagnostics_of).with_bars(feed);
         let messages = prompt::build_messages(&self.ai.turns, &source, &typed, &diagnostics);
         let system = prompt::agent_system_prompt(mode);
-        let repaint = ctx.clone();
-        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
+        let done = Notify::from(ctx);
+        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || done.notify());
         match answered_by {
             AnsweredBy::Claude(path) => {
                 let Some(link) = self.ai.claude.clone() else {

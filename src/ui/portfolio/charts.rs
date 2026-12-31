@@ -600,7 +600,7 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
             Align2::LEFT_CENTER,
             input
                 .currency
-                .format_compact(minimum + spread * f64::from(fraction)),
+                .format_compact(minimum + spread * f64::from(fraction), spread / 4.0),
             FontId::proportional(10.0),
             ui.visuals().weak_text_color(),
         );

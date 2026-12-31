@@ -18,13 +18,21 @@ impl Http for NetHttp {
                 budget: move || wait(pace),
                 spent: move |used| limiter(pace).spent(Instant::now(), used),
             },
+            Some(pace @ Pace::BinanceOpenInterest) => &HostTurn {
+                pause: rate_limit::binance_pause(true),
+                now: Instant::now,
+                sleep: std::thread::sleep,
+                budget: move || wait(pace),
+                // The weight header counts the other budget.
+                spent: |_| {},
+            },
             _ => &AnyTurn,
         };
         send(
             request,
             |pace| {
                 // Binance's is waited for by each attempt, not once for them all.
-                if !matches!(pace, Pace::Binance { .. }) {
+                if !matches!(pace, Pace::Binance { .. } | Pace::BinanceOpenInterest) {
                     wait(pace);
                 }
             },
@@ -32,6 +40,17 @@ impl Http for NetHttp {
                 http::get_text_with_limit(url, headers, retry, limit, turn)
             },
         )
+    }
+
+    fn get_bytes(&self, request: &Request<'_>) -> Result<Vec<u8>, Error> {
+        if let Some(pace) = request.pace {
+            wait(pace);
+        }
+        http::get_bytes(
+            request.url,
+            request.max_body_bytes.unwrap_or(MAX_BODY_BYTES),
+        )
+        .map_err(Error::from)
     }
 
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {
@@ -159,7 +178,7 @@ impl<N: Fn() -> Instant, S: Fn(Duration), B: Fn(), U: Fn(usize)> Turn for HostTu
 pub(super) fn is_held(pace: Pace, may_wait: bool) -> bool {
     match pace {
         Pace::Alpaca { waits } => waits && may_wait,
-        Pace::Binance { .. } => may_wait,
+        Pace::Binance { .. } | Pace::BinanceOpenInterest | Pace::TwelveData { .. } => may_wait,
         _ => true,
     }
 }
@@ -176,6 +195,8 @@ pub(super) fn limiter(pace: Pace) -> &'static RateLimiter {
         Pace::DerivHistory => rate_limit::deriv_history(),
         Pace::Alpaca { .. } => rate_limit::alpaca(),
         Pace::Binance { futures, .. } => rate_limit::binance(futures),
+        Pace::BinanceOpenInterest => rate_limit::binance_open_interest(),
+        Pace::TwelveData { per_minute } => rate_limit::twelvedata(per_minute),
     }
 }
 

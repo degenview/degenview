@@ -302,3 +302,13 @@ mod shared_forms {
         );
     }
 }
+
+#[test]
+fn the_terminal_is_not_asked_again_while_a_question_waits() {
+    assert!(check_is_due(None, Duration::ZERO));
+    let (answer, receiver) = std::sync::mpsc::channel();
+    let mut last = (std::time::Instant::now(), Pending::from_receiver(receiver));
+    assert!(!check_is_due(Some(&mut last), Duration::ZERO));
+    answer.send(()).unwrap();
+    assert!(check_is_due(Some(&mut last), Duration::ZERO));
+}

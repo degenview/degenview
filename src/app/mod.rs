@@ -21,7 +21,6 @@ use crate::app::session::next_tab_id;
 use crate::app::tabs::TabContent;
 use crate::app::tabs::TabSlot;
 use crate::app::tabs::TabState;
-use crate::app::window::settings_viewport_id;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::app_theme::AppThemeHost;
@@ -39,6 +38,7 @@ use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::Placement;
 use crate::host::update::UpdateHost;
 use crate::model::alert::AlertState;
+use crate::service::notify::Notify;
 
 use crate::model::tab::saved_window::{self, SavedWindow};
 use crate::model::watchlist::WatchlistInstrument;
@@ -57,12 +57,6 @@ use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
-fn open_system_settings(pane: &str) {
-    let _ = std::process::Command::new("/usr/bin/open")
-        .arg(format!("x-apple.systempreferences:{pane}"))
-        .spawn();
-}
 
 #[derive(Clone, Debug, PartialEq)]
 enum AppAction {
@@ -93,6 +87,8 @@ enum AppAction {
     OpenTiingoSettings,
     /// Open Settings on the Bitpanda page.
     OpenBitpandaSettings,
+    /// Open Settings on the Twelve Data page.
+    OpenTwelveDataSettings,
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,
@@ -228,7 +224,14 @@ impl DegenViewApp {
                 .unwrap_or(false),
         );
         crate::service::archive::launch();
+        if let Ok(store) = store.lock() {
+            crate::service::ibkr::load(&store);
+        }
         background::adopt_script_favorites(&store);
+        // Before the tabs are restored: their charts take the scripts as the library has them.
+        if let Some(mut scripts) = crate::store::scripts::ScriptStore::default_location() {
+            let _ = scripts.all_scripts();
+        }
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()
             && let Some(render_state) = creation.wgpu_render_state.as_ref()
@@ -238,20 +241,25 @@ impl DegenViewApp {
 
         let watchlist = Arc::new(Mutex::new(WatchlistStore::new(store.clone())));
         let quote_book = WatchlistQuoteBook::default();
-        let repaint_ctx = creation.egui_ctx.clone();
-        let quote_coordinator = WatchlistQuoteCoordinator::new(
-            quote_book.clone(),
-            Arc::new(move || repaint_ctx.request_repaint()),
+        let quoted = Notify::from(&creation.egui_ctx);
+        let quote_coordinator =
+            WatchlistQuoteCoordinator::new(quote_book.clone(), Arc::new(move || quoted.notify()));
+        crate::ui::chart::symbol_picker::install_quotes(
+            &creation.egui_ctx,
+            crate::service::watchlist_quotes::QuoteAccess {
+                book: quote_book.clone(),
+                coordinator: quote_coordinator.clone(),
+            },
         );
         let fx_rates = Arc::new(FxRateService::live(
             crate::service::cache::disk::global().directory(crate::service::cache::disk::Kind::Fx),
         ));
-        let portfolio_repaint = creation.egui_ctx.clone();
+        let priced = Notify::from(&creation.egui_ctx);
         let portfolio_quotes = PortfolioQuoteFeed::new(
             quote_book.clone(),
             quote_coordinator.clone(),
             fx_rates.clone(),
-            Arc::new(move || portfolio_repaint.request_repaint()),
+            Arc::new(move || priced.notify()),
         );
 
         let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store.clone())));
@@ -271,19 +279,19 @@ impl DegenViewApp {
         {
             // The secure storage is asked off the window's thread; a window that showed "checking"
             // is drawn again when it answers.
-            let repaint = creation.egui_ctx.clone();
+            let checked = crate::host::settings::notify(&creation.egui_ctx);
             snapshots
                 .secrets()
-                .set_on_ready(Arc::new(move || repaint.request_repaint()));
+                .set_on_ready(Arc::new(move || checked.notify()));
         }
         let tab_title_host = TabTitleHost::load(store.clone());
         let tab_link_host = TabLinkHost::load(store.clone());
         let editor_themes = {
             let loaded = lock(&store).load_editor_themes();
-            let repaint = creation.egui_ctx.clone();
+            let listed = crate::host::settings::notify(&creation.egui_ctx);
             let catalog = crate::service::editor_theme::fonts::FontCatalog::start(
                 crate::service::editor_theme::fonts::system_font_dirs(),
-                move || repaint.request_repaint(),
+                move || listed.notify(),
             );
             let host = EditorThemeHost::new(loaded, catalog);
             host.attach(&creation.egui_ctx);
@@ -316,10 +324,10 @@ impl DegenViewApp {
             }
         }
         let mcp = {
-            let ctx = creation.egui_ctx.clone();
+            let asked = Notify::from(&creation.egui_ctx);
             McpState::load(
                 store.clone(),
-                Arc::new(move || ctx.request_repaint()),
+                Arc::new(move || asked.notify()),
                 crate::mcp::state::QuoteAccess {
                     book: quote_book.clone(),
                     coordinator: quote_coordinator.clone(),
@@ -335,7 +343,7 @@ impl DegenViewApp {
             PineSubscriptionHost::load(&store)
         }));
         let sync = {
-            let ctx = creation.egui_ctx.clone();
+            let synced = crate::host::settings::notify(&creation.egui_ctx);
             let backups = crate::paths::data_dir()
                 .map(|dir| dir.join("SyncBackups"))
                 .unwrap_or_else(|| std::env::temp_dir().join("DegenViewSyncBackups"));
@@ -344,12 +352,7 @@ impl DegenViewApp {
                 sync_factory,
                 crate::store::scripts::ScriptStore::default_location(),
                 backups,
-                // The sync page lives in the Settings window, a viewport of its own: waking only the
-                // root one leaves that page showing stale state until the mouse moves.
-                Arc::new(move || {
-                    ctx.request_repaint();
-                    ctx.request_repaint_of(settings_viewport_id());
-                }),
+                Arc::new(move || synced.notify()),
             )
         };
         let setup = SetupAssistant::new(store.clone(), forms, sync.clone(), &creation.egui_ctx);
@@ -545,6 +548,8 @@ impl eframe::App for DegenViewApp {
             self.tabs.repaint_windows(ctx);
         }
         self.tick_sync(ctx);
+        // After MCP and sync, whose saves it carries in this same frame.
+        self.tick_saved_scripts(ctx);
         self.tick_themes();
         // Drawings shared between charts change from any tab, window or Mac.
         self.tabs

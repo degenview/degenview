@@ -62,6 +62,15 @@ fn amounts_are_short_and_keep_their_magnitude() {
     assert_eq!(money(850.0, Some("GBP")), "£850");
     assert_eq!(money(1_234.0, Some("BTC")), "1.2K BTC");
     assert_eq!(money(850.0, None), "850");
+    assert_eq!(usd(999_999.0), "$1.00M");
+    crate::i18n::with_locale(crate::i18n::Locale::from_tag("zh").unwrap(), || {
+        assert_eq!(usd(850.0), "$850");
+        assert_eq!(usd(12_340.0), "$1.2万");
+        assert_eq!(usd(12_345_678.0), "$1235万");
+        assert_eq!(usd(99_999_999.0), "$1.00亿");
+        let filter = crate::model::labels::min_size(MinSize::HundredThousand);
+        assert!(filter.starts_with("$10万"), "{filter}");
+    });
 }
 
 /// Half an hour of trades on every venue, the buyers ahead early and the sellers late.

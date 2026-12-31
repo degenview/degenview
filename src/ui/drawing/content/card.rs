@@ -3,7 +3,6 @@
 //! for a preview, what that returned. Nothing else
 //! is ever shown: no avatar, counts or text are made up to fill the card.
 
-use crate::format;
 use crate::i18n::tr;
 use crate::model::annotation::link_card::{LinkCard, SERVICE};
 use crate::ui::icons::{self, Icon};
@@ -20,7 +19,7 @@ const HEADER_HEIGHT: f32 = 20.0;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CardText {
     pub service: &'static str,
-    /// The handle of the post.
+    /// Who posted it: the handle the preview gave, else what the link says.
     pub headline: String,
     pub title: String,
     pub excerpt: String,
@@ -35,23 +34,20 @@ impl CardText {
             .map(|meta| meta.title.clone())
             .filter(|t| !t.is_empty());
         let title = fetched_title.unwrap_or_else(|| tr!("Post {id}", id = link.id));
+        let headline = meta
+            .map(|meta| meta.author.clone())
+            .filter(|author| !author.is_empty())
+            .unwrap_or_else(|| link.headline());
         let mut footer = Vec::new();
-        match meta {
-            // With the author's picture the handle is already beside it.
-            Some(meta) if meta.avatar.is_some() => {}
-            Some(meta) => {
-                if !meta.author.is_empty() {
-                    footer.push(meta.author.clone());
-                }
-            }
-            None => footer.push(tr!("Preview not fetched").to_owned()),
+        if meta.is_none() {
+            footer.push(tr!("Preview not fetched").to_owned());
         }
         if let Some(time) = link.time_ms() {
-            footer.push(format::timestamp(time));
+            footer.push(crate::model::timezone::chart_timestamp(time));
         }
         Self {
             service: SERVICE,
-            headline: link.headline(),
+            headline,
             title,
             excerpt: meta.map(|meta| meta.excerpt.clone()).unwrap_or_default(),
             footer: footer.join(" · "),
@@ -236,7 +232,27 @@ mod tests {
         let words = CardText::of(&card);
         assert_eq!(words.title, "A title");
         assert_eq!(words.excerpt, "The post's words");
-        assert!(words.footer.starts_with("Some Author · "), "{words:?}");
+    }
+
+    #[test]
+    fn the_fetched_handle_is_named_once_with_or_without_a_picture() {
+        for link in [
+            "https://x.com/i/status/1750000000000000000",
+            "https://x.com/old_name/status/1750000000000000000",
+        ] {
+            for avatar in [None, Some("a".repeat(64))] {
+                let mut card = LinkCard::new(Link::parse(link).unwrap());
+                card.meta = Some(LinkMeta {
+                    title: "jack".into(),
+                    author: "@jack".into(),
+                    avatar,
+                    ..LinkMeta::default()
+                });
+                let words = CardText::of(&card);
+                assert_eq!(words.headline, "@jack", "{link}");
+                assert!(!words.footer.contains('@'), "{words:?}");
+            }
+        }
     }
 
     #[test]

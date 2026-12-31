@@ -51,8 +51,8 @@ pub struct Sizing {
     pub risk: f64,
     pub risk_is_percent: bool,
     pub leverage: f64,
-    /// What one unit of price movement is worth per lot: `1` for an instrument priced in the
-    /// currency it is traded in (no contract multiplier is known for any market here).
+    /// What one point of price movement is worth per unit traded: a contract's size in money
+    /// (`DataSource::money_point_value`), `1` for most markets.
     pub point_value: f64,
     /// Decimal places the quantity is rounded to.
     pub qty_precision: u8,
@@ -188,9 +188,9 @@ pub struct Evaluation {
     pub outcome: Outcome,
 }
 
-/// Whether the price reached the target or stop after entering within `span`, the times the
-/// drawing covers. A bar belongs to the span when it opened within it, which is where the chart
-/// draws it: times are never rounded to a neighbouring bar. A position starts on the first such
+/// Whether the price reached the target or stop after entering within `span`, from the open of the
+/// bar the entry is on to that of the bar of the right edge. A bar belongs to the span when it
+/// opened within it. A position starts on the first such
 /// bar whose traded range contains the entry; earlier target/stop touches do not belong to it.
 ///
 /// The bars do not say in what order a bar made its high and low, so the cautious reading is

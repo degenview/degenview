@@ -25,11 +25,14 @@ pub mod clock;
 pub mod context;
 pub mod credentials;
 pub mod diagnostics;
+pub mod dxlink;
+pub mod gateway;
 pub mod http;
 pub mod ledger;
 pub mod legs;
 pub mod series;
 pub mod socket;
+pub mod terminal;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod fakes;

@@ -35,6 +35,8 @@ pub struct Report {
     pub rejected: u64,
     /// Rows of a series the source does not feed.
     pub skipped: u64,
+    /// Candles that say there is no bar (all prices `NaN`): a gap, not a row that could not be read.
+    pub empty: u64,
     /// The first rows refused, by their number among the rows (from 1).
     pub errors: Vec<(u64, RowError)>,
     /// What skipped rows called their series.
@@ -300,6 +302,10 @@ fn take(
         routes.first_mut()
     };
     let route = route?;
+    if route.converter.holds_nothing(record) {
+        report.empty += 1;
+        return None;
+    }
     match route.converter.observation(record, now_ms) {
         Ok(mut observation) => {
             if let Some(times) = &mut route.times {
@@ -425,6 +431,48 @@ mod tests {
         }
         assert_eq!(ingest.report().rows, 2);
         assert_eq!(store.read(&code("AYE"), Range::default()).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_candle_with_every_price_blank_is_a_gap_and_a_half_blank_one_is_refused() {
+        // dxFeed ends each snapshot with an event whose prices are all "NaN".
+        let mut mapping = Mapping::new(
+            "time",
+            ValueColumns::Candles {
+                open: "open".into(),
+                high: "high".into(),
+                low: "low".into(),
+                close: "close".into(),
+                volume: Some("volume".into()),
+            },
+        );
+        mapping.time_format = TimeFormat::UnixMillis;
+        let series = {
+            let mut series = SymbolDefinition::new(code("BAR"), "s", DataKind::Candles);
+            series.resolution = Some(degenview_market_core::Timeframe::MINUTE_1);
+            series
+        };
+        let text = concat!(
+            r#"{"time":60000,"open":"NaN","high":"NaN","low":"NaN","close":"NaN","volume":"NaN"}"#,
+            "\n",
+            r#"{"time":120000,"open":1,"high":2,"low":1,"close":2,"volume":3}"#,
+            "\n",
+            // Some prices there and some not is a row that could not be read.
+            r#"{"time":180000,"open":1,"high":"NaN","low":1,"close":2}"#,
+            "\n",
+            // A column the data does not have is a mapping that is wrong, not a gap.
+            r#"{"time":240000,"o":"NaN","h":"NaN","l":"NaN","c":"NaN"}"#,
+            "\n",
+        );
+        let store = MemoryStore::new();
+        let mut ingest =
+            Ingest::new(&Format::Ndjson, &mapping, &BTreeMap::new(), &[series]).unwrap();
+        assert_eq!(run(&mut ingest, &store, text), 1);
+        let report = ingest.report();
+        assert_eq!(
+            (report.rows, report.accepted, report.empty, report.rejected),
+            (4, 1, 1, 2)
+        );
     }
 
     #[test]

@@ -7,6 +7,7 @@ use crate::model::alert::AlertAsset;
 use crate::model::chart::events::new_york;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{EntryId, WatchlistError, WatchlistInstrument, WatchlistNotice};
+use crate::service::notify::Notify;
 use crate::service::system::file_dialog;
 use crate::service::work_queue::{self, Pending};
 use crate::ui::fundamentals::financials::Place;
@@ -151,6 +152,16 @@ impl WatchlistPane {
         self.sidebar.shows_detail()
     }
 
+    /// Whether the sidebar shows its list as a heatmap.
+    pub(super) fn shows_heatmap(&self) -> bool {
+        self.sidebar.shows_heatmap()
+    }
+
+    /// Sets whether the sidebar shows its list as a heatmap.
+    pub(super) fn set_shows_heatmap(&mut self, shows: bool) {
+        self.sidebar.set_shows_heatmap(shows);
+    }
+
     /// Sets whether the detail card under the watchlist rows is shown.
     pub(super) fn set_shows_detail(&mut self, shows: bool) {
         self.sidebar.set_shows_detail(shows);
@@ -196,14 +207,15 @@ impl ChartWorkspace {
             let store = lock(&watchlist);
             let lists = store.lists();
             let flags = store.flags();
-            let quote = |id: &InstrumentId| self.quote_book.get(id);
+            let (book, now_ms) = (&self.quote_book, crate::clock::now_ms());
+            let quote = |id: &InstrumentId| book.get_at_chart(id, now_ms);
             let trends = crate::service::month_trends().snapshot();
             let focused_market = self
                 .resolved_focused_id()
                 .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
                 .map(|chart| InstrumentId::new(chart.source, &chart.symbol));
             let store_notice = store
-                .last_error()
+                .save_error()
                 .map(|message| WatchlistNotice::new(tr!("Couldn\u{2019}t Save"), message));
             let host = self.fundamentals.as_ref();
             let fundamentals = |id: &InstrumentId| {
@@ -244,8 +256,8 @@ impl ChartWorkspace {
             true,
         );
         self.quote_coordinator.set_sidebar_focus(self.id, selected);
-        let repaint = ctx.clone();
-        let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());
+        let repaint = Notify::from(ctx);
+        let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.notify());
         crate::service::month_trends().request(
             self.watchlist_pane.sidebar.trend_demand(),
             Arc::clone(&arrived),
@@ -435,7 +447,7 @@ impl ChartWorkspace {
                     WatchlistAction::CopyText(text) => ctx.copy_text(text),
                     WatchlistAction::DismissError => {
                         self.watchlist_pane.notice = None;
-                        store.clear_error();
+                        store.clear_save_error();
                     }
                 }
             }

@@ -394,6 +394,7 @@ pub(in crate::sync) fn raw(
         revision,
         origin_device: device.to_string(),
         modified_ms,
+        server_modified_ms: None,
         payload: serde_json::to_vec(payload).unwrap(),
         system_fields: Vec::new(),
     }
@@ -569,6 +570,7 @@ fn a_duplicate_acknowledgement_is_harmless() {
             outbox_seq: 1,
             name: "watchlist.1".into(),
             system_fields: fields,
+            server_modified_ms: None,
         }],
         deleted: vec![],
         failed: vec![],

@@ -105,6 +105,11 @@ pub enum Icon {
     Banknote,
     /// Bitpanda's stand-in mark: a lowercase b.
     BitpandaMark,
+    /// Interactive Brokers' stand-in mark: the letters I and B.
+    IbkrMark,
+    /// Twelve Data's stand-in mark: a 1 and a 2.
+    TwelveDataMark,
+    DxFeedMark,
     /// Tiingo's mark: two leaning bars crossing into a heart-like check.
     TiingoMark,
     ArrowUpRight,
@@ -170,6 +175,8 @@ pub enum Icon {
     Globe,
     LockFill,
     SplitColumns,
+    /// Tiles of different sizes: a heatmap.
+    Heatmap,
     Tag,
     Bolt,
     BoltSlash,
@@ -561,9 +568,29 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(3.0, 6.0), p(4.0, 6.0)]);
             line(&[p(12.0, 10.0), p(13.0, 10.0)]);
         }
-        // The two leaning bars of `assets/source_logos/tiingo.svg` as one outline, with the edge
-        // where the long bar lies over the short one. Drawn each whole, their lower edges sit
-        // closer than a stroke and fill in.
+        Icon::TwelveDataMark => {
+            line(&[p(2.2, 5.8), p(4.4, 4.0), p(4.4, 12.0)]);
+            line(&[
+                p(7.4, 5.6),
+                p(8.6, 4.2),
+                p(11.2, 4.2),
+                p(12.6, 5.6),
+                p(12.6, 7.4),
+                p(7.4, 12.0),
+                p(12.6, 12.0),
+            ]);
+        }
+        // Four corner arrows, the lower left one turned in.
+        Icon::DxFeedMark => {
+            line(&[p(1.8, 6.5), p(1.8, 2.5), p(6.4, 2.5)]);
+            line(&[p(1.8, 2.5), p(6.4, 6.5)]);
+            line(&[p(14.2, 6.5), p(14.2, 2.5), p(9.6, 2.5)]);
+            line(&[p(14.2, 2.5), p(9.6, 6.5)]);
+            line(&[p(14.2, 9.5), p(14.2, 13.5), p(9.6, 13.5)]);
+            line(&[p(14.2, 13.5), p(9.6, 9.5)]);
+            line(&[p(1.8, 9.5), p(6.4, 9.5), p(6.4, 13.5)]);
+            line(&[p(6.4, 9.5), p(1.8, 13.5)]);
+        }
         Icon::BitpandaMark => {
             line(&[p(4.4, 2.2), p(4.4, 13.6)]);
             closed(&[
@@ -576,6 +603,28 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 p(4.4, 13.6),
             ]);
         }
+        Icon::IbkrMark => {
+            line(&[p(3.2, 2.6), p(3.2, 13.4)]);
+            line(&[
+                p(6.8, 13.4),
+                p(6.8, 2.6),
+                p(10.4, 2.6),
+                p(12.2, 4.2),
+                p(12.2, 6.0),
+                p(10.4, 7.6),
+                p(6.8, 7.6),
+            ]);
+            line(&[
+                p(10.6, 7.6),
+                p(12.8, 9.4),
+                p(12.8, 11.6),
+                p(10.8, 13.4),
+                p(6.8, 13.4),
+            ]);
+        }
+        // The two leaning bars of `assets/source_logos/tiingo.svg` as one outline, with the edge
+        // where the long bar lies over the short one. Drawn each whole, their lower edges sit
+        // closer than a stroke and fill in.
         Icon::TiingoMark => {
             closed(&[
                 p(1.6, 6.6),
@@ -2456,6 +2505,20 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(5.9, 3.2), p(5.9, 12.8)]);
             line(&[p(10.1, 3.2), p(10.1, 12.8)]);
         }
+        Icon::Heatmap => {
+            for (from, to) in [
+                ((1.8, 2.4), (8.6, 13.6)),
+                ((10.0, 2.4), (14.2, 7.4)),
+                ((10.0, 8.8), (14.2, 13.6)),
+            ] {
+                painter.rect_stroke(
+                    rect_of(p(from.0, from.1), p(to.0, to.1)),
+                    round(1.4),
+                    stroke,
+                    StrokeKind::Middle,
+                );
+            }
+        }
         Icon::Tag => {
             closed(&[
                 p(2.4, 2.4),
@@ -2765,6 +2828,9 @@ mod tests {
             SecEdgarMark,
             TiingoMark,
             BitpandaMark,
+            IbkrMark,
+            TwelveDataMark,
+            DxFeedMark,
             RectLeft,
             RectTop,
             RectBottom,
@@ -2888,6 +2954,7 @@ mod tests {
             Globe,
             LockFill,
             SplitColumns,
+            Heatmap,
             Tag,
             Bolt,
             BoltSlash,
@@ -3062,6 +3129,9 @@ mod tests {
             Icon::OandaMark,
             Icon::TiingoMark,
             Icon::BitpandaMark,
+            Icon::IbkrMark,
+            Icon::TwelveDataMark,
+            Icon::DxFeedMark,
             Icon::CoinMarketCapMark,
             Icon::SecEdgarMark,
             Icon::ArrowLeftRight,

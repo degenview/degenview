@@ -269,6 +269,14 @@ unsafe extern "C" fn fake_destroy(_handle: *mut c_void) {
     *fake().destroyed.lock().unwrap() = true;
 }
 
+/// Reads the tag `[n]` as `n` milliseconds.
+unsafe extern "C" fn fake_server_modified(fields: *const u8, len: usize) -> i64 {
+    match unsafe { std::slice::from_raw_parts(fields, len) } {
+        [ms] => i64::from(*ms),
+        _ => -1,
+    }
+}
+
 fn install(version: u32, refuse_create: bool) -> (NativeApi, std::sync::Arc<FakeBridge>) {
     let bridge = std::sync::Arc::new(FakeBridge {
         commands: Mutex::new(Vec::new()),
@@ -284,6 +292,7 @@ fn install(version: u32, refuse_create: bool) -> (NativeApi, std::sync::Arc<Fake
             create: fake_create,
             command: fake_command,
             destroy: fake_destroy,
+            server_modified: fake_server_modified,
         },
         bridge,
     )

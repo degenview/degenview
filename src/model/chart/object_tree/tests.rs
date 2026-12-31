@@ -27,6 +27,7 @@ fn inputs<'a>(
 ) -> Inputs<'a> {
     static NO_OVERLAYS: std::sync::OnceLock<OverlayList> = std::sync::OnceLock::new();
     Inputs {
+        daily: None,
         title: "BTCUSDT",
         source: "Binance",
         indicators: config,
@@ -170,7 +171,7 @@ fn a_row_says_what_is_the_drawing_s_own_and_not_the_tool_it_was_drawn_with() {
     let price = PriceFormat::AUTO;
     let prices = format!("{} → {}", price.format(1.0), price.format(2.0));
     assert_eq!(row(1).label, prices);
-    assert_eq!(row(1).detail, date_of(0));
+    assert_eq!(row(1).detail, date_of(0, None));
     assert_eq!(row(2).label, "My level");
     assert_eq!(
         (row(1).name.as_str(), row(2).name.as_str()),
@@ -433,6 +434,7 @@ fn rulers_and_rows_that_are_not_drawings_are_not_objects() {
             time_ms: 1,
             price: 2.0,
         },
+        pane: None,
     };
     // No id: not a drawing a newer version made, just something stored.
     let junk = Drawing::Unreadable(serde_json::json!("garbage"));
@@ -570,4 +572,22 @@ fn listing_many_drawings_cost() {
             started.elapsed() / 50
         );
     }
+}
+
+#[test]
+fn a_drawing_on_an_indicators_pane_says_whose_pane() {
+    let config = IndicatorConfig::default();
+    let scripts = [PineInstance::new(3, None, "My RSI", "//@version=6")];
+    let mut on_pane = named(2, "level");
+    on_pane.set_pane(Some(3));
+    let drawings = [named(1, "price"), on_pane];
+    let rows = rows(&inputs(&config, &scripts, &drawings), "");
+    let detail = |label: &str| {
+        rows.iter()
+            .find(|row| row.label == label)
+            .map(|row| row.detail.clone())
+            .unwrap()
+    };
+    assert!(detail("level").ends_with("My RSI"), "{}", detail("level"));
+    assert!(!detail("price").contains("My RSI"));
 }

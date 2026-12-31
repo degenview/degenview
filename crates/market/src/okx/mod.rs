@@ -18,10 +18,11 @@ use super::ports::context::MarketContext;
 use super::ports::http::Http;
 use super::venue::Venue;
 use super::venue::candles::Candles;
-use super::venue::info::{Caching, VenueInfo};
+use super::venue::info::{Caching, OlderPages, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
+use crate::venue::price_steps::PriceSteps;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
 use std::time::Duration;
@@ -48,12 +49,17 @@ impl Okx {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Okx,
     caching: Caching::Always(Duration::ZERO),
+    older_pages: OlderPages::Reuse,
     pace: None,
 };
 
 impl Venue for Okx {
     fn info(&self) -> &'static VenueInfo {
         &INFO
+    }
+
+    fn price_steps(&self) -> Option<&dyn PriceSteps> {
+        Some(self)
     }
 
     fn candles(&self) -> Candles<'_> {

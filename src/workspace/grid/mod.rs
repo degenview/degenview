@@ -29,6 +29,8 @@ enum ChartCommand {
     Settings(u64),
     Remove(u64),
     Indicator(u64, crate::ui::chart::indicator_action::Action),
+    /// A button of a chart's error card.
+    Recover(u64, ui::ErrorAction),
     Move {
         chart_id: u64,
         to_column: u64,
@@ -144,7 +146,14 @@ impl ChartWorkspace {
 
         let mut drawing_commands: Vec<(u64, Vec<DrawingCommand>)> = Vec::new();
         let mut drawing_select: Option<(u64, Vec<u64>)> = None;
+        let plus_held = self.open_plus_level();
         let mut drawing_put_down = false;
+        // The Ruler's measurement is the tab's, not one chart's: with Keep drawing off, the next
+        // press on any plot puts the tool down.
+        let ruler_on_tab = self
+            .charts
+            .iter()
+            .any(|chart| chart.drawings.iter().any(Drawing::is_ruler));
         let mut pressed_chart: Option<u64> = None;
         let picture_work = self.content.work_snapshot(self.focused);
         let mut picture_used = false;
@@ -325,6 +334,7 @@ impl ChartWorkspace {
                         });
                     }
                     let timeframe = chart.timeframe_in(shared_timeframe);
+                    let daily = (!timeframe.is_intraday()).then(|| chart.grid());
                     let replay_ms = self.replay.cut_for(chart, shared_timeframe);
                     chart.chart.set_series_cutoff(replay_ms);
                     chart.chart.set_replay_end(self.replay.end_ms());
@@ -433,11 +443,13 @@ impl ChartWorkspace {
                             .with_selection(selected)
                             .with_view(timeframe, hide_all_drawings)
                             .with_behavior(magnet, keep_drawing)
+                            .with_ruler_on_tab(ruler_on_tab)
                             .with_style_clipboard(style_clipboard)
                             .with_keys_blocked(dialog_open)
                             .with_price_step(chart.candles.last().and_then(|last| {
                                 chart.source.price_step(&chart.symbol, last.close)
                             }))
+                            .with_daily(daily)
                             .with_cursor(cursor)
                             .with_defaults(&drawing_defaults)
                             .with_preview(
@@ -447,6 +459,12 @@ impl ChartWorkspace {
                                     .map(|(_, draft)| draft),
                             );
                         chart.chart.set_zoom_armed(zoom_armed);
+                        chart.chart.set_plus_held(
+                            plus_held
+                                .clone()
+                                .filter(|(chart, _)| *chart == chart_id)
+                                .map(|(_, spot)| spot),
+                        );
                         let cursor = if asking_chart == Some(chart_id) {
                             CursorMode::Cross
                         } else {
@@ -574,6 +592,9 @@ impl ChartWorkspace {
                         if let Some(overlay_action) = pointer.overlay_action.take() {
                             commands.push(ChartCommand::Indicator(chart_id, overlay_action));
                         }
+                        if let Some(recovery) = pointer.error_action.take() {
+                            commands.push(ChartCommand::Recover(chart_id, recovery));
+                        }
                         if let Some(anchor) = pointer.hover_anchor {
                             hover_update = Some((chart_id, anchor));
                         }
@@ -694,6 +715,9 @@ impl ChartWorkspace {
                 ChartCommand::Indicator(chart_id, action) => {
                     self.apply_indicator_action(chart_id, &action);
                 }
+                ChartCommand::Recover(chart_id, action) => {
+                    self.recover_chart(chart_id, action, &ctx);
+                }
                 ChartCommand::Move {
                     chart_id,
                     to_column,
@@ -779,10 +803,15 @@ impl ChartWorkspace {
         if drawing_put_down {
             self.put_down_tool();
         }
-        // One measurement at a time: the next press on another chart takes it off.
+        // One measurement at a time: the next press on another chart takes it off. The Ruler's goes
+        // with it while Keep drawing is on; off, it stays until the press that puts the tool down
+        // (`ends_measurement` in the drawing layer).
         if let Some(pressed) = pressed_chart {
-            for chart in &mut self.charts {
-                if chart.id != pressed {
+            let keep_drawing = self.tools.keeps_drawing();
+            for chart in self.charts.iter_mut().filter(|chart| chart.id != pressed) {
+                if keep_drawing {
+                    chart.drop_rulers();
+                } else {
                     chart.chart.end_measure();
                 }
             }
@@ -837,7 +866,7 @@ impl ChartWorkspace {
         if let Some((chart_id, drawing_id)) = drawing_properties_request {
             self.open_drawing_properties(chart_id, drawing_id);
         }
-        let esc_pressed = ui::kit::focus::escape_below_popups(ui.ctx());
+        let esc_pressed = ui::kit::focus::escape_uncovered(ui.ctx());
         if esc_pressed
             && !drawing_escape
             && !self.replay.is_choosing_date()
@@ -852,7 +881,9 @@ impl ChartWorkspace {
 
     /// Whether a menu or popover is up, which the next press outside it only shuts.
     fn menu_over_charts(&self, ctx: &egui::Context) -> bool {
-        egui::Popup::is_any_open(ctx) || ui::kit::popover::is_open(ctx) || self.context_menu_open()
+        ui::kit::focus::any_menu_open(ctx)
+            || ui::kit::popover::is_open(ctx)
+            || self.context_menu_open()
     }
 
     /// Whether something lies over the charts that a plain key press is for, Esc or typing: any

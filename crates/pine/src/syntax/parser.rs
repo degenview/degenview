@@ -170,11 +170,28 @@ impl Parser {
 
     fn block(&mut self, until_dedent: bool) -> Vec<Statement> {
         let mut out = Vec::new();
+        // Whether the statement above parsed, so that a line indented under it is a mistake of
+        // its own. Under one that did not, the line may be the block that statement meant to open.
+        let mut under_whole_statement = false;
         while !self.at(TokenKind::Eof)
             && !(until_dedent && self.at(TokenKind::Dedent))
             && !self.limit_hit
         {
-            if self.take(TokenKind::Newline) || self.take(TokenKind::Indent) {
+            if self.take(TokenKind::Newline) {
+                continue;
+            }
+            // A statement that opens a block has read it, with its indent.
+            if self.take(TokenKind::Indent) {
+                self.take(TokenKind::OverIndent);
+                if under_whole_statement {
+                    self.error(
+                        "PINE2018",
+                        "Unexpected indentation: the line above does not open a block.",
+                        self.current().range,
+                    );
+                }
+                // Read to its own end, so that it does not end this block.
+                out.extend(self.block(true));
                 continue;
             }
             if self.at(TokenKind::Dedent) {
@@ -182,6 +199,7 @@ impl Parser {
                 continue;
             }
             let before = self.index;
+            let reported = self.diagnostics.len();
             let parsed = self.statements_on_line();
             let parsed_len = parsed.len();
             let parsed_empty = parsed.is_empty();
@@ -192,6 +210,7 @@ impl Parser {
             } else {
                 self.end_statement(!parsed_empty);
             }
+            under_whole_statement = self.diagnostics.len() == reported;
             while self.take(TokenKind::Newline) {}
             if self.over_node_limit(parsed_len) {
                 break;
@@ -209,6 +228,11 @@ impl Parser {
         };
         let mut statements = vec![first];
         while self.take(TokenKind::Comma) {
+            // A comma may end a line, with nothing after it.
+            if self.at(TokenKind::Newline) || self.at(TokenKind::Dedent) || self.at(TokenKind::Eof)
+            {
+                break;
+            }
             let Some(next) = self.statement() else {
                 break;
             };
@@ -270,7 +294,11 @@ impl Parser {
             .find(|token| {
                 !matches!(
                     token.kind,
-                    TokenKind::Newline | TokenKind::Indent | TokenKind::Dedent | TokenKind::Eof
+                    TokenKind::Newline
+                        | TokenKind::Indent
+                        | TokenKind::OverIndent
+                        | TokenKind::Dedent
+                        | TokenKind::Eof
                 )
             })
             .map_or(statement.range().end, |token| token.range.end);
@@ -358,13 +386,28 @@ impl Parser {
 
     fn begin_indented_block(&mut self, owner: &str) -> bool {
         self.take(TokenKind::Newline);
-        if !self.take(TokenKind::Indent) {
+        if !self.take_block_indent() {
             self.error(
                 "PINE2002",
                 format!("Expected an indented block after {owner}."),
                 self.current().range,
             );
             return false;
+        }
+        true
+    }
+
+    /// The indent that opens a block, which is one level deep.
+    fn take_block_indent(&mut self) -> bool {
+        if !self.take(TokenKind::Indent) {
+            return false;
+        }
+        if self.take(TokenKind::OverIndent) {
+            self.error(
+                "PINE2019",
+                "A block is indented by exactly four spaces or one tab more than the line that opens it.",
+                self.current().range,
+            );
         }
         true
     }
@@ -403,7 +446,7 @@ impl Parser {
                 }
             } else {
                 self.take(TokenKind::Newline);
-                if self.take(TokenKind::Indent) {
+                if self.take_block_indent() {
                     when_false = self.block(true);
                 }
             }
