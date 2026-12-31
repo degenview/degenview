@@ -394,12 +394,54 @@ fn apply_patch(
         style.fill.enabled = true;
         style.fill.color = fill;
     }
+    if let Some(account) = patch.position.account {
+        style.position.account = account;
+    }
+    if let Some(risk) = patch.position.risk {
+        style.position.risk = risk;
+        style.position.risk_percent = false;
+    }
+    if let Some(always) = patch.position.always_stats {
+        style.position.always_stats = always;
+    }
     Ok(())
 }
 
+/// A position's stop as a point: its price, under the target's time.
+fn stop_anchor(price: f64, target: &Anchor, below_zero: bool) -> Result<Anchor, McpError> {
+    if !price.is_finite() || (price <= 0.0 && !below_zero) {
+        return Err(invalid("The stop is not above zero"));
+    }
+    Ok(Anchor {
+        time_ms: target.time_ms,
+        price,
+    })
+}
+
 /// A line with no length or a box with no width or no height cannot be seen, so it is not a
-/// drawing. One-point drawings have nothing to check.
+/// drawing; a position ends after it starts, with its target on the winning side of the entry
+/// and its stop on the losing side. One-point drawings have nothing to check.
 fn check_extent(tool: McpDrawingTool, points: &[Anchor]) -> Result<(), McpError> {
+    if let [entry, target, stop] = points {
+        if target.time_ms <= entry.time_ms {
+            return Err(invalid(
+                "A position's target point `b` must be later than its entry `a`: its time is where the position ends",
+            ));
+        }
+        let ordered = if tool == McpDrawingTool::LongPosition {
+            stop.price < entry.price && entry.price < target.price
+        } else {
+            target.price < entry.price && entry.price < stop.price
+        };
+        if !ordered {
+            return Err(invalid(if tool == McpDrawingTool::LongPosition {
+                "A long position needs its stop below the entry and its target above it"
+            } else {
+                "A short position needs its target below the entry and its stop above it"
+            }));
+        }
+        return Ok(());
+    }
     let [a, b] = points else {
         return Ok(());
     };
@@ -443,6 +485,9 @@ pub fn plan_add(
             if let Some(b) = &spec.b {
                 points.push(resolve_anchor(b, candles, below_zero, "b").map_err(label)?);
             }
+            if let (Some(stop), Some(target)) = (spec.stop, points.get(1).copied()) {
+                points.push(stop_anchor(stop, &target, below_zero).map_err(label)?);
+            }
             if points.len() != spec.tool.points() {
                 return Err(label(invalid("The number of points does not fit the tool")));
             }
@@ -480,7 +525,7 @@ pub fn plan_edit(
         })?;
     let tool = mcp_tool(current.tool()).ok_or_else(|| {
         McpError::Unsupported(
-            "Only trend lines, rectangles, rays, extended lines, arrows, Fibonacci retracements, horizontal and vertical lines, crosslines and text labels can be changed over MCP"
+            "Only trend lines, rectangles, rays, extended lines, arrows, Fibonacci retracements, horizontal and vertical lines, crosslines, text labels and long and short positions can be changed over MCP"
                 .to_owned(),
         )
     })?;
@@ -490,8 +535,14 @@ pub fn plan_edit(
             edit.drawing_id
         )));
     }
+    if edit.stop.is_some() && !tool.is_position() {
+        return Err(invalid(format!(
+            "stop applies to positions only, not {}",
+            tool.name()
+        )));
+    }
     let mut next = current.clone();
-    if edit.a.is_some() || edit.b.is_some() {
+    if edit.a.is_some() || edit.b.is_some() || edit.stop.is_some() {
         let (a, b) = (
             edit.a
                 .map(|spec| resolve_anchor(&spec, candles, below_zero, "a"))
@@ -509,6 +560,12 @@ pub fn plan_edit(
             if let Some(anchor) = anchor {
                 next.set_anchor(index, anchor);
             }
+        }
+        if let Some(price) = edit.stop {
+            let target = next.anchors().get(1).copied().ok_or_else(|| {
+                McpError::Unsupported("This position has no target point".to_owned())
+            })?;
+            next.set_anchor(2, stop_anchor(price, &target, below_zero)?);
         }
         check_extent(tool, &next.anchors())?;
     }
@@ -773,6 +830,7 @@ mod tests {
                 time_ms: b.0,
                 price: b.1,
             }),
+            stop: None,
             patch: StylePatch::default(),
         }
     }
@@ -1010,6 +1068,7 @@ mod tests {
             drawing_id: id,
             a: None,
             b: None,
+            stop: None,
             patch: StylePatch::default(),
             hidden: None,
         }
@@ -1258,8 +1317,181 @@ mod tests {
                 .unwrap_or_else(|| panic!("{tool:?}"));
             let info = drawing_info(&drawing).unwrap_or_else(|| panic!("{tool:?} is listed"));
             assert_eq!(info.tool, name);
-            assert!(!info.editable, "{name} cannot be edited over MCP");
+            // Of these, only the Long and Short positions can be drawn over MCP.
+            assert_eq!(
+                info.editable,
+                matches!(tool, Tool::LongPosition | Tool::ShortPosition),
+                "{name} editable over MCP"
+            );
         }
+    }
+
+    fn position(
+        tool: McpDrawingTool,
+        entry: (i64, f64),
+        target: (i64, f64),
+        stop: f64,
+    ) -> NewDrawing {
+        NewDrawing {
+            stop: Some(stop),
+            ..spec((entry.0, value(entry.1)), (target.0, value(target.1)), tool)
+        }
+    }
+
+    #[test]
+    fn a_position_is_drawn_from_its_entry_target_and_stop() {
+        let candles = bars(10);
+        let mut long = position(
+            McpDrawingTool::LongPosition,
+            (T0 + 2 * DAY, 105.0),
+            (T0 + 8 * DAY, 115.0),
+            100.0,
+        );
+        long.patch.position = crate::mcp::chart::drawings::PositionPatch {
+            account: Some(5_000.0),
+            risk: Some(20.0),
+            always_stats: Some(true),
+        };
+        let short = position(
+            McpDrawingTool::ShortPosition,
+            (T0 + DAY, 110.0),
+            (T0 + 4 * DAY, 102.0),
+            114.0,
+        );
+        let planned = plan_add(&[], &candles, false, 7, &[long, short]).unwrap();
+        assert_eq!(planned[0].tool(), Some(Tool::LongPosition));
+        assert_eq!(planned[1].tool(), Some(Tool::ShortPosition));
+        let anchors = planned[0].anchors();
+        assert_eq!(
+            anchors.iter().map(|a| a.price).collect::<Vec<_>>(),
+            [105.0, 115.0, 100.0]
+        );
+        // The stop sits under the target, which is where the position ends.
+        assert_eq!(anchors[2].time_ms, anchors[1].time_ms);
+        assert_eq!(anchors[1].time_ms, T0 + 8 * DAY);
+        let options = planned[0].style().unwrap().position;
+        assert_eq!(options.account, 5_000.0);
+        assert_eq!((options.risk, options.risk_percent), (20.0, false));
+        assert!(options.always_stats);
+        // A short left alone keeps the app's own sizing.
+        let defaults = Tool::ShortPosition.default_style().position;
+        assert_eq!(planned[1].style().unwrap().position, defaults);
+        let info = drawing_info(&planned[0]).unwrap();
+        assert_eq!(info.tool, "long_position");
+        assert_eq!(info.anchor_count, 3);
+        assert!(info.editable);
+    }
+
+    #[test]
+    fn a_position_on_the_wrong_side_or_with_no_width_is_refused() {
+        let candles = bars(10);
+        let refused = |spec: NewDrawing| {
+            let error = plan_add(&[], &candles, false, 1, &[spec]).unwrap_err();
+            assert!(matches!(error, McpError::InvalidArgument(_)), "{error:?}");
+            error
+        };
+        let long = McpDrawingTool::LongPosition;
+        let short = McpDrawingTool::ShortPosition;
+        // A long's stop above its entry, or its target below it.
+        refused(position(long, (T0, 105.0), (T0 + DAY, 115.0), 106.0));
+        refused(position(long, (T0, 105.0), (T0 + DAY, 104.0), 100.0));
+        // A short the other way round: a long's prices.
+        refused(position(short, (T0, 105.0), (T0 + DAY, 115.0), 100.0));
+        // The target point is where it ends, so it comes after the entry.
+        let error = refused(position(long, (T0 + DAY, 105.0), (T0, 115.0), 100.0));
+        assert!(format!("{error:?}").contains("later than its entry"));
+        // A stop at zero is not a price on a market that never goes there.
+        refused(position(long, (T0, 105.0), (T0 + DAY, 115.0), 0.0));
+        // Without a stop there is no position to draw.
+        refused(NewDrawing {
+            stop: None,
+            ..position(long, (T0, 105.0), (T0 + DAY, 115.0), 100.0)
+        });
+    }
+
+    #[test]
+    fn a_positions_stop_and_size_change_and_its_stop_stays_under_the_target() {
+        let candles = bars(10);
+        let existing = plan_add(
+            &[],
+            &candles,
+            false,
+            3,
+            &[position(
+                McpDrawingTool::LongPosition,
+                (T0 + 2 * DAY, 105.0),
+                (T0 + 6 * DAY, 115.0),
+                100.0,
+            )],
+        )
+        .unwrap();
+        // Trailing the stop up towards the entry.
+        let trail = DrawingEdit {
+            stop: Some(104.0),
+            ..edit(3)
+        };
+        let Some(DrawingCommand::Replace { drawing, .. }) =
+            plan_edit(&existing, &candles, false, &trail).unwrap()
+        else {
+            panic!("the stop moves");
+        };
+        assert_eq!(drawing.anchors()[2].price, 104.0);
+        assert_eq!(drawing.anchors()[2].time_ms, drawing.anchors()[1].time_ms);
+        // Past the entry it would have no risk: the app's handles stop short of that too.
+        let past = DrawingEdit {
+            stop: Some(105.5),
+            ..edit(3)
+        };
+        assert!(matches!(
+            plan_edit(&existing, &candles, false, &past),
+            Err(McpError::InvalidArgument(_))
+        ));
+        // Moving the end on takes the stop along.
+        let later = DrawingEdit {
+            b: Some(AnchorSpec {
+                time_ms: T0 + 9 * DAY,
+                price: value(118.0),
+            }),
+            ..edit(3)
+        };
+        let Some(DrawingCommand::Replace { drawing, .. }) =
+            plan_edit(&existing, &candles, false, &later).unwrap()
+        else {
+            panic!("the target moves");
+        };
+        let anchors = drawing.anchors();
+        assert_eq!(anchors[1].time_ms, T0 + 9 * DAY);
+        assert_eq!(anchors[2].time_ms, anchors[1].time_ms);
+        let resize = DrawingEdit {
+            patch: StylePatch {
+                position: crate::mcp::chart::drawings::PositionPatch {
+                    risk: Some(30.0),
+                    ..Default::default()
+                },
+                ..StylePatch::default()
+            },
+            ..edit(3)
+        };
+        let Some(DrawingCommand::Replace { drawing, .. }) =
+            plan_edit(&existing, &candles, false, &resize).unwrap()
+        else {
+            panic!("the risk changes");
+        };
+        let options = drawing.style().unwrap().position;
+        assert_eq!((options.risk, options.risk_percent), (30.0, false));
+        // A stop is a position's only: a trend line refuses one.
+        let lines = vec![line(9, false)];
+        let error = plan_edit(
+            &lines,
+            &candles,
+            false,
+            &DrawingEdit {
+                stop: Some(100.0),
+                ..edit(9)
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(error, McpError::InvalidArgument(_)), "{error:?}");
     }
 
     #[test]

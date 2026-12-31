@@ -114,6 +114,13 @@ of the account or an amount), leverage (1) and quantity precision (**lib** defau
 `Target: 10.00 (10.00%) 1,000, Amount: 1,100`, `Stop: ...` and a middle plate with
 `Long (hypothetical)`, the P&L, the quantity and the reward over risk.
 
+An MCP client (and the built-in assistant) draws and edits positions with `degenview_add_drawings` and
+`degenview_update_drawing`, tools `long_position` and `short_position`: the entry `a`, the target `b`
+(its time is the right edge) and a `stop` price, with `account`, `risk` (an amount, so the quantity is
+the risk over the stop's distance) and `always_show_stats`. It refuses levels the handles could not
+make: a long's stop at or above its entry, its target at or below it, a short the other way round, or
+a target no later than the entry. Drawing one over MCP trades no more than drawing one by hand.
+
 **Position forecast** is the source, the target and what happens between. It shows the source's price
 and the target's price change, percentage, bars and time; once the bars have reached the target it
 says Success, and once the time has run out without that, Failure (**inferred**: TradingView says the forecast "will
