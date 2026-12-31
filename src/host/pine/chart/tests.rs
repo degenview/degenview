@@ -616,28 +616,35 @@ fn output_stays_on_its_candles_when_others_appear_among_them() {
     assert!(replaced[0].0.plots.is_empty());
 }
 
+/// Gives the first instance a run that keeps a series. Only once the run has answered: a run
+/// lets go of what it held before its replay and did not ask for in it, and the script here asks
+/// for nothing.
+fn run_holding_a_series(
+    runs: &mut ChartRuns,
+    chart: &ChartFrame<'_>,
+    instances: &[PineInstance],
+    cache: &SeriesCache,
+) {
+    wait(runs, chart, instances, 1);
+    let held = runs.held_series_for_tests(1).expect("a run");
+    cache.seed(&held, "OKX:ETH-USDT");
+    assert_eq!(cache.live(), 1);
+}
+
 #[test]
 fn a_run_releases_its_series_when_its_script_or_chart_goes() {
     let cache = SeriesCache::default();
-    let ctx = egui::Context::default();
     let bars = hourly(20);
     let chart = frame(&bars, &symbol());
     let instances = [PineInstance::new(1, None, "Plain", PLAIN)];
     let mut runs = ChartRuns::default();
-    let seed = |runs: &ChartRuns| {
-        let held = runs.held_series_for_tests(1).expect("a run");
-        cache.seed(&held, "OKX:ETH-USDT");
-    };
 
-    runs.update(&ctx, &chart, &instances);
-    seed(&runs);
-    assert_eq!(cache.live(), 1);
+    run_holding_a_series(&mut runs, &chart, &instances, &cache);
     runs.remove(1);
-    // A worker still busy keeps the series until it is done.
+    // The worker's job may still be on its way out, and keeps the series until it is.
     wait_until("the removed script kept its series", || cache.live() == 0);
 
-    runs.update(&ctx, &chart, &instances);
-    seed(&runs);
+    run_holding_a_series(&mut runs, &chart, &instances, &cache);
     drop(runs);
     wait_until("the removed chart kept its series", || cache.live() == 0);
 }
@@ -649,11 +656,7 @@ fn a_restarted_run_keeps_the_series_until_it_has_run() {
     let bars = hourly(20);
     let instances = [PineInstance::new(1, None, "Plain", PLAIN)];
     let mut runs = ChartRuns::default();
-    runs.update(&ctx, &frame(&bars, &symbol()), &instances);
-    cache.seed(
-        &runs.held_series_for_tests(1).expect("a run"),
-        "OKX:ETH-USDT",
-    );
+    run_holding_a_series(&mut runs, &frame(&bars, &symbol()), &instances, &cache);
 
     // Another timeframe: a new run, which this script asks nothing for. Started without bars
     // to run over, since its worker releases the series as soon as it has run.
