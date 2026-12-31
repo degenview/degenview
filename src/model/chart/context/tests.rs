@@ -566,12 +566,17 @@ fn a_script_pane_menu_acts_on_its_instance() {
         name: "RSI".to_owned(),
         visible: true,
         order: VisualOrder::Front,
+        is_strategy: false,
     });
     let menu = menu(&pane, &facts);
     assert!(find(&menu, &Command::PaneSettings(4)).is_some());
     assert_eq!(
         find(&menu, &Command::PineLogs(4)).unwrap().label,
         "Pine logs"
+    );
+    assert!(
+        find(&menu, &Command::StrategyReport(4)).is_none(),
+        "an indicator has no strategy report"
     );
     assert_eq!(find(&menu, &Command::PaneToggle(4)).unwrap().label, "Hide");
     let remove = find(&menu, &Command::PaneRemove(4)).unwrap();
@@ -585,6 +590,17 @@ fn a_script_pane_menu_acts_on_its_instance() {
             .unwrap()
             .checked
     );
+    // A strategy in a pane of its own offers its report beside its logs.
+    facts.pane.as_mut().unwrap().is_strategy = true;
+    let labels: Vec<String> = items(&super::menu(&pane, &facts))
+        .into_iter()
+        .map(|item| item.label.clone())
+        .collect();
+    let logs = labels
+        .iter()
+        .position(|label| label == "Pine logs")
+        .unwrap();
+    assert_eq!(labels[logs + 1], "Strategy report");
     // A pane that has gone offers nothing rather than a dead menu.
     facts.pane = None;
     assert!(super::menu(&pane, &facts).is_empty());
@@ -881,6 +897,7 @@ fn a_legend_rows_menu_offers_what_its_indicator_can_do() {
         order: None,
         has_points: false,
         has_source: false,
+        is_strategy: false,
     };
     assert_eq!(
         labels(IndicatorKey::BuiltIn(BuiltIn::Ema), ema.clone()),
@@ -895,13 +912,32 @@ fn a_legend_rows_menu_offers_what_its_indicator_can_do() {
         ..ema.clone()
     };
     assert_eq!(
-        labels(IndicatorKey::Script(4), script),
+        labels(IndicatorKey::Script(4), script.clone()),
         [
             "Visual order",
             "Source code",
             "Reset points…",
             "Create Alert",
             "Pine logs",
+            "Show",
+            "Remove",
+            "Object tree",
+            "Settings…"
+        ]
+    );
+    let strategy = IndicatorFacts {
+        is_strategy: true,
+        has_points: false,
+        has_source: false,
+        ..script
+    };
+    assert_eq!(
+        labels(IndicatorKey::Script(4), strategy),
+        [
+            "Visual order",
+            "Create Alert",
+            "Pine logs",
+            "Strategy report",
             "Show",
             "Remove",
             "Object tree",

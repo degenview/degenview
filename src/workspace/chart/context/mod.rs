@@ -42,6 +42,7 @@ use crate::ui::chart::table_view::{self, TableAction, TableViewState};
 use crate::ui::{PlusButton, PlusSpot, shortcut};
 use crate::workspace::alerts::AlertRequest;
 use crate::workspace::overlay::actions::reverts_to_regular;
+use crate::workspace::pine::report::is_strategy;
 use crate::workspace::undo::Snapshot;
 use crate::workspace::*;
 use eframe::egui::{Context, Id, Pos2, Rect, Vec2};
@@ -80,6 +81,8 @@ pub(in crate::workspace) struct ContextState {
     pub(in crate::workspace) stats_chart: Option<u64>,
     /// The Pine logs pane: the chart it shows and what it keeps between frames.
     pub(in crate::workspace) logs: crate::workspace::pine::logs::PineLogsPane,
+    /// The strategy report panel under the charts: the chart and strategy it shows.
+    pub(in crate::workspace) report: crate::workspace::pine::report::ReportPane,
     /// A bulk indicator removal waiting for its confirmation.
     confirm_remove_indicators: Option<u64>,
     /// The template dialogs opened from the menu, and the chart they act on.
@@ -443,6 +446,7 @@ impl ChartWorkspace {
                         has_points: self.charts[index].chart.has_point_inputs(instance.id),
                         visible: instance.visible,
                         order: instance.visual_order,
+                        is_strategy: is_strategy(&chart.chart, instance.id),
                     });
             }
             chart::context::Target::Indicator { key } => {
@@ -572,6 +576,7 @@ impl ChartWorkspace {
                 order: None,
                 has_points: false,
                 has_source: false,
+                is_strategy: false,
             }),
             IndicatorKey::Script(id) => {
                 let Some(instance) = chart
@@ -588,6 +593,7 @@ impl ChartWorkspace {
                         order: None,
                         has_points: false,
                         has_source: false,
+                        is_strategy: false,
                     });
                 };
                 let overlay = chart.chart.declaration(instance).overlay;
@@ -599,6 +605,7 @@ impl ChartWorkspace {
                     order: overlay.then_some(instance.visual_order),
                     has_points: chart.chart.has_point_inputs(id),
                     has_source: instance.saved_script_id().is_some(),
+                    is_strategy: is_strategy(&chart.chart, id),
                 })
             }
         }
@@ -801,6 +808,7 @@ impl ChartWorkspace {
             }
             Command::OpenPineStudio => actions.push(WorkspaceAction::OpenPineScripts),
             Command::PineLogs(instance) => self.open_pine_logs(chart_id, Some(instance)),
+            Command::StrategyReport(instance) => self.open_strategy_report(chart_id, instance),
             Command::AddPineAlert(instance) => self.open_pine_alert(chart_id, instance),
             Command::EditAlert(id) => {
                 if let Some(alert) = self.context.alerts.iter().find(|alert| alert.id == id) {
@@ -1188,6 +1196,14 @@ impl ChartWorkspace {
             .is_some_and(|id| !self.charts.iter().any(|chart| chart.id == id))
         {
             self.context.logs.chart = None;
+        }
+        if self
+            .context
+            .report
+            .chart
+            .is_some_and(|id| !self.charts.iter().any(|chart| chart.id == id))
+        {
+            self.context.report = Default::default();
         }
         let table = self.context.table_chart;
         let replaying = self.replay.is_engaged();
