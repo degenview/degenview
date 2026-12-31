@@ -2656,6 +2656,8 @@ fn a_typed_parameter_handed_to_a_call_may_be_simple() {
     for body in [
         "simple int y = a\n    ta.ema(close, a)",
         "while close > open\n        simple int y = a\n        break\n    ta.ema(close, a)",
+        "n = 10\n    if a > 0\n        n := 20\n    simple int y = a\n    ta.ema(close, n)",
+        "n = 10\n    switch a\n        1 => n := 20\n    simple int y = a\n    ta.ema(close, n)",
         "b = math.abs(a) + 1\n    simple int y = a\n    ta.ema(close, b)",
         "simple int y = a\n    if close > open\n        ta.ema(close, a)",
     ] {
@@ -2665,6 +2667,22 @@ fn a_typed_parameter_handed_to_a_call_may_be_simple() {
     }
     let source = "f(int a) =>\n    simple int y = a\n    ta.ema(close, 2) + y\nplot(f(1))";
     assert_eq!(error_messages(source, "PINE3031").len(), 1);
+}
+
+#[test]
+fn values_nested_in_values_are_checked_in_linear_time() {
+    // Walking a block once more at every level would take hours here.
+    let depth = 40;
+    let mut body = String::new();
+    for level in 0..depth {
+        body += &format!(
+            "{}v{level} = if input.bool(true)\n",
+            "    ".repeat(level + 1)
+        );
+    }
+    body += &format!("{}a\n", "    ".repeat(depth + 1));
+    let source = format!("f(int a) =>\n{body}plot(f(1))");
+    assert!(error_messages(&source, "PINE3078").is_empty());
 }
 
 #[test]
@@ -9385,6 +9403,7 @@ fn a_constant_type_needs_a_value_on_every_path() {
         "x = plot.linestyle_solid\nx := if ib\n    plot.linestyle_dashed",
         "f() =>\n    if ib\n        strategy.long",
         "x = ib ? plot.linestyle_solid : na",
+        "x = if ib\n    display.all - display.status_line",
         "x = plot.linestyle_solid\nx := na",
         "x = if ib\n    plot.linestyle_solid\nelse\n    if ib\n        na",
         "x = if close > open\n    plot.linestyle_solid\nelse\n    plot.linestyle_dashed",
@@ -9394,6 +9413,8 @@ fn a_constant_type_needs_a_value_on_every_path() {
         "x = for i = 0 to 1\n    if ib\n        plot.linestyle_solid\n    else\n        plot.linestyle_dashed",
         "x = while ib\n    if ib\n        plot.linestyle_solid",
         "f() => plot.linestyle_solid\nx = if ib\n    f()",
+        "for i = 0 to 1\n    while ib\n        display.all",
+        "while ib\n    for i = 0 to 1\n        display.all",
     ] {
         assert!(refused(body), "{body}");
     }
@@ -9404,6 +9425,11 @@ fn a_constant_type_needs_a_value_on_every_path() {
         "for i = 0 to 1\n    if ib\n        plot.linestyle_solid",
         "[a, b] = if ib\n    [plot.linestyle_solid, 1]",
         "x = if ib\n    shape.cross",
+        "for i = 0 to 1\n    while ib\n        if ib\n            display.all",
+        "while ib\n    while ib\n        display.all",
+        // A loop's variable hides the builtins of its name.
+        "for display in array.from(1)\n    x = ib ? display.name : na",
+        "for [scale, order] in array.from(1)\n    x = ib ? order : na",
         "x = if ib\n    color.red",
         "x = if ib\n    currency.USD",
         "x = if syminfo.mintick > 0\n    plot.linestyle_solid\nelse\n    plot.linestyle_dashed",
@@ -9439,6 +9465,19 @@ fn an_enum_keeps_the_qualifier_of_its_declaration() {
             "input",
         ),
         ("x = ib ? E.a : E.b", "input"),
+        // The enum comes from whichever line gives one.
+        (
+            "x = if ib\n    na\nelse\n    E.a\nif close > open\n    x := E.b",
+            "input",
+        ),
+        (
+            "x = if ib\n    y = E.a\nelse\n    ib ? E.a : E.b\nif close > open\n    x := E.b",
+            "input",
+        ),
+        (
+            "x = switch\n    ib => na\n    => E.b\nif close > open\n    x := E.a",
+            "input",
+        ),
         ("x = close > open ? E.a : E.b\nx := E.a", "series"),
         ("E x = close > open ? E.a : E.b", "series"),
         ("E x = na", "simple"),

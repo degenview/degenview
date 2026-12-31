@@ -9,7 +9,9 @@
 use std::collections::HashSet;
 
 use crate::syntax::ast::{Expression, Statement};
-use crate::syntax::traversal::{blocks_within, children, expressions};
+use crate::syntax::traversal::{
+    assigned_names, blocks_within, children, expressions, nested_blocks,
+};
 
 /// Whether `body` passes `parameter`, or a variable made from it, to a call.
 pub fn is_handed_on(parameter: &str, body: &[Statement]) -> bool {
@@ -33,6 +35,12 @@ fn collect_made(block: &[Statement], made: &mut HashSet<String>) {
             | Statement::Assignment { name, value, .. } => (value, std::slice::from_ref(name)),
             Statement::TupleDeclaration { names, value, .. } => (value, names.as_slice()),
             _ => {
+                // What a branch or loop sets is made from what decides it.
+                if expressions(statement).into_iter().any(|e| reads(e, made)) {
+                    for inner in nested_blocks(statement) {
+                        made.extend(assigned_names(inner));
+                    }
+                }
                 for inner in blocks_within(statement) {
                     collect_made(inner, made);
                 }
@@ -62,7 +70,9 @@ fn reads(expression: &Expression, made: &HashSet<String>) -> bool {
 
 fn statement_reads(statement: &Statement, made: &HashSet<String>) -> bool {
     expressions(statement).into_iter().any(|e| reads(e, made))
-        || blocks_within(statement)
+        // Its value blocks are inside those expressions: walking them again would double the
+        // work at every level of nesting.
+        || nested_blocks(statement)
             .into_iter()
             .flatten()
             .any(|inner| statement_reads(inner, made))

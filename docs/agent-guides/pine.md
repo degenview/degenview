@@ -138,7 +138,7 @@ workers that fetch candles.
   is given (`ta.*`, `time()`, `math.random()`) makes the assigned value `series`. A variable
   declared `const` or `simple` cannot be raised past it (`PINE3031`), and a typed parameter without
   a qualifier is `series`. Where the body hands it (or a value made from
-  it) to a call it is unknown: TradingView makes it `simple` if only that fits there (measured
+  it, or set under a condition on it) to a call it is unknown: TradingView makes it `simple` if only that fits there (measured
   2026-12-31).
   Reading a variable's history (`x[1]`, also `x[0]`) makes the variable itself `series` from there
   on. Lines that only give `na` bring no qualifier; a scalar type written over `na` alone is
@@ -155,7 +155,7 @@ workers that fetch candles.
   constants that TradingView types as more than a string or number have no empty value. `?:` and
   `:=` cannot set one against `na`; an `if` or `switch` whose value is used needs a default arm, no
   `na` arm however deeply nested, and no `series` condition; a `for` cannot end in one unless its
-  last line is a structure and its value is unused. Unused `if`s are not judged.
+  last line (seen through any `while`) is a structure and its value is unused. Unused `if`s are not judged.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view

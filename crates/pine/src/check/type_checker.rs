@@ -182,6 +182,9 @@ pub struct TypeChecker {
     value_qualifier: Option<Qualifier>,
     /// Whether that value can only be `na`, which no condition makes more than `const`.
     value_is_na: bool,
+    /// The enum that value is one of. An `if` or `switch` gives the one any of its lines gives,
+    /// the others being `na`, and so stays of a type `:=` never raises.
+    value_enum: Option<Ty>,
     /// The parameters without a type of the function being checked.
     untyped_parameters: HashSet<String>,
     /// The names of the parameters of the function being checked, in order.
@@ -272,6 +275,7 @@ impl TypeChecker {
             gives: Blank::Na,
             value_qualifier: None,
             value_is_na: false,
+            value_enum: None,
             untyped_parameters: HashSet::new(),
             parameter_names: Vec::new(),
             bool_arguments: HashMap::new(),
@@ -341,11 +345,13 @@ impl TypeChecker {
         self.gives = Blank::Na;
         self.value_qualifier = Some(Qualifier::Constant);
         self.value_is_na = true;
+        self.value_enum = None;
         for statement in statements {
             self.last = Inferred::Unknown(None);
             let mut gives = Blank::Na;
             let mut qualifier = None;
             let mut is_na = false;
+            let mut given_enum = None;
             match statement {
                 Statement::Declaration {
                     name,
@@ -363,6 +369,7 @@ impl TypeChecker {
                         .value_of(scope, name)
                         .unwrap_or(Inferred::Unknown(None));
                     self.last = declared;
+                    given_enum = self.enum_of(declared);
                     qualifier = self.qualifier_of(value, declared);
                     gives = self.last_line(declared, Some(name), false);
                 }
@@ -374,11 +381,13 @@ impl TypeChecker {
                         .value_of(scope, name)
                         .unwrap_or(Inferred::Unknown(None));
                     qualifier = held.qualifier();
+                    given_enum = self.enum_of(held);
                     gives = self.last_line(held, Some(name), false);
                 }
                 Statement::Expression(expression) => {
                     let value = self.infer_result(expression, scope);
                     self.last = value;
+                    given_enum = self.enum_of(value);
                     qualifier = self.qualifier_of(expression, value);
                     is_na = match expression {
                         Expression::Statement(..) => self.value_is_na,
@@ -404,7 +413,9 @@ impl TypeChecker {
                     let taken = std::mem::take(&mut self.gives);
                     let first = self.value_qualifier;
                     let first_is_na = self.value_is_na;
+                    let first_enum = self.value_enum.take();
                     self.block(when_false, scope);
+                    given_enum = first_enum.or_else(|| self.value_enum.take());
                     self.conditions.pop();
                     qualifier = join_qualifiers(test, join_qualifiers(first, self.value_qualifier));
                     is_na = first_is_na && self.value_is_na;
@@ -446,6 +457,7 @@ impl TypeChecker {
                     self.conditions.pop();
                     let body_gives = std::mem::take(&mut self.gives);
                     is_na = self.value_is_na;
+                    given_enum = self.value_enum.take();
                     gives = self.record_blank(statement, body_gives);
                 }
                 Statement::ForIn {
@@ -501,6 +513,7 @@ impl TypeChecker {
                     self.conditions.pop();
                     let body_gives = std::mem::take(&mut self.gives);
                     is_na = self.value_is_na;
+                    given_enum = self.value_enum.take();
                     gives = self.record_blank(statement, body_gives);
                 }
                 Statement::WhileLoop {
@@ -519,6 +532,7 @@ impl TypeChecker {
                     );
                     let body_gives = std::mem::take(&mut self.gives);
                     is_na = self.value_is_na;
+                    given_enum = self.value_enum.take();
                     gives = self.record_blank(statement, body_gives);
                 }
                 Statement::Once {
@@ -564,6 +578,7 @@ impl TypeChecker {
                         taken = taken.join(std::mem::take(&mut self.gives));
                         arms_give = join_qualifiers(arms_give, self.value_qualifier);
                         arms_are_na &= self.value_is_na;
+                        given_enum = given_enum.or_else(|| self.value_enum.take());
                     }
                     qualifier = led_by(first.flatten(), join_qualifiers(decides, arms_give));
                     is_na = arms_are_na;
@@ -677,6 +692,7 @@ impl TypeChecker {
                 self.last = Inferred::Unknown(None);
             }
             self.gives = gives;
+            self.value_enum = given_enum;
             self.value_is_na = is_na;
             self.value_qualifier = if is_na {
                 Some(Qualifier::Constant)
@@ -1250,7 +1266,7 @@ impl TypeChecker {
             Expression::Statement(statement, _) => {
                 self.block(std::slice::from_ref(statement.as_ref()), scope);
                 // An enum stays one, so that `:=` cannot raise what it lands in.
-                if let Some(ty) = self.enum_given(statement, scope) {
+                if let Some(ty) = self.value_enum.take() {
                     return self.inferred_of(&ty, self.value_qualifier);
                 }
                 // Only a bool is named here: it is what changes how an empty value reads.
@@ -1715,19 +1731,14 @@ impl TypeChecker {
             .then(|| self.inferred_of(&Ty::Enum(name.to_owned()), Some(Qualifier::Constant)))
     }
 
-    /// The enum an `if` or `switch` gives, judged by its first arm's last line.
-    fn enum_given(&mut self, statement: &Statement, scope: &Scope) -> Option<Ty> {
-        let last = match statement {
-            Statement::Conditional { when_true, .. } => when_true.last()?,
-            Statement::Switch { arms, .. } => arms.first()?.body.last()?,
-            Statement::Expression(Expression::Identifier(name, range)) => {
-                let held = self.value_of(scope, name);
-                let held = held.or_else(|| self.enum_member(name, *range))?;
-                return Some(self.ty_of(held)).filter(|ty| matches!(ty, Ty::Enum(_)));
-            }
-            _ => return None,
-        };
-        self.enum_given(last, scope)
+    /// The enum `value` is one of, if it is.
+    fn enum_of(&self, value: Inferred) -> Option<Ty> {
+        match value {
+            Inferred::Typed { ty, .. } => Some(self.types.get(ty))
+                .filter(|ty| matches!(ty, Ty::Enum(_)))
+                .cloned(),
+            _ => None,
+        }
     }
 
     /// What a builtin variable holds.

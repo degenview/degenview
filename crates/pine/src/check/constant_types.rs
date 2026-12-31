@@ -6,7 +6,7 @@
 //! cannot end in such a value (all measured on TradingView). An `if` or `switch` that stands
 //! alone, its value unused, is not judged.
 
-use crate::syntax::ast::{Expression, Literal, Statement};
+use crate::syntax::ast::{BinaryOperator, Expression, Literal, Statement};
 use crate::{Diagnostic, DiagnosticCategory, SourceRange};
 use std::collections::{HashMap, HashSet};
 
@@ -61,7 +61,14 @@ fn gives_na(statement: &Statement) -> bool {
     }
 }
 
-/// `series` holds the conditions that change from bar to bar, by the offset they start at.
+/// The last line `statement` comes to: a `while` hands on its own, as a `for` around it sees it.
+fn past_whiles(statement: &Statement) -> &Statement {
+    match statement {
+        Statement::WhileLoop { body, .. } => body.last().map_or(statement, past_whiles),
+        _ => statement,
+    }
+}
+
 fn is_structure(statement: &Statement) -> bool {
     statement.is_loop()
         || matches!(
@@ -70,6 +77,7 @@ fn is_structure(statement: &Statement) -> bool {
         )
 }
 
+/// `series` holds the conditions that change from bar to bar, by the offset they start at.
 pub fn check(statements: &[Statement], series: &HashSet<usize>) -> Vec<Diagnostic> {
     let mut checker = Checker {
         series: series.clone(),
@@ -85,6 +93,10 @@ struct Checker {
     series: HashSet<usize>,
     /// The script's functions whose body gives a value of a constant type.
     functions: HashMap<String, bool>,
+    /// What [`Checker::block`] answered for each block walked, by its last statement. Asked for
+    /// again when a structure's arms are judged: walking them a second time would double the
+    /// work at every level of nesting.
+    tails: HashMap<*const Statement, bool>,
 }
 
 impl Checker {
@@ -95,7 +107,17 @@ impl Checker {
         for (at, statement) in statements.iter().enumerate() {
             gives = self.statement(statement, names, at + 1 == statements.len());
         }
+        if let Some(last) = statements.last() {
+            self.tails.insert(last, gives);
+        }
         gives
+    }
+
+    /// Whether the block, already walked, ends in a value of a constant type.
+    fn tail_is_constant(&self, statements: &[Statement]) -> bool {
+        statements
+            .last()
+            .is_some_and(|last| self.tails.get(&std::ptr::from_ref(last)) == Some(&true))
     }
 
     fn inner(&mut self, statements: &[Statement], names: &Names) -> bool {
@@ -147,7 +169,7 @@ impl Checker {
                 let gives = self.block(body, &mut inner);
                 // The body's last structure is the function's value, called or not.
                 if let Some(last) = body.last() {
-                    self.require_every_path(last, &inner);
+                    self.require_every_path(last);
                 }
                 *self.functions.entry(name.clone()).or_default() |= gives;
                 false
@@ -171,17 +193,12 @@ impl Checker {
             Statement::WhileLoop { body, .. } | Statement::Once { body, .. } => {
                 self.inner(body, names)
             }
-            Statement::ForRange { body, .. } | Statement::ForIn { body, .. } => {
-                let gives = self.inner(body, names);
-                // TradingView lets an `if`, `switch` or loop be the last line, and nothing else.
-                if gives
-                    && let Some(last) = body.last()
-                    && !is_structure(last)
-                {
-                    self.report(FOR, last.range());
-                }
-                gives
+            Statement::ForRange { variable, body, .. } => {
+                self.for_body(body, [Some(variable), None], names)
             }
+            Statement::ForIn {
+                index, value, body, ..
+            } => self.for_body(body, [index.as_ref(), Some(value)], names),
             Statement::FieldAssignment { .. }
             | Statement::LoopControl(..)
             | Statement::TypeDeclaration { .. }
@@ -189,11 +206,33 @@ impl Checker {
         }
     }
 
+    /// Checks a `for` body, in which its variables hide any builtin of their names.
+    fn for_body(
+        &mut self,
+        body: &[Statement],
+        variables: [Option<&String>; 2],
+        names: &Names,
+    ) -> bool {
+        let mut inner = names.clone();
+        for variable in variables.into_iter().flatten() {
+            inner.insert(variable.clone(), false);
+        }
+        let gives = self.block(body, &mut inner);
+        // TradingView lets an `if`, `switch` or loop be the last line, and nothing else.
+        if gives
+            && let Some(last) = body.last()
+            && !is_structure(past_whiles(last))
+        {
+            self.report(FOR, last.range());
+        }
+        gives
+    }
+
     /// Checks an expression whose value is used.
     fn value(&mut self, expression: &Expression, names: &Names) -> bool {
         let gives = self.expression(expression, names);
         if let Expression::Statement(statement, _) = expression {
-            self.require_every_path(statement, names);
+            self.require_every_path(statement);
         }
         gives
     }
@@ -227,6 +266,12 @@ impl Checker {
                 }
                 a || b
             }
+            // `display.all - display.status_line` is a `display` still; a comparison is a bool.
+            Expression::Binary { lhs, op, rhs, .. } => {
+                let a = self.expression(lhs, names);
+                let b = self.expression(rhs, names);
+                matches!(op, BinaryOperator::Add | BinaryOperator::Subtract) && (a || b)
+            }
             Expression::History { base, .. } => self.expression(base, names),
             Expression::Call { name, .. } => self.functions.get(name) == Some(&true),
             Expression::Statement(statement, _) => {
@@ -239,7 +284,7 @@ impl Checker {
 
     /// Reports an `if` or `switch` used as a value that hands on a constant type and can give
     /// nothing instead: on the way through one of its arms, or past all of them.
-    fn require_every_path(&mut self, statement: &Statement, names: &Names) {
+    fn require_every_path(&mut self, statement: &Statement) {
         let (arms, has_default): (Vec<&[Statement]>, bool) = match statement {
             Statement::Conditional {
                 when_true,
@@ -253,7 +298,7 @@ impl Checker {
             // A loop's value is its last line's, so what that line needs holds there too.
             Statement::WhileLoop { body, .. } => {
                 if let Some(last) = body.last() {
-                    self.require_every_path(last, names);
+                    self.require_every_path(last);
                 }
                 return;
             }
@@ -261,10 +306,10 @@ impl Checker {
                 let Some(last) = body.last() else {
                     return;
                 };
-                self.require_every_path(last, names);
+                self.require_every_path(last);
                 // A `for` whose value is used cannot end in one at all; a last line that is no
                 // structure is reported with the loop itself.
-                if is_structure(last) && self.tail_is_constant(body, names) {
+                if is_structure(past_whiles(last)) && self.tail_is_constant(body) {
                     self.report(FOR, last.range());
                 }
                 return;
@@ -279,8 +324,8 @@ impl Checker {
                 continue;
             };
             na |= gives_na(last);
-            gives |= self.tail_is_constant(arm, names);
-            self.require_every_path(last, names);
+            gives |= self.tail_is_constant(arm);
+            self.require_every_path(last);
         }
         if !gives {
             return;
@@ -323,14 +368,6 @@ impl Checker {
             | Statement::WhileLoop { body, .. } => arm_varies(body),
             _ => false,
         }
-    }
-
-    /// [`Self::block`] without its reports, which the walk over the script already made.
-    fn tail_is_constant(&mut self, statements: &[Statement], names: &Names) -> bool {
-        let reported = self.diagnostics.len();
-        let gives = self.inner(statements, names);
-        self.diagnostics.truncate(reported);
-        gives
     }
 
     fn report(&mut self, message: &str, range: SourceRange) {
