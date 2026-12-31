@@ -602,7 +602,9 @@ impl TabWindowHost {
 
     /// Puts `tab` in a window of its own, as Move Tab to New Window does.
     pub fn move_to_new_window(&self, tab: TabId) {
-        if let Some(window) = self.lock().windows.window_of(tab) {
+        // Read before `apply`, which locks again.
+        let window = self.lock().windows.window_of(tab);
+        if let Some(window) = window {
             self.apply(window, vec![TabBarEvent::MoveToNewWindow(tab)]);
         }
     }
@@ -1163,6 +1165,13 @@ mod tests {
             ]
         );
         assert!(host.take_requests().is_empty());
+    }
+
+    #[test]
+    fn a_tab_moves_to_a_window_of_its_own() {
+        let host = TabWindowHost::restore([1, 2], Placement::default());
+        host.move_to_new_window(2);
+        assert_ne!(host.window_of(1), host.window_of(2));
     }
 
     #[test]
