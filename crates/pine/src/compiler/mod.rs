@@ -153,6 +153,10 @@ fn compile_internal(
             &checked.builtin_methods,
             &import_aliases,
         ));
+        diagnostics.extend(super::check::request_loops::validate(
+            &statements,
+            &import_aliases,
+        ));
         diagnostics.extend(super::check::ignored_features::validate(
             &statements,
             &checked.builtin_methods,

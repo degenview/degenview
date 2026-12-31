@@ -372,6 +372,9 @@ workers that fetch candles.
   (`past_drawing_list`): a write to it never reaches the history. TradingView runs
   `array.clear(line.all[1])` to no effect and stops the same write through a variable
   (RE10051, measured 2026-12-24); we allow both.
+- What a loop changes from pass to pass named in the `expression` of a request is a compile error
+  (`PINE3078`, TradingView's CE10052), `check/request_loops.rs`: a `for` loop's variables, and a name
+  of the loop's body that something reassigns. What was not measured compiles; the module lists it.
 - Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02). There are two
   formatters and they must not borrow from each other. Both read the pattern syntax of Java's
   `DecimalFormat` (`builtins/decimal_pattern.rs`: grouping, text affixes with `'` quoting, `%`, `E0`
