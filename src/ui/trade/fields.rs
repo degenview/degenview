@@ -145,24 +145,13 @@ pub fn market_hero(ui: &mut Ui, hero: &Hero) {
 
 /// A label with a quiet hint at the other end of its line: `Limit price … Last 0.15670`.
 pub fn label_row(ui: &mut Ui, label: &str, hint: Option<&str>) {
-    ui.horizontal(|ui| {
-        ui.label(kit::text(
-            label,
-            kit::size::SUBHEADLINE,
-            kit::MEDIUM,
-            theme::text_secondary(),
-        ));
-        if let Some(hint) = hint {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(kit::text(
-                    hint,
-                    kit::size::SUBHEADLINE,
-                    kit::REGULAR,
-                    theme::text_tertiary(),
-                ));
-            });
-        }
-    });
+    kit::figure_row(
+        ui,
+        &kit::FigureRow {
+            kind: kit::RowKind::Field,
+            ..kit::FigureRow::new(label, hint.unwrap_or_default())
+        },
+    );
     ui.add_space(6.0);
 }
 
@@ -566,37 +555,20 @@ pub fn summary_card(ui: &mut Ui, rows: &[SummaryRow]) {
                 if index > 0 {
                     ui.add_space(8.0);
                 }
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    let (size, weight, color) = if row.strong {
-                        (kit::size::BODY, kit::SEMIBOLD, theme::text_primary())
-                    } else {
-                        (kit::size::BODY, kit::REGULAR, theme::text_secondary())
-                    };
-                    ui.label(kit::text(&row.label, size, weight, color));
-                    if let Some(info) = row.info {
-                        let response =
-                            icons::inline(ui, Icon::InfoCircle, 13.0, theme::text_tertiary());
-                        response.on_hover_text(info);
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let value_color = if row.value.starts_with('—') {
-                            theme::text_tertiary()
+                kit::figure_row(
+                    ui,
+                    &kit::FigureRow {
+                        label: &row.label,
+                        value: &row.value,
+                        kind: if row.strong {
+                            kit::RowKind::Total
                         } else {
-                            theme::text_primary()
-                        };
-                        ui.label(kit::text(
-                            &row.value,
-                            size,
-                            if row.strong {
-                                kit::SEMIBOLD
-                            } else {
-                                kit::MEDIUM
-                            },
-                            value_color,
-                        ));
-                    });
-                });
+                            kit::RowKind::Figure
+                        },
+                        muted: row.value.starts_with('—'),
+                        info: row.info,
+                    },
+                );
             }
         });
 }
