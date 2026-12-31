@@ -179,7 +179,11 @@ workers that fetch candles.
   land on the new ones). Until the new run answers there is no output: the chart draws
   `VisualOutput::placement`, and `status`/`output` say `None`, never an empty result. Whoever reads
   a run that no frame may have brought up to date says what it has to be of: `last_outputs` takes the
-  series (snapshots), `status_of` the instance and the series (MCP). Anything new the chart passes a
+  series (snapshots), `status_of` the instance and the series (MCP, the backtest in the chart
+  settings), and answers `None` until a run of exactly that has answered: a restarted run's `status`
+  is at first what the run it replaced left up, which is no result of the new inputs or source.
+  `outgoing` lends that to a view to keep up, marked as old, until the run is slow enough to be shown
+  as busy, never after a failed run. Anything new the chart passes a
   run that changes what its bars are goes into `Series`, not into a second check. Whoever hands a
   card its candles keeps its timeframe theirs, drawn or not (`Chart::note_arrival`, the Studio
   preview, which drops a fetch in flight when its market or timeframe changes).

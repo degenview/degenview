@@ -8,7 +8,7 @@ mod events;
 mod indicators;
 pub(in crate::ui) mod overlay;
 pub mod overlay_popover;
-mod scripts;
+pub(crate) mod scripts;
 mod status_line;
 pub(in crate::ui) mod style;
 pub(in crate::ui) mod style_preview;
@@ -28,7 +28,7 @@ use crate::ui::kit::{self, TabItem};
 use crate::ui::theme;
 use appearance::appearance_page;
 use degenview_calendar::concern;
-use degenview_market_core::DataSource;
+use degenview_market_core::{DataSource, Kline, Timeframe};
 use eframe::egui::{self, Align, Id, Layout, Margin, Rect, Sense, Ui, Vec2, vec2};
 use indicators::indicators_page;
 use scripts::scripts_page;
@@ -146,6 +146,10 @@ pub struct ChartSettingsContext<'a> {
     pub title: &'a str,
     pub symbol: &'a str,
     pub source: DataSource,
+    /// The timeframe the chart is drawn on.
+    pub timeframe: Timeframe,
+    /// The candles the chart draws, cut off where a replay stands.
+    pub candles: &'a [Kline],
     pub indicators: &'a mut IndicatorConfig,
     pub card: &'a mut ChartCard,
     /// The chart's price-scale mode, which is not part of its appearance.

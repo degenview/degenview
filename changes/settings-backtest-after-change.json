@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The backtest in the chart settings no longer shows the previous figures as the new ones after a strategy's inputs or code change, or after its new run fails.",
+      "de": "Der Backtest in den Chart-Einstellungen zeigt nach einer Änderung der Eingaben oder des Codes einer Strategie oder nach einem fehlgeschlagenen neuen Lauf nicht mehr die vorherigen Zahlen als die neuen an.",
+      "es": "El backtest de los ajustes del gráfico ya no muestra las cifras anteriores como si fueran las nuevas tras cambiar las entradas o el código de una estrategia, o cuando falla su nueva ejecución.",
+      "hi": "किसी स्ट्रैटेजी के इनपुट या कोड बदलने के बाद, या उसकी नई रन विफल होने पर, चार्ट सेटिंग्स का बैकटेस्ट अब पुराने आँकड़ों को नए आँकड़ों के रूप में नहीं दिखाता।",
+      "pl": "Backtest w ustawieniach wykresu nie pokazuje już poprzednich wyników jako nowych po zmianie parametrów lub kodu strategii ani po nieudanym nowym uruchomieniu.",
+      "ru": "Бэктест в настройках графика больше не выдаёт прежние показатели за новые после изменения параметров или кода стратегии либо после сбоя её нового запуска.",
+      "zh": "更改策略的输入或代码后，或新的运行失败后，图表设置中的回测不再把之前的数据当作新数据显示。",
+      "zh-Hant": "變更策略的輸入或程式碼後，或新的執行失敗後，圖表設定中的回測不再把先前的數據當作新數據顯示。"
+    }
+  }
+]

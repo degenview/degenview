@@ -6,7 +6,7 @@ mod selection;
 pub mod setup;
 
 use super::ChartWorkspace;
-use super::chart::Chart;
+use super::chart::{Chart, displayed_candles};
 use super::undo::Snapshot;
 use crate::host::pine::subscription::ChartFeed;
 use crate::model::alert::pine::ChartKey;
@@ -130,7 +130,10 @@ impl ChartWorkspace {
                             &chart.symbol,
                             chart.source,
                             chart.timeframe_in(self.shared_timeframe),
-                            &chart.candles,
+                            displayed_candles(
+                                &chart.candles,
+                                self.replay.cut_for(chart, self.shared_timeframe),
+                            ),
                         )
                         .map(|status| PineRunView {
                             error: status.error.cloned(),
@@ -663,7 +666,8 @@ fn bundled_script(indicator: &BundledIndicator) -> NewScript {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workspace::test_support::empty_workspace;
+    use crate::model::{ReplayCommand, ReplayStart};
+    use crate::workspace::test_support::{ScriptRig, empty_workspace};
     use degenview_market_core::DataSource;
     use std::collections::HashMap;
 
@@ -1361,5 +1365,31 @@ mod tests {
         assert!(workspace.shows_own_data(ratio));
         workspace.add_overlay(chart, sales, None).expect("compared");
         assert!(workspace.shows_own_data(chart));
+    }
+
+    #[test]
+    fn a_replay_just_started_gives_no_run_over_the_bars_after_it() {
+        let mut rig = ScriptRig::new();
+        rig.add_script(
+            "Line",
+            "//@version=6\nindicator(\"Line\", overlay = true)\nplot(close)\n",
+        );
+        let bars = |rig: &ScriptRig| {
+            let views = rig.workspace.pine_instance_views(rig.chart, None, false);
+            views.expect("the chart")[0]
+                .run
+                .as_ref()
+                .map(|run| run.bar_count)
+        };
+        assert_eq!(bars(&rig), Some(300));
+        rig.workspace
+            .replay_command(ReplayCommand::Start {
+                chart_id: Some(rig.chart),
+                at: ReplayStart::At(100 * 3_600_000),
+            })
+            .expect("a replay of loaded candles");
+        assert_eq!(bars(&rig), None, "no frame has run the script since");
+        rig.settle_scripts();
+        assert!(bars(&rig).is_some_and(|count| count < 300));
     }
 }
