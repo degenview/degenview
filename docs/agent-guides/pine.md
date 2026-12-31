@@ -492,8 +492,8 @@ workers that fetch candles.
   none for maps); what TradingView does at the limit is not measured. A call asks before it
   allocates. Arrays grow only through `Table<Array>::insert_at` (a slice's write counts the array under
   it) and maps through `Map::store`; a new builtin that sizes a collection by an argument or by
-  outside data uses `array::sized_array`, `size_limits::array` or the matrix's `check_size`, while
-  `new_array` is for what another collection holds. A matrix side of 0 counts as 1, so a matrix
+  outside data uses `array::new_array`, `size_limits::array` or the matrix's `check_size`, while
+  `new_array_within_limits` is for what another collection holds. A matrix side of 0 counts as 1, so a matrix
   without cells has at most 100,000 rows or columns (ours: functions walk them). Only one collection
   is bounded, not how many a script keeps.
 - Map `for [key, value] in m` uses the map's insertion order and reads each value when its

@@ -1743,7 +1743,7 @@ impl Session {
             RuntimeValue::Tuple(
                 (0..columns)
                     .map(|column| {
-                        array::sized_array(
+                        array::new_array(
                             &mut self.working,
                             results
                                 .iter()
@@ -1760,7 +1760,7 @@ impl Session {
                     .collect::<Result<_, _>>()?,
             )
         } else {
-            array::sized_array(&mut self.working, results, range)?
+            array::new_array(&mut self.working, results, range)?
         };
         state.processed_bar = Some(bar.open_time);
         state.bar_result = SiteValue::capture(value.clone(), &self.working);
@@ -2061,7 +2061,7 @@ impl Session {
 
     /// A fresh array holding `items`.
     fn make_array(&mut self, items: Vec<RuntimeValue>) -> RuntimeValue {
-        array::new_array(&mut self.working, items)
+        array::new_array_within_limits(&mut self.working, items)
     }
 }
 
@@ -2071,10 +2071,10 @@ fn empty_shaped(columns: Option<usize>, session: &mut Session) -> RuntimeValue {
     match columns {
         Some(columns) => RuntimeValue::Tuple(
             (0..columns)
-                .map(|_| array::new_array(&mut session.working, Vec::new()))
+                .map(|_| array::new_array_within_limits(&mut session.working, Vec::new()))
                 .collect(),
         ),
-        None => array::new_array(&mut session.working, Vec::new()),
+        None => array::new_array_within_limits(&mut session.working, Vec::new()),
     }
 }
 

@@ -634,7 +634,7 @@ impl Session {
                         let index = cursor as i64;
                         cursor += 1;
                         Ok(row.map(|row| {
-                            let row = array::new_array(&mut session.working, row);
+                            let row = array::new_array_within_limits(&mut session.working, row);
                             (RuntimeValue::Int(index), row)
                         }))
                     },

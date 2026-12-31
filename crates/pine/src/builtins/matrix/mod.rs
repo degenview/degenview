@@ -9,7 +9,7 @@
 
 pub mod linalg;
 
-use super::array::{self, Bound, new_array};
+use super::array::{self, Bound, new_array_within_limits};
 use crate::runtime::containers::Matrix;
 use crate::runtime::operators;
 use crate::runtime::rewind::Lent;
@@ -329,7 +329,7 @@ fn apply(
         "elements_count" => RuntimeValue::Int(matrix.count() as i64),
         "row" => {
             let at = index(bound.get("row"), matrix.rows(), false, None, name, range)?;
-            return Ok(new_array(state, matrix.row(at)));
+            return Ok(new_array_within_limits(state, matrix.row(at)));
         }
         "col" => {
             let at = index(
@@ -340,7 +340,7 @@ fn apply(
                 name,
                 range,
             )?;
-            return Ok(new_array(state, matrix.column(at)));
+            return Ok(new_array_within_limits(state, matrix.column(at)));
         }
         "add_row" => {
             let at = index(bound.get("row"), matrix.rows(), true, None, name, range)?;
@@ -383,7 +383,7 @@ fn apply(
                 name,
                 range,
             )?;
-            new_array(state, matrix.remove_row(at))
+            new_array_within_limits(state, matrix.remove_row(at))
         }
         "remove_col" => {
             if matrix.columns() == 0 {
@@ -398,7 +398,7 @@ fn apply(
                 name,
                 range,
             )?;
-            new_array(state, matrix.remove_column(at))
+            new_array_within_limits(state, matrix.remove_column(at))
         }
         "fill" => {
             let rows = span(call, matrix.rows(), "from_row", "to_row", "row")?;
@@ -699,7 +699,8 @@ fn linear_algebra(
     }
     let numbers = dense(matrix);
     let has_na = numbers.data().iter().any(|value| value.is_nan());
-    let na_array = |state: &mut RuntimeState| new_array(state, vec![RuntimeValue::Na; rows]);
+    let na_array =
+        |state: &mut RuntimeState| new_array_within_limits(state, vec![RuntimeValue::Na; rows]);
     Ok(match call.member {
         "det" if has_na => RuntimeValue::Na,
         "det" => RuntimeValue::Float(numbers.determinant()),
@@ -733,7 +734,10 @@ fn linear_algebra(
                 return Err(dimensions(name, "the QL iteration did not converge", range));
             };
             if call.member == "eigenvalues" {
-                new_array(state, values.into_iter().map(RuntimeValue::Float).collect())
+                new_array_within_limits(
+                    state,
+                    values.into_iter().map(RuntimeValue::Float).collect(),
+                )
             } else {
                 new_matrix(state, matrix_of(&vectors))
             }
@@ -892,7 +896,7 @@ fn binary(
                     )
                 })
                 .collect();
-            return Ok(new_array(state, product));
+            return Ok(new_array_within_limits(state, product));
         }
         ("kron", Operand::Matrix(other)) => {
             check_size(
@@ -1311,12 +1315,12 @@ mod tests {
             rows_of(&state, &scaled),
             [ints(&[2, 4, 6]), ints(&[8, 10, 12])]
         );
-        let vector = new_array(&mut state, ints(&[1, 0, 1]));
+        let vector = new_array_within_limits(&mut state, ints(&[1, 0, 1]));
         let applied = ok(&mut state, "matrix.mult", &[a.clone(), vector]);
         assert_eq!(items(&state, &applied), ints(&[4, 10]));
         let error = run(&mut state, "matrix.mult", &[a.clone(), a.clone()]).unwrap_err();
         assert_eq!(error.code, "PINE4037");
-        let short = new_array(&mut state, ints(&[1, 2]));
+        let short = new_array_within_limits(&mut state, ints(&[1, 2]));
         assert_eq!(
             run(&mut state, "matrix.mult", &[a, short])
                 .unwrap_err()

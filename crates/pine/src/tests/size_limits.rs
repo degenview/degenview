@@ -17,13 +17,17 @@ const MAP: &str = "Map is too large. Maximum size is 50,000 key-value pairs.";
 
 /// The int `body` leaves in `out` on the second of two bars of `bar_ms`, or what stopped it.
 fn run(body: &str, bar_ms: i64) -> Result<i64, Diagnostic> {
+    run_declared("indicator(\"T\")", body, bar_ms)
+}
+
+fn run_declared(declaration: &str, body: &str, bar_ms: i64) -> Result<i64, Diagnostic> {
     let bars = bars(2, bar_ms);
     let provider = WalkData {
         start_ms: bars[0].open_time,
         end_ms: bars[1].close_time,
     };
     let mut session = Session::new(
-        compile(&format!("//@version=6\nindicator(\"T\")\n{body}\n")),
+        compile(&format!("//@version=6\n{declaration}\n{body}\n")),
         HashMap::new(),
         limits(),
         Some(0.01),
@@ -185,6 +189,21 @@ fn the_intrabars_of_one_bar_are_bounded_too() {
     let body = "out = request.security_lower_tf(syminfo.tickerid, \"1S\", 1).size()";
     assert_eq!(run(body, DAY_MS).expect("a day"), 86_400);
     let error = run(body, 2 * DAY_MS).unwrap_err();
+    assert_eq!((error.code, error.message), too_large(ARRAY));
+}
+
+/// `label.all` and its siblings hold every drawing the script has alive, as many as it declared.
+#[test]
+fn the_lists_of_drawings_are_bounded_too() {
+    let declaration = "indicator(\"T\", max_labels_count = 200000)";
+    let labels = |count: i64| {
+        let body = format!(
+            "if barstate.isfirst\n    for i = 1 to {count}\n        label.new(0, 0)\nout = label.all.size()"
+        );
+        run_declared(declaration, &body, MINUTE_MS)
+    };
+    assert_eq!(labels(100_000).expect("as many as fit"), 100_000);
+    let error = labels(100_001).unwrap_err();
     assert_eq!((error.code, error.message), too_large(ARRAY));
 }
 

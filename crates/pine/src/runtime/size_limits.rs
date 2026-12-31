@@ -23,14 +23,15 @@ pub enum TooLarge {
 
 impl TooLarge {
     /// The error that stops the script, in TradingView's documented words. It documents none for a
-    /// map.
+    /// map. A `Resource` error, as every limit's is: one reached while a method's receiver is read
+    /// (`label.all.size()`) goes up as it is, not as an unknown function.
     pub fn at(self, range: SourceRange) -> Diagnostic {
         let message = match self {
             Self::Array => "Array is too large. Maximum size is 100000.",
             Self::Matrix => "Matrix is too large. Maximum size of the matrix is 100,000 elements.",
             Self::Map => "Map is too large. Maximum size is 50,000 key-value pairs.",
         };
-        Diagnostic::error("PINE4048", DiagnosticCategory::Runtime, message, range)
+        Diagnostic::error("PINE4048", DiagnosticCategory::Resource, message, range)
     }
 }
 

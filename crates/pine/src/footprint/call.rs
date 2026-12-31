@@ -345,7 +345,7 @@ impl Session {
                     "val" => row(footprint.value_area.0),
                     "rows" => {
                         let rows = (0..footprint.rows.len()).map(row).collect();
-                        array::sized_array(&mut self.working, rows, range)?
+                        array::new_array(&mut self.working, rows, range)?
                     }
                     _ => price
                         .and_then(|price| footprint.row_at_price(price))
