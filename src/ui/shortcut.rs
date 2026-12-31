@@ -822,7 +822,8 @@ mod tests {
             repeat,
             modifiers: Modifiers::NONE,
         };
-        let shortcut = Shortcut::new(&[Chord::new(Key::F11)], &[Chord::new(Key::F11)]);
+        const F11: &[Chord] = &[Chord::new(Key::F11)];
+        let shortcut = Shortcut::new(F11, F11);
         for (repeat, pressed) in [(false, true), (true, false)] {
             let mut input = InputState::default();
             input.events = vec![key(repeat)];
