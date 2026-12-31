@@ -520,7 +520,9 @@ impl Exits {
             let made = |kind: ExitKind| {
                 let entry = level.entry(kind);
                 let price = entry.price().filter(|_| entry.on)?;
-                part_of(share, distance(price, kind, basis)?)
+                // An exit on the wrong side of the entry protects nothing.
+                let way = distance(price, kind, basis).filter(|way| *way > Decimal::ZERO)?;
+                part_of(share, way)
             };
             if let Some(loss) = made(ExitKind::StopLoss) {
                 protected += share;
@@ -739,5 +741,8 @@ mod tests {
         assert_eq!(exits.risk_per_unit(&basis(), order), Some(d("100")));
         exits.levels[1].stop_loss.on = false;
         assert_eq!(exits.totals(&basis(), order).protected, Some(d("50")));
+        // A stop past the entry protects nothing.
+        exits.levels[0].stop_loss.price_text = "51230.75".to_owned();
+        assert_eq!(exits.totals(&basis(), order).protected, Some(d("0")));
     }
 }

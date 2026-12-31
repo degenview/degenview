@@ -198,11 +198,16 @@ pub(super) fn held_y(ui: &Ui, id: Id) -> Option<f32> {
     Some(y)
 }
 
-/// Keeps a drag of the line under `id` going, and says where it was dropped.
+/// Keeps a drag of the line under `id` going, and says where it was dropped. egui ends a drag on
+/// Escape without a drop, so what is kept of one goes as soon as none is running.
 pub(super) fn keep_drag(ui: &Ui, id: Id, drag: &Drag) -> Option<f32> {
     let (key, let_go) = (id.with("y"), id.with("let-go"));
     ui.ctx().data_mut(|data| match drag {
-        Drag::None => None,
+        Drag::None => {
+            data.remove::<f32>(key);
+            data.remove::<bool>(let_go);
+            None
+        }
         Drag::Moving(y) => {
             if !data.get_temp::<bool>(let_go).unwrap_or(false) {
                 data.insert_temp(key, *y);
@@ -236,7 +241,11 @@ fn draft_drag(ui: &Ui, id: Id, drag: &Drag, price: Option<f64>) -> Option<Moved>
     ui.ctx().data_mut(|data| {
         let was_let_go = data.get_temp::<bool>(let_go).unwrap_or(false);
         let y = match drag {
-            Drag::None => return None,
+            Drag::None => {
+                data.remove::<Option<f64>>(start);
+                data.remove::<bool>(let_go);
+                return None;
+            }
             Drag::Moving(y) => {
                 if began.is_none() && !was_let_go {
                     data.insert_temp(start, price);
@@ -905,13 +914,22 @@ mod tests {
 
     /// The actions of a drag on a card nothing answers, as placed orders are.
     fn drag_placed(state: &PaperCardState, id: Id, to: f32) -> Vec<PaperOverlayAction> {
-        let mut screen = Screen::new(SIZE);
+        drag_on(&mut Screen::new(SIZE), state, id, to, false)
+    }
+
+    fn drag_on(
+        screen: &mut Screen,
+        state: &PaperCardState,
+        id: Id,
+        to: f32,
+        escapes: bool,
+    ) -> Vec<PaperOverlayAction> {
         // The handles show while the pointer is at the pill.
         let near = pos2(760.0, 200.0);
         for _ in 0..2 {
-            draw(&mut screen, state, vec![Event::PointerMoved(near)]);
+            draw(screen, state, vec![Event::PointerMoved(near)]);
         }
-        let from = handle_at(&screen, id);
+        let from = handle_at(screen, id);
         let at = pos2(from.x, to);
         let mut asked = Vec::new();
         for events in [
@@ -919,10 +937,11 @@ mod tests {
             vec![button(from, true)],
             vec![Event::PointerMoved(pos2(from.x, (from.y + to) / 2.0))],
             vec![Event::PointerMoved(at)],
+            if escapes { vec![escape()] } else { vec![] },
             vec![button(at, false)],
             vec![],
         ] {
-            asked.extend(draw(&mut screen, state, events).actions);
+            asked.extend(draw(screen, state, events).actions);
         }
         asked
     }
@@ -983,6 +1002,10 @@ mod tests {
             drag_placed(&state, id, 80.0),
             [set(Some(0), take_profit, 160.0)]
         );
+        // Escape sends nothing, and the next drag counts.
+        let mut screen = Screen::new(SIZE);
+        assert_eq!(drag_on(&mut screen, &state, id, 80.0, true), []);
+        assert_eq!(drag_on(&mut screen, &state, id, 80.0, false).len(), 1);
         let id = Id::unique(("paper-order-exit", 9_u64, usize::MAX, stop_loss));
         assert_eq!(drag_placed(&state, id, 300.0), [set(None, stop_loss, 50.0)]);
     }
