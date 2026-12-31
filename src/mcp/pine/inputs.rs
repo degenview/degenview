@@ -5,7 +5,7 @@ use super::{Version, compile_source, text_of};
 use crate::mcp::bridge::McpError;
 use crate::mcp::types::{PineInputInfo, PineInputOption, PineInputsResult, parse_color};
 use crate::store::scripts::{ScriptStore, hash_source};
-use degenview_pine::compiler::program::{InputDefinition, InputSchema, InputValue};
+use degenview_pine::compiler::program::{InputDefinition, InputRefusal, InputSchema, InputValue};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
@@ -130,32 +130,17 @@ fn input_value(definition: &InputDefinition, arg: &InputArg) -> Result<InputValu
         }
         _ => return Err(wrong_type()),
     };
-    let number = match &value {
-        InputValue::Int(v) => Some(*v as f64),
-        InputValue::Float(v) => Some(*v),
-        _ => None,
-    };
-    if let Some(number) = number {
-        if definition.min_value.is_some_and(|min| number < min) {
-            return Err(format!(
-                "must be at least {}",
-                definition.min_value.unwrap_or_default()
-            ));
-        }
-        if definition.max_value.is_some_and(|max| number > max) {
-            return Err(format!(
-                "must be at most {}",
-                definition.max_value.unwrap_or_default()
-            ));
+    match definition.refusal(&value) {
+        None => Ok(value),
+        Some(InputRefusal::WrongType) => Err(wrong_type()),
+        Some(InputRefusal::BelowMinimum(min)) => Err(format!("must be at least {min}")),
+        Some(InputRefusal::AboveMaximum(max)) => Err(format!("must be at most {max}")),
+        Some(InputRefusal::NotAnOption) => {
+            let options = definition.options.iter().flatten();
+            let choices: Vec<String> = options.map(|o| value_json(o).to_string()).collect();
+            Err(format!("must be one of {}", choices.join(", ")))
         }
     }
-    if let Some(options) = &definition.options
-        && !options.contains(&value)
-    {
-        let choices: Vec<String> = options.iter().map(|o| value_json(o).to_string()).collect();
-        return Err(format!("must be one of {}", choices.join(", ")));
-    }
-    Ok(value)
 }
 
 /// Checks `args` against the script's declared inputs: each must exist and hold a value of the

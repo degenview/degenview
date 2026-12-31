@@ -40,7 +40,7 @@ impl Session {
         }
         let live_open = live.map(|bar| bar.open_time);
         let precedes_live_bar = live_open.is_some();
-        self.reset(None);
+        self.reset();
         self.start_deadline();
         self.infer_mintick(bars);
         if let Some(seed) = seed.filter(|s| *s > 0.0) {

@@ -384,10 +384,7 @@ impl Session {
             .or(self.configured_timeframe.map(seconds_of))
     }
 
-    pub fn reset(&mut self, inputs: Option<HashMap<String, InputValue>>) {
-        if let Some(inputs) = inputs {
-            self.inputs = inputs;
-        }
+    pub fn reset(&mut self) {
         self.restart_state();
         self.security_series.clear();
         if let Some(provider) = &self.security_data {

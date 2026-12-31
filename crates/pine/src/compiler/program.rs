@@ -62,6 +62,15 @@ pub enum InputControl {
     TextArea,
 }
 
+/// Why an input cannot hold a value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum InputRefusal {
+    WrongType,
+    BelowMinimum(f64),
+    AboveMaximum(f64),
+    NotAnOption,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct InputDefinition {
     pub id: String,
@@ -88,6 +97,48 @@ pub struct InputDefinition {
 }
 
 impl InputDefinition {
+    /// Why the input, as the script declares it now, cannot hold `value`; `None` when it can. A
+    /// user's value outlives the code it was chosen for, so a new type, limit or list of options
+    /// can rule it out.
+    pub fn refusal(&self, value: &InputValue) -> Option<InputRefusal> {
+        let value = value.clone().typed(self.kind);
+        if std::mem::discriminant(&value) != std::mem::discriminant(&self.default_value) {
+            return Some(InputRefusal::WrongType);
+        }
+        let number = match value {
+            InputValue::Int(value) => Some(value as f64),
+            InputValue::Float(value) => Some(value),
+            _ => None,
+        };
+        if let Some(number) = number {
+            if let Some(min) = self.min_value.filter(|min| number < *min) {
+                return Some(InputRefusal::BelowMinimum(min));
+            }
+            if let Some(max) = self.max_value.filter(|max| number > *max) {
+                return Some(InputRefusal::AboveMaximum(max));
+            }
+        }
+        match &self.options {
+            Some(options) if !options.contains(&value) => Some(InputRefusal::NotAnOption),
+            _ => None,
+        }
+    }
+
+    /// `value` as the input holds it, or `None` where the input no longer takes it.
+    pub fn accept(&self, value: &InputValue) -> Option<InputValue> {
+        self.refusal(value)
+            .is_none()
+            .then(|| value.clone().typed(self.kind))
+    }
+
+    /// What the input holds when the user gave it `given`: that value while the input takes it,
+    /// else the declared default.
+    pub fn held(&self, given: Option<&InputValue>) -> InputValue {
+        given
+            .and_then(|value| self.accept(value))
+            .unwrap_or_else(|| self.default_value.clone().typed(self.kind))
+    }
+
     /// What the settings call the input: its title, or the variable it is declared as.
     pub fn label(&self) -> &str {
         self.title
@@ -102,22 +153,10 @@ pub struct InputSchema {
 }
 
 impl InputSchema {
-    /// Gives every value the type its input declares. Values for no input of the schema are kept
-    /// as they are.
-    pub fn type_values(&self, values: &mut HashMap<String, InputValue>) {
-        for input in &self.inputs {
-            if let Some(value) = values.get_mut(&input.id) {
-                *value = value.clone().typed(input.kind);
-            }
-        }
-    }
-
-    /// What input `id` holds while the inputs hold `values`: the override, else the declared
-    /// default, in the type the input declares (a stored override may predate that type).
+    /// What input `id` holds while the inputs hold `values`.
     pub fn held(&self, id: &str, values: &HashMap<String, InputValue>) -> Option<InputValue> {
         let input = self.inputs.iter().find(|input| input.id == id)?;
-        let value = values.get(id).unwrap_or(&input.default_value);
-        Some(value.clone().typed(input.kind))
+        Some(input.held(values.get(id)))
     }
 
     /// Whether the user can change `input` while the inputs hold `values` (an input with no entry

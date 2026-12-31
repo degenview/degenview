@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use crate::compiler::program::SymbolInfo;
+use crate::compiler::program::{InputValue, SymbolInfo};
 use crate::compiler::{self, NoLibraries};
 use crate::runtime::session::Session;
 use crate::runtime::value::RuntimeValue;
@@ -54,6 +54,34 @@ fn value(session: &Session, name: &str) -> RuntimeValue {
         .get(name)
         .cloned()
         .unwrap_or_else(|| panic!("no variable {name}"))
+}
+
+/// A saved value outlives the code it was chosen for: one the input no longer takes runs as the
+/// default does.
+#[test]
+fn a_saved_value_the_input_no_longer_takes_is_not_run_with() {
+    let source = "//@version=6\nindicator(\"T\")\n\
+        len = input.int(15, \"Length\", maxval = 20)\n\
+        name = input.string(\"abc\", \"Name\")\n\
+        chars = str.length(name)";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let saved = HashMap::from([
+        ("len".to_owned(), InputValue::Int(30)),
+        ("name".to_owned(), InputValue::Int(30)),
+    ]);
+    let mut session = Session::new(
+        program,
+        saved,
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(2)).expect("runs");
+    assert_eq!(value(&session, "len"), RuntimeValue::Int(15));
+    assert_eq!(value(&session, "chars"), RuntimeValue::Int(3));
 }
 
 #[test]
