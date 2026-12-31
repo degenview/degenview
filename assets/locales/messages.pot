@@ -468,10 +468,6 @@ msgstr ""
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "A demo account works."
-msgstr ""
-
 #: src/service/update/install/portable_binary.rs
 msgid "A development build does not update itself."
 msgstr ""
@@ -7634,20 +7630,12 @@ msgstr ""
 msgid "Download PNG"
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Download and open the DegenView MT5 Bridge"
-msgstr ""
-
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Download image"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the bridge"
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -10892,10 +10880,6 @@ msgstr ""
 msgid "In profit"
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
-msgstr ""
-
 #: src/ui/chart/settings/compare.rs
 msgid ""
 "In the symbol search (⌘K), ⌥↵ adds the highlighted market to this chart."
@@ -12251,10 +12235,6 @@ msgstr ""
 msgid "Live prices and history from MetaTrader 5 on this computer."
 msgstr ""
 
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
-msgstr ""
-
 #: src/ui/setup/words.rs
 msgid ""
 "Live quotes and candles for US stocks and ETFs from an official feed, with "
@@ -12435,10 +12415,6 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Log a message instead of stopping"
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Log in to your account in MetaTrader 5"
 msgstr ""
 
 #: src/model/chart/price_scale.rs
@@ -15010,12 +14986,6 @@ msgid_plural "{count} earlier events. Zoom in to separate them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid ""
-"One file, nothing to install. It runs on Windows, on the computer that runs "
-"MetaTrader 5 and DegenView."
-msgstr ""
-
 #: src/trading/broker/commands.rs
 msgid "One order could not be found (it may already be finished)."
 msgstr ""
@@ -15838,10 +15808,6 @@ msgid ""
 "orders, products and quotes. Enable placing and cancelling orders only if you "
 "want to trade from DegenView, and tell DegenView below which placing action "
 "you enabled: with fee tiers or without."
-msgstr ""
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Paste this token into the bridge and press Start"
 msgstr ""
 
 #: src/workspace/chart/context/mod.rs
@@ -21929,12 +21895,6 @@ msgstr ""
 msgid "The book is shown again as soon as it is back."
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid ""
-"The bridge asks for your broker's clock. If you are unsure, leave it on Detect"
-" automatically and start it while the market is open."
-msgstr ""
-
 #: src/ui/broker/panel.rs
 msgid ""
 "The broker could not preview this change ({error}). It cannot be sent without "
@@ -25327,10 +25287,6 @@ msgstr ""
 msgid "Waiting for liquidations"
 msgstr ""
 
-#: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the bridge to connect…"
-msgstr ""
-
 #: src/model/broker/chart.rs
 msgid "Waiting for the broker's connection. Orders are paused until it is back."
 msgstr ""
@@ -25537,6 +25493,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Web API"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
 msgstr ""
 
 #: src/ui/settings/dxfeed.rs
@@ -26202,6 +26162,54 @@ msgstr ""
 msgid ""
 "Your own programs send data to DegenView while it is open. Only programs on "
 "this computer can reach it, and only with the source's token."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Add the DegenView Expert Advisor to MetaTrader 5"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Compile it"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Open the file in MetaEditor and press F7."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Let MetaTrader reach DegenView"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in first (a demo account works) and leave that chart open."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the Expert Advisor"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the Expert Advisor to connect…"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs

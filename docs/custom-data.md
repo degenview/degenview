@@ -417,9 +417,10 @@ A push source has a sheet of its own: a name, the port and what programs may do.
 commands to send with it are shown once.
 
 **Add MetaTrader 5…** skips the form: `host::custom::push::metatrader` adds a push source named
-"MetaTrader 5" (adds symbols, removes none) and opens the sheet with the steps for the
-[DegenView MT5 Bridge](https://github.com/degenview/mt5-bridge) beside the token. The sheet looks the
-source up in the page's rows while it is open: **Waiting for the bridge to connect…** until the bridge
+"MetaTrader 5" (adds symbols, removes none) and opens the sheet with the steps for the Expert Advisor
+of the [DegenView MT5 Bridge](https://github.com/degenview/mt5-bridge) beside the token (the bridge's
+own window is Windows only, and the app reads MetaTrader itself there). The sheet looks the
+source up in the page's rows while it is open: **Waiting for the Expert Advisor to connect…** until it
 has registered a symbol, then **Receiving** with the symbols and what arrived. A source is not marked
 as made for the bridge (`PushSheet::preset` lives only in the sheet), so **New token…** later shows
 the general sheet. Choosing **Add MetaTrader 5…** again does not add a second source: a source of that

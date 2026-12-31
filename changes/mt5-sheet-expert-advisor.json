@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Connecting MetaTrader 5 on a Mac or Linux now explains how to use the bridge's Expert Advisor, instead of pointing at a Windows program.",
+      "de": "Beim Verbinden von MetaTrader 5 auf einem Mac oder unter Linux wird nun der Expert Advisor der Bridge erklärt, statt auf ein Windows-Programm zu verweisen.",
+      "es": "Al conectar MetaTrader 5 en un Mac o en Linux ahora se explica cómo usar el Expert Advisor del puente, en vez de remitir a un programa de Windows.",
+      "ru": "При подключении MetaTrader 5 на Mac или Linux теперь объясняется, как использовать советник моста, а не предлагается программа для Windows.",
+      "zh": "在 Mac 或 Linux 上连接 MetaTrader 5 时，现在会说明如何使用桥接程序的 EA，而不是指向一个 Windows 程序。",
+      "hi": "Mac या Linux पर MetaTrader 5 जोड़ते समय अब ब्रिज के Expert Advisor का तरीका बताया जाता है, Windows प्रोग्राम की ओर नहीं भेजा जाता।",
+      "pl": "Przy łączeniu MetaTrader 5 na Macu lub Linuksie widać teraz, jak użyć Expert Advisora z mostka, zamiast odesłania do programu dla Windows.",
+      "zh-Hant": "在 Mac 或 Linux 上連接 MetaTrader 5 時，現在會說明如何使用橋接程式的 EA，而不是指向一個 Windows 程式。"
+    }
+  }
+]

@@ -25083,10 +25083,6 @@ msgstr "UUID，36 个字符，带连字符"
 msgid "The one you chose when you created the key"
 msgstr "创建密钥时您设置的那个"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "A demo account works."
-msgstr "模拟账户也可以。"
-
 #: src/ui/settings/data_sources/mod.rs
 msgid "Add MetaTrader 5…"
 msgstr "添加 MetaTrader 5…"
@@ -25096,40 +25092,56 @@ msgid "Connect MetaTrader 5"
 msgstr "连接 MetaTrader 5"
 
 #: src/ui/settings/data_sources/push.rs
-msgid "Download and open the DegenView MT5 Bridge"
-msgstr "下载并打开 DegenView MT5 Bridge"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the bridge"
-msgstr "下载 Bridge"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Log in to your account in MetaTrader 5"
-msgstr "在 MetaTrader 5 中登录你的账户"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
-msgstr "在 Bridge 中，将 DegenView 地址设为 http://127.0.0.1:{port}。"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
-msgstr "只有一个文件，无需安装。它在 Windows 上运行，与 MetaTrader 5 和 DegenView 在同一台电脑上。"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Paste this token into the bridge and press Start"
-msgstr "将此令牌粘贴到 Bridge 中并点击 Start"
-
-#: src/ui/settings/data_sources/push.rs
 msgid "Receiving"
 msgstr "接收中"
 
 #: src/ui/settings/data_sources/push.rs
-msgid "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
-msgstr "Bridge 会询问你的经纪商的时钟。如果不确定，请保持 Detect automatically，并在市场开盘时启动。"
+msgid "Add the DegenView Expert Advisor to MetaTrader 5"
+msgstr "将 DegenView EA 添加到 MetaTrader 5"
 
 #: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the bridge to connect…"
-msgstr "正在等待 Bridge 连接…"
+msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
+msgstr "下载 DegenViewBridge.mq5。在 MetaTrader 中选择 File ▸ Open Data Folder，把它放入 MQL5/Experts。"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Compile it"
+msgstr "编译它"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Open the file in MetaEditor and press F7."
+msgstr "在 MetaEditor 中打开该文件并按 F7。"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Let MetaTrader reach DegenView"
+msgstr "允许 MetaTrader 访问 DegenView"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
+msgstr "在 Tools ▸ Options ▸ Expert Advisors 中允许 WebRequest 访问 http://127.0.0.1:{port}。"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
+msgstr "将 DegenViewBridge 拖到图表上，并把令牌粘贴到 InpToken"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in first (a demo account works) and leave that chart open."
+msgstr "请先登录账户（模拟账户即可），并保持该图表打开。"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
+msgstr "将 InpUrl 设为 http://127.0.0.1:{port}。请先登录账户（模拟账户即可），并保持该图表打开。"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the Expert Advisor"
+msgstr "下载 EA"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
+msgstr "服务器时钟参数默认为 GMT+2，美国夏令时期间为 GMT+3。如果经纪商使用其他时钟，请设置 InpStandardHours 和 InpDaylight。"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the Expert Advisor to connect…"
+msgstr "正在等待 EA 连接…"
 
 #: src/host/custom/mod.rs
 msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
@@ -25138,6 +25150,10 @@ msgstr "MetaTrader 5 已设置好。要重新连接，请在其卡片上选择�
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Web API"
 msgstr "网络 API"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
+msgstr "通过 EA 获取 MetaTrader 5 账户的实时价格。"
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Stream"
@@ -25170,10 +25186,6 @@ msgstr "SQLite 文件或 PostgreSQL 服务器，通过查询读取。"
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Data your own programs send to DegenView."
 msgstr "你自己的程序发送给 DegenView 的数据。"
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
-msgstr "来自你的 MetaTrader 5 账户的实时价格，通过一个小型桥接应用。"
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Pick where the data comes from."

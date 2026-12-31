@@ -26981,10 +26981,6 @@ msgstr "UUID, 36 символов с дефисами"
 msgid "The one you chose when you created the key"
 msgstr "Та, которую вы выбрали при создании ключа"
 
-#: src/ui/settings/data_sources/push.rs
-msgid "A demo account works."
-msgstr "Подойдёт и демо-счёт."
-
 #: src/ui/settings/data_sources/mod.rs
 msgid "Add MetaTrader 5…"
 msgstr "Добавить MetaTrader 5…"
@@ -26994,40 +26990,56 @@ msgid "Connect MetaTrader 5"
 msgstr "Подключение MetaTrader 5"
 
 #: src/ui/settings/data_sources/push.rs
-msgid "Download and open the DegenView MT5 Bridge"
-msgstr "Скачайте и откройте DegenView MT5 Bridge"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Download the bridge"
-msgstr "Скачать Bridge"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Log in to your account in MetaTrader 5"
-msgstr "Войдите в свой счёт в MetaTrader 5"
-
-#: src/ui/settings/data_sources/push.rs
-msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
-msgstr "В Bridge укажите адрес DegenView: http://127.0.0.1:{port}."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
-msgstr "Один файл, ничего устанавливать не нужно. Работает в Windows, на том же компьютере, где запущены MetaTrader 5 и DegenView."
-
-#: src/ui/settings/data_sources/push.rs
-msgid "Paste this token into the bridge and press Start"
-msgstr "Вставьте этот токен в Bridge и нажмите Start"
-
-#: src/ui/settings/data_sources/push.rs
 msgid "Receiving"
 msgstr "Получает данные"
 
 #: src/ui/settings/data_sources/push.rs
-msgid "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
-msgstr "Bridge спросит часы вашего брокера. Если не уверены, оставьте Detect automatically и запустите его, когда рынок открыт."
+msgid "Add the DegenView Expert Advisor to MetaTrader 5"
+msgstr "Добавьте советника DegenView в MetaTrader 5"
 
 #: src/ui/settings/data_sources/push.rs
-msgid "Waiting for the bridge to connect…"
-msgstr "Ожидание подключения Bridge…"
+msgid "Download DegenViewBridge.mq5. In MetaTrader, choose File ▸ Open Data Folder and put it in MQL5/Experts."
+msgstr "Скачайте DegenViewBridge.mq5. В MetaTrader выберите File ▸ Open Data Folder и положите файл в MQL5/Experts."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Compile it"
+msgstr "Скомпилируйте его"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Open the file in MetaEditor and press F7."
+msgstr "Откройте файл в MetaEditor и нажмите F7."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Let MetaTrader reach DegenView"
+msgstr "Разрешите MetaTrader доступ к DegenView"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In Tools ▸ Options ▸ Expert Advisors, allow WebRequest for http://127.0.0.1:{port}."
+msgstr "В Tools ▸ Options ▸ Expert Advisors разрешите WebRequest для http://127.0.0.1:{port}."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Drag DegenViewBridge onto a chart and paste the token into InpToken"
+msgstr "Перетащите DegenViewBridge на график и вставьте токен в InpToken"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in first (a demo account works) and leave that chart open."
+msgstr "Сначала войдите в счёт (подойдёт демо) и не закрывайте этот график."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Set InpUrl to http://127.0.0.1:{port}. Log in first (a demo account works) and leave that chart open."
+msgstr "Задайте InpUrl значение http://127.0.0.1:{port}. Сначала войдите в счёт (подойдёт демо) и не закрывайте этот график."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the Expert Advisor"
+msgstr "Скачать советника"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The server clock inputs assume GMT+2, and GMT+3 in US summer. If your broker keeps another clock, set InpStandardHours and InpDaylight."
+msgstr "Параметры часов сервера рассчитаны на GMT+2, а летом по времени США — GMT+3. Если у вашего брокера другие часы, задайте InpStandardHours и InpDaylight."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the Expert Advisor to connect…"
+msgstr "Ожидание подключения советника…"
 
 #: src/host/custom/mod.rs
 msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
@@ -27036,6 +27048,10 @@ msgstr "MetaTrader 5 уже настроен. Чтобы подключить е
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Web API"
 msgstr "Веб-API"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through an Expert Advisor."
+msgstr "Котировки в реальном времени с вашего счёта MetaTrader 5 через советника."
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Stream"
@@ -27068,10 +27084,6 @@ msgstr "Файл SQLite или сервер PostgreSQL, читается зап�
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Data your own programs send to DegenView."
 msgstr "Данные, которые ваши собственные программы отправляют в DegenView."
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
-msgstr "Живые цены с вашего счёта MetaTrader 5 через небольшое приложение-мост."
 
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Pick where the data comes from."

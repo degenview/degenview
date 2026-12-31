@@ -173,7 +173,7 @@ pub enum Action {
     SavePush(Box<PushSheet>),
     /// Open the sheet that adds a push source.
     AddPush,
-    /// Add a push source for the MetaTrader 5 bridge and open the sheet that connects it.
+    /// Add a push source for the MetaTrader 5 Expert Advisor and open the sheet that connects it.
     AddMetaTrader,
     EditPush(String),
     /// Replace a push source's token with a new one.
