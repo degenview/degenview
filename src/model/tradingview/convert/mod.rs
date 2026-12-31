@@ -3,6 +3,7 @@
 //! carried over where both have the setting.
 
 use super::drawing::RawDrawing;
+use super::words_of;
 use crate::model::annotation::image_content::Content;
 use crate::model::annotation::link_card::{Link, LinkCard, LinkMeta};
 use crate::model::annotation::table::{
@@ -164,9 +165,12 @@ fn variant(raw: &RawDrawing, tool: Tool) -> Tool {
     }
 }
 
-/// A name to show for a class DegenView has no tool for: `LineToolEmoji` is `Emoji`.
-pub fn class_label(class: &str) -> &str {
-    class.strip_prefix("LineTool").unwrap_or(class)
+/// A name to show for a class DegenView has no tool for: `LineToolBarsPattern` is `Bars Pattern`.
+pub fn class_label(class: &str) -> String {
+    match class.strip_prefix("LineTool").unwrap_or(class) {
+        "ThreeDrivers" => "Three Drives".to_owned(),
+        name => words_of(name),
+    }
 }
 
 /// `raw` as a DegenView drawing with `id`. `tick` is the market's price step, when known.

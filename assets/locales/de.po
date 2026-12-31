@@ -22783,12 +22783,58 @@ msgid "The {interval} interval isn’t a timeframe here"
 msgstr "Das Intervall {interval} ist hier keine Zeiteinheit"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} script of your own"
+msgid_plural "{count} scripts of your own"
+msgstr[0] "{count} eigenes Skript"
+msgstr[1] "{count} eigene Skripte"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} community script"
+msgid_plural "{count} community scripts"
+msgstr[0] "{count} Community-Skript"
+msgstr[1] "{count} Community-Skripte"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} financial metric"
+msgid_plural "{count} financial metrics"
+msgstr[0] "{count} Finanzkennzahl"
+msgstr[1] "{count} Finanzkennzahlen"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator whose name isn’t known"
+msgid_plural "{count} indicators whose names aren’t known"
+msgstr[0] "{count} Indikator, dessen Name nicht bekannt ist"
+msgstr[1] "{count} Indikatoren, deren Namen nicht bekannt sind"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name}"
+msgid_plural "{count} indicators named {name}"
+msgstr[0] "{count} Indikator namens {name}"
+msgstr[1] "{count} Indikatoren namens {name}"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} indicator named {name} is added with its default settings"
+msgid_plural "{count} indicators named {name} are added with their default settings"
+msgstr[0] "{count} Indikator namens {name} wird mit den Standardeinstellungen hinzugefügt"
+msgstr[1] "{count} Indikatoren namens {name} werden mit den Standardeinstellungen hinzugefügt"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Not imported"
+msgstr "Nicht importiert"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Good to know"
+msgstr "Gut zu wissen"
+
+#: src/ui/tradingview/words.rs
 msgid "The {name} indicator"
 msgstr "Der Indikator {name}"
 
 #: src/ui/tradingview/words.rs
-msgid "The {symbol} chart: its symbol has no market"
-msgstr "Der Chart {symbol}: Seinem Symbol ist kein Markt zugeordnet"
+msgid "{count} chart of {symbol}, which has no market"
+msgid_plural "{count} charts of {symbol}, which has no market"
+msgstr[0] "{count} Chart von {symbol}, dem kein Markt zugeordnet ist"
+msgstr[1] "{count} Charts von {symbol}, dem kein Markt zugeordnet ist"
 
 #: src/host/custom/mod.rs
 msgid "This does not look like a CSV, JSON, JSON Lines or Parquet file: {error}"
