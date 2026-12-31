@@ -1218,7 +1218,7 @@ fn template_menu(ui: &mut Ui, drawing: &Drawing, templates: &TemplateBook) -> Op
     ui.push_id(("drawing-templates", drawing.id()), |ui| {
         let button = icons::button(
             ui,
-            Icon::Layers,
+            Icon::Templates,
             26.0,
             theme::text_primary(),
             tr!("Templates"),
@@ -1244,11 +1244,14 @@ fn template_menu(ui: &mut Ui, drawing: &Drawing, templates: &TemplateBook) -> Op
                 chosen = Some(Action::DefaultStyle);
             }
             kit::menu_separator(ui);
+            // Names alone, as on TradingView: no icon repeated down the list.
             if saved.is_empty() {
-                kit::menu_item(ui, Icon::Layers, none, false, false);
+                let mut row = kit::MenuRow::new(none);
+                row.enabled = false;
+                kit::menu_row(ui, row);
             }
             for template in &saved {
-                if kit::menu_item(ui, Icon::Layers, &template.name, true, false) {
+                if kit::menu_row(ui, kit::MenuRow::new(&template.name)).clicked() {
                     chosen = Some(Action::ApplyTemplate(template.id));
                 }
             }

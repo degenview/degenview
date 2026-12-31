@@ -36,7 +36,7 @@ pub(in crate::ui) fn ask_to_replace(
         )
     };
     let spec = dialog::Dialog::new(
-        Icon::Layers,
+        Icon::Templates,
         theme::text_secondary(),
         &title,
         detail,
@@ -85,7 +85,7 @@ impl TemplateSaveDialog {
             return self.show_replace(ctx, templates, id);
         }
         let mut spec = dialog::Dialog::new(
-            Icon::Layers,
+            Icon::Templates,
             theme::text_secondary(),
             tr!("Save as Template"),
             "",

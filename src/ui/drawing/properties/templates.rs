@@ -78,7 +78,7 @@ impl DrawingProperties {
                 }
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 10.0;
-                    let button = kit::push_button(ui, Some(Icon::Layers), tr!("Template"), true);
+                    let button = kit::push_button(ui, Some(Icon::Templates), tr!("Template"), true);
                     let width = MenuText::new(self.tool).width(ui);
                     let popup = egui::Popup::menu(&button)
                         .frame(kit::menu_frame())
@@ -141,7 +141,7 @@ impl DrawingProperties {
             .map(|template| (template.id, template.name.clone()))
             .collect();
         if saved.is_empty() {
-            kit::menu_item(ui, Icon::Layers, text.none, false, false);
+            kit::menu_item(ui, Icon::Templates, text.none, false, false);
         }
         for (id, name) in saved {
             match template_row(ui, &name) {
