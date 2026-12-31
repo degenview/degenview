@@ -3,15 +3,17 @@
 //! hand: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib sheet_gallery`.
 
 use crate::service::work_queue::wait_until;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
-use degenview_brokers::{BrokerId, MarketRef, MemorySecretStore, Side, Status};
+use degenview_brokers::{BrokerId, Env, MarketRef, MemorySecretStore, Side, Status};
 use eframe::egui::{self, Vec2};
 
 use super::order_sheet::{self, SheetAction, SheetInput, SheetState};
+use super::refusing_front_tests::refusing_front;
 use crate::host::broker::{BrokerHost, store_journal, test_support};
 use crate::host::paper::PaperHost;
 use crate::host::trading::TradingHub;
@@ -41,8 +43,13 @@ fn wait(what: &str, ready: impl FnMut() -> bool) {
 
 fn rig() -> Rig {
     let exchange = CoinbaseExchange::start();
-    let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
     let env = test_support::env(&exchange);
+    rig_at(exchange, env)
+}
+
+/// The rig with its broker connected through `env`, which leads to `exchange`.
+fn rig_at(exchange: CoinbaseExchange, env: Env) -> Rig {
+    let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
     let brokers = BrokerHost::new(
         Arc::new(MemorySecretStore::new()),
         Arc::new(store_journal(store.clone())),
@@ -540,6 +547,137 @@ fn an_order_cannot_be_reviewed_or_sent_without_the_venues_preview() {
     rig.frames(&mut screen, &mut state, venue, 2);
     assert!(state.is_reviewing(), "and the review opens once it did");
     assert_eq!(rig.exchange.order_posts(), 0, "and still nothing is sent");
+}
+
+/// A refusal is asked about again by itself and stays on the sheet meanwhile, until the broker
+/// takes the order. Only the check is repeated, and only for somebody who can see it: no order is
+/// written.
+#[test]
+fn a_refused_order_is_checked_again_and_the_check_sends_nothing() {
+    let _restore = theme::RestoreDefaultTheme;
+    let exchange = CoinbaseExchange::start();
+    let refuses = Arc::new(AtomicBool::new(true));
+    let front = refusing_front(&exchange, refuses.clone());
+    let env = test_support::env_at(&front.url, exchange.stream.url.clone());
+    let rig = rig_at(exchange, env);
+    rig.connect_broker();
+    let venue = Some(TradingVenue::Broker(COINBASE));
+    let mut screen = Screen::new(Vec2::new(340.0, 900.0));
+    let mut state = SheetState::default();
+    limit_order(&mut state, "0.001", "90000.00");
+    let posts = || -> Vec<String> {
+        let requests = front.requests();
+        let posts = requests.iter().filter(|request| request.method == "POST");
+        posts.map(|request| request.path().to_owned()).collect()
+    };
+    wait("the refusal", || {
+        rig.frames(&mut screen, &mut state, venue, 1);
+        state.preview_refused()
+    });
+    assert_eq!(posts().len(), 1, "asked once: {:?}", posts());
+    let output = rig.frames(&mut screen, &mut state, venue, 2);
+    assert!(Screen::position_of(&output, "Try again").is_none());
+    screen.save("sheet-live-refused", output);
+
+    // Old enough to ask again, but in a window nobody sees.
+    let grow_old = |screen: &mut Screen, state: &mut SheetState| {
+        wait("the answer to arrive and grow old", || {
+            rig.frames(screen, state, venue, 1);
+            state.age_preview(Duration::from_secs(31))
+        });
+    };
+    screen.minimized = true;
+    grow_old(&mut screen, &mut state);
+    rig.frames(&mut screen, &mut state, venue, 6);
+    assert_eq!(posts().len(), 1, "nobody sees the answer");
+    screen.minimized = false;
+
+    for asked in 2..=10 {
+        wait("the next check", || {
+            rig.frames(&mut screen, &mut state, venue, 1);
+            assert!(state.preview_refused(), "the refusal stands meanwhile");
+            assert!(!state.button_enabled_for_test());
+            posts().len() == asked
+        });
+        grow_old(&mut screen, &mut state);
+    }
+
+    // It has given up: nothing asks by itself, and the user is offered to.
+    let output = rig.frames(&mut screen, &mut state, venue, 6);
+    assert_eq!(posts().len(), 10);
+    let at = Screen::position_of(&output, "Try again").expect("the button to ask again");
+    screen.save("sheet-live-refused-try-again", output);
+    rig.press(&mut screen, &mut state, venue, at);
+    wait("the check the user asked for", || {
+        rig.frames(&mut screen, &mut state, venue, 1);
+        posts().len() == 11
+    });
+    assert!(!state.button_enabled_for_test());
+
+    // The reason passes: the next check, which nobody asked for, makes the order sendable.
+    grow_old(&mut screen, &mut state);
+    refuses.store(false, Ordering::SeqCst);
+    rig.until_sendable(&mut screen, &mut state, venue);
+    let sent = posts();
+    assert_eq!(sent.len(), 12);
+    assert!(
+        sent.iter().all(|post| post.ends_with("/orders/preview")),
+        "{sent:?}"
+    );
+    assert_eq!(rig.exchange.order_posts(), 0);
+}
+
+/// A connection that comes back is the same one to the order's key. What the broker said before it
+/// was lost is not: hours may have passed.
+#[test]
+fn a_reconnected_broker_is_asked_again_before_the_order_can_be_reviewed() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = rig();
+    rig.connect_broker();
+    let venue = Some(TradingVenue::Broker(COINBASE));
+    let mut screen = Screen::new(Vec2::new(900.0, 900.0));
+    let mut state = SheetState::default();
+    limit_order(&mut state, "0.001", "90000.00");
+    rig.review(&mut screen, &mut state, venue);
+    let backend = rig
+        .hub
+        .backend(TradingVenue::Broker(COINBASE))
+        .expect("the broker");
+    let before = backend.binding();
+    let checks = || {
+        rig.exchange.rest.with_state(|s| {
+            let seen = s.requests_seen.iter();
+            seen.filter(|request| request.contains("/orders/preview"))
+                .count()
+        })
+    };
+    assert_eq!(checks(), 1);
+
+    // The connection is lost, and stays so while the exchange turns requests away.
+    rig.exchange
+        .rest
+        .with_state(|s| s.rate_limit_next = usize::MAX);
+    rig.exchange.stream.drop_connections();
+    wait("the sheet to notice", || {
+        rig.frames(&mut screen, &mut state, venue, 1);
+        state.button.is_none()
+    });
+    assert!(!state.is_reviewing(), "the review closed");
+
+    rig.exchange.rest.with_state(|s| s.rate_limit_next = 0);
+    wait("the form to come back", || {
+        rig.frames(&mut screen, &mut state, venue, 1);
+        state.button.is_some()
+    });
+    assert!(backend.binding() == before, "the same connection");
+    assert!(!state.is_reviewing(), "and does not open by itself");
+    assert!(
+        !state.button_enabled_for_test(),
+        "the answer from before the connection was lost does not count"
+    );
+    rig.until_sendable(&mut screen, &mut state, venue);
+    assert_eq!(checks(), 2);
+    assert_eq!(rig.exchange.order_posts(), 0);
 }
 
 #[test]
