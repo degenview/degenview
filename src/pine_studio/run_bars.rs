@@ -4,6 +4,7 @@
 use super::debug::DebugFeed;
 use crate::host::pine::chart::candles_fingerprint;
 use crate::model::ChartType;
+use crate::model::chart::synthetic::Construction;
 use crate::ui::ChartCard;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -26,6 +27,11 @@ pub struct RunBars<'a> {
     pub theme: ChartTheme,
     /// The newest open time a replay lets the chart show, `None` outside one.
     pub replay: Option<i64>,
+    /// How a price-based type builds its bars.
+    pub construction: Option<Construction>,
+    /// Where the history starts; `None` for a line, which is a window that slides with every
+    /// answer.
+    pub history: Option<u64>,
 }
 
 /// What the tab hands the docked editor of its focused chart, every frame it asks.
@@ -39,6 +45,9 @@ pub struct ChartBars<'a> {
     pub visible_range: Option<(i64, i64)>,
     pub theme: ChartTheme,
     pub replay: Option<i64>,
+    pub construction: Option<Construction>,
+    /// The market's first candle, which a price-based type's first bar is built from.
+    pub first: Option<&'a Kline>,
 }
 
 /// [`ChartBars`] as the docked editor keeps them: the candles are copied only when they change.
@@ -54,6 +63,8 @@ pub(super) struct HeldBars {
     visible_range: Option<(i64, i64)>,
     theme: ChartTheme,
     replay: Option<i64>,
+    construction: Option<Construction>,
+    history: Option<u64>,
 }
 
 impl HeldBars {
@@ -75,6 +86,11 @@ impl HeldBars {
             visible_range: bars.visible_range,
             theme: bars.theme,
             replay: bars.replay,
+            construction: bars.construction,
+            history: bars
+                .first
+                .filter(|_| !bars.source.is_line_chart())
+                .map(|first| candles_fingerprint(std::slice::from_ref(first))),
         }
     }
 
@@ -90,6 +106,8 @@ impl HeldBars {
             visible_range: self.visible_range,
             theme: self.theme,
             replay: self.replay,
+            construction: self.construction,
+            history: self.history,
         }
     }
 }
@@ -99,14 +117,23 @@ impl HeldBars {
 /// chart's colours and the visible range. The market moving on is not part of it: ticks, a candle
 /// closing and new candles leave a profile current. It is `Copy` and made without allocating, because the Pine editor asks for it
 /// every frame while the profiler is on.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RunIdentity {
     history: Option<u64>,
     market: u64,
+    construction: Option<Construction>,
     theme: Option<ChartTheme>,
     inputs: u64,
-    visible_range: Option<(i64, i64)>,
+    shown: Option<Shown>,
     replay: Option<i64>,
+}
+
+/// What of the bars the chart shows: the newest so many, which stays so as candles arrive, or a
+/// stretch of the past.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Shown {
+    Newest(usize),
+    Past(i64, i64),
 }
 
 #[cfg(test)]
@@ -116,9 +143,10 @@ impl RunIdentity {
         Self {
             history: None,
             market: 0,
+            construction: None,
             theme: None,
             inputs: 0,
-            visible_range: None,
+            shown: None,
             replay: None,
         }
     }
@@ -169,16 +197,15 @@ impl RunBars<'_> {
         self.candles.iter().map(|bar| bar.open_time).collect()
     }
 
-    /// Where the history starts: its first candle, which more bars loaded, or a series rebuilt or
-    /// restated, replaces and live data does not. `None` for a line, which is a window that slides
-    /// with every answer.
-    fn history_start(&self) -> Option<u64> {
-        if self.source.is_line_chart() {
-            return None;
-        }
-        self.candles
-            .first()
-            .map(|first| candles_fingerprint(std::slice::from_ref(first)))
+    fn shown(&self) -> Option<Shown> {
+        let (left, right) = self.visible_range?;
+        let newest = self.candles.last()?.open_time;
+        Some(if right >= newest {
+            let before = self.candles.partition_point(|bar| bar.open_time < left);
+            Shown::Newest(self.candles.len() - before)
+        } else {
+            Shown::Past(left, right)
+        })
     }
 
     /// What a profile of `source_text` has to be of, besides the text, to be current now. The
@@ -193,12 +220,13 @@ impl RunBars<'_> {
         std::mem::discriminant(&self.chart_type).hash(&mut market);
         std::mem::discriminant(&self.session).hash(&mut market);
         RunIdentity {
-            history: self.history_start(),
+            history: self.history,
             market: market.finish(),
+            construction: self.construction,
             theme: crate::host::pine::chart::reads_chart_colors(source_text).then_some(self.theme),
             inputs: inputs_fingerprint(self.inputs),
-            visible_range: crate::host::pine::chart::reads_visible_range(source_text)
-                .then_some(self.visible_range)
+            shown: crate::host::pine::chart::reads_visible_range(source_text)
+                .then(|| self.shown())
                 .flatten(),
             replay: self.replay,
         }

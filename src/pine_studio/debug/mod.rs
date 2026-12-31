@@ -275,7 +275,6 @@ pub struct Shown {
 
 pub struct DebugPanel {
     shared: SharedStore,
-    states: DebugStates,
     script_id: Option<String>,
     pub state: ScriptDebugState,
     saved: ScriptDebugState,
@@ -364,14 +363,8 @@ impl DebugPanel {
     }
 
     pub fn load(shared: &SharedStore) -> Self {
-        let states = shared
-            .lock()
-            .ok()
-            .and_then(|store| store.setting::<DebugStates>(KEY))
-            .unwrap_or_default();
         Self {
             shared: shared.clone(),
-            states,
             script_id: None,
             state: ScriptDebugState::default(),
             saved: ScriptDebugState::default(),
@@ -415,7 +408,7 @@ impl DebugPanel {
         self.save();
         self.end_session();
         self.script_id = Some(id.to_owned());
-        self.state = self.states.get(id);
+        self.state = self.stored_states().get(id);
         self.saved = self.state.clone();
         self.map = None;
         self.text = None;
@@ -426,8 +419,7 @@ impl DebugPanel {
     }
 
     pub fn script_deleted(&mut self, id: &str) {
-        self.states.forget(id);
-        self.write_states();
+        self.change_states(|states| states.forget(id));
         if self.script_id.as_deref() == Some(id) {
             self.end_session();
             self.script_id = None;
@@ -436,9 +428,20 @@ impl DebugPanel {
         }
     }
 
-    fn write_states(&self) {
+    fn stored_states(&self) -> DebugStates {
+        self.shared
+            .lock()
+            .ok()
+            .and_then(|store| store.setting::<DebugStates>(KEY))
+            .unwrap_or_default()
+    }
+
+    /// Changes what is stored as it is now: every tab's editor writes the one row.
+    fn change_states(&self, change: impl FnOnce(&mut DebugStates)) {
         if let Ok(store) = self.shared.lock() {
-            let _ = store.set_setting(KEY, &self.states);
+            let mut states = store.setting::<DebugStates>(KEY).unwrap_or_default();
+            change(&mut states);
+            let _ = store.set_setting(KEY, &states);
         }
     }
 
@@ -448,8 +451,8 @@ impl DebugPanel {
             return;
         };
         if self.state != self.saved {
-            self.states.set(&id, self.state.clone());
-            self.write_states();
+            let state = self.state.clone();
+            self.change_states(|states| states.set(&id, state));
             self.saved = self.state.clone();
         }
     }

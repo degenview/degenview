@@ -7,6 +7,7 @@ use crate::host::editor_theme::EditorThemeHost;
 use crate::model::pine::command::NewScript;
 use crate::model::pine::instance::PineInstance;
 use crate::model::pine::logs_view::SourceTarget;
+use crate::pine_studio::library::prefs::LayoutPrefs;
 use crate::pine_studio::run_bars::ChartBars;
 use crate::pine_studio::{ChartRun, ExitDecision, ExitReason, PineStudio, PineStudioAction};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
@@ -174,6 +175,7 @@ impl ChartWorkspace {
                 ticker: "BTCUSDT".to_owned(),
                 source: DataSource::Binance,
             });
+        let script = LayoutPrefs::load_studio(&store).selected_script_id;
         let mut workspace = Self::empty(
             id,
             timeframe.unwrap_or(Timeframe::DAY_1),
@@ -184,6 +186,7 @@ impl ChartWorkspace {
         );
         workspace.add_chart_with_symbol(&market.ticker, market.source, ctx);
         workspace.set_baseline();
+        workspace.code_editor.restored = script;
         workspace.open_code_editor();
         workspace
     }
@@ -275,6 +278,8 @@ impl ChartWorkspace {
         let card = &chart.chart;
         let replay = self.replay.cut_for(chart, shared_timeframe);
         let candles = displayed_candles(&chart.candles, replay);
+        let construction = card.construction(chart.source);
+        let first = candles.first();
         card.with_script_bars(
             &chart.symbol,
             chart.source,
@@ -290,6 +295,8 @@ impl ChartWorkspace {
                     visible_range: card.visible_open_range(bars),
                     theme: card.script_theme(),
                     replay,
+                    construction,
+                    first,
                 };
                 studio.set_chart_bars(Some(bars), card.pine_instances());
             },
@@ -447,6 +454,10 @@ mod tests {
     fn a_saved_pine_studio_tab_comes_back_as_a_chart_tab_with_the_editor_open() {
         let workspace = restored(&[
             (
+                "pineStudio.layout",
+                serde_json::json!({ "selectedScriptId": "abc" }),
+            ),
+            (
                 "scriptPreview.market",
                 serde_json::json!({ "ticker": "ETHUSDT", "source": DataSource::Binance }),
             ),
@@ -456,6 +467,8 @@ mod tests {
             ),
         ]);
         assert!(workspace.code_editor_shown());
+        let script = workspace.code_editor.persisted().expect("shown").script_id;
+        assert_eq!(script.as_deref(), Some("abc"), "on its script");
         assert_eq!(workspace.timeframe(), Timeframe::HOUR_1);
         let markets: Vec<&str> = workspace.charts.iter().map(|c| c.symbol.as_str()).collect();
         assert_eq!(markets, ["ETHUSDT"], "on its preview chart's market");

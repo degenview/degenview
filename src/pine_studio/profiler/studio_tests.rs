@@ -521,6 +521,24 @@ fn moving_a_replay_makes_a_profile_stale() {
     until(&mut rig, "a stale profile", |s| *s == Status::Stale);
 }
 
+#[test]
+fn a_new_candle_leaves_a_range_reader_following_the_market_current() {
+    let mut rig = Rig::new("profiler-follow");
+    let identity = |rig: &mut Rig| {
+        rig.chart.visible_range = newest(&rig.chart.candles, 8);
+        rig.sync_chart();
+        rig.manager
+            .run_bars()
+            .expect("the chart's bars")
+            .identity(READS_RANGE)
+    };
+    let before = identity(&mut rig);
+    let mut next = rig.chart.candles.last().expect("candles").clone();
+    next.open_time += 3_600_000;
+    rig.chart.candles.push(next);
+    assert_eq!(before, identity(&mut rig));
+}
+
 // MARK: Failures and the data they happened on
 
 const INPUT_FAILS: &str = "//@version=6

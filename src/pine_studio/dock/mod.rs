@@ -403,6 +403,10 @@ impl PineStudio {
             self.shortcuts(&ctx);
             self.debug_shortcuts(&ctx);
             self.profiler_shortcuts(&ctx);
+        } else if !self.debug.would_start() {
+            // A running session is stepped from wherever the last click went: the debugger's
+            // buttons, or the candle "Stop at bar" was picked on.
+            self.debug_shortcuts(&ctx);
         }
         self.debug_frame(&ctx);
         self.profiler_frame(&ctx);
@@ -463,7 +467,7 @@ impl PineStudio {
             dirty: open.editor.is_dirty(),
         });
         let report = match open.map(|open| open.script_type) {
-            Some(ScriptType::Strategy) => Some(menus::Report::Strategy),
+            Some(ScriptType::Strategy) => state.on_chart.then_some(menus::Report::Strategy),
             _ => self.chart_fired_alerts.then_some(menus::Report::Alerts),
         };
         let editor_id = open.map(|open| open.editor.focus_id());

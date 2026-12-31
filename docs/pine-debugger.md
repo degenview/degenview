@@ -14,7 +14,8 @@ an expression. Everything below follows from that.
    A line with no code (a blank, a comment, the rest of a multi-line statement, `indicator()`, a
    function header, a `type`) is refused with the reason.
 2. Open the debugger panel under the editor (the bug button on the editor's rail, at the right edge of the code; starting a session
-   from the keyboard, while the editor panel has it, opens it too). Its top row holds the controls: ▶ continue or start, ⏸ pause,
+   from the keyboard, while the editor panel has it, opens it too; while a session runs the
+   debugger's keys work wherever the focus is). Its top row holds the controls: ▶ continue or start, ⏸ pause,
    step over, into, out, step bar, restart and stop, then a separator and what the session is doing
    ("Paused on a breakpoint at line 5"). ▶ runs the script on the focused chart's bars to the first
    breakpoint; stepping when nothing is running starts a session stopped at the first statement.

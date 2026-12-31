@@ -32,7 +32,7 @@ const PROGRESS_FRAME: Duration = Duration::from_millis(100);
 
 /// What a profile was produced for. Two keys are equal exactly when running the script again would
 /// measure the same thing. It holds numbers only, so building one every frame allocates nothing.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ProfileKey {
     script: u64,
     source: u64,

@@ -126,6 +126,8 @@ impl TestChart {
             visible_range: self.visible_range,
             theme: self.theme,
             replay: self.replay,
+            construction: None,
+            first: self.candles.first(),
         }
     }
 }
@@ -719,6 +721,57 @@ fn switching_scripts_ends_the_session_and_deleting_one_forgets_its_state() {
     let states: Option<super::state::DebugStates> =
         rig.shared.lock().unwrap().setting(super::state::KEY);
     assert!(states.is_none_or(|s| s.get(&first).is_empty()));
+}
+
+#[test]
+fn another_tabs_editor_keeps_the_breakpoints_set_here() {
+    let rig = Rig::new("two-editors");
+    let mut here = super::DebugPanel::load(&rig.shared);
+    let mut there = super::DebugPanel::load(&rig.shared);
+    here.script_changed("one");
+    there.script_changed("two");
+    here.state.toggle(5);
+    here.save();
+    there.state.toggle(7);
+    there.save();
+    let mut reloaded = super::DebugPanel::load(&rig.shared);
+    for (script, line) in [("one", 5), ("two", 7)] {
+        reloaded.script_changed(script);
+        let lines: Vec<usize> = reloaded
+            .state
+            .breakpoints
+            .iter()
+            .map(|b| b.spec.line)
+            .collect();
+        assert_eq!(lines, vec![line], "{script}");
+    }
+}
+
+#[test]
+fn a_paused_session_is_stepped_without_clicking_back_into_the_code() {
+    let mut rig = Rig::new("step-unfocused");
+    rig.gutter(GutterEvent::Toggle { line: 5 });
+    rig.run(DebugCommand::Continue);
+    rig.paused();
+    assert!(!rig.manager.dock_has_keyboard());
+    let line = rig.stopped_line();
+    rig.press(if cfg!(target_os = "macos") {
+        egui::Key::F6
+    } else {
+        egui::Key::F10
+    });
+    rig.until("the next line", |m| {
+        m.debug.is_paused()
+            && m.debug.shown.as_ref().is_some_and(|shown| {
+                shown
+                    .snapshot
+                    .stack
+                    .first()
+                    .and_then(|f| f.location)
+                    .map(|l| l.line)
+                    != line
+            })
+    });
 }
 
 #[test]
