@@ -7,6 +7,7 @@ use super::wire::{self, provider_error};
 use crate::error::ProviderError;
 use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::cme::{self, Term};
 use degenview_market_core::market::quote::SourceQuote;
 use std::collections::HashMap;
 
@@ -23,9 +24,20 @@ impl QuoteSource for Ibkr {
         _market: Market,
         requests: &[QuoteRequest],
     ) -> Result<Fetched, ProviderError> {
+        // A front month is asked as the month it is today; one whose months the program does not
+        // answer is left without a price.
         let tickers: Vec<String> = requests
             .iter()
-            .map(|request| wire::ticker(request.symbol.as_str()))
+            .map(|request| {
+                let id = request.symbol.as_str();
+                match cme::parse(id) {
+                    Some((product, Term::Continuous)) => self
+                        .front_month(product)
+                        .map(|month| product.month_id(month))
+                        .unwrap_or_else(|_| id.to_owned()),
+                    _ => wire::ticker(id),
+                }
+            })
             .collect();
         let asked: Vec<&str> = tickers.iter().map(String::as_str).collect();
         let prices = self.gateway.prices(&asked).map_err(provider_error)?;

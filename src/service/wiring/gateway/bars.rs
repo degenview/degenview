@@ -5,10 +5,11 @@
 //! seconds) are answered from what it has streamed since. Older pages are one request each, ending
 //! where the chart's oldest bar begins.
 
-use super::{TwsGateway, wire_error};
+use super::TwsGateway;
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Stamp};
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::cme;
 use degenview_market_core::market::option;
 use degenview_market_core::market::session;
 use ibapi::contracts::{Contract, SecurityType};
@@ -35,7 +36,7 @@ const OCC_TAIL: usize = 15;
 /// short of its count is taken for the start of the history.
 const OPTION_REACH: usize = 3;
 /// How long the first answer of a request may take.
-const FIRST_ANSWER_WITHIN: Duration = Duration::from_secs(40);
+pub(super) const ANSWER_WITHIN: Duration = Duration::from_secs(40);
 /// How long a kept request stays when no chart asks for it.
 const KEPT_IDLE: Duration = Duration::from_secs(150);
 /// How long a kept request may say nothing while the market is open before it is asked again. The
@@ -50,6 +51,10 @@ const KEPT: usize = 6;
 pub(super) struct Patience {
     pub(super) quiet: Duration,
     pub(super) now_ms: fn() -> i64,
+    /// How long one question may go unanswered.
+    pub(super) answer: Duration,
+    /// How long a product's list of months is believed.
+    pub(super) chain_kept: Duration,
 }
 
 impl Default for Patience {
@@ -57,13 +62,25 @@ impl Default for Patience {
         Self {
             quiet: QUIET,
             now_ms: super::lookup::now_ms,
+            answer: ANSWER_WITHIN,
+            chain_kept: super::futures::KEPT,
         }
     }
 }
 
 impl Patience {
-    fn lost(self, heard: Instant) -> bool {
-        heard.elapsed() >= self.quiet && session::is_trading((self.now_ms)())
+    fn lost(self, ticker: &str, heard: Instant) -> bool {
+        heard.elapsed() >= self.quiet && is_open(ticker, (self.now_ms)())
+    }
+}
+
+/// Whether the market `ticker` names trades at `now_ms`: a future by its exchange's session.
+pub(super) fn is_open(ticker: &str, now_ms: i64) -> bool {
+    match cme::parse(ticker) {
+        Some((product, _)) => {
+            !cme::month_is_over(ticker, now_ms) && product.contract.grid.trades_at(now_ms)
+        }
+        None => session::is_trading(now_ms),
     }
 }
 
@@ -110,11 +127,20 @@ fn key(stamp: Stamp) -> i64 {
 
 pub(super) fn bars(gateway: &TwsGateway, request: &BarsRequest<'_>) -> Result<Vec<Bar>, Error> {
     let size = bar_size(request.length)?;
-    let contract = contract(request.ticker);
-    match request.before_ms {
+    let contract = super::futures::contract(gateway, request.ticker)?;
+    let scale = super::futures::scale(gateway, request.ticker)?;
+    let mut bars = match request.before_ms {
         None => newest(gateway, request, size, &contract),
         Some(before_ms) => older(gateway, request, size, &contract, before_ms),
+    }?;
+    if scale != 1.0 {
+        for bar in &mut bars {
+            for price in [&mut bar.open, &mut bar.high, &mut bar.low, &mut bar.close] {
+                *price *= scale;
+            }
+        }
     }
+    Ok(bars)
 }
 
 /// What `ticker` names to the program: an option contract by its OCC symbol, which is the
@@ -155,9 +181,29 @@ fn bar_size(length: Timeframe) -> Result<BarSize, Error> {
     })
 }
 
+/// A future's bars are of its whole session, electronic hours included; a share's of the regular one.
+fn hours(ticker: &str) -> TradingHours {
+    if cme::parse(ticker).is_some() {
+        TradingHours::Extended
+    } else {
+        TradingHours::Regular
+    }
+}
+
+/// Seconds `ticker` trades in a day.
+fn session_seconds(ticker: &str) -> u64 {
+    cme::parse(ticker).map_or(SESSION_SECONDS, |(product, _)| {
+        product.contract.grid.open_week_ms() as u64 / 5 / 1000
+    })
+}
+
 /// How far back the program is asked for `count` bars: whole days, with two to spare for the
 /// holidays and half days that hold fewer.
-fn duration(length: Timeframe, count: usize) -> ibapi::market_data::historical::Duration {
+fn duration(
+    ticker: &str,
+    length: Timeframe,
+    count: usize,
+) -> ibapi::market_data::historical::Duration {
     if length == Timeframe::DAY_1 {
         // Calendar days: five of every seven are sessions.
         let days = count * 7 / 5 + 7;
@@ -168,7 +214,7 @@ fn duration(length: Timeframe, count: usize) -> ibapi::market_data::historical::
         };
     }
     let seconds = count as u64 * (length.nominal_ms() as u64 / 1000);
-    let days = seconds.div_ceil(SESSION_SECONDS) + 2;
+    let days = seconds.div_ceil(session_seconds(ticker)) + 2;
     (days.min(MOST_DAYS) as i32).days()
 }
 
@@ -196,7 +242,7 @@ fn newest(
         return ask(gateway, request, size, contract, live_key);
     };
     live.touch();
-    if !gateway.patience.lost(*lock(&live.heard)) {
+    if !gateway.patience.lost(request.ticker, *lock(&live.heard)) {
         return Ok(live.newest(request.count));
     }
     match ask(gateway, request, size, contract, live_key) {
@@ -224,30 +270,27 @@ fn ask(
     let subscription = gateway.call(|client| {
         client
             .historical_data(contract, size)
-            .duration(duration(request.length, reach(request.ticker, wanted)))
+            .duration(duration(
+                request.ticker,
+                request.length,
+                reach(request.ticker, wanted),
+            ))
             .what_to_show(WhatToShow::Trades)
-            .trading_hours(TradingHours::Regular)
+            .trading_hours(hours(request.ticker))
             .subscribe_with_updates()
     })?;
-    let address = gateway.address();
-    let asked = Instant::now();
-    let first = loop {
-        // In slices, so that a program that quits meanwhile is noticed.
-        match subscription.next_timeout(Duration::from_secs(2)) {
-            Some(Ok(SubscriptionItem::Data(HistoricalDataFrame::Bars(bars)))) => break bars,
-            Some(Ok(SubscriptionItem::Notice(notice))) if notice.is_error() => {
-                return Err(Error::Refused {
-                    code: notice.code,
-                    message: notice.message,
-                });
+    let mut first = None;
+    gateway.answer(
+        |wait| subscription.next_timeout(wait),
+        || subscription.is_terminated(),
+        |frame| {
+            if let HistoricalDataFrame::Bars(bars) = frame {
+                first = Some(bars);
             }
-            Some(Ok(_)) => {}
-            Some(Err(error)) => return Err(wire_error(error, || address.clone())),
-            None if !gateway.is_up() => return Err(Error::NotRunning(address)),
-            None if asked.elapsed() >= FIRST_ANSWER_WITHIN => return Err(Error::TimedOut),
-            None => {}
-        }
-    };
+            first.is_some()
+        },
+    )?;
+    let first = first.ok_or(Error::TimedOut)?;
     let live = Arc::new(Live {
         bars: std::sync::Mutex::new(BTreeMap::new()),
         held: AtomicUsize::new(wanted),
@@ -324,19 +367,31 @@ fn older(
     let end = OffsetDateTime::from_unix_timestamp_nanos(i128::from(before_ms) * 1_000_000)
         .map_err(|error| Error::Malformed(error.to_string()))?;
     gateway.wait_for_history_turn();
-    let data = gateway.call(|client| {
+    let subscription = gateway.call(|client| {
         client
             .historical_data(contract, size)
             .duration(duration(
+                request.ticker,
                 request.length,
                 reach(request.ticker, request.count.max(1)),
             ))
             .ending(end)
             .what_to_show(WhatToShow::Trades)
-            .trading_hours(TradingHours::Regular)
-            .fetch()
+            .trading_hours(hours(request.ticker))
+            .subscribe()
     })?;
-    Ok(data.bars.iter().filter_map(bar).collect())
+    let mut bars = None;
+    gateway.answer(
+        |wait| subscription.next_timeout(wait),
+        || subscription.is_terminated(),
+        |frame| {
+            if let HistoricalDataFrame::Bars(sent) = frame {
+                bars = Some(sent);
+            }
+            bars.is_some()
+        },
+    )?;
+    Ok(bars.unwrap_or_default().iter().filter_map(bar).collect())
 }
 
 /// A bar of the program as the port has it.
@@ -364,6 +419,9 @@ mod tests {
     #[test]
     fn minute_bars_are_never_asked_more_than_a_year_of_days() {
         // A full page of an option's half hours reaches past a year of sessions.
-        assert_eq!(duration(Timeframe::MINUTE_30, 6_000).to_string(), "365 D");
+        assert_eq!(
+            duration("AAPL", Timeframe::MINUTE_30, 6_000).to_string(),
+            "365 D"
+        );
     }
 }

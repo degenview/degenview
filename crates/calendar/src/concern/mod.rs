@@ -10,6 +10,7 @@
 mod tests;
 
 use degenview_market_core::DataSource;
+use degenview_market_core::market::cme;
 use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::emblem::{self, Mark};
 use degenview_market_core::market::grammar::biquote;
@@ -57,6 +58,13 @@ pub fn countries(source: DataSource, symbol: &str) -> Vec<&'static str> {
             .first()
             .and_then(|pair| pair.get(..3))
             .map(str::to_owned),
+        // A currency future is named by its exchange's ticker (`6J1!`); the program knows it by
+        // the currency.
+        _ if source == DataSource::Ibkr
+            && let Some((product, _)) = cme::parse(symbol) =>
+        {
+            Some(product.ib_symbol.to_owned())
+        }
         // A share's ticker may spell a currency (`NOK`).
         _ if matches!(source.syminfo_kind(symbol), "stock" | "index") => None,
         _ => Some(source.base_asset(symbol)),

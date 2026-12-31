@@ -4081,8 +4081,8 @@ msgstr ""
 
 #: src/ui/settings/market_data.rs
 msgid ""
-"Chart US shares and funds from Trader Workstation or IB Gateway, with the "
-"prices your Interactive Brokers account has."
+"Chart US shares, funds and CME Group futures from Trader Workstation or IB "
+"Gateway, with the prices your Interactive Brokers account has."
 msgstr ""
 
 #: src/model/app_theme/color.rs
@@ -4175,8 +4175,8 @@ msgstr ""
 msgid ""
 "Charts and prices come from the program's market data: real-time where your "
 "Interactive Brokers account has the subscription, delayed otherwise. US shares"
-" and funds, regular session. DegenView holds no key or password for "
-"Interactive Brokers."
+" and funds in the regular session, CME Group futures in their whole session. "
+"DegenView holds no key or password for Interactive Brokers."
 msgstr ""
 
 #: src/ui/settings/metatrader.rs
@@ -24509,7 +24509,7 @@ msgid "US regular hours"
 msgstr ""
 
 #: src/ui/settings/market_data.rs
-msgid "US shares and funds"
+msgid "US shares, funds and CME futures"
 msgstr ""
 
 #: src/ui/setup/words.rs

@@ -20,7 +20,7 @@ const STANDARD_MULTIPLIER: &str = "100";
 
 pub(super) fn expiries(gateway: &TwsGateway, ticker: &str) -> Result<Vec<i64>, Error> {
     let share = contract(ticker);
-    let found = gateway.call(|client| client.contract_details(&share).fetch())?;
+    let found = gateway.contract_details(&share)?;
     let Some(id) = found.first().map(|details| details.contract.contract_id) else {
         return Ok(Vec::new());
     };
@@ -39,7 +39,7 @@ pub(super) fn expiries(gateway: &TwsGateway, ticker: &str) -> Result<Vec<i64>, E
 }
 
 /// The day of the program's `YYYYMMDD`.
-fn day_of(date: &str) -> Option<i64> {
+pub(super) fn day_of(date: &str) -> Option<i64> {
     let number: i64 = date.parse().ok().filter(|_| date.len() == 8)?;
     Some(days_from_civil(
         number / 10_000,
@@ -62,7 +62,7 @@ pub(super) fn contracts(
         currency: "USD".into(),
         ..Contract::default()
     };
-    let found = gateway.call(|client| client.contract_details(&wanted).fetch())?;
+    let found = gateway.contract_details(&wanted)?;
     // A contract adjusted for a split or a merger has a root of its own (`AAPL1`) and is not on a
     // hundred shares of this one.
     let root = ticker.replace(' ', "");

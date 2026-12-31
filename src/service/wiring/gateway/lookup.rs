@@ -53,9 +53,7 @@ fn details(gateway: &TwsGateway, ticker: &str, contract: &Contract) -> Option<De
     if let Some(held) = lock(&gateway.details).get(&key) {
         return Some(held.clone());
     }
-    let found = gateway
-        .call(|client| client.contract_details(contract).fetch())
-        .ok()?;
+    let found = gateway.contract_details(contract).ok()?;
     let first = found.first()?;
     let details = Details {
         name: first.long_name.clone(),
@@ -72,7 +70,10 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
     let client = gateway.client()?;
     let mut prices = Vec::new();
     for ticker in tickers {
-        let contract = super::bars::contract(ticker);
+        // A month the program no longer lists has no price.
+        let Ok(contract) = super::futures::contract(gateway, ticker) else {
+            continue;
+        };
         let subscription = match client.market_data(&contract).subscribe() {
             Ok(subscription) => subscription,
             Err(error) => {
@@ -112,16 +113,18 @@ pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price
                 Some(Err(_)) | None => break,
             }
         }
-        let now_ms = now_ms();
+        let now_ms = (gateway.patience.now_ms)();
+        // Known already: the contract above came from the same list.
+        let scale = super::futures::scale(gateway, ticker).unwrap_or(1.0);
         // The close the program streams is the one of the session before; with no trade yet it is
         // the only price there is, and then it is no "close before" either.
         if let Some(price) = last.or(close) {
             prices.push(Price {
                 ticker: (*ticker).to_owned(),
-                last: price,
-                previous_close: close.filter(|_| last.is_some()),
+                last: price * scale,
+                previous_close: close.filter(|_| last.is_some()).map(|close| close * scale),
                 at_ms: now_ms,
-                closed: !degenview_market_core::market::session::is_trading(now_ms),
+                closed: !super::bars::is_open(ticker, now_ms),
             });
         }
     }

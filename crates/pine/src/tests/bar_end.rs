@@ -33,6 +33,8 @@ fn bar(open_time: i64, close_time: i64) -> Kline {
     }
 }
 
+const DAY_MS: i64 = 86_400_000;
+
 fn symbol() -> SymbolInfo {
     SymbolInfo {
         ticker: "BTCUSDT".to_owned(),
@@ -187,4 +189,34 @@ fn a_series_the_provider_answered_empty_is_an_answer_and_is_asked_once_a_run() {
     // have grown or a live candle moved on (what it gave is not kept across a reload).
     assert_eq!(intrabar_counts(&mut run, 1), [[0.0; 3]]);
     assert_eq!(asked.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn a_futures_root_leaves_out_the_month() {
+    let source = "//@version=6\nindicator(\"T\")\nplot(syminfo.root == \"ES\" ? 1 : 0)";
+    for (ticker, kind, expected) in [
+        ("ES1!", "futures", 1.0),
+        ("ESZ2026", "futures", 1.0),
+        ("ES", "stock", 1.0),
+        ("NQ1!", "futures", 0.0),
+    ] {
+        let symbol = SymbolInfo {
+            ticker: ticker.to_owned(),
+            kind: kind.to_owned(),
+            ..SymbolInfo::default()
+        };
+        let mut chart = ExecutionController::new(
+            source,
+            HashMap::new(),
+            symbol,
+            None,
+            Limits::default(),
+            &NoLibraries,
+            None,
+            None,
+        )
+        .expect("compiles");
+        let update = chart.update(&candles(0, DAY_MS, DAY_MS), None, 2 * DAY_MS);
+        assert_eq!(update.output.plots[0].values, [Some(expected)], "{ticker}");
+    }
 }

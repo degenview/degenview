@@ -203,7 +203,10 @@ impl Scope {
                     || source == DataSource::Deriv
             }
             Self::Forex => source.is_forex() || source == DataSource::Yahoo,
-            Self::Futures => matches!(source, DataSource::Yahoo | DataSource::Vci),
+            Self::Futures => matches!(
+                source,
+                DataSource::Yahoo | DataSource::Vci | DataSource::Ibkr
+            ),
             Self::Options => source.lists_options(),
             // The market caps are figures of the crypto market and are listed with it, as indices
             // too (an index and a market are different things to a tab, not to a provider).

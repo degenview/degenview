@@ -1711,6 +1711,11 @@ mod tests {
         ));
         assert!(!DataSource::TwelveData.has_extended_hours("AAPL"));
         assert_eq!(DataSource::TwelveData.market_grid("AAPL"), Grid::UsEquities);
+        // A month that is past is shut, though its product trades.
+        let midsession = 1_797_435_090_000;
+        let open = |symbol| DataSource::Ibkr.trades_at(symbol, SessionMode::Regular, midsession);
+        assert!(open("ES1!") && open("ESZ2026") && open("ESH2027"));
+        assert!(!open("ESU2026") && !open("CLF2026"));
     }
 
     #[test]

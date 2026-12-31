@@ -3,6 +3,7 @@
 pub mod asset_name;
 pub mod bucket;
 pub mod cmc;
+pub mod cme;
 pub mod coin;
 pub mod contract;
 pub mod crypto_cap;

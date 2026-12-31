@@ -26,6 +26,7 @@
 use degenview_market::venue::search::{Cut, Found, Order, SearchResult};
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::cme;
 use degenview_market_core::market::currency::{DOLLAR_QUOTES, dollar_rank, is_dollar_quote};
 use degenview_market_core::market::search_text::normalize;
 use degenview_market_core::market::well_known::COINS;
@@ -277,6 +278,14 @@ fn is_catalog_index_found(result: &SearchResult, needle: &str) -> bool {
             .is_some_and(|index| index.is_found_by(needle))
 }
 
+/// Whether `needle` is the root of the CME future `result` is: `ES` finds `ES1!` and `ESZ2026`
+/// as their own ticker does, though the root alone is not their asset (it may be a share's).
+fn is_future_root(result: &SearchResult, needle: &str) -> bool {
+    result.source == DataSource::Ibkr
+        && cme::parse(&result.full_symbol)
+            .is_some_and(|(product, _)| normalize(product.root) == needle)
+}
+
 fn tier(result: &SearchResult, needle: &str) -> u8 {
     let ticker = normalize(result.ticker());
     let base = normalize(&result.base_asset());
@@ -296,6 +305,7 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
         || ticker == needle
         || (base == needle && main)
         || is_index_ticker(result, needle)
+        || is_future_root(result, needle)
     {
         0
     } else if main && needle.starts_with(&base) && pair.starts_with(needle) {
@@ -811,6 +821,12 @@ mod tests {
             "btceur",
         );
         assert_eq!(symbols(&results), ["BTCEUR", "BTCUSDT"]);
+    }
+
+    #[test]
+    fn a_futures_root_finds_it_as_its_ticker_does() {
+        let future = SearchResult::new(DataSource::Ibkr, "ES1!", "ES1!");
+        assert_eq!(tier(&future, "ES"), 0);
     }
 
     #[test]

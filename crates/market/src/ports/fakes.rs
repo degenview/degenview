@@ -436,6 +436,9 @@ struct FakeOptions {
     only: Option<String>,
 }
 
+/// What a test makes of one request for bars.
+type Serve = Box<dyn Fn(&BarsRequest<'_>) -> Result<Vec<Bar>, gateway::Error> + Send + Sync>;
+
 /// The program on this computer, answering what it was told to in the order it was told, each kind
 /// of question from its own list. A question nothing is left for fails like a program that is
 /// not running.
@@ -447,6 +450,11 @@ pub struct FakeGateway {
     asked: Mutex<Vec<GatewayAsked>>,
     /// The option contracts listed and their marks; none until given.
     options: Mutex<FakeOptions>,
+    /// The contract months of each futures root; a root not given has none.
+    futures:
+        Mutex<std::collections::HashMap<String, Vec<degenview_market_core::market::cme::Listed>>>,
+    /// Answers every request for bars in place of the queue.
+    serve: Mutex<Option<Serve>>,
     /// What the next checks of the connection say; reachable while none is given.
     checks: Mutex<VecDeque<Result<(), gateway::Error>>>,
 }
@@ -461,6 +469,15 @@ impl FakeGateway {
     /// The next request for bars is answered `bars`.
     pub fn answer_bars(&self, bars: Vec<Bar>) -> &Self {
         lock(&self.bars).push_back(Ok(bars));
+        self
+    }
+
+    /// Every request for bars from here on is answered by `serve`.
+    pub fn serve_bars(
+        &self,
+        serve: impl Fn(&BarsRequest<'_>) -> Result<Vec<Bar>, gateway::Error> + Send + Sync + 'static,
+    ) -> &Self {
+        *lock(&self.serve) = Some(Box::new(serve));
         self
     }
 
@@ -491,6 +508,16 @@ impl FakeGateway {
     /// The next request for prices fails with `error`.
     pub fn fail_prices(&self, error: gateway::Error) -> &Self {
         lock(&self.prices).push_back(Err(error));
+        self
+    }
+
+    /// The months of the futures `root` from here on.
+    pub fn list_futures(
+        &self,
+        root: &str,
+        months: Vec<degenview_market_core::market::cme::Listed>,
+    ) -> &Self {
+        lock(&self.futures).insert(root.to_owned(), months);
         self
     }
 
@@ -542,12 +569,22 @@ impl Gateway for FakeGateway {
             before_ms: request.before_ms,
             count: request.count,
         });
+        if let Some(serve) = lock(&self.serve).as_ref() {
+            return serve(request);
+        }
         Self::next(&self.bars)
     }
 
     fn search(&self, pattern: &str) -> Result<Vec<Share>, gateway::Error> {
         lock(&self.asked).push(GatewayAsked::Search(pattern.to_owned()));
         Self::next(&self.shares)
+    }
+
+    fn futures(
+        &self,
+        root: &str,
+    ) -> Result<Vec<degenview_market_core::market::cme::Listed>, gateway::Error> {
+        Ok(lock(&self.futures).get(root).cloned().unwrap_or_default())
     }
 
     fn prices(&self, tickers: &[&str]) -> Result<Vec<Price>, gateway::Error> {

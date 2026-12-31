@@ -96,7 +96,7 @@ impl Service {
             Self::TwelveData => tr!("Stocks, forex, metals and coins"),
             Self::DxFeed => tr!("US stocks, indices, forex and futures"),
             Self::Bitpanda => tr!("Crypto markets"),
-            Self::Ibkr => tr!("US shares and funds"),
+            Self::Ibkr => tr!("US shares, funds and CME futures"),
             Self::CoinMarketCap => tr!("Market sentiment charts"),
             Self::SecEdgar => tr!("Earnings dates and filings"),
         }
@@ -139,7 +139,7 @@ impl Service {
                 "Connect a Bitpanda Fusion API key to search and chart the crypto markets Bitpanda trades."
             ),
             Self::Ibkr => tr!(
-                "Chart US shares and funds from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
+                "Chart US shares, funds and CME Group futures from Trader Workstation or IB Gateway, with the prices your Interactive Brokers account has."
             ),
             Self::CoinMarketCap => {
                 tr!("Market sentiment charts, with optional higher API rate limits.")

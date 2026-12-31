@@ -3,13 +3,17 @@
 
 use super::Ibkr;
 use crate::error::ErrorKind;
+use crate::kline_endpoint::KlineEndpoint;
 use crate::ports::fakes::{GatewayAsked, Rig};
 use crate::ports::gateway::{Bar, Error, OptionMark, Price, Share, Stamp};
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::options::{OptionChains, OptionQuote};
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::search::{NAME_SEPARATOR, SymbolSearch};
+use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::cme::{self, Listed, Month};
 use degenview_market_core::{DataSource, Timeframe, VenueSymbol};
 
 const MINUTE: i64 = 60_000;
@@ -18,6 +22,7 @@ const OPEN: i64 = 1_794_580_200_000;
 /// Friday 2026-11-13 as days since 1970.
 const FRIDAY: i64 = 20_770;
 const DAY_MS: i64 = 86_400_000;
+const HOUR: i64 = 60 * MINUTE;
 
 fn venue(rig: &Rig) -> Ibkr {
     Ibkr::new(&rig.context())
@@ -474,4 +479,399 @@ fn the_chain_of_a_class_share_is_found_from_its_option_root() {
 
     assert_eq!(chain.underlying, "BRK.B");
     assert_eq!(chain.calls.len(), 1);
+}
+
+/// Days since 1970 of 2026-09-18, the day the September `ES` expires.
+const SEPTEMBER_EXPIRY: i64 = 20_714;
+
+fn es_months(rig: &Rig) {
+    let listed = |month: u8, year: u16, day: i64| Listed {
+        month: Month { year, month },
+        last_trade_day: day,
+    };
+    rig.gateway.list_futures(
+        "ES",
+        vec![
+            listed(9, 2026, SEPTEMBER_EXPIRY),
+            listed(12, 2026, SEPTEMBER_EXPIRY + 91),
+            listed(3, 2027, SEPTEMBER_EXPIRY + 182),
+        ],
+    );
+}
+
+fn day_bars(days: &[i64]) -> Vec<Bar> {
+    days.iter()
+        .map(|&day| bar(Stamp::Day(day), 100.0))
+        .collect()
+}
+
+#[test]
+fn a_front_month_is_cut_from_the_months_that_were_in_front() {
+    let rig = Rig::new();
+    es_months(&rig);
+    // December is in front from three sessions before September expires.
+    let roll = SEPTEMBER_EXPIRY - 3;
+    // December's own bars from before it took over are not the front month's.
+    rig.gateway
+        .answer_bars(day_bars(&[roll - 1, roll, roll + 1]))
+        .answer_bars(day_bars(&[roll - 4, roll - 1]));
+    let candles = venue(&rig)
+        .fetch_candles(&CandleRequest::latest(&symbol("ES1!"), Timeframe::DAY_1, 4))
+        .unwrap();
+    assert_eq!(
+        candles
+            .iter()
+            .map(|candle| candle.open_time / DAY_MS)
+            .collect::<Vec<_>>(),
+        [roll - 4, roll - 1, roll, roll + 1]
+    );
+    let asked: Vec<(String, Option<i64>)> = rig
+        .gateway
+        .asked()
+        .into_iter()
+        .filter_map(|asked| match asked {
+            GatewayAsked::Bars {
+                ticker, before_ms, ..
+            } => Some((ticker, before_ms)),
+            _ => None,
+        })
+        .collect();
+    // The month in front streams its newest; the one before stops at the roll.
+    assert_eq!(
+        asked,
+        [
+            ("ESZ2026".to_owned(), None),
+            ("ESU2026".to_owned(), Some(roll * DAY_MS)),
+        ]
+    );
+}
+
+#[test]
+fn a_front_month_is_quoted_as_the_month_it_is_today() {
+    let rig = Rig::new();
+    es_months(&rig);
+    rig.gateway.answer_prices(vec![Price {
+        ticker: "ESZ2026".to_owned(),
+        last: 6_000.25,
+        previous_close: Some(5_990.0),
+        at_ms: Rig::NOON,
+        closed: false,
+    }]);
+    let fetched = venue(&rig)
+        .fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(DataSource::Ibkr, "ES1!")],
+        )
+        .unwrap();
+    assert_eq!(
+        rig.gateway.asked()[0],
+        GatewayAsked::Prices(vec!["ESZ2026".to_owned()])
+    );
+    assert_eq!(fetched.outcome.quotes["ES1!"].price, 6_000.25);
+}
+
+#[test]
+fn a_root_finds_its_front_month_and_the_coming_ones_beside_the_share() {
+    let rig = Rig::new();
+    es_months(&rig);
+    rig.gateway
+        .answer_shares(vec![share("ES", "EVERSOURCE ENERGY", "NYSE", "USD", false)]);
+    let found = venue(&rig).search_tickers("es").unwrap();
+    let ids: Vec<&str> = found
+        .hits
+        .iter()
+        .map(|hit| hit.full_symbol.as_str())
+        .collect();
+    assert_eq!(ids, ["ES", "ES1!", "ESZ2026", "ESH2027"]);
+}
+
+#[test]
+fn a_month_typed_with_a_short_year_is_found_without_a_symbol_search() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let found = venue(&rig).search_tickers("/ESH7").unwrap();
+    assert_eq!(found.hits[0].full_symbol, "ESH2027");
+    assert!(rig.gateway.asked().is_empty());
+}
+
+fn bar_requests(rig: &Rig) -> Vec<(String, Option<i64>)> {
+    rig.gateway
+        .asked()
+        .into_iter()
+        .filter_map(|asked| match asked {
+            GatewayAsked::Bars {
+                ticker, before_ms, ..
+            } => Some((ticker, before_ms)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_share_is_still_found_when_the_futures_of_its_ticker_are_not() {
+    let rig = Rig::new();
+    rig.gateway
+        .answer_shares(vec![share("ZM", "ZOOM", "NASDAQ", "USD", false)]);
+    let found = venue(&rig).search_tickers("zm").unwrap();
+    assert_eq!(found.hits[0].full_symbol, "ZM");
+}
+
+#[test]
+fn an_expired_month_is_never_asked_past_its_expiry() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let end = (SEPTEMBER_EXPIRY + 1) * DAY_MS;
+    rig.gateway
+        .answer_bars(day_bars(&[SEPTEMBER_EXPIRY - 1, SEPTEMBER_EXPIRY]));
+    let venue = venue(&rig);
+    venue
+        .page("ESU2026", Timeframe::DAY_1, 2, Some(Rig::NOON))
+        .unwrap();
+    // And a repeat is answered from what is held: the program refuses it.
+    venue
+        .page("ESU2026", Timeframe::DAY_1, 2, Some(Rig::NOON))
+        .unwrap();
+    assert_eq!(bar_requests(&rig), [("ESU2026".to_owned(), Some(end))]);
+}
+
+#[test]
+fn a_thin_month_is_read_back_to_where_it_took_over() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let roll = SEPTEMBER_EXPIRY - 3;
+    // Two answers short of the four asked, the second reaching past the roll.
+    rig.gateway
+        .answer_bars(day_bars(&[roll + 2]))
+        .answer_bars(day_bars(&[roll - 1, roll]));
+    let candles = venue(&rig).page("ES1!", Timeframe::DAY_1, 2, None).unwrap();
+    let days: Vec<i64> = candles.iter().map(|c| c.open_time / DAY_MS).collect();
+    assert_eq!(days, [roll, roll + 2]);
+    assert_eq!(
+        bar_requests(&rig),
+        [
+            ("ESZ2026".to_owned(), None),
+            ("ESZ2026".to_owned(), Some((roll + 2) * DAY_MS)),
+        ]
+    );
+}
+
+#[test]
+fn a_past_answer_of_nothing_is_not_asked_again() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let venue = venue(&rig);
+    rig.gateway.fail_bars(Error::Refused {
+        code: 162,
+        message: "HMDS query returned no data".to_owned(),
+    });
+    // The second ask wants fewer bars, which the program may count as the same request.
+    for limit in [5, 4] {
+        let candles = venue
+            .page("ESU2026", Timeframe::DAY_1, limit, Some(Rig::NOON))
+            .unwrap();
+        assert!(candles.is_empty());
+    }
+    assert_eq!(bar_requests(&rig).len(), 1);
+}
+
+#[test]
+fn a_window_that_ends_after_now_is_asked_again() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let venue = venue(&rig);
+    // A script's window ends where its chart's forming bar does.
+    let end = Some(Rig::NOON + 60 * MINUTE);
+    rig.gateway.answer_bars(Vec::new()).answer_bars(Vec::new());
+    for _ in 0..2 {
+        venue.page("ESZ2026", Timeframe::MINUTE_1, 2, end).unwrap();
+    }
+    let asked = ("ESZ2026".to_owned(), end);
+    assert_eq!(bar_requests(&rig), [asked.clone(), asked]);
+}
+
+#[test]
+fn many_past_windows_do_not_push_each_other_out() {
+    let rig = Rig::new();
+    es_months(&rig);
+    let venue = venue(&rig);
+    let ask = |hour: i64| {
+        let end = Some(Rig::NOON - hour * 60 * MINUTE);
+        venue.page("ESZ2026", Timeframe::MINUTE_1, 2, end).unwrap();
+    };
+    for _ in 0..101 {
+        rig.gateway.answer_bars(Vec::new());
+    }
+    (1..=100).for_each(ask);
+    ask(1);
+    assert_eq!(bar_requests(&rig).len(), 100);
+}
+
+#[test]
+fn a_futures_night_is_part_of_its_intraday_chart() {
+    let rig = Rig::new();
+    es_months(&rig);
+    // 03:00 New York on Friday 2026-11-13, hours before a share opens.
+    let night = OPEN - 390 * MINUTE;
+    rig.gateway.answer_bars(minute_bars(night, 1, 3));
+    let candles = venue(&rig)
+        .fetch_candles(&CandleRequest::latest(
+            &symbol("ESZ2026"),
+            Timeframe::MINUTE_1,
+            3,
+        ))
+        .unwrap();
+    assert_eq!(candles.len(), 3);
+}
+
+/// A small random sequence, the same on every run.
+struct Dice(u64);
+
+impl Dice {
+    fn below(&mut self, limit: u64) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 33) % limit
+    }
+}
+
+/// Bars of `length` for the trading days of each month up to its expiry: one a day, or three in
+/// the hours every futures session has, priced by the month. Served as the program does: the newest
+/// `count` before the moment asked, fewer for a thin market, never none while there is history.
+fn serve_months(rig: &Rig, grid: Grid, months: &[(String, i64)], thin: usize) {
+    let months = months.to_vec();
+    rig.gateway.serve_bars(move |request| {
+        let (index, expiry) = months
+            .iter()
+            .position(|(id, _)| id == request.ticker)
+            .map(|index| (index, months[index].1))
+            .ok_or_else(|| Error::Refused {
+                code: 200,
+                message: "No security definition".to_owned(),
+            })?;
+        let price = (index + 1) as f64 * 1000.0;
+        let mut bars: Vec<(i64, Bar)> = bar_times(grid, request.length, expiry)
+            .into_iter()
+            .filter(|(time, _)| request.before_ms.is_none_or(|before| *time < before))
+            .map(|(time, stamp)| (time, bar(stamp, price)))
+            .collect();
+        bars.drain(..bars.len().saturating_sub(request.count.min(thin).max(1)));
+        Ok(bars.into_iter().map(|(_, bar)| bar).collect())
+    });
+}
+
+/// When the bars of a month that expires on `expiry` open, oldest first, none after now.
+fn bar_times(grid: Grid, length: Timeframe, expiry: i64) -> Vec<(i64, Stamp)> {
+    (expiry - 200..=expiry)
+        .filter(|day| is_weekday(*day))
+        .flat_map(|day| {
+            if length == Timeframe::DAY_1 {
+                vec![(day * DAY_MS, Stamp::Day(day))]
+            } else {
+                // The evening before, and twice into the day: inside every futures session.
+                [HOUR, 16 * HOUR, 17 * HOUR]
+                    .map(|after| grid.session_start_ms(day) + after)
+                    .map(|time| (time, Stamp::Instant(time)))
+                    .to_vec()
+            }
+        })
+        .filter(|(time, _)| *time <= Rig::NOON)
+        .collect()
+}
+
+/// 1970-01-01 was a Thursday.
+fn is_weekday(day: i64) -> bool {
+    (day + 3).rem_euclid(7) < 5
+}
+
+/// The front month, read a page of any size at a time back to its start, is every bar once, each
+/// from the one month in front of it; and a page before any moment is the end of that history.
+#[test]
+fn a_front_month_paged_at_random_has_no_hole_and_no_bar_twice() {
+    let mut dice = Dice(7);
+    // Quarterly, monthly, delivery-rolled and grain products.
+    for root in ["ES", "CL", "GC", "ZC"] {
+        let (product, _) = cme::parse(&format!("{root}1!")).expect("a product");
+        let grid = product.contract.grid;
+        let listed: Vec<Listed> = (2025u16..=2027)
+            .flat_map(|year| (1u8..=12).map(move |month| Month { year, month }))
+            .filter(|month| product.cycle.contains(month.code()))
+            .map(|month| Listed {
+                month,
+                last_trade_day: days_from_civil(month.year.into(), month.month.into(), 18),
+            })
+            .collect();
+        let months: Vec<(String, i64)> = listed
+            .iter()
+            .map(|listed| (product.month_id(listed.month), listed.last_trade_day))
+            .collect();
+        let segments = product.segments(&listed);
+        for timeframe in [Timeframe::DAY_1, Timeframe::MINUTE_30] {
+            let expected: Vec<(i64, f64)> = segments
+                .iter()
+                .flat_map(|segment| {
+                    let index = listed
+                        .iter()
+                        .position(|listed| *listed == segment.listed)
+                        .expect("listed");
+                    let day_of = move |time: i64| {
+                        if timeframe == Timeframe::DAY_1 {
+                            time.div_euclid(DAY_MS)
+                        } else {
+                            grid.trading_day_of(time)
+                        }
+                    };
+                    bar_times(grid, timeframe, segment.listed.last_trade_day)
+                        .into_iter()
+                        .filter(move |(time, _)| {
+                            (segment.first_day..=segment.last_day).contains(&day_of(*time))
+                        })
+                        .map(move |(time, _)| (time, (index + 1) as f64 * 1000.0 + 0.5))
+                })
+                .collect();
+            for round in 0..40 {
+                let thin = if dice.below(2) == 0 {
+                    usize::MAX
+                } else {
+                    25 + dice.below(60) as usize
+                };
+                let limit = 1 + dice.below(150) as usize;
+                let rig = Rig::new();
+                rig.gateway.list_futures(root, listed.clone());
+                serve_months(&rig, grid, &months, thin);
+                let venue = venue(&rig);
+                let case = format!("{root} {} {round}: {limit}, {thin}", timeframe.label());
+                let page = |limit, before| -> Vec<(i64, f64)> {
+                    venue
+                        .page(&format!("{root}1!"), timeframe, limit, before)
+                        .expect("a page")
+                        .iter()
+                        .map(|candle| (candle.open_time, candle.close))
+                        .collect()
+                };
+
+                // Back to the start, a page at a time.
+                let mut held: Vec<(i64, f64)> = Vec::new();
+                let mut before = None;
+                loop {
+                    let mut older = page(limit, before);
+                    assert!(older.len() <= limit, "{case}");
+                    let Some(oldest) = older.first() else {
+                        break;
+                    };
+                    before = Some(oldest.0);
+                    older.append(&mut held);
+                    held = older;
+                }
+                assert_eq!(held, expected, "{case}");
+
+                // And a page before any moment.
+                let at = expected[dice.below(expected.len() as u64) as usize].0;
+                let cut = expected.partition_point(|(time, _)| *time < at);
+                let tail = &expected[cut.saturating_sub(limit)..cut];
+                assert_eq!(page(limit, Some(at)), tail, "{case} before {at}");
+            }
+        }
+    }
 }

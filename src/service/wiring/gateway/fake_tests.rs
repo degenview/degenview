@@ -5,9 +5,14 @@
 use super::bars::Patience;
 use super::fake_tws::{CLIENT_ID_IN_USE, FakeTws, NO_SECURITY_DEFINITION, PACING_VIOLATION};
 use super::{Connection, TwsGateway};
+use degenview_market::ports::context::MarketContext;
+use degenview_market::ports::fakes;
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Gateway, Stamp};
-use degenview_market_core::Timeframe;
+use degenview_market::venue::candles::{CandleRequest, CandleSource};
+use degenview_market::venues::Venues;
 use degenview_market_core::market::option::{self, Right};
+use degenview_market_core::{DataSource, Timeframe, VenueSymbol};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Wednesday 2026-12-16 10:31:30 in New York: an hour into a session, no holiday near.
@@ -581,6 +586,7 @@ fn silent_rig(now_ms: fn() -> i64) -> (FakeTws, TwsGateway) {
     gateway.patience = Patience {
         quiet: Duration::from_millis(200),
         now_ms,
+        ..gateway.patience
     };
     (fake, gateway)
 }
@@ -637,4 +643,195 @@ fn a_silent_request_that_cannot_be_replaced_keeps_its_bars() {
     // Not tried again until it has been quiet for as long once more.
     assert_eq!(newest_start(&gateway), first);
     assert_eq!(fake.requests_of("historical").len(), 2);
+}
+
+#[test]
+fn futures_months_are_listed_expired_ones_among_them_and_charted_by_their_contract() {
+    let (_fake, mut gateway) = rig();
+    // Whether a price is of a shut market is asked of the clock, not of the day the test runs.
+    gateway.patience.now_ms = || MIDSESSION * 1000;
+    let mut months: Vec<(u16, u8)> = gateway
+        .futures("ES")
+        .expect("months")
+        .iter()
+        .map(|listed| (listed.month.year, listed.month.month))
+        .collect();
+    months.sort_unstable();
+    assert_eq!(months, [(2026, 9), (2026, 12), (2027, 3), (2027, 6)]);
+    // Silver and its micro share a symbol; only the multiplier tells them apart.
+    assert_eq!(gateway.futures("SIL").expect("months").len(), 1);
+    // The euro's mini is listed under its symbol, with a trading class of its own.
+    assert_eq!(gateway.futures("6E").expect("months").len(), 1);
+
+    // The month's own session, evening hours among it, not the share session of New York.
+    let bars = gateway
+        .bars(&newest("ESH2027", Timeframe::MINUTE_30, 40))
+        .expect("bars");
+    assert_eq!(bars.len(), 40);
+    assert_ascending(&bars);
+    let Stamp::Instant(first) = bars[0].stamp else {
+        panic!("{:?}", bars[0])
+    };
+    assert!(
+        MIDSESSION * 1000 - first > 12 * 3_600_000,
+        "forty half hours of one morning reach into the night"
+    );
+
+    // An expired month still has its history, up to its last day.
+    let old = gateway
+        .bars(&BarsRequest {
+            ticker: "ESU2026",
+            length: Timeframe::DAY_1,
+            before_ms: Some(MIDSESSION * 1000),
+            count: 5,
+        })
+        .expect("bars");
+    let Some(Stamp::Day(last)) = old.last().map(|bar| bar.stamp) else {
+        panic!("{old:?}")
+    };
+    // 2026-09-18.
+    assert_eq!(last, 20_714);
+
+    assert!(matches!(
+        gateway.bars(&newest("ESM2031", Timeframe::DAY_1, 5)),
+        Err(Error::Refused { code, .. }) if code == NO_SECURITY_DEFINITION
+    ));
+    let prices = gateway.prices(&["ESH2027", "ESM2031"]).expect("prices");
+    assert_eq!(prices.len(), 1);
+    assert!(!prices[0].closed);
+}
+
+/// Grain charts are in cents. The program says which unit its own prices are in.
+#[test]
+fn a_grains_prices_are_in_cents_whichever_unit_the_program_quotes() {
+    let (_fake, mut gateway) = rig();
+    gateway.patience.now_ms = || MIDSESSION * 1000;
+    // Corn as the program quotes it (cents), wheat in dollars.
+    for (ticker, around) in [("ZCH2027", 450.0), ("KEH2027", 550.0)] {
+        let bars = gateway
+            .bars(&newest(ticker, Timeframe::DAY_1, 5))
+            .expect("bars");
+        assert!(
+            (bars[0].close - around).abs() < around * 0.1,
+            "{ticker} {}",
+            bars[0].close
+        );
+        let prices = gateway.prices(&[ticker]).expect("prices");
+        assert!(
+            (prices[0].last - around).abs() < around * 0.1,
+            "{ticker} {}",
+            prices[0].last
+        );
+    }
+}
+
+/// A script's `request.security` asks for a window that ends where its chart's forming bar does,
+/// after now: it has to follow the market, not the first answer.
+#[test]
+fn a_window_ending_after_now_follows_a_futures_market() {
+    let (fake, gateway) = rig();
+    let ports = fakes::Rig::new();
+    ports.clock.advance(Duration::from_millis(
+        (MIDSESSION * 1000 - fakes::Rig::NOON) as u64,
+    ));
+    let venue = Venues::new(&MarketContext {
+        gateway: Arc::new(gateway),
+        ..ports.context()
+    })
+    .ibkr;
+    let symbol = VenueSymbol::new(DataSource::Ibkr, "ES1!");
+    let end = (MIDSESSION + 1800) * 1000;
+    let read = || {
+        let window = CandleRequest::between(&symbol, Timeframe::MINUTE_1, end - 3_600_000, end, 5);
+        venue.fetch_candles(&window).expect("candles")
+    };
+    let first = read().last().expect("a bar").open_time;
+
+    fake.set_now(MIDSESSION + 180);
+    ports.clock.advance(Duration::from_secs(180));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while read().last().expect("a bar").open_time < first + 180_000 {
+        assert!(Instant::now() < deadline, "the answer did not move on");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[test]
+fn a_program_that_answers_nothing_is_given_up_on() {
+    let (fake, mut gateway) = rig();
+    gateway.patience.answer = Duration::from_millis(400);
+    fake.options().silent_answers = true;
+    for ticker in ["AAPL", "ESH2027"] {
+        let older = BarsRequest {
+            before_ms: Some(MIDSESSION * 1000 - 86_400_000),
+            ..newest(ticker, Timeframe::DAY_1, 5)
+        };
+        assert!(
+            matches!(gateway.bars(&older), Err(Error::TimedOut)),
+            "{ticker}"
+        );
+    }
+    assert!(matches!(gateway.futures("NQ"), Err(Error::TimedOut)));
+}
+
+#[test]
+fn the_months_held_stand_when_a_new_list_does_not_come() {
+    let (fake, mut gateway) = rig();
+    gateway.patience.answer = Duration::from_millis(400);
+    gateway.patience.chain_kept = Duration::ZERO;
+    let held = gateway.futures("ES").expect("months");
+    fake.options().silent_answers = true;
+    assert_eq!(gateway.futures("ES").expect("still"), held);
+}
+
+/// A front month's history is many requests: a connection lost, or history refused, at any one of
+/// them is an error, never a shorter chart that reads as the whole one, and the next ask on the
+/// same gateway is whole again.
+#[test]
+fn a_futures_history_cut_short_at_any_request_is_no_chart_at_all() {
+    let load = |gateway: TwsGateway| {
+        let ports = fakes::Rig::new();
+        ports.clock.advance(Duration::from_millis(
+            (MIDSESSION * 1000 - fakes::Rig::NOON) as u64,
+        ));
+        let venue = Venues::new(&MarketContext {
+            gateway: Arc::new(gateway),
+            ..ports.context()
+        })
+        .ibkr;
+        let symbol = VenueSymbol::new(DataSource::Ibkr, "ES1!");
+        let end = MIDSESSION * 1000 - 86_400_000;
+        move || {
+            let window = CandleRequest::between(&symbol, Timeframe::DAY_1, 0, end, 200);
+            venue
+                .fetch_candles(&window)
+                .map(|bars| bars.iter().map(|bar| bar.open_time).collect::<Vec<_>>())
+        }
+    };
+    let (fake, gateway) = rig();
+    let whole = load(gateway)().expect("healthy");
+    let requests = fake.requests().len();
+    assert!(requests > 3, "one month only: {requests}");
+
+    let mut failed = 0;
+    for limit in 1..requests {
+        let (fake, gateway) = rig();
+        fake.options().drop_after = Some(limit);
+        let ask = load(gateway);
+        match ask() {
+            Ok(bars) => assert_eq!(bars, whole, "dropped after {limit}"),
+            Err(_) => failed += 1,
+        }
+        fake.options().drop_after = None;
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            if let Ok(bars) = ask() {
+                assert_eq!(bars, whole, "after the drop at {limit}");
+                break;
+            }
+            assert!(Instant::now() < deadline, "never whole again after {limit}");
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    }
+    assert!(failed > 0);
 }

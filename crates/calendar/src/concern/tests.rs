@@ -1,6 +1,7 @@
 use super::*;
 use DataSource::{
-    Alpaca, Binance, Biquote, Coinbase, CryptoCap, Custom, Deriv, Formula, Oanda, Polymarket, Yahoo,
+    Alpaca, Binance, Biquote, Coinbase, CryptoCap, Custom, Deriv, Formula, Ibkr, Oanda, Polymarket,
+    Yahoo,
 };
 
 #[test]
@@ -18,6 +19,9 @@ fn a_market_follows_the_economies_of_its_currencies() {
         (Yahoo, "EURGBP=X", &["eu", "gb"]),
         (Alpaca, "NOK", &["us"]),
         (Yahoo, "GBPUSD=X", &["gb", "us"]),
+        (Ibkr, "6J1!", &["jp", "us"]),
+        (Ibkr, "6EH2027", &["eu", "us"]),
+        (Ibkr, "ES1!", &["us"]),
     ] {
         assert_eq!(countries(source, symbol), expected, "{source:?} {symbol}");
     }

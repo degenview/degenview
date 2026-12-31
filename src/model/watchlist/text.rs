@@ -24,7 +24,9 @@ use degenview_data_core::SeriesRef;
 use degenview_market_core::market::formula::{self, Formula, FormulaError};
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
-use degenview_market_core::market::{contract, crypto_cap, deriv, index, option, yahoo_listing};
+use degenview_market_core::market::{
+    cme, contract, crypto_cap, deriv, index, option, yahoo_listing,
+};
 use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -516,6 +518,7 @@ fn instrument_on(
         }
         DataSource::Yahoo if rest.starts_with('^') => stock_index(&rest),
         DataSource::Yahoo if rest.contains('=') => yahoo_contract(&rest),
+        DataSource::Ibkr if cme::parse(&rest).is_some() => Ok(future(&rest)),
         DataSource::Alpaca | DataSource::Yahoo | DataSource::Ibkr => stock(source, &rest),
         DataSource::CoinGecko => {
             let id = rest.to_lowercase();
@@ -581,6 +584,15 @@ fn instrument_on(
             .map(|formula| formula_item(&formula))
             .map_err(|error| labels::formula_problem(&rest, &error)),
     }
+}
+
+/// A CME Group future of Interactive Brokers: `ES1!` or `ESZ2026`.
+fn future(symbol: &str) -> WatchlistInstrument {
+    let upper = symbol.trim().to_uppercase();
+    let name = DataSource::Ibkr
+        .contract(&upper)
+        .map_or(upper.as_str(), |contract| contract.name);
+    item(DataSource::Ibkr, &upper, name, &upper)
 }
 
 /// A formula's row, named by it without the venues.
