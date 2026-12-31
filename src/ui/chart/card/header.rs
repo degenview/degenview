@@ -75,7 +75,9 @@ impl ChartCard {
             };
         let title_block_width = (header_width - reserved).max(96.0);
         // What the title is painted on.
-        let ink = theme::text_on(CanvasStyle::resolve(&self.appearance.canvas).fill.head());
+        let fill = CanvasStyle::resolve(&self.appearance.canvas).fill.head();
+        let ink = theme::text_on(fill);
+        let notice_ink = theme::dimmed_on(ink, fill, 0.7);
         let title_content_width = title_block_width - 18.0;
         let show_replay_badge = replaying && header_width >= 430.0;
         let session_badge = self
@@ -263,8 +265,9 @@ impl ChartCard {
                                 crate::ui::kit::title_pill(
                                     ui,
                                     crate::ui::icons::Icon::Clock,
-                                    crate::ui::kit::Tone::Warning.text(),
+                                    crate::ui::kit::Tone::Warning.dot(),
                                     &words,
+                                    notice_ink,
                                 )
                                 .on_hover_text(match delayed {
                                     Some(_) => tr!("Data is delayed"),
@@ -279,11 +282,12 @@ impl ChartCard {
                                 crate::ui::icons::Icon::ClockArrow,
                                 theme::REPLAY,
                                 tr!("Replay"),
+                                notice_ink,
                             )
                             .on_hover_text(tr!("Historical replay"));
                         }
                         if let Some(session) = session_badge {
-                            session_pill(ui, session);
+                            session_pill(ui, session, notice_ink);
                         }
                         if let Some((text, color)) = &inline_change {
                             ui.label(egui::RichText::new(text).size(12.0).color(*color));
@@ -514,12 +518,13 @@ pub(super) fn fit_title(room: f32, contexts: &[f32], delay: Option<DelayWidths>)
 }
 
 /// "Pre-market", "Post-market" or "Overnight" beside a stock's name while its session is shut.
-fn session_pill(ui: &mut egui::Ui, session: ExtendedSession) {
+fn session_pill(ui: &mut egui::Ui, session: ExtendedSession, ink: egui::Color32) {
     crate::ui::kit::title_pill(
         ui,
         crate::ui::icons::Icon::of_session(session),
         theme::extended_session(session),
         crate::model::labels::extended_session(session),
+        ink,
     );
 }
 
@@ -552,7 +557,7 @@ mod tests {
     use eframe::egui::{Color32, Shape, vec2};
 
     /// The colour the header writes `words` in.
-    fn ink_of(card: &ChartCard, words: &str) -> Color32 {
+    fn ink_of(card: &ChartCard, symbol: &str, source: DataSource, words: &str) -> Color32 {
         fn find(shape: &Shape, words: &str) -> Option<Color32> {
             match shape {
                 Shape::Vec(shapes) => shapes.iter().find_map(|shape| find(shape, words)),
@@ -569,8 +574,8 @@ mod tests {
         let mut draw = |ui: &mut egui::Ui| {
             card.header(
                 ui,
-                words,
-                DataSource::Binance,
+                symbol,
+                source,
                 &[],
                 false,
                 true,
@@ -589,14 +594,26 @@ mod tests {
     }
 
     #[test]
-    fn the_symbol_name_can_be_read_on_whatever_the_chart_is_painted() {
+    fn the_header_can_be_read_on_whatever_the_chart_is_painted() {
+        // An option is published late, so its header says so in a pill.
+        let late = "AAPL270115C00200000";
         for background in [[255, 255, 255, 255], [0, 0, 0, 255], [128, 128, 128, 255]] {
             let mut card = ChartCard::default();
             card.appearance_mut().canvas.background.solid = Some(background);
-            let ink = ink_of(&card, "BTCUSDT");
-            let rgba = |[r, g, b, a]: [u8; 4]| Rgba::new(r, g, b, a);
-            let contrast = contrast_ratio(rgba(ink.to_array()), rgba(background));
-            assert!(contrast >= 3.0, "{ink:?} on {background:?}: {contrast}");
+            let rgba = |color: Color32| {
+                let [r, g, b, a] = color.to_srgba_unmultiplied();
+                Rgba::new(r, g, b, a)
+            };
+            let [r, g, b, a] = background;
+            let fill = Rgba::new(r, g, b, a);
+            for (symbol, source, words) in [
+                ("BTCUSDT", DataSource::Binance, "BTCUSDT"),
+                (late, DataSource::Yahoo, "15 min delayed"),
+            ] {
+                let ink = ink_of(&card, symbol, source, words);
+                let contrast = contrast_ratio(rgba(ink), fill);
+                assert!(contrast >= 3.0, "{ink:?} on {background:?}: {contrast}");
+            }
         }
     }
 }

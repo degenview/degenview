@@ -107,25 +107,32 @@ pub fn delay_badge(ui: &mut Ui, delay: std::time::Duration) -> egui::Response {
 const TITLE_PILL_ICON: f32 = 9.0;
 const TITLE_PILL_WORDS: f32 = 8.0 + TITLE_PILL_ICON + 4.0;
 
-fn title_pill_galley(ui: &Ui, words: &str) -> std::sync::Arc<egui::Galley> {
-    galley(ui, words, 10.0, MEDIUM, primary(0.7), f32::INFINITY)
+fn title_pill_galley(ui: &Ui, words: &str, color: Color32) -> std::sync::Arc<egui::Galley> {
+    galley(ui, words, 10.0, MEDIUM, color, f32::INFINITY)
 }
 
 /// The size [`title_pill`] draws `words` at.
 pub fn title_pill_size(ui: &Ui, words: &str) -> Vec2 {
     vec2(
-        TITLE_PILL_WORDS + title_pill_galley(ui, words).size().x + 8.0,
+        TITLE_PILL_WORDS + title_pill_galley(ui, words, Color32::PLACEHOLDER).size().x + 8.0,
         20.0,
     )
 }
 
 /// A notice beside a chart's name (its session, a late price, replay): a faint capsule of neutral
-/// words, with the icon in the colour of what it says.
-pub fn title_pill(ui: &mut Ui, icon: Icon, tint: Color32, words: &str) -> egui::Response {
-    let text = title_pill_galley(ui, words);
+/// words, with the icon in the colour of what it says. `ink` is the words' colour, one that reads
+/// on the chart's own background, which the app's theme says nothing about.
+pub fn title_pill(
+    ui: &mut Ui,
+    icon: Icon,
+    tint: Color32,
+    words: &str,
+    ink: Color32,
+) -> egui::Response {
+    let text = title_pill_galley(ui, words, ink);
     let (rect, response) = ui.allocate_exact_size(title_pill_size(ui, words), Sense::hover());
     ui.painter()
-        .rect_filled(rect, rect.height() / 2.0, primary(0.06));
+        .rect_filled(rect, rect.height() / 2.0, ink.gamma_multiply(0.085));
     icons::paint(
         ui.painter(),
         Rect::from_center_size(
@@ -141,7 +148,7 @@ pub fn title_pill(ui: &mut Ui, icon: Icon, tint: Color32, words: &str) -> egui::
             rect.center().y - text.size().y / 2.0,
         ),
         text,
-        primary(0.7),
+        ink,
     );
     response
 }
