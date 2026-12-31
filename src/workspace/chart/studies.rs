@@ -7,7 +7,6 @@ use super::Chart;
 use crate::model::IndicatorConfig;
 use crate::model::pine::instance::PineInstance;
 
-#[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::workspace) struct Studies {
     indicators: IndicatorConfig,
     scripts: Vec<PineInstance>,
@@ -22,16 +21,13 @@ impl Chart {
                 self.indicators = waiting.indicators;
                 self.chart.set_pine_instances(waiting.scripts);
             }
-            return;
-        }
-        let shown = Studies {
-            indicators: std::mem::take(&mut self.indicators),
-            scripts: self.chart.pine_instances().to_vec(),
-        };
-        // From one market that takes none to another: what waits goes on waiting.
-        if shown != Studies::default() {
+        } else if self.waiting_studies.is_none() {
+            // Only the first such market puts them aside: from one to the next they go on waiting.
+            self.waiting_studies = Some(Studies {
+                indicators: std::mem::take(&mut self.indicators),
+                scripts: self.chart.pine_instances().to_vec(),
+            });
             self.chart.set_pine_instances(Vec::new());
-            self.waiting_studies = Some(shown);
         }
     }
 
@@ -208,6 +204,17 @@ mod tests {
         );
         assert!(!script.visible, "the person's own settings stay");
         assert_eq!(script.pane.share, Some(0.33));
+    }
+
+    #[test]
+    fn a_setting_changed_on_a_gauge_does_not_replace_what_waits() {
+        let mut workspace = studied();
+        let had = on_chart(&workspace.charts[0]);
+        show(&mut workspace, GAUGE);
+        workspace.charts[0].indicators.ema_period = 50;
+        show(&mut workspace, PREDICTION);
+        show(&mut workspace, BITCOIN);
+        assert_eq!(on_chart(&workspace.charts[0]), had);
     }
 
     #[test]
