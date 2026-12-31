@@ -32,6 +32,7 @@ pub(crate) mod security;
 mod show_last;
 #[cfg(test)]
 pub(crate) mod stock_session;
+mod strategy_tradingview;
 #[cfg(test)]
 pub(crate) mod ta_reference;
 #[cfg(test)]

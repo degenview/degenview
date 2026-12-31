@@ -259,7 +259,13 @@ pub fn trade_property(
         return Some(RuntimeValue::Na);
     };
     let value = trade.quantity * broker.point_value;
-    let profit = if trade.is_long { 1.0 } else { -1.0 } * (close - trade.entry_price) * value;
+    // As on TradingView: what closing it here would book, so net of the commission paid to open
+    // it and of the one to close it.
+    let profit = if trade.is_long { 1.0 } else { -1.0 } * (close - trade.entry_price) * value
+        - trade.entry_commission
+        - broker.closing_commission(trade.quantity, close);
+    // Of what opening it cost, its commission included.
+    let cost = trade.entry_price.abs() * value + trade.entry_commission;
     Some(match property {
         "entry_bar_index" => RuntimeValue::Int(trade.entry_bar as i64),
         "entry_id" => RuntimeValue::String(trade.entry_id.clone()),
@@ -267,7 +273,7 @@ pub fn trade_property(
         "entry_time" => RuntimeValue::Int(trade.entry_time),
         "size" => float(signed(trade.is_long, trade.quantity)),
         "profit" => float(profit),
-        "profit_percent" => percent(profit, trade.entry_price, trade.quantity),
+        "profit_percent" => share(profit, cost),
         "entry_comment" => comment_or_id(&trade.entry_comment, &trade.entry_id),
         "max_runup" | "max_runup_percent" | "max_drawdown" | "max_drawdown_percent" => {
             let (runup, drawdown) = trade.excursions(broker.point_value);

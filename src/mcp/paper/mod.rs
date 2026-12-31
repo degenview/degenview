@@ -252,6 +252,10 @@ pub struct PaperOrderInfo {
     pub remaining_quantity: f64,
     pub limit_price: Option<f64>,
     pub stop_price: Option<f64>,
+    /// The take profit an entry was placed with: an exit order of its own once the entry fills.
+    pub take_profit: Option<f64>,
+    /// The stop loss an entry was placed with, likewise.
+    pub stop_loss: Option<f64>,
     pub average_fill_price: Option<f64>,
     /// `day` or `good_til_canceled`.
     pub time_in_force: String,
@@ -279,6 +283,8 @@ pub fn order_info(order: &PaperOrder) -> PaperOrderInfo {
         remaining_quantity: order.remaining_quantity(),
         limit_price: order.limit_price,
         stop_price: order.stop_price,
+        take_profit: order.take_profit,
+        stop_loss: order.stop_loss,
         average_fill_price: order.average_fill_price,
         time_in_force: time_in_force(order.time_in_force).to_owned(),
         status: status(order.status).to_owned(),
@@ -593,9 +599,15 @@ mod tests {
             rejection_reason: None,
             created_at: 0,
             updated_at: 0,
+            take_profit: Some(120.0),
+            stop_loss: Some(90.0),
         };
         let info = order_info(&order);
         assert_eq!(info.remaining_quantity, 2.0);
+        assert_eq!(
+            (info.take_profit, info.stop_loss),
+            (Some(120.0), Some(90.0))
+        );
         assert_eq!(
             (info.kind.as_str(), info.status.as_str()),
             ("limit", "partially_filled")

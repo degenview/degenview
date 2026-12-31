@@ -756,8 +756,18 @@ workers that fetch candles.
 - `strategy.*` statistics: `strategy_builtins::statistic`, computed from the broker per read (trade
   lists) except equity extremes, kept by `Broker` as bars arrive (`EquityExtremes`, rolled back with
   state) and merged with the running bar. Losses negative in averages (`avg_losing_trade`), positive
-  in `grossloss`; drawdown from running peak (starting at initial capital), run-up from running
-  trough; percentages against those.
+  in `grossloss`.
+- Money figures as measured on TradingView (`tests/strategy_tradingview.rs`): `netprofit` includes
+  the commission already paid to open the open trades (`Broker::net_profit`); `openprofit` is
+  gross; `equity` is capital + both; `opentrades.profit` is net of the entry commission and of the
+  one closing would cost, its percentage against value + entry commission.
+  `max_drawdown` / `max_runup` (`EquityExtremes::include_marked`, also the report's): peak and
+  trough are the highest and lowest *realized* equity (never an open profit), the fall and rise
+  reach every price of the bar's path with trades open; drawdown % of the peak, run-up % of the
+  equity it rose to. The largest in money and in percent are kept apart. The risk rules keep the peak
+  of the bar closes (`Broker::peak_equity`); the Calmar ratio reads the bar-close curve too.
+  Not matched: a trade that opens and takes profit inside one bar for less than its commission.
+  TradingView shows no run-up for it, we count the price it left at (`ROUND_TRIPS`, rows 2 to 14).
 - Sizes and margin (`strategy/broker.rs`, measured on TradingView): quantities are cut to
   `SymbolInfo::min_contract` (`DataSource::min_contract`, None for coins); an entry's size is fixed in
   `Broker::place`, a price order's at where it can fill (`Broker::expected_price`). An entry is

@@ -176,12 +176,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     let most = if spends {
         None
     } else {
-        let at = if state.draft.uses_limit_price() {
-            parse_decimal(&state.draft.price_text).ok().flatten()
-        } else {
-            None
-        };
-        backend.max_size(market, side, at).map(|most| {
+        backend.max_size(market, &state.draft).map(|most| {
             format!(
                 "≈ {} {}",
                 ticket::display(floor_to_increment(most, rules.size_increment)),
@@ -367,12 +362,8 @@ fn presets(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
         }
         return;
     }
-    let price = if state.draft.uses_limit_price() {
-        parse_decimal(&state.draft.price_text).ok().flatten()
-    } else {
-        None
-    };
-    match backend.max_size(market, side, price) {
+    let most = backend.max_size(market, &state.draft);
+    match most {
         Some(most) => {
             let size = floor_to_increment(most * fraction, rules.size_increment);
             if size >= rules.min_size && size > Decimal::ZERO {

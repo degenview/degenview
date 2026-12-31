@@ -130,6 +130,8 @@ impl AlertHost {
                 return Vec::new();
             }
         };
+        // A read that works ends an earlier one's failure, also with nothing new in it.
+        self.load_error = None;
         if loaded.revision == self.engine.snapshot().revision {
             return Vec::new();
         }
@@ -148,7 +150,6 @@ impl AlertHost {
             .collect();
         self.engine = AlertEngine::new(Some(loaded));
         self.engine.set_muted(store.muted_alerts());
-        self.load_error = None;
         self.receive_events(&events, store, now_ms);
         events
     }

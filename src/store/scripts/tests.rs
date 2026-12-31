@@ -15,6 +15,65 @@ fn temp_store(tag: &str) -> (ScriptStore, PathBuf) {
 }
 
 #[test]
+fn a_script_another_store_creates_keeps_its_id_in_a_store_that_stays_open() {
+    let (mut studio, root) = temp_store("two-stores");
+    let open_store = || ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
+    let alpha = studio
+        .create("Alpha", ScriptType::Indicator, None, true)
+        .unwrap();
+
+    // An MCP call creates a script with a store of its own while the studio's stays open.
+    let beta = open_store()
+        .create("Beta", ScriptType::Indicator, None, true)
+        .unwrap();
+    // The studio writes its index before it has seen the new script...
+    let gamma = studio
+        .create("Gamma", ScriptType::Indicator, None, true)
+        .unwrap();
+    // ...and then rescans.
+    let ids: HashSet<String> = studio
+        .all_scripts()
+        .unwrap()
+        .into_iter()
+        .map(|script| script.id)
+        .collect();
+    assert_eq!(ids, HashSet::from([alpha.id, beta.id.clone(), gamma.id]));
+    assert_eq!(
+        open_store()
+            .script(&beta.id)
+            .unwrap()
+            .map(|script| script.name),
+        Some("Beta".to_owned())
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_script_another_store_renamed_keeps_its_id_when_this_one_writes_the_index() {
+    let (mut one, root) = temp_store("renamed-elsewhere");
+    let foo = one
+        .create("Foo", ScriptType::Indicator, None, true)
+        .unwrap();
+    let mut other = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
+    other.all_scripts().unwrap();
+    one.rename(&foo.id, "Bar").unwrap();
+    // The other store still knows the script as Foo.
+    let new = other
+        .create("New", ScriptType::Indicator, None, true)
+        .unwrap();
+    // Off macOS the index is all that says which id a file has.
+    let index: HashMap<ScriptId, String> = read_json(&other.index_path()).unwrap();
+    assert_eq!(
+        index,
+        HashMap::from([
+            (foo.id, "Bar.pine".to_owned()),
+            (new.id, "New.pine".to_owned())
+        ])
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
 fn create_uses_template_and_disambiguates() {
     let (mut store, root) = temp_store("create");
     let first = store

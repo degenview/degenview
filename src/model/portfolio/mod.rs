@@ -286,6 +286,15 @@ pub struct PortfolioTransaction {
     pub updated_at: i64,
 }
 
+impl PortfolioTransaction {
+    /// Whether its price or fee is in another currency than `currency`, so that counting it there
+    /// takes an exchange rate.
+    pub fn needs_rate_to(&self, currency: PortfolioCurrency) -> bool {
+        (self.price.is_some() && self.price_currency != currency)
+            || (self.fee != 0.0 && self.fee_currency != currency)
+    }
+}
+
 /// A holding computed from a portfolio's transactions, priced by a quote. Not persisted.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PortfolioHolding {

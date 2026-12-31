@@ -19,8 +19,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::currency::is_dollar_quote;
+use degenview_market_core::market::schedule::Schedule;
 use degenview_market_core::market::session;
 pub use note::PaperNote;
 
@@ -156,6 +158,26 @@ pub enum PaperCommissionConfiguration {
     PerContract {
         value: f64,
     },
+}
+
+impl PaperCommissionConfiguration {
+    /// What an order at `price` pays for each unit of its quantity, and what it pays once.
+    pub fn rates(self, price: f64, instrument: &PaperInstrument) -> (f64, f64) {
+        match self {
+            Self::None => (0.0, 0.0),
+            Self::FixedPerOrder { value } => (0.0, value),
+            Self::Percentage { value } => {
+                (price * instrument.contract_multiplier * value / 100.0, 0.0)
+            }
+            Self::PerContract { value } => (value, 0.0),
+        }
+    }
+
+    /// The commission of `quantity` at `price`.
+    pub fn of(self, quantity: f64, price: f64, instrument: &PaperInstrument) -> f64 {
+        let (each, once) = self.rates(price, instrument);
+        quantity * each + once
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
@@ -322,6 +344,90 @@ impl PaperInstrument {
         }
     }
 
+    /// `quantity` on the market's quantity grid. Sums of fills drift off it in binary floating
+    /// point (0.1 + 0.1 + 0.1 - 0.3 is not 0), and a position must still come out flat, or
+    /// closed rather than reversed, when its fills add up to nothing.
+    pub fn snap_quantity(&self, quantity: f64) -> f64 {
+        ticket::rounded_to_increment(quantity, self.quantity_increment)
+    }
+
+    /// `price` after `ticks` of slippage against an order of `side`.
+    pub fn slipped_price(&self, price: f64, side: PaperOrderSide, ticks: f64) -> f64 {
+        let slip = ticks * self.tick_size;
+        if side.is_buy() {
+            price + slip
+        } else {
+            price - slip
+        }
+    }
+
+    /// The price an order entering at `entry` is held to its funds at: with the slippage of a
+    /// type that fills at the market, where that makes it dearer. A limit never fills past its
+    /// price.
+    pub fn funding_price(
+        &self,
+        entry: f64,
+        side: PaperOrderSide,
+        kind: PaperOrderType,
+        slippage_ticks: f64,
+    ) -> f64 {
+        match kind {
+            PaperOrderType::Market | PaperOrderType::Stop => {
+                entry.max(self.slipped_price(entry, side, slippage_ticks))
+            }
+            PaperOrderType::Limit | PaperOrderType::StopLimit => entry,
+        }
+    }
+
+    /// When a day order placed at `placed_ms` expires: at the last close of the first date that
+    /// has one after it, where the exchange's hours are known ([`DataSource::schedule`], and the
+    /// session of a US or Toronto listing); at the 17:00 New York rollover for a currency pair or
+    /// a US future; else at the end of its day on the clock the market's bars are cut on
+    /// ([`DataSource::market_grid`]), the next weekday's where the market rests at weekends.
+    pub fn day_order_end(&self, placed_ms: i64) -> i64 {
+        if let Some(close) = self
+            .source
+            .schedule(&self.symbol)
+            .and_then(|schedule| next_final_close_ms(schedule, placed_ms))
+        {
+            return close;
+        }
+        let grid = self.source.market_grid(&self.symbol);
+        if matches!(grid, Grid::UsEquities | Grid::CboeFull | Grid::Toronto) {
+            let exchange = grid.exchanges();
+            let mut day = session::local_day(placed_ms);
+            while !exchange.is_trading_day(day) || placed_ms >= exchange.close_ms(day) {
+                day += 1;
+            }
+            return exchange.close_ms(day);
+        }
+        // dxFeed's futures are cut on the UTC clock, and trade on New York's like any other.
+        if grid.is_forex_day()
+            || matches!(
+                self.asset_class,
+                PaperAssetClass::Forex | PaperAssetClass::Futures
+            )
+        {
+            let mut day = session::forex::trading_day(placed_ms);
+            while !session::forex::is_trading_day(day) {
+                day += 1;
+            }
+            return session::forex::day_open_ms(day + 1);
+        }
+        // Midnight of the clock the market keeps: no zone is offset by less than a quarter hour.
+        const STEP_MS: i64 = 900_000;
+        let rests_at_weekends = self.source.open_week(&self.symbol, grid).days <= 5;
+        let mut day = grid.trading_day(placed_ms);
+        while rests_at_weekends && !session::is_weekday(day) {
+            day += 1;
+        }
+        let mut end = (placed_ms.div_euclid(STEP_MS) + 1) * STEP_MS;
+        while grid.trading_day(end) <= day {
+            end += STEP_MS;
+        }
+        end
+    }
+
     /// Whether a stored copy values a point as the market does. An earlier build booked every
     /// future at one.
     pub fn point_value_is_current(&self) -> bool {
@@ -365,6 +471,18 @@ impl PaperInstrument {
             .contract(&self.symbol)
             .map_or(value, |contract| contract.typed(value))
     }
+}
+
+/// The last session close of the first date that has one after `from_ms`.
+fn next_final_close_ms(schedule: &Schedule, from_ms: i64) -> Option<i64> {
+    const DAY_MS: i64 = 86_400_000;
+    const HOUR_MS: i64 = 3_600_000;
+    let close =
+        (0..=7).find_map(|days| schedule.last_close_ms(from_ms, from_ms + days * DAY_MS + 1))?;
+    // That is counted on the clock's reading at `from_ms`, an hour off when the clocks change in
+    // between. Asked again from the same day, it is exact.
+    let near = close - 2 * HOUR_MS;
+    schedule.last_close_ms(near, near + 1).or(Some(close))
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -482,11 +600,23 @@ pub struct PaperOrder {
     pub created_at: i64,
     #[serde(default)]
     pub updated_at: i64,
+    /// The take profit and stop loss an entry arms when it fills, kept on the order so an entry
+    /// that waits for its price still gets them.
+    #[serde(default)]
+    pub take_profit: Option<f64>,
+    #[serde(default)]
+    pub stop_loss: Option<f64>,
 }
 
 impl PaperOrder {
     pub fn remaining_quantity(&self) -> f64 {
         (self.original_quantity - self.filled_quantity).max(0.0)
+    }
+
+    /// Whether this is a day order whose trading day is over at `now_ms`.
+    pub fn day_is_over(&self, now_ms: i64) -> bool {
+        self.time_in_force == PaperTimeInForce::Day
+            && now_ms >= self.instrument.day_order_end(self.created_at)
     }
 }
 
@@ -707,6 +837,33 @@ pub struct PaperTradingSnapshot {
     pub quotes: HashMap<String, PaperQuote>,
 }
 
+impl PaperTradingSnapshot {
+    /// How much working entry orders of `side` on the instrument already count as closing its
+    /// position: those older than `before`, or all of them for an order not placed yet.
+    pub fn claimed_quantity(
+        &self,
+        account_id: u64,
+        instrument_key: &str,
+        side: PaperOrderSide,
+        before: Option<&PaperOrder>,
+    ) -> f64 {
+        self.orders
+            .iter()
+            .filter(|other| {
+                other.account_id == account_id
+                    && other.instrument.key == instrument_key
+                    && other.side == side
+                    && other.role == PaperOrderRole::Entry
+                    && other.status.is_working()
+                    && before.is_none_or(|order| {
+                        (other.created_at, other.id) < (order.created_at, order.id)
+                    })
+            })
+            .map(PaperOrder::remaining_quantity)
+            .sum()
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "error", content = "detail", rename_all = "snake_case")]
 pub enum PaperTradingError {
@@ -851,6 +1008,46 @@ mod tests {
     }
 
     #[test]
+    fn a_day_order_lasts_until_its_market_s_trading_day_ends() {
+        // Friday 18 December 2026; New York is five hours behind UTC.
+        let utc = |day: i64, hour: i64| 1_797_552_000_000 + day * 86_400_000 + hour * 3_600_000;
+        let share = PaperInstrument::chart("AAPL", "AAPL", DataSource::Yahoo);
+        // Placed in the session: its 16:00 close. After the close: Monday's.
+        assert_eq!(share.day_order_end(utc(0, 20)), utc(0, 21));
+        assert_eq!(share.day_order_end(utc(0, 22)), utc(3, 21));
+
+        let euro = PaperInstrument::chart("EURUSD=X", "EURUSD", DataSource::Yahoo);
+        // Wednesday morning: Wednesday's 17:00 rollover. Friday evening: Monday's.
+        assert_eq!(euro.day_order_end(utc(-2, 15)), utc(-2, 22));
+        assert_eq!(euro.day_order_end(utc(0, 23)), utc(3, 22));
+
+        let coin = instrument(DataSource::Binance);
+        assert_eq!(coin.day_order_end(utc(0, 20)), utc(1, 0));
+
+        // A CME future's day ends at 17:00 New York, not at midnight UTC.
+        let future = PaperInstrument::chart("ES=F", "ES=F", DataSource::Yahoo);
+        assert_eq!(future.day_order_end(utc(-2, 15)), utc(-2, 22));
+        assert_eq!(future.day_order_end(utc(-2, 23)), utc(-1, 22));
+
+        // dxFeed's bars are cut on the UTC clock; its futures still trade on New York's.
+        let dxfeed = PaperInstrument::chart("/ES", "/ES", DataSource::DxFeed);
+        assert_eq!(dxfeed.day_order_end(utc(-2, 15)), utc(-2, 22));
+
+        // Placed on Saturday in Paris: until Monday's 17:30 close, not ending before it opens.
+        let half_hour = 1_800_000;
+        let paris = PaperInstrument::chart("DCAM.PA", "DCAM.PA", DataSource::Yahoo);
+        assert_eq!(paris.day_order_end(utc(1, 12)), utc(3, 16) + half_hour);
+        // Over a weekend the clocks change on (28 March 2027), still 17:30 there.
+        assert_eq!(paris.day_order_end(utc(98, 18)), utc(101, 15) + half_hour);
+
+        // Hanoi, in the morning session: that day's 14:45 close. On Friday after it: Monday's.
+        let quarter = 900_000;
+        let hanoi = PaperInstrument::chart("FPT", "FPT", DataSource::Vci);
+        assert_eq!(hanoi.day_order_end(utc(0, 3)), utc(0, 7) + 3 * quarter);
+        assert_eq!(hanoi.day_order_end(utc(0, 9)), utc(3, 7) + 3 * quarter);
+    }
+
+    #[test]
     fn a_yahoo_future_is_worth_its_contract_size_a_point() {
         // Dollars a whole point, from each exchange's contract unit. Corn, wheat, soybeans and
         // soybean oil are quoted in cents: 5,000 bushels and 60,000 pounds of a cent.
@@ -975,6 +1172,8 @@ mod tests {
             rejection_reason: None,
             created_at: 0,
             updated_at: 0,
+            take_profit: None,
+            stop_loss: None,
         };
         assert_eq!(order.remaining_quantity(), 6.0);
     }

@@ -31,7 +31,13 @@ pub enum PaperNote {
         kind: PaperOrderType,
     },
     OrderAccepted,
-    OrderCanceled,
+    OrderCanceled {
+        /// A day order still working when its trading day ended. Not a note of its own: a build
+        /// that does not know a note cannot read the account, and one from before this field
+        /// reads a cancellation.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        expired: bool,
+    },
     OrderModified,
     StopTriggered,
     Filled {
@@ -115,7 +121,8 @@ impl PaperNote {
                 }
             ),
             Self::OrderAccepted => tr!("PAPER order accepted").to_owned(),
-            Self::OrderCanceled => tr!("PAPER order canceled").to_owned(),
+            Self::OrderCanceled { expired: false } => tr!("PAPER order canceled").to_owned(),
+            Self::OrderCanceled { expired: true } => tr!("PAPER day order expired").to_owned(),
             Self::OrderModified => tr!("PAPER order modified").to_owned(),
             Self::StopTriggered => tr!("Stop triggered; PAPER stop-limit activated").to_owned(),
             Self::Filled {
@@ -196,5 +203,36 @@ impl PaperNote {
                 symbol = symbol
             ),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The note as the builds before day orders expired know it. They refuse a whole account over
+    /// one note they cannot read.
+    #[derive(Debug, Deserialize, PartialEq)]
+    #[serde(tag = "note", rename_all = "snake_case")]
+    enum OlderNote {
+        OrderCanceled,
+    }
+
+    #[test]
+    fn an_older_build_reads_an_expired_order_and_its_cancellations_still_read_here() {
+        let expired = PaperNote::OrderCanceled { expired: true };
+        let written = serde_json::to_string(&expired).unwrap();
+        assert_eq!(
+            serde_json::from_str::<OlderNote>(&written).unwrap(),
+            OlderNote::OrderCanceled
+        );
+        assert_eq!(
+            serde_json::from_str::<PaperNote>(&written).unwrap(),
+            expired
+        );
+        assert_eq!(
+            serde_json::from_str::<PaperNote>(r#"{"note":"order_canceled"}"#).unwrap(),
+            PaperNote::OrderCanceled { expired: false }
+        );
     }
 }

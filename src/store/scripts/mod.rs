@@ -191,8 +191,8 @@ impl ScriptStore {
         };
         self.write_claimed(&id, &script.name, &script.source)?;
         self.write_record(&Record::of(&script))?;
-        self.metadata.insert(id, script.clone());
-        self.save_index()?;
+        self.metadata.insert(id.clone(), script.clone());
+        self.save_index(Some(&id))?;
         self.publish();
         Ok(script)
     }
@@ -228,7 +228,7 @@ impl ScriptStore {
         self.write_claimed(id, &script.name, &script.source)?;
         self.write_record(&Record::of(&script))?;
         self.metadata.insert(id.to_owned(), script);
-        self.save_index()?;
+        self.save_index(Some(id))?;
         self.save(id, source)
     }
 
@@ -403,7 +403,7 @@ impl ScriptStore {
         self.write_record(&Record::of(&script))?;
         let _ = fs::remove_file(self.dir(id).join("draft.json"));
         self.metadata.insert(id.to_owned(), script.clone());
-        self.save_index()?;
+        self.save_index(Some(id))?;
         self.prune_revisions(id, MAX_REVISIONS);
         self.publish();
         // A chart goes on running what it has while the saved source cannot run.
@@ -441,7 +441,7 @@ impl ScriptStore {
         self.keep_stored_favorite(&mut script);
         self.write_record(&Record::of(&script))?;
         self.metadata.insert(id.to_owned(), script.clone());
-        self.save_index()?;
+        self.save_index(Some(id))?;
         self.publish();
         Ok(script)
     }
@@ -522,7 +522,7 @@ impl ScriptStore {
         let _ = fs::remove_dir_all(self.dir(id));
         self.metadata.remove(id);
         self.file_names.remove(id);
-        self.save_index()?;
+        self.save_index(Some(id))?;
         saved::forget(id);
         self.publish();
         Ok(())
@@ -545,8 +545,11 @@ impl ScriptStore {
     fn rescan(&mut self) -> Result<()> {
         fs::create_dir_all(&self.scripts_dir)?;
         fs::create_dir_all(&self.meta_root)?;
-        if !self.loaded {
-            self.file_names = read_json(&self.index_path()).unwrap_or_default();
+        // Another store of the same folder (an MCP call, the alert editor) may have written the
+        // index since this one last read it. Off macOS the index is the only record of which id a
+        // file has, so a file this store has not seen yet keeps the id it was given there.
+        if let Some(index) = read_json(&self.index_path()) {
+            self.file_names = index;
         }
 
         let mut files: Vec<(PathBuf, Option<ScriptId>)> = fs::read_dir(&self.scripts_dir)?
@@ -649,7 +652,7 @@ impl ScriptStore {
         self.file_names = names;
         self.loaded = true;
         if index_changed {
-            self.save_index()?;
+            self.save_index(None)?;
         }
         self.publish();
         Ok(())
@@ -767,8 +770,29 @@ impl ScriptStore {
         Ok(())
     }
 
-    fn save_index(&self) -> Result<()> {
-        atomic_write_json(&self.file_names, &self.index_path())
+    /// Writes the file name of the script `changed` to the index on disk, or of every script when
+    /// the folder was just scanned (`None`). Every other entry stays as it is there: another store
+    /// of the same folder may have created or renamed a script since this one last scanned, and
+    /// what this store remembers of it would take its id away. An entry whose file is gone goes.
+    fn save_index(&self, changed: Option<&str>) -> Result<()> {
+        let is_there = |name: &str| self.scripts_dir.join(name).is_file();
+        let ours: HashMap<&str, &str> = self
+            .file_names
+            .iter()
+            .map(|(id, name)| (id.as_str(), name.as_str()))
+            .filter(|(id, name)| changed.is_none_or(|changed| changed == *id) && is_there(name))
+            .collect();
+        let names: HashSet<&str> = ours.values().copied().collect();
+        let mut index: HashMap<ScriptId, String> =
+            read_json(&self.index_path()).unwrap_or_else(|| self.file_names.clone());
+        index.retain(|id, name| {
+            !ours.contains_key(id.as_str()) && !names.contains(name.as_str()) && is_there(name)
+        });
+        index.extend(
+            ours.iter()
+                .map(|(id, name)| ((*id).to_owned(), (*name).to_owned())),
+        );
+        atomic_write_json(&index, &self.index_path())
     }
 
     fn write_record(&self, record: &Record) -> Result<()> {

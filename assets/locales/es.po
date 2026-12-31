@@ -11561,6 +11561,10 @@ msgid "PAPER order canceled"
 msgstr "Orden simulada cancelada"
 
 #: src/model/paper/note.rs
+msgid "PAPER day order expired"
+msgstr "Orden simulada del día vencida"
+
+#: src/model/paper/note.rs
 msgid "PAPER order modified"
 msgstr "Orden simulada modificada"
 
@@ -21474,6 +21478,22 @@ msgstr "{side} {quantity} {market} en “{account}”: {changes}"
 msgid "{side} {quantity} {market} {kind} on “{account}”"
 msgstr "{side} {quantity} {market} {kind} en “{account}”"
 
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {take_profit}, stop loss {stop_loss}"
+msgstr "{order}; take profit {take_profit}, stop loss {stop_loss}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {price}"
+msgstr "{order}; take profit {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; stop loss {price}"
+msgstr "{order}; stop loss {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "Simulated money. Expires when the trading day ends."
+msgstr "Dinero simulado. Vence al terminar la sesión de negociación."
+
 #: src/model/paper/note.rs
 msgid "{side} {quantity} {symbol} {kind} order submitted"
 msgstr "Orden {kind} enviada: {side} {quantity} {symbol}"
@@ -27637,8 +27657,8 @@ msgid "Buy & hold"
 msgstr "Comprar y mantener"
 
 #: src/ui/pine/metric_help.rs
-msgid "Profit of the closed trades after costs. The percentage also counts open positions."
-msgstr "Beneficio de las operaciones cerradas después de costes. El porcentaje incluye también las posiciones abiertas."
+msgid "Profit of the closed trades after costs, and that profit as a percentage of the starting capital."
+msgstr "Beneficio de las operaciones cerradas después de costes, y ese beneficio como porcentaje del capital inicial."
 
 #: src/ui/pine/metric_help.rs
 msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
@@ -27649,8 +27669,8 @@ msgid "Total gains divided by total losses. Above 1 the trades made money, below
 msgstr "Ganancias totales divididas entre pérdidas totales. Por encima de 1 las operaciones ganaron dinero, por debajo de 1 lo perdieron."
 
 #: src/ui/pine/metric_help.rs
-msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
-msgstr "La mayor caída del patrimonio desde un máximo, en porcentaje de ese máximo y en dinero. Cuanto menor, mejor."
+msgid "The largest fall from the highest equity of closed trades to the lowest the account reached, prices inside bars included, in percent of that peak and in money. Smaller is better."
+msgstr "La mayor caída desde el patrimonio más alto de las operaciones cerradas hasta el más bajo que alcanzó la cuenta, incluidos los precios dentro de las velas, en porcentaje de ese máximo y en dinero. Cuanto menor, mejor."
 
 #: src/ui/pine/metric_help.rs
 msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."

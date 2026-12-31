@@ -80,7 +80,7 @@ impl Metric {
     fn hint(self) -> &'static str {
         match self {
             Self::NetProfit => tr!(
-                "Profit of the closed trades after costs. The percentage also counts open positions."
+                "Profit of the closed trades after costs, and that profit as a percentage of the starting capital."
             ),
             Self::WinRate => tr!(
                 "Share of the closed trades that made money. How large the wins and losses are matters as much."
@@ -89,7 +89,7 @@ impl Metric {
                 "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
             ),
             Self::MaxDrawdown => tr!(
-                "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+                "The largest fall from the highest equity of closed trades to the lowest the account reached, prices inside bars included, in percent of that peak and in money. Smaller is better."
             ),
             Self::ClosedTrades => tr!(
                 "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."

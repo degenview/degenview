@@ -12366,6 +12366,10 @@ msgid "PAPER order canceled"
 msgstr "पेपर ऑर्डर रद्द हुआ"
 
 #: src/model/paper/note.rs
+msgid "PAPER day order expired"
+msgstr "पेपर दिन का ऑर्डर समाप्त हुआ"
+
+#: src/model/paper/note.rs
 msgid "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "{symbol} का पेपर ऑर्डर रद्द: इसकी कीमत {quote} में है, जिसे {currency} खाता दर्ज नहीं कर सकता"
 
@@ -23271,6 +23275,22 @@ msgstr "“{account}” पर {side} {quantity} {market}: {changes}"
 msgid "{side} {quantity} {market} {kind} on “{account}”"
 msgstr "“{account}” पर {side} {quantity} {market} {kind}"
 
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {take_profit}, stop loss {stop_loss}"
+msgstr "{order}; टेक प्रॉफ़िट {take_profit}, स्टॉप लॉस {stop_loss}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {price}"
+msgstr "{order}; टेक प्रॉफ़िट {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; stop loss {price}"
+msgstr "{order}; स्टॉप लॉस {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "Simulated money. Expires when the trading day ends."
+msgstr "सिम्युलेटेड पैसा। ट्रेडिंग दिन ख़त्म होने पर समाप्त हो जाता है।"
+
 #: src/model/paper/note.rs
 msgid "{side} {quantity} {symbol} {kind} order submitted"
 msgstr "{side} {quantity} {symbol} {kind} ऑर्डर सबमिट हुआ"
@@ -27735,8 +27755,8 @@ msgid "Buy & hold"
 msgstr "खरीदें और रखें"
 
 #: src/ui/pine/metric_help.rs
-msgid "Profit of the closed trades after costs. The percentage also counts open positions."
-msgstr "लागत घटाने के बाद बंद ट्रेडों का मुनाफ़ा। प्रतिशत में खुली पोज़िशन भी गिनी जाती हैं।"
+msgid "Profit of the closed trades after costs, and that profit as a percentage of the starting capital."
+msgstr "लागत घटाने के बाद बंद ट्रेडों का मुनाफ़ा, और शुरुआती पूँजी के प्रतिशत के रूप में वही मुनाफ़ा।"
 
 #: src/ui/pine/metric_help.rs
 msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
@@ -27747,8 +27767,8 @@ msgid "Total gains divided by total losses. Above 1 the trades made money, below
 msgstr "कुल मुनाफ़े को कुल नुकसान से भाग। 1 से ऊपर ट्रेडों ने पैसा कमाया, 1 से नीचे गँवाया।"
 
 #: src/ui/pine/metric_help.rs
-msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
-msgstr "शिखर से इक्विटी की सबसे बड़ी गिरावट, उस शिखर के प्रतिशत में और पैसे में। कम बेहतर है।"
+msgid "The largest fall from the highest equity of closed trades to the lowest the account reached, prices inside bars included, in percent of that peak and in money. Smaller is better."
+msgstr "बंद ट्रेडों की सबसे ऊँची इक्विटी से खाते के सबसे निचले स्तर तक की सबसे बड़ी गिरावट, बार के भीतर के भाव सहित, उस शिखर के प्रतिशत में और पैसे में। कम बेहतर है।"
 
 #: src/ui/pine/metric_help.rs
 msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."

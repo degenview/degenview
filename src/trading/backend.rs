@@ -47,9 +47,9 @@ pub trait TradingBackend: Send + Sync {
     /// asking the venue. Cheap: called every frame.
     fn check(&self, market: &MarketRef, draft: &TradeDraft) -> DraftCheck;
 
-    /// The largest size of `side` in `market` the account can afford at `price` (the reference price
-    /// when `None`), a whole number of the market's size increments.
-    fn max_size(&self, market: &MarketRef, side: Side, price: Option<Decimal>) -> Option<Decimal>;
+    /// The largest size the account can afford for an order of the draft's side, type and price
+    /// (the reference price while it has none), a whole number of the market's size increments.
+    fn max_size(&self, market: &MarketRef, draft: &TradeDraft) -> Option<Decimal>;
 
     /// The account and connection an order made now would go to. Read once, when a preview is
     /// asked for, and handed back to `preview` and `submit`.

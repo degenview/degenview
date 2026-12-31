@@ -19,6 +19,25 @@ pub(super) struct CurrentCache {
 pub(super) struct HistoricalCache {
     #[serde(default)]
     pub(super) rates_by_day: BTreeMap<String, HashMap<String, f64>>,
+    /// When each day was last asked for by a range fetch. A day no fetch has asked about is not
+    /// answered from a stored earlier one.
+    #[serde(default)]
+    pub(super) asked_at_ms: BTreeMap<String, i64>,
+    /// The currencies those fetches asked for.
+    #[serde(default)]
+    asked_for: String,
+}
+
+impl HistoricalCache {
+    /// Forgets which days were asked about when it was not for the currencies `quotes`: a version
+    /// that asks for another one has yet to ask for it on any day.
+    pub(super) fn asking_for(mut self, quotes: &str) -> Self {
+        if self.asked_for != quotes {
+            self.asked_at_ms.clear();
+            self.asked_for = quotes.to_owned();
+        }
+        self
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]

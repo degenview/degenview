@@ -9,7 +9,9 @@ use crate::model::alert::pine::{PineAlertSnapshot, PineAlertState, PineAlertSubs
 use crate::model::pine::instance::{PineInstance, StoredInput};
 use crate::workspace::PineRunView;
 use degenview_pine::outputs::style_overrides::{StyleKind, StyleRow};
-use degenview_pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
+use degenview_pine::strategy::{
+    EquityExtremes, OpenTrade, StrategyReport, StrategySettings, Trade,
+};
 use degenview_pine::syntax::token::{
     Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange,
 };
@@ -66,6 +68,7 @@ fn report(trades: Vec<Trade>, equity: Vec<f64>) -> StrategyReport {
         }],
         equity,
         open_profit: 3.5,
+        intrabar: Default::default(),
         sharpe_ratio: None,
         buy_and_hold_return: None,
         risk: Default::default(),
@@ -186,6 +189,12 @@ fn a_report_carries_the_charts_own_numbers_and_the_context_that_made_them() {
     ];
     let mut strategy = report(trades, vec![1000.0, 1010.0, 1006.0, 1012.0, 1010.0]);
     strategy.settings.initial_capital = 1000.0;
+    // Every trade here closes at a bar's close, so the drawdown is the curve's own.
+    let mut extremes = EquityExtremes::starting_at(1000.0);
+    for &equity in &strategy.equity {
+        extremes.include_marked(equity, equity);
+    }
+    strategy.intrabar = extremes;
     strategy.risk = degenview_pine::strategy::risk::RiskFigures {
         sortino_ratio: Some(0.4),
         annual_return: Some(0.2),

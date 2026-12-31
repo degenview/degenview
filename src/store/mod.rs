@@ -312,7 +312,10 @@ impl Store {
             );",
         )?;
 
-        self.create_sync_schema()
+        self.create_sync_schema()?;
+        // Best effort: a ledger that cannot be read now is looked at again the next time.
+        let _ = self.mark_unconverted_history();
+        Ok(())
     }
 
     // MARK: Documents

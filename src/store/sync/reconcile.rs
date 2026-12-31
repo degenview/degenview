@@ -136,7 +136,7 @@ impl Store {
         for id in self.asset_ids()? {
             let known = self
                 .entity_mark(kind, &id)?
-                .is_some_and(|mark| !mark.deleted);
+                .is_some_and(|mark| !mark.deleted && mark.synced_hash.is_some());
             if known || queued.contains(&id) {
                 continue;
             }
@@ -153,8 +153,18 @@ impl Store {
         Ok(queued_now)
     }
 
-    /// Reconciles one kind against the complete set of entities that currently exist for it.
+    /// Reconciles one kind against the complete set of entities that currently exist for it, all
+    /// or nothing: whether a delete is held depends on how many go with it, so a pass that stopped
+    /// halfway would leave the rest too few to be held by the next.
     pub fn reconcile_kind(
+        &self,
+        kind: EntityKind,
+        current: &HashMap<String, Projected>,
+    ) -> rusqlite::Result<Reconciled> {
+        self.in_transaction(|| self.queue_kind(kind, current))
+    }
+
+    fn queue_kind(
         &self,
         kind: EntityKind,
         current: &HashMap<String, Projected>,

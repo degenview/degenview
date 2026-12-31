@@ -13742,6 +13742,10 @@ msgid "PAPER order canceled"
 msgstr "Zlecenie symulowane anulowane"
 
 #: src/model/paper/note.rs
+msgid "PAPER day order expired"
+msgstr "Zlecenie symulowane ważne na dzień wygasło"
+
+#: src/model/paper/note.rs
 msgid ""
 "PAPER order for {symbol} canceled: it is priced in {quote}, which a "
 "{currency} account cannot book"
@@ -25885,6 +25889,22 @@ msgstr "{side} {quantity} {market} na „{account}”: {changes}"
 msgid "{side} {quantity} {market} {kind} on “{account}”"
 msgstr "{side} {quantity} {market} {kind} na „{account}”"
 
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {take_profit}, stop loss {stop_loss}"
+msgstr "{order}; take profit {take_profit}, stop loss {stop_loss}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {price}"
+msgstr "{order}; take profit {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; stop loss {price}"
+msgstr "{order}; stop loss {price}"
+
+#: src/host/mcp/confirmation.rs
+msgid "Simulated money. Expires when the trading day ends."
+msgstr "Symulowane pieniądze. Wygasa z końcem dnia handlowego."
+
 #: src/model/paper/note.rs
 msgid "{side} {quantity} {symbol} {kind} order submitted"
 msgstr "{side} {quantity} {symbol} {kind} order submitted"
@@ -30203,8 +30223,8 @@ msgid "Buy & hold"
 msgstr "Kup i trzymaj"
 
 #: src/ui/pine/metric_help.rs
-msgid "Profit of the closed trades after costs. The percentage also counts open positions."
-msgstr "Zysk zamkniętych transakcji po kosztach. Procent uwzględnia także otwarte pozycje."
+msgid "Profit of the closed trades after costs, and that profit as a percentage of the starting capital."
+msgstr "Zysk zamkniętych transakcji po kosztach oraz ten zysk jako procent kapitału początkowego."
 
 #: src/ui/pine/metric_help.rs
 msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
@@ -30215,8 +30235,8 @@ msgid "Total gains divided by total losses. Above 1 the trades made money, below
 msgstr "Suma zysków podzielona przez sumę strat. Powyżej 1 transakcje zarobiły, poniżej 1 straciły."
 
 #: src/ui/pine/metric_help.rs
-msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
-msgstr "Największy spadek kapitału od szczytu, w procentach tego szczytu i kwotowo. Im mniejszy, tym lepiej."
+msgid "The largest fall from the highest equity of closed trades to the lowest the account reached, prices inside bars included, in percent of that peak and in money. Smaller is better."
+msgstr "Największy spadek od najwyższego kapitału z zamkniętych transakcji do najniższego poziomu konta, z uwzględnieniem cen wewnątrz świec, w procentach tego szczytu i kwotowo. Im mniejszy, tym lepiej."
 
 #: src/ui/pine/metric_help.rs
 msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."

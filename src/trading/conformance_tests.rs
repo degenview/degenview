@@ -123,8 +123,10 @@ fn check(
             .iter()
             .all(|cell| !cell.title.is_empty() && !cell.value.is_empty() && !cell.help.is_empty())
     );
+    let mut priced = TradeDraft::new(Side::Buy);
+    priced.price_text = "90000".to_owned();
     let most = backend
-        .max_size(&market(), Side::Buy, Some(d("90000")))
+        .max_size(&market(), &priced)
         .expect("the account can afford some");
     assert!(most > Decimal::ZERO);
 

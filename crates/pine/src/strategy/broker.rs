@@ -518,7 +518,12 @@ pub struct Broker {
     realized: f64,
     pub orders: Vec<Order>,
     equity_curve: Log<f64>,
-    extremes: super::EquityExtremes,
+    /// The highest equity at a bar's close (at least the initial capital), which the
+    /// `strategy.risk.max_drawdown` rule measures from.
+    peak_equity: f64,
+    /// What `strategy.max_drawdown` and `max_runup` read, fed wherever the price reaches and
+    /// wherever a fill changes the net profit.
+    marked: super::EquityExtremes,
     daily: super::risk::DailyEquity,
     last_close: f64,
     /// The close of the bar being run: what an order placed on it is sized and checked against.
@@ -540,7 +545,8 @@ pub struct Broker {
 
 impl Broker {
     pub fn new(settings: StrategySettings) -> Self {
-        let extremes = super::EquityExtremes::starting_at(settings.initial_capital);
+        let marked = super::EquityExtremes::starting_at(settings.initial_capital);
+        let peak_equity = settings.initial_capital;
         let daily = super::risk::DailyEquity::starting_at(settings.initial_capital);
         Self {
             settings,
@@ -552,7 +558,8 @@ impl Broker {
             realized: 0.0,
             orders: Vec::new(),
             equity_curve: Log::default(),
-            extremes,
+            peak_equity,
+            marked,
             daily,
             last_close: 0.0,
             mark: 0.0,
@@ -663,8 +670,16 @@ impl Broker {
         self.open_entry_commission() - closed
     }
 
+    /// `strategy.equity`: the initial capital, the net profit and the (gross) open profit.
     pub fn equity(&self, price: f64) -> f64 {
         self.settings.initial_capital + self.net_profit() + self.open_profit(price)
+    }
+
+    /// Takes the market reaching `price`, with the trades now open, into the drawdown and run-up.
+    fn mark_equity(&mut self, price: f64) {
+        let realized = self.settings.initial_capital + self.net_profit();
+        self.marked
+            .include_marked(realized, realized + self.open_profit(price));
     }
 
     /// Records the equity at the bar's `close`; `until` is when that bar ends, or how far it has got.
@@ -673,15 +688,18 @@ impl Broker {
         self.last_close = close;
         let equity = self.equity(close);
         self.equity_curve.push(equity);
-        self.extremes.include(equity);
+        self.peak_equity = self.peak_equity.max(equity);
+        self.mark_equity(close);
         self.daily.include(self.bar_time, until, equity);
     }
 
-    /// The equity curve's extremes up to the bar being run, whose equity at `price` is not recorded
-    /// until the bar ends.
+    /// The drawdown and run-up up to the bar being run, at `price`, which counts on its tick as
+    /// everywhere else: a maximum must not read higher now than what is kept of it.
     pub fn equity_extremes(&self, price: f64) -> super::EquityExtremes {
-        let mut extremes = self.extremes;
-        extremes.include(self.equity(price));
+        let price = on_tick(price, self.mintick, Tick::Nearest);
+        let realized = self.settings.initial_capital + self.net_profit();
+        let mut extremes = self.marked;
+        extremes.include_marked(realized, realized + self.open_profit(price));
         extremes
     }
 
@@ -703,6 +721,7 @@ impl Broker {
             open_trades: self.open_trades.clone(),
             equity: self.equity_curve.to_vec(),
             open_profit,
+            intrabar: self.marked,
             sharpe_ratio: ratios.sharpe,
             risk: self.daily.figures(ratios.sortino),
             buy_and_hold_return: first_entry
@@ -763,11 +782,11 @@ impl Broker {
         if self.halt == Halt::Forever {
             return;
         }
-        let drawdown = self.extremes.peak() - equity;
+        let drawdown = self.peak_equity - equity;
         let forever = self
             .risk
             .max_drawdown
-            .is_some_and(|limit| limit.reached(drawdown, self.extremes.peak()))
+            .is_some_and(|limit| limit.reached(drawdown, self.peak_equity))
             || self.risk.max_consecutive_loss_days.is_some_and(|days| {
                 // Today counts when it is a loss so far.
                 let today = usize::from(equity < day.start_equity - EPSILON);
@@ -1328,6 +1347,7 @@ impl Broker {
             trade.highest_price = trade.highest_price.max(price);
             trade.lowest_price = trade.lowest_price.min(price);
         }
+        self.mark_equity(price);
     }
 
     /// Fills what `bar` reaches. `time` is the bar's `time`, which a fill on it is dated at.
@@ -1743,6 +1763,12 @@ impl Broker {
         }
     }
 
+    /// What one order closing everything open would charge the `quantity` of it.
+    pub fn closing_commission(&self, quantity: f64, price: f64) -> f64 {
+        let open = self.open_trades.iter().map(|trade| trade.quantity).sum();
+        self.commission(quantity, price, open)
+    }
+
     // MARK: Orders that open
 
     fn execute_entry(
@@ -1884,6 +1910,7 @@ impl Broker {
             entry_price: price,
             entry_commission: self.commission(quantity, price, traded),
         });
+        self.mark_equity(price);
     }
 
     /// When an order of an OCA group fills `filled` contracts at `price`: the group's other pending
@@ -2070,6 +2097,7 @@ impl Broker {
             }
         }
         self.spend(closing, spent);
+        self.mark_equity(price);
         spent > 0.0
     }
 
@@ -2578,6 +2606,22 @@ mod tests {
             .iter()
             .map(|order| (order.kind, order.id.as_str()))
             .collect()
+    }
+
+    #[test]
+    fn the_report_s_drawdown_is_the_one_the_script_reads() {
+        let mut broker = Broker::new(settings());
+        broker.place(order(OrderKind::Entry, "L", true, Some(10.0)));
+        step(&mut broker, bar(100.0, 100.0, 100.0, 100.0), 0);
+        step(&mut broker, bar(100.0, 101.0, 80.0, 99.0), 1);
+        // 200 down at 80 on the way; the close alone shows 10.
+        assert_eq!(broker.report().max_drawdown().0, 200.0);
+        assert_eq!(broker.equity_extremes(99.0).max_drawdown, 200.0);
+        // A close between two ticks counts on its tick in both.
+        step(&mut broker, bar(110.0, 110.004, 110.0, 110.004), 2);
+        let read = broker.equity_extremes(110.004);
+        assert_eq!(read, broker.report().intrabar);
+        assert_eq!(read.max_runup, 100.0);
     }
 
     #[test]

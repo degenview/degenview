@@ -15623,6 +15623,10 @@ msgid "PAPER order canceled"
 msgstr ""
 
 #: src/model/paper/note.rs
+msgid "PAPER day order expired"
+msgstr ""
+
+#: src/model/paper/note.rs
 msgid ""
 "PAPER order for {symbol} canceled: it is priced in {quote}, which a {currency}"
 " account cannot book"
@@ -16877,8 +16881,8 @@ msgstr ""
 
 #: src/ui/pine/metric_help.rs
 msgid ""
-"Profit of the closed trades after costs. The percentage also counts open "
-"positions."
+"Profit of the closed trades after costs, and that profit as a percentage of "
+"the starting capital."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -22401,7 +22405,8 @@ msgstr ""
 
 #: src/ui/pine/metric_help.rs
 msgid ""
-"The largest fall of the equity from a peak, in percent of that peak and in "
+"The largest fall from the highest equity of closed trades to the lowest the "
+"account reached, prices inside bars included, in percent of that peak and in "
 "money. Smaller is better."
 msgstr ""
 
@@ -28826,6 +28831,22 @@ msgstr ""
 
 #: src/host/mcp/confirmation.rs
 msgid "{side} {quantity} {market} {kind} on “{account}”"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {take_profit}, stop loss {stop_loss}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; take profit {price}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "{order}; stop loss {price}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "Simulated money. Expires when the trading day ends."
 msgstr ""
 
 #: src/model/paper/note.rs

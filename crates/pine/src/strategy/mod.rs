@@ -175,10 +175,10 @@ pub struct Trade {
     pub max_drawdown: f64,
 }
 
-/// The extremes of the equity curve, kept as its points arrive: the largest fall from a peak and the
-/// largest rise from a trough, each in currency and as a percentage of the peak (or trough) it is
-/// measured from. The curve starts at the initial capital.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// The largest fall from a peak and the largest rise from a trough, each in currency and as a
+/// percentage, kept as the equity's points arrive. Both start at the initial capital. The largest
+/// in currency and the largest percentage are kept apart, and can be of different falls or rises.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct EquityExtremes {
     peak: f64,
     trough: f64,
@@ -200,15 +200,13 @@ impl EquityExtremes {
         }
     }
 
-    /// The highest equity so far (at least the initial capital).
-    pub fn peak(&self) -> f64 {
-        self.peak
-    }
-
-    /// Takes the next point of the curve into account.
-    pub fn include(&mut self, equity: f64) {
-        self.peak = self.peak.max(equity);
-        self.trough = self.trough.min(equity);
+    /// TradingView's figures, measured live: the peak and the trough are the highest and lowest
+    /// *realized* equity (initial capital and net profit), never a profit still open, and the fall
+    /// and rise from them reach every price the market got to with trades open. The run-up
+    /// percentage is of the equity it rose to, the drawdown's of the peak it fell from.
+    pub fn include_marked(&mut self, realized: f64, equity: f64) {
+        self.peak = self.peak.max(realized);
+        self.trough = self.trough.min(realized);
         let drawdown = self.peak - equity;
         let runup = equity - self.trough;
         self.max_drawdown = self.max_drawdown.max(drawdown);
@@ -216,8 +214,8 @@ impl EquityExtremes {
         if self.peak > 0.0 {
             self.max_drawdown_percent = self.max_drawdown_percent.max(drawdown / self.peak * 100.0);
         }
-        if self.trough > 0.0 {
-            self.max_runup_percent = self.max_runup_percent.max(runup / self.trough * 100.0);
+        if equity > 0.0 {
+            self.max_runup_percent = self.max_runup_percent.max(runup / equity * 100.0);
         }
     }
 }
@@ -232,6 +230,8 @@ pub struct StrategyReport {
     pub equity: Vec<f64>,
     /// Unrealized P&L of the open position at the last bar, net of entry commissions.
     pub open_profit: f64,
+    /// TradingView's drawdown and run-up (see [`EquityExtremes::include_marked`]).
+    pub intrabar: EquityExtremes,
     /// The Sharpe ratio, as TradingView measures it (see `performance`); `None` for a run too
     /// short to say.
     pub sharpe_ratio: Option<f64>,
@@ -300,8 +300,9 @@ impl StrategyReport {
         (drawdown > 0.0).then(|| (self.final_equity() - self.settings.initial_capital) / drawdown)
     }
 
-    /// The yearly growth over the deepest fall from a peak, as a fraction of that peak. Not always
-    /// the fall [`Self::max_drawdown`] finds: early on, a small loss of money can be half the account.
+    /// The yearly growth over the deepest fall of [`Self::equity`] from its peak, as a fraction of
+    /// that peak. Not the fraction [`Self::max_drawdown`] gives: this one sees the equity at bar
+    /// closes only, and its peaks count open profits.
     pub fn calmar_ratio(&self) -> Option<f64> {
         let mut peak = self.settings.initial_capital;
         let drawdown = self.equity.iter().fold(0.0_f64, |deepest, &value| {
@@ -330,6 +331,17 @@ impl StrategyReport {
             .unwrap_or(self.settings.initial_capital)
     }
 
+    /// The closed trades' net profit as a fraction of the initial capital: TradingView's net
+    /// profit percentage, which leaves the open position out as its net profit does.
+    pub fn net_profit_fraction(&self) -> f64 {
+        if self.settings.initial_capital > 0.0 {
+            self.net_profit() / self.settings.initial_capital
+        } else {
+            0.0
+        }
+    }
+
+    /// The change of the equity, open position included, as a fraction of the initial capital.
     pub fn return_fraction(&self) -> f64 {
         if self.settings.initial_capital > 0.0 {
             (self.final_equity() - self.settings.initial_capital) / self.settings.initial_capital
@@ -338,17 +350,13 @@ impl StrategyReport {
         }
     }
 
-    /// Largest peak-to-trough fall of the equity curve, in currency and as a fraction of the peak.
+    /// TradingView's maximum drawdown: the largest fall in currency, and the largest as a fraction
+    /// of the peak it fell from. They can be two falls: early on, a small loss of money can be half
+    /// the account.
     pub fn max_drawdown(&self) -> (f64, f64) {
-        let mut peak = self.settings.initial_capital;
-        let mut worst = (0.0, 0.0);
-        for &value in &self.equity {
-            peak = peak.max(value);
-            let drop = peak - value;
-            if drop > worst.0 {
-                worst = (drop, if peak > 0.0 { drop / peak } else { 0.0 });
-            }
-        }
-        worst
+        (
+            self.intrabar.max_drawdown,
+            self.intrabar.max_drawdown_percent / 100.0,
+        )
     }
 }
