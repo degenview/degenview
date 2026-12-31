@@ -48,7 +48,7 @@
 - Tab prices come from the shared `WatchlistQuoteBook` (provider's reference: rolling 24h or
   previous close), never chart candles; a missing price or reference is omitted, not zero.
   `TabState::tick_quotes` requests them, only when the set changed, with one non-lapsing
-  demand owner (`TAB_QUOTE_OWNER`, `1 << 60`) for every open chart tab in every window; demand
+  demand owner (`QuoteOwner::TabStrips`) for every open chart tab in every window; demand
   merges by market, so markets a sidebar or alert follows cost nothing. Prediction markets and
   CoinMarketCap are skipped (`tab_title::wants_quote`). The coordinator repaints only the root
   viewport, so that tick repaints every tab window when `quote_book.revision()` moves.

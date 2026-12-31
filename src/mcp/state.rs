@@ -14,7 +14,7 @@ use crate::mcp::transport::limits::{RateLimiter, RateLimits};
 use crate::model::mcp::{
     InAppMode, McpClient, Missing, Peer, Permission, PermissionSet, is_in_app_client,
 };
-use crate::service::watchlist_quotes::WatchlistQuoteBook;
+use crate::service::watchlist_quotes::{QuoteOwner, WatchlistQuoteBook};
 use crate::store::scripts::ScriptStore;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::SearchResult;
@@ -79,8 +79,6 @@ const CANDLE_JOBS: usize = 3;
 const QUOTE_JOBS: usize = 4;
 /// Fundamentals requests waiting at once; the service itself has two workers.
 const FUNDAMENTALS_JOBS: usize = 4;
-/// Where the demand ids of MCP quote requests start: clear of every window, alert and card owner.
-const QUOTE_OWNER_BASE: u64 = 1 << 59;
 
 pub use crate::service::watchlist_quotes::QuoteAccess;
 
@@ -226,7 +224,7 @@ impl McpShared {
             data: RwLock::new(Arc::new(AppData)),
             quotes: RwLock::new(None),
             fundamentals: RwLock::new(None),
-            next_quote_owner: AtomicU64::new(QUOTE_OWNER_BASE),
+            next_quote_owner: AtomicU64::new(0),
             next_in_app_session: AtomicU64::new(1),
         })
     }
@@ -605,7 +603,8 @@ impl McpShared {
     /// Asks for `instruments` to be quoted until the returned lease is dropped. A lease has its
     /// own owner id, so concurrent requests never replace each other's demand.
     pub fn lease_quotes(&self, access: QuoteAccess, instruments: Vec<InstrumentId>) -> QuoteLease {
-        let owner = self.next_quote_owner.fetch_add(1, Ordering::AcqRel);
+        let number = self.next_quote_owner.fetch_add(1, Ordering::AcqRel);
+        let owner = QuoteOwner::McpRequest(number).id();
         access.coordinator.set_demand(owner, instruments, true);
         QuoteLease { access, owner }
     }

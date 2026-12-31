@@ -15,7 +15,7 @@ use crate::model::watchlist::{EntryId, WatchlistInstrument};
 use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
 use crate::service::live::trades::TradeFeed;
-use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
+use crate::service::watchlist_quotes::{QuoteOwner, WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::indicator_picker::PickerPlace;
 use crate::store::watchlist::WatchlistStore;
@@ -894,7 +894,8 @@ impl ChartWorkspace {
 
 impl Drop for ChartWorkspace {
     fn drop(&mut self) {
-        self.quote_coordinator.release(self.id);
+        self.quote_coordinator
+            .release(QuoteOwner::Tab(self.id).id());
         self.quote_coordinator.release(editor::quote_owner(self.id));
         self.quote_coordinator
             .release(crate::ui::chart::symbol_picker::quote_owner(self.id));

@@ -3,6 +3,7 @@
 use crate::host::paper::PaperHost;
 use crate::model::paper::{PaperCurrency, PaperInstrument, PaperQuote};
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote, evaluate_freshness, is_shut};
+use crate::service::watchlist_quotes::QuoteOwner;
 use crate::ui::paper::chart_trading::PaperOverlayAction;
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::{Chart, REFRESH_INTERVAL};
@@ -171,10 +172,9 @@ impl ChartWorkspace {
 /// traded on. The timestamp is when the price arrived, not when it is read; a price older than
 /// its source's window is withheld, and a stock outside US hours is sent as closed so no order
 /// fills at yesterday's close.
-/// The quote-demand owner of workspace `workspace_id`'s paper pricing: clear of the sidebar's (the
-/// tab id), the alert sheet's (`1 << 62`) and the symbol picker's (`1 << 61`).
+/// The quote-demand owner of workspace `workspace_id`'s paper pricing.
 pub(in crate::workspace) fn paper_quote_owner(workspace_id: u64) -> u64 {
-    (1 << 60) + workspace_id
+    QuoteOwner::PaperCharts(workspace_id).id()
 }
 
 /// A paper quote from a real-time snapshot of the market (the watchlist quote book), for charts

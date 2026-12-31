@@ -4,12 +4,11 @@
 
 use super::super::*;
 use crate::model::watchlist::quote::Freshness;
+use crate::service::watchlist_quotes::QuoteOwner;
 
-/// The quote-demand owner of workspace `workspace_id`'s market states: clear of the sidebar's (the
-/// tab id), the extended-hours prices (`1 << 58`), the paper pricing (`1 << 60`), the symbol picker
-/// (`1 << 61`) and the alert sheet (`1 << 62`).
+/// The quote-demand owner of workspace `workspace_id`'s market states.
 pub(in crate::workspace) fn market_state_owner(workspace_id: u64) -> u64 {
-    (1 << 57) + workspace_id
+    QuoteOwner::MarketStates(workspace_id).id()
 }
 
 impl ChartWorkspace {
