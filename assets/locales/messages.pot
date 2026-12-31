@@ -13010,18 +13010,8 @@ msgstr ""
 msgid "MetaTrader 5 is downloading this history. It shows in a moment"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid ""
-"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
-"symbols from it. It only reads: it never signs in or places orders."
-msgstr ""
-
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is still starting"
-msgstr ""
-
-#: src/ui/settings/metatrader.rs
-msgid "MetaTrader 5 runs on Windows only"
 msgstr ""
 
 #: src/ui/settings/metatrader.rs
@@ -24333,10 +24323,6 @@ msgstr ""
 msgid "Turn on Indicator titles to show inputs."
 msgstr ""
 
-#: src/service/provider_message.rs
-msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
-msgstr ""
-
 #: src/host/snapshot/mod.rs
 msgid "Turn on a snapshot host in Settings ▸ Snapshots to share."
 msgstr ""
@@ -25782,6 +25768,26 @@ msgstr ""
 msgid "Which terminal"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Paste the API key of MetaTrader 5 below"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 refused the key"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Saved. Paste a new key to replace it."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid ""
 "While in demo trading, open API key management and create a Demo API key with "
@@ -26493,6 +26499,10 @@ msgstr ""
 msgid ""
 "iCloud Sync uses your Apple Account and your own iCloud storage, so there is "
 "nothing else to sign up for."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -28692,6 +28702,10 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "{provider} sent an answer DegenView could not read"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
 msgstr ""
 
 #: src/ui/chart/card/error_state.rs

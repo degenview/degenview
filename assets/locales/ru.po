@@ -22887,6 +22887,10 @@ msgstr "{provider}: ваш API-ключ отклонён. Проверьте е�
 msgid "{provider} sent an answer DegenView could not read"
 msgstr "Не удалось прочитать ответ {provider}"
 
+#: src/service/provider_message.rs
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
+msgstr "Настройте MetaTrader 5 в настройках, чтобы строить графики его инструментов"
+
 #: src/ui/portfolio/empty.rs
 msgid "{quantity} at {price}"
 msgstr "{quantity} по {price}"
@@ -28857,19 +28861,9 @@ msgstr "MetaTrader 5 не ответил: {error}"
 msgid "MetaTrader 5 is downloading this history. It shows in a moment"
 msgstr "MetaTrader 5 загружает эту историю. Она появится через мгновение"
 
-#: src/ui/setup/words.rs
-msgid ""
-"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
-"symbols from it. It only reads: it never signs in or places orders."
-msgstr "На этом компьютере запущен MetaTrader 5. DegenView может строить графики инструментов вашего брокера по его данным. Он только читает: не входит в аккаунт и не выставляет заявки."
-
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is still starting"
 msgstr "MetaTrader 5 ещё запускается"
-
-#: src/ui/settings/metatrader.rs
-msgid "MetaTrader 5 runs on Windows only"
-msgstr "MetaTrader 5 работает только в Windows"
 
 #: src/ui/settings/metatrader.rs
 msgid ""
@@ -28918,10 +28912,6 @@ msgstr "Запущенный"
 msgid "Traded volume"
 msgstr "Торговый объём"
 
-#: src/service/provider_message.rs
-msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
-msgstr "Включите MetaTrader 5 в настройках, чтобы строить графики его инструментов"
-
 #: src/ui/settings/metatrader.rs
 msgid ""
 "Where the broker reports it. Otherwise, and for currencies, volume is the "
@@ -28931,6 +28921,26 @@ msgstr "Там, где брокер его сообщает. Иначе, а та
 #: src/ui/settings/metatrader.rs
 msgid "Which terminal"
 msgstr "Какой терминал"
+
+#: src/ui/settings/metatrader.rs
+msgid "Paste the API key of MetaTrader 5 below"
+msgstr "Вставьте ниже ключ API MetaTrader 5"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 refused the key"
+msgstr "MetaTrader 5 отклонил ключ"
+
+#: src/ui/settings/metatrader.rs
+msgid "Saved. Paste a new key to replace it."
+msgstr "Сохранён. Вставьте новый ключ, чтобы заменить его."
+
+#: src/ui/settings/metatrader.rs
+msgid "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
+msgstr "В MetaTrader 5 откройте Сервис ▸ Настройки ▸ MCP и скопируйте ключ API. Он остаётся на этом компьютере."
+
+#: src/ui/settings/metatrader.rs
+msgid "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
+msgstr "Этим ключом можно и торговать. Чтобы запретить это, откройте в MetaTrader 5 Сервис ▸ Настройки ▸ AI Assistant и установите для Trading значение Disabled."
 
 #: src/ui/setup/words.rs
 msgid "Your broker's markets"
@@ -29253,6 +29263,10 @@ msgstr "Котировки и свечи в реальном времени, п�
 
 msgid "No account needed for the demo, which runs about 15 minutes late"
 msgstr "Демо не требует аккаунта и отстаёт примерно на 15 минут"
+
+#: src/ui/setup/words.rs
+msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+msgstr "MetaTrader 5 есть на этом компьютере. DegenView может строить из него графики инструментов вашего брокера. Он только читает: не входит в счёт и не выставляет ордера."
 
 msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
 msgstr "Открытое демо dxFeed без аккаунта показывает несколько акций, ETF и индексов США. С собственным аккаунтом dxFeed вы получаете входящие в него рынки."

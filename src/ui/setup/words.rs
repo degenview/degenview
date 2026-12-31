@@ -123,7 +123,7 @@ pub fn why(step: StepKey) -> &'static str {
             "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
         ),
         StepKey::MetaTrader => tr!(
-            "MetaTrader 5 is running on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+            "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
         ),
         StepKey::SecEdgar => tr!(
             "The SEC asks automated requests to say who to write to. It doesn't check the address, so a made-up one such as name@example.com works too."

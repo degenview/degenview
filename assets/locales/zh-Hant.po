@@ -23944,6 +23944,10 @@ msgstr "{provider} 回傳了 DegenView 無法讀取的內容。"
 msgid "{provider} sent an answer DegenView could not read"
 msgstr "{provider} 傳回了 DegenView 無法讀取的資料"
 
+#: src/service/provider_message.rs
+msgid "Set up MetaTrader 5 in Settings to chart its symbols"
+msgstr "在設定中設定 MetaTrader 5 即可查看其標的圖表"
+
 #: src/ui/portfolio/empty.rs
 msgid "{quantity} at {price}"
 msgstr "{quantity} @ {price}"
@@ -27111,19 +27115,9 @@ msgstr "MetaTrader 5 未回應：{error}"
 msgid "MetaTrader 5 is downloading this history. It shows in a moment"
 msgstr "MetaTrader 5 正在下載這段歷史資料，稍後即會顯示"
 
-#: src/ui/setup/words.rs
-msgid ""
-"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
-"symbols from it. It only reads: it never signs in or places orders."
-msgstr "本機正在執行 MetaTrader 5。DegenView 可以用它顯示券商標的圖表。它只讀取：絕不登入，也不下單。"
-
 #: src/ui/settings/metatrader.rs
 msgid "MetaTrader 5 is still starting"
 msgstr "MetaTrader 5 仍在啟動"
-
-#: src/ui/settings/metatrader.rs
-msgid "MetaTrader 5 runs on Windows only"
-msgstr "MetaTrader 5 僅支援 Windows"
 
 #: src/ui/settings/metatrader.rs
 msgid ""
@@ -27172,10 +27166,6 @@ msgstr "目前執行中的終端機"
 msgid "Traded volume"
 msgstr "實際成交量"
 
-#: src/service/provider_message.rs
-msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
-msgstr "在設定中開啟 MetaTrader 5 即可查看其標的圖表"
-
 #: src/ui/settings/metatrader.rs
 msgid ""
 "Where the broker reports it. Otherwise, and for currencies, volume is the "
@@ -27185,6 +27175,26 @@ msgstr "僅在券商提供時使用。否則（以及外匯標的）成交量為
 #: src/ui/settings/metatrader.rs
 msgid "Which terminal"
 msgstr "使用哪個終端機"
+
+#: src/ui/settings/metatrader.rs
+msgid "Paste the API key of MetaTrader 5 below"
+msgstr "請在下方貼上 MetaTrader 5 的 API 金鑰"
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 refused the key"
+msgstr "MetaTrader 5 拒絕了此金鑰"
+
+#: src/ui/settings/metatrader.rs
+msgid "Saved. Paste a new key to replace it."
+msgstr "已儲存。貼上新金鑰即可取代。"
+
+#: src/ui/settings/metatrader.rs
+msgid "In MetaTrader 5, open Tools ▸ Options ▸ MCP and copy the API key. It stays on this computer."
+msgstr "在 MetaTrader 5 中開啟 工具 ▸ 選項 ▸ MCP 並複製 API 金鑰。金鑰只保存在本機。"
+
+#: src/ui/settings/metatrader.rs
+msgid "This key can also trade. To stop that, open Tools ▸ Options ▸ AI Assistant in MetaTrader 5 and set Trading to Disabled."
+msgstr "此金鑰也可用於交易。如需禁止，請在 MetaTrader 5 中開啟 工具 ▸ 選項 ▸ AI Assistant，將 Trading 設為 Disabled。"
 
 #: src/ui/setup/words.rs
 msgid "Your broker's markets"
@@ -27507,6 +27517,10 @@ msgstr "即時報價和 K 線，在代號前加 DXFEED: 搜尋"
 
 msgid "No account needed for the demo, which runs about 15 minutes late"
 msgstr "示範版無需帳戶，行情延遲約 15 分鐘"
+
+#: src/ui/setup/words.rs
+msgid "MetaTrader 5 is on this computer. DegenView can chart your broker's symbols from it. It only reads: it never signs in or places orders."
+msgstr "此電腦上裝有 MetaTrader 5。DegenView 可以從中繪製您券商商品的圖表。它只讀取資料：從不登入，也從不下單。"
 
 msgid "dxFeed's public demo charts a few US stocks, ETFs and indices without an account. With a dxFeed account of your own you get the markets it includes."
 msgstr "dxFeed 的公開示範無需帳戶即可查看部分美股、ETF 和指數。使用你自己的 dxFeed 帳戶，可取得帳戶包含的市場。"

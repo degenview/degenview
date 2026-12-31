@@ -86,6 +86,20 @@ struct TiingoDeletion {
     receiver: Receiver<Result<(), archive::DeleteError>>,
 }
 
+/// Keeps a typed key of MetaTrader's server and connects with it.
+pub(crate) fn keep_metatrader_key(store: &Store, key: &str) {
+    if let Err(error) = crate::service::metatrader::keep_key(key) {
+        eprintln!("could not keep the MetaTrader key: {error}");
+        return;
+    }
+    let bridge = crate::service::metatrader::bridge();
+    let mut settings = bridge.settings();
+    settings.key_saves = settings.key_saves.wrapping_add(1);
+    // Applied even when the save fails, like the time zone.
+    let _ = store.set_metatrader(&settings);
+    bridge.configure(settings);
+}
+
 impl Default for TiingoDeletion {
     fn default() -> Self {
         let (sender, receiver) = mpsc::channel();
@@ -385,6 +399,10 @@ impl SettingsHost {
                     // Applied even when the save fails, like the time zone.
                     let _ = store.set_metatrader(&settings);
                     crate::service::metatrader::bridge().configure(settings);
+                    self.metatrader_check = None;
+                }
+                SettingsAction::MetaTrader(MetaTraderAction::SaveKey(key)) => {
+                    keep_metatrader_key(store, &key);
                     self.metatrader_check = None;
                 }
                 SettingsAction::DataSources(action) => {

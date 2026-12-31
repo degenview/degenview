@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "MetaTrader 5 can be read directly on macOS and Linux, with the API key from its MCP settings: no Expert Advisor needed.",
+      "de": "MetaTrader 5 lässt sich unter macOS und Linux direkt auslesen, mit dem API-Schlüssel aus seinen MCP-Einstellungen: ohne Expert Advisor.",
+      "es": "MetaTrader 5 se puede leer directamente en macOS y Linux con la clave API de sus ajustes MCP, sin Expert Advisor.",
+      "hi": "macOS और Linux पर MetaTrader 5 को उसकी MCP सेटिंग की API कुंजी से सीधे पढ़ा जा सकता है: Expert Advisor की ज़रूरत नहीं।",
+      "pl": "MetaTrader 5 można odczytywać bezpośrednio w systemach macOS i Linux, z kluczem API z jego ustawień MCP, bez Expert Advisora.",
+      "ru": "MetaTrader 5 теперь читается напрямую в macOS и Linux по ключу API из настроек MCP: советник не нужен.",
+      "zh": "在 macOS 和 Linux 上可直接读取 MetaTrader 5，只需其 MCP 设置中的 API 密钥，无需 EA。",
+      "zh-Hant": "在 macOS 和 Linux 上可直接讀取 MetaTrader 5，只需其 MCP 設定中的 API 金鑰，無需 EA。"
+    }
+  }
+]
