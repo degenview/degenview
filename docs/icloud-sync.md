@@ -351,7 +351,8 @@ record deleted and uploaded again counts its revisions from the start, below wha
 the deletion holds. Server times are only ever compared with each other, never with a Mac's clock.
 
 * A record saved before the version this Mac holds, or before one waiting in `sync_inbox`, is a
-  late copy (`Store::is_late_copy`). It is dropped before anything else looks at it: it is no edit
+  late copy (`Store::is_late_copy`). So is the last version this Mac held of something deleted, or
+  one before it (below). It is dropped before anything else looks at it: it is no edit
   that could withdraw a queued delete, nothing to merge a waiting edit with and nothing to replace
   what waits. An upload's answer that arrives that late is not recorded either; the entry is sent
   again.
@@ -381,6 +382,20 @@ A delete leaves a tombstone (`sync_entity.deleted`, a small metadata row), so a 
 offline cannot resurrect the item: it learns of the deletion when it returns. Tombstones are not
 purged in this version; they cost a few bytes each, and compacting them safely needs the device
 list that is not built yet.
+
+A tombstone keeps when iCloud saved the last version held here, and with it a late copy of that
+version, or of an older one, is told from an item uploaded again, which is always saved later. The
+time is forgotten where the item may still be in iCloud:
+
+* when a catch-up from scratch starts, which lists what is there;
+* when the deletion may be older than the version held. A deletion carries no time, and one from a
+  fetch that was out while an upload was answered can be from before it (`SyncCore::answered`).
+
+A version this Mac never saw, saved between the one it held and the deletion, still passes for new,
+and so does a late copy that arrives after an edit here has beaten a delete and before the item is
+uploaded again. A record waiting in `sync_inbox` was judged when it arrived and is not judged by the
+tombstone when it is applied: a transaction or drawing that went with its portfolio or layout is
+still in iCloud.
 
 **Edit beats delete**: if the stale Mac changed the item, the item comes back everywhere, and a
 layout brings its drawings back with it. Deleting at least five items and over half of a kind in

@@ -27,7 +27,7 @@ fn edited() -> (MockCloud, Mac, Mac) {
     (cloud, a, b)
 }
 
-fn trend(price: f64) -> Drawing {
+pub(super) fn trend(price: f64) -> Drawing {
     let at = |time_ms| Anchor { time_ms, price };
     let anchors = [at(1), at(2)];
     Drawing::build(Tool::TrendLine, 1, &anchors, DrawingStyle::default()).unwrap()

@@ -34,12 +34,13 @@ pub struct EntityMeta {
     pub base_payload: Option<Vec<u8>>,
     /// When iCloud last accepted or sent this record, as this Mac saw it.
     pub cloud_modified_ms: Option<i64>,
-    /// When iCloud saved the version `system_fields` tags, by its own clock.
+    /// When iCloud saved the version `system_fields` tags, by its own clock. Without a tag, when it
+    /// saved the last version this Mac held before the item was deleted.
     pub server_modified_ms: Option<i64>,
 }
 
 /// One version of a record as iCloud saved it: the change tag needed to save over it, and when
-/// its server saved it. The two are only ever stored together.
+/// its server saved it. The two are stored together; only what was deleted keeps its time alone.
 #[derive(Debug, Clone, Copy)]
 pub struct CloudVersion<'a> {
     pub system_fields: &'a [u8],
@@ -108,7 +109,8 @@ impl Store {
     }
 
     /// Whether `record_name` is held, or waits in the inbox, as iCloud saved it after
-    /// `server_modified_ms`: what carries that time is then a late copy, and changes nothing.
+    /// `server_modified_ms`: what carries that time is then a late copy, and changes nothing. So is
+    /// the very version that was deleted, or one before it: a record uploaded again is saved later.
     pub fn is_late_copy(
         &self,
         record_name: &str,
@@ -120,7 +122,12 @@ impl Store {
         if let Some(name) = RecordName::parse(record_name)
             && self
                 .entity_meta(name.kind, &name.id)?
-                .is_some_and(|meta| meta.server_modified_ms > Some(seen))
+                .and_then(|meta| {
+                    let held = meta.server_modified_ms?;
+                    let deleted = meta.system_fields.is_none();
+                    Some(held > seen || (deleted && held == seen))
+                })
+                .unwrap_or(false)
         {
             return Ok(true);
         }
@@ -263,6 +270,27 @@ impl Store {
         Ok(())
     }
 
+    /// iCloud is about to list all it holds: whatever it lists is there, also what this Mac took
+    /// for deleted.
+    pub fn forget_deleted_versions(&self) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE sync_entity SET server_modified_ms = NULL WHERE system_fields IS NULL",
+            [],
+        )?;
+        Ok(())
+    }
+
+    /// A deletion of this record that may be older than the version held: should iCloud send that
+    /// version, it is no late copy.
+    pub fn doubt_deletion(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE sync_entity SET server_modified_ms = NULL
+             WHERE entity_type = ?1 AND sync_id = ?2",
+            params![kind.prefix(), sync_id],
+        )?;
+        Ok(())
+    }
+
     /// Records that the cloud holds exactly `link.synced_hash` for this entity, so writing that
     /// content locally is not an edit.
     pub fn link_entity(&self, link: &EntityLink) -> rusqlite::Result<()> {
@@ -305,7 +333,8 @@ impl Store {
         Ok(())
     }
 
-    /// The entity is gone locally and in the cloud.
+    /// The entity is gone locally and in the cloud. When its version was saved is kept: a copy of
+    /// it can still arrive ([`Store::is_late_copy`]).
     pub fn tombstone_entity(
         &self,
         kind: EntityKind,
@@ -318,7 +347,7 @@ impl Store {
                 (entity_type, sync_id, local_id, logical_revision, origin_device, deleted, deleted_ms)
              VALUES (?1, ?2, ?3, 1, '', 1, ?4)
              ON CONFLICT (entity_type, sync_id) DO UPDATE SET
-                synced_hash = NULL, system_fields = NULL, server_modified_ms = NULL,
+                synced_hash = NULL, system_fields = NULL,
                 base_payload = NULL, local_hash = NULL,
                 deleted = 1, deleted_ms = excluded.deleted_ms",
             params![kind.prefix(), sync_id, local_id, now_ms],

@@ -274,10 +274,10 @@ impl Store {
                     self.forget_synced(kind, sync_id)?;
                     self.queue_entity_upsert(kind, sync_id, &local_id)?;
                 }
+                // When the deleted version was saved is kept, as `tombstone_entity` does.
                 _ => {
                     self.connection.execute(
-                        "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL,
-                            server_modified_ms = NULL
+                        "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL
                          WHERE entity_type = ?1 AND sync_id = ?2",
                         params![kind.prefix(), sync_id],
                     )?;

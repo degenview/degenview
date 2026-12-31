@@ -380,6 +380,31 @@ impl<'a> Work<'a> {
             self.report.kept_local += 1;
             return Ok(());
         }
+        self.apply_admitted(record)
+    }
+
+    /// Applies a record that waited in the inbox. It was judged when it arrived, and is not a late
+    /// copy for being the version this Mac last held of something it dropped with its portfolio or
+    /// layout: iCloud still holds that one. Only a version taken in since makes it out of date.
+    fn apply_waiting(&mut self, record: &RemoteRecord) -> Result<(), SyncError> {
+        let name = &record.record.name;
+        let held = self
+            .store
+            .entity_meta(name.kind, &name.id)?
+            .and_then(|meta| meta.server_modified_ms);
+        if record
+            .record
+            .server_modified_ms
+            .is_some_and(|seen| held > Some(seen))
+        {
+            self.store.remove_inbox(&name.render())?;
+            self.report.kept_local += 1;
+            return Ok(());
+        }
+        self.apply_admitted(record)
+    }
+
+    fn apply_admitted(&mut self, record: &RemoteRecord) -> Result<(), SyncError> {
         // What was kept of this record is out of date: this copy replaces it, and is kept in
         // turn if it cannot be applied either. A stale one left behind would be applied by a
         // later update over what came after it.
