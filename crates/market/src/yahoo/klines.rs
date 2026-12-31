@@ -5,8 +5,8 @@
 //! Yahoo serves a window, not a count, and bounds it by how fine the bars are: 1 minute reaches back
 //! 30 days and is answered 8 days at a time, 5 to 30 minutes reach back 60 days and the hour about
 //! two years (asked for a future, a currency pair and a share on its regular session; a share's
-//! extended hours, the grains and the other listings fold from half hours,
-//! `DataSource::own_natives`). Always asked with a
+//! extended hours, the grains and the other listings fold from half hours, Vienna's from five
+//! minutes, `DataSource::own_natives`). Always asked with a
 //! `period1` and `period2`: `range=max` is silently coarsened by Yahoo. Prices are split-adjusted
 //! only (the `quote` arrays, never `adjclose`), as TradingView shows a stock and as Alpaca's bars are
 //! asked for.
@@ -630,7 +630,7 @@ pub(super) fn close_ms(timeframe: Timeframe, grid: Grid, open_ms: i64) -> i64 {
 /// Where Yahoo's bar stamped `stamp_ms` opens here: an intraday bar where it is stamped, a day's at
 /// the UTC midnight of its trading date. Yahoo stamps a US stock's day at the session's open, 09:30
 /// New York; a Saudi share's at its open, 10:00 in Riyadh, which is its zone's day; a European
-/// listing's at its local midnight; a future's at midnight New York of the
+/// listing's at its exchange's open, 09:00 there; a future's at midnight New York of the
 /// date, 09:30 on a short day; and a currency pair's at midnight UTC, which is its trading date.
 ///
 /// While a session trades, Yahoo ends an intraday answer with the price now, stamped at the moment
@@ -653,8 +653,7 @@ fn open_ms(timeframe: Timeframe, grid: Grid, symbol: &str, stamp_ms: i64) -> i64
     } else if timeframe.is_intraday() {
         stamp_ms - stamp_ms.rem_euclid(timeframe.nominal_ms())
     } else if grid == Grid::WeekdayUtc {
-        degenview_market_core::market::yahoo_listing::day_open_ms(symbol, stamp_ms)
-            .unwrap_or(stamp_ms)
+        yahoo_listing::day_open_ms(symbol, stamp_ms).unwrap_or(stamp_ms)
     } else if matches!(grid, Grid::Zoned(_)) {
         // Stamped at the session's open (10:00 in Riyadh); the bucket is the zone's own day.
         grid.bucket_start_ms(timeframe, stamp_ms)
@@ -694,6 +693,11 @@ fn take_closing_print(bars: &mut Vec<Kline>, length: Timeframe, grid: Grid) {
 
 /// What becomes of the price Yahoo stamps where a session of `symbol` shuts: its listing's rule,
 /// and an Indian index's is its shares'.
+///
+/// A [`ClosingPrint::LeftOut`] one is a flat row with no volume after the close, on the newest day
+/// alone (measured on the European exchanges 2026-12-27 and, with India's, 2026-12-28: at 17:30,
+/// Vienna's at 17:35, India's at 15:30). What trades after the close has volume and stays:
+/// Brussels' closing auction, a last trade in Vienna.
 fn closing_print(symbol: &str) -> ClosingPrint {
     if let Some(listing) = yahoo_listing::find(symbol) {
         return listing.closing_print;
@@ -797,9 +801,18 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
             continue;
         };
         let stamped = stamp * 1000;
+        let traded = at(volume, row).unwrap_or(0.0);
+        if print == ClosingPrint::LeftOut
+            && traded == 0.0
+            && prints_close.is_some_and(|schedule| schedule.is_after_close(stamped))
+        {
+            continue;
+        }
         // Left where it is stamped, to be told apart below: a session that ends inside a bucket
-        // (India's 15:30, in the hour from 15:15) would otherwise take it for a trade.
-        let opened = if prints_close.is_some_and(|schedule| schedule.is_close(stamped)) {
+        // would otherwise take it for a trade.
+        let opened = if print == ClosingPrint::Closes
+            && prints_close.is_some_and(|schedule| schedule.is_close(stamped))
+        {
             stamped
         } else {
             open_ms(length, grid, symbol, stamped)
@@ -814,19 +827,13 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
             high: price(symbol, h),
             low: price(symbol, l),
             close: price(symbol, c),
-            volume: at(volume, row).filter(|_| has_volume).unwrap_or(0.0),
+            volume: if has_volume { traded } else { 0.0 },
         });
     }
     if length.is_intraday() {
         take_closing_print(&mut out, length, grid);
-        match (print, prints_close) {
-            (ClosingPrint::Closes, Some(schedule)) => {
-                take_session_close_print(&mut out, length, schedule);
-            }
-            (ClosingPrint::LeftOut, Some(schedule)) => {
-                out.retain(|bar| !schedule.is_close(bar.open_time));
-            }
-            _ => {}
+        if let (ClosingPrint::Closes, Some(schedule)) = (print, prints_close) {
+            take_session_close_print(&mut out, length, schedule);
         }
     }
     Ok(out)
@@ -860,6 +867,14 @@ mod tests {
         let opens: Vec<i64> = bars.iter().map(|bar| bar.open_time).collect();
         assert_eq!(opens, [1_798_101_900_000, 1_798_105_500_000]);
         assert_eq!((bars[1].high, bars[1].close), (12.0, 12.0));
+        // A Sunday has no session to have shut, so a special one's rows stay, though an index's
+        // have no volume.
+        let body = body.replace(
+            "1798101900,1798105500,1798106400",
+            "1794141900,1794142800,1794144600",
+        );
+        let bars = parse_bars(&body, Timeframe::MINUTE_15, i64::MAX).expect("bars");
+        assert_eq!(bars.len(), 3);
     }
 
     #[test]
@@ -959,6 +974,128 @@ mod tests {
         let bars = parse_bars(body, Timeframe::DAY_1, i64::MAX).expect("bars");
         assert_eq!(bars.len(), 1);
         assert_eq!(bars[0].open_time, 1_767_571_200_000);
+    }
+
+    /// A European share's row as Yahoo answers it: stamp, open, high, low and close, volume.
+    type EuropeanRow = (i64, [f64; 4], u32);
+
+    /// An answer about `symbol`, a share on the exchange Yahoo calls `exchange`.
+    fn european(symbol: &str, exchange: &str, currency: &str, rows: &[EuropeanRow]) -> String {
+        let prices = |at: usize| rows.iter().map(|row| row.1[at]).collect::<Vec<_>>();
+        serde_json::json!({"chart": {"result": [{
+            "meta": {"symbol": symbol, "currency": currency, "exchangeName": exchange,
+                "instrumentType": "EQUITY"},
+            "timestamp": rows.iter().map(|row| row.0).collect::<Vec<_>>(),
+            "indicators": {"quote": [{"open": prices(0), "high": prices(1), "low": prices(2),
+                "close": prices(3), "volume": rows.iter().map(|row| row.2).collect::<Vec<_>>()}]}
+        }], "error": null}})
+        .to_string()
+    }
+
+    /// 23 December 2026 at `hour:minute` in Central Europe, in seconds.
+    fn dec_23(hour: i64, minute: i64) -> i64 {
+        let day = degenview_market_core::calendar::days_from_civil(2026, 12, 23);
+        day * 86_400 + (hour - 1) * 3_600 + minute * 60
+    }
+
+    /// Prices of `SAP.DE`, `NESN.SW` and `VOE.VI` on 2026-12-23, read on 2026-12-27.
+    #[test]
+    fn the_closing_price_yahoo_adds_to_a_european_day_is_no_candle() {
+        let sap = [
+            (dec_23(16, 30), [190.2, 190.64, 190.06, 190.28], 61_232),
+            (dec_23(17, 0), [190.24, 190.45, 189.72, 189.92], 114_348),
+            (dec_23(17, 30), [189.72; 4], 0),
+        ];
+        let body = european("SAP.DE", "GER", "EUR", &sap);
+        let bars = parse_bars(&body, Timeframe::MINUTE_30, i64::MAX).expect("bars");
+        assert_eq!(bars.len(), 2);
+        // The last trade before the auction, as on every older day.
+        assert_eq!((bars[1].close, bars[1].volume), (189.92, 114_348.0));
+        // Off a bar's boundary too, should Yahoo stamp one while the auction runs.
+        let nestle = [
+            (dec_23(17, 15), [87.02, 87.07, 87.02, 87.07], 35_446),
+            (dec_23(17, 31) + 44, [86.81; 4], 0),
+        ];
+        let body = european("NESN.SW", "EBS", "CHF", &nestle);
+        for length in [Timeframe::MINUTE_1, Timeframe::MINUTE_5] {
+            let bars = parse_bars(&body, length, i64::MAX).expect("bars");
+            assert_eq!(bars.len(), 1, "{length}");
+        }
+        // Vienna's is five minutes later.
+        let voest = [
+            (dec_23(17, 25), [34.7, 34.72, 34.7, 34.72], 1_453),
+            (dec_23(17, 35), [34.84; 4], 0),
+        ];
+        let body = european("VOE.VI", "VIE", "EUR", &voest);
+        let bars = parse_bars(&body, Timeframe::MINUTE_5, i64::MAX).expect("bars");
+        assert_eq!(bars.len(), 1);
+        // The day closes at it: an answer about days keeps every row.
+        let day = [(dec_23(9, 0), [189.58, 191.66, 188.24, 189.72], 1_562_353)];
+        let body = european("SAP.DE", "GER", "EUR", &day);
+        let bars = parse_bars(&body, Timeframe::DAY_1, i64::MAX).expect("bars");
+        assert_eq!(bars[0].close, 189.72);
+        assert_eq!(bars[0].open_time, dec_23(1, 0) * 1000);
+    }
+
+    /// `ABI.BR` on 2026-12-22: the closing auction is a trade like any other, and so its candle
+    /// stays. A quiet minute before the close (no volume) does too.
+    #[test]
+    fn a_trade_after_a_european_close_and_a_quiet_minute_before_it_are_candles() {
+        let day = -86_400;
+        let rows = [
+            (dec_23(17, 28) + day, [70.68; 4], 0),
+            (dec_23(17, 29) + day, [70.68, 70.68, 70.62, 70.62], 9_011),
+            (dec_23(17, 35) + day, [70.54; 4], 580_181),
+            (dec_23(17, 40) + day, [70.54; 4], 0),
+        ];
+        let body = european("ABI.BR", "BRU", "EUR", &rows);
+        let bars = parse_bars(&body, Timeframe::MINUTE_1, i64::MAX).expect("bars");
+        let volumes: Vec<f64> = bars.iter().map(|bar| bar.volume).collect();
+        assert_eq!(volumes, [0.0, 9_011.0, 580_181.0]);
+        // In a half hour answer the auction is stamped at the very close.
+        let rows = [(dec_23(17, 30) + day, [70.54; 4], 581_194)];
+        let body = european("ABI.BR", "BRU", "EUR", &rows);
+        let bars = parse_bars(&body, Timeframe::MINUTE_30, i64::MAX).expect("bars");
+        assert_eq!(bars.len(), 1);
+    }
+
+    /// Yahoo has no volume in the first hour of a European share, which its half hours have
+    /// (`ASML.AS`, 2026-12-22), and Vienna's half hours are cut five minutes off the clock.
+    #[test]
+    fn a_european_shares_hour_is_asked_for_in_the_lengths_yahoo_has_right() {
+        for (text, exchange, asked) in [
+            ("ASML.AS", "AMS", "interval=30m&"),
+            ("VOE.VI", "VIE", "interval=5m&"),
+        ] {
+            let day = -86_400;
+            let step = if asked.contains("30m") { 1_800 } else { 300 };
+            let rows: Vec<EuropeanRow> = (0..3_600 / step)
+                .map(|at| (dec_23(9, 0) + day + at * step, [10.0, 12.0, 9.0, 11.0], 100))
+                .collect();
+            let rig = Rig::new();
+            let since = dec_23(12, 0) * 1000 - Rig::NOON;
+            rig.clock
+                .advance(std::time::Duration::from_millis(since as u64));
+            // The first bar wanted is asked for again: nothing traded before it here.
+            for _ in 0..2 {
+                rig.http.on(
+                    "/v8/finance/chart/",
+                    &european(text, exchange, "EUR", &rows),
+                );
+            }
+            let market = symbol(text);
+            let bars = venue(&rig)
+                .fetch_candles(&CandleRequest::latest(&market, Timeframe::HOUR_1, 10))
+                .expect("bars");
+            let urls = rig.http.urls();
+            assert!(
+                urls.iter().all(|url| url.contains(asked)),
+                "{text}: {urls:?}"
+            );
+            assert_eq!(bars.len(), 1, "{text}");
+            assert_eq!(bars[0].open_time, (dec_23(9, 0) + day) * 1000, "{text}");
+            assert_eq!(bars[0].volume, 100.0 * rows.len() as f64, "{text}");
+        }
     }
 
     /// `2222.SR` as Yahoo answered on 2026-12-15 (prices of its 12-14 and 12-15 sessions): days are

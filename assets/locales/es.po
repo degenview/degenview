@@ -10697,6 +10697,10 @@ msgstr "No permitido"
 msgid "Not an index DegenView charts"
 msgstr "No es un índice que DegenView muestre"
 
+#: src/model/watchlist/text.rs
+msgid "Not a Paris, Amsterdam or Brussels listing DegenView knows"
+msgstr "No es una cotización de París, Ámsterdam o Bruselas que DegenView conozca"
+
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
 msgstr "No se aplicó automáticamente: {reason}"

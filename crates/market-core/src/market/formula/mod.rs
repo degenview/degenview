@@ -33,7 +33,8 @@ pub const MAX_BYTES: usize = 600;
 pub enum FormulaError {
     /// Not arithmetic from byte `at` on: a missing symbol or parenthesis, a leading minus.
     Syntax { at: usize },
-    /// A `PREFIX:` no provider here serves.
+    /// A `PREFIX:` no provider here serves, or an index of an exchange whose shares alone are
+    /// served, `PREFIX:INDEX`.
     UnknownVenue(String),
     /// A prediction market or gauge, which has a line and no candles.
     NoCandles(DataSource),

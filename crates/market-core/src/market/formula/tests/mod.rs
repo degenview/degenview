@@ -137,6 +137,8 @@ fn what_is_refused() {
     assert!(matches!(error("BTC%ETH"), Syntax { .. }));
     assert_eq!(error("2*3"), NoSymbol);
     assert_eq!(error("HKEX:700/2"), UnknownVenue("HKEX".to_owned()));
+    // The exchange's shares are served, its index is not.
+    assert_eq!(error("XETR:DAX/2"), UnknownVenue("XETR:DAX".to_owned()));
     assert_eq!(error("2*FORMULA:BTC"), Nested);
     assert_eq!(
         error("POLYMARKET:abc*100"),
@@ -319,6 +321,10 @@ fn a_formula_keeps_the_hours_of_the_leg_that_trades_least_and_is_as_late_as_the_
     assert_eq!(
         formula.data_delay("YAHOO:GC=F/BINANCE:BTCUSDT"),
         DataSource::Yahoo.data_delay("GC=F")
+    );
+    assert_eq!(
+        formula.data_delay("YAHOO:SAP.DE/YAHOO:NESN.SW"),
+        DataSource::Yahoo.data_delay("NESN.SW")
     );
 }
 

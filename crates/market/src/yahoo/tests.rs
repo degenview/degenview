@@ -27,7 +27,7 @@ pub(super) const MINUTES: &str = r#"{"chart":{"result":[{"meta":{"symbol":"AAPL"
 
 pub(super) const SEARCH: &str = r#"{"explains":[],"count":4,"quotes":[
 {"symbol":"AAPL","shortname":"Apple Inc.","longname":"Apple Inc.","quoteType":"EQUITY","exchange":"NMS"},
-{"symbol":"APC.DE","shortname":"APPLE","quoteType":"EQUITY","exchange":"GER"},
+{"symbol":"APC.F","shortname":"APPLE","quoteType":"EQUITY","exchange":"FRA"},
 {"symbol":"SPY","shortname":"SPDR S&P 500","longname":"SPDR S&P 500 ETF Trust","quoteType":"ETF","exchange":"PCX"},
 {"symbol":"BTC-USD","shortname":"Bitcoin USD","quoteType":"CRYPTOCURRENCY","exchange":"CCC"}
 ]}"#;

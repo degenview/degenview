@@ -18,6 +18,7 @@ use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::formula::{self, Formula, FormulaError};
 use degenview_market_core::market::venue::{self, VenueQuery};
+use degenview_market_core::market::yahoo_listing;
 use std::borrow::Cow;
 
 /// A prefix this long or longer is a phrase with a colon in it, not a venue.
@@ -76,6 +77,14 @@ impl Lookup {
             },
             // Prediction titles have colons ("Fed: cut"), and a watchlist is filtered, not searched.
             _ if !scope.searches() || scope == Scope::Predictions => plain,
+            // The exchange is charted and its list lacks what follows (half typed, a company's
+            // name of one or more words, a new listing): the venue's own search takes the words.
+            _ if yahoo_listing::is_shared_exchange(&prefix) => Self {
+                query: symbol,
+                venue: Some(DataSource::Yahoo),
+                unsupported: None,
+                formula: None,
+            },
             _ if !is_symbol(&symbol) || !looks_like_venue(&prefix) => plain,
             // The prefix overrides the pull-down here as it does for a served one: a venue filter
             // left over from before would hide the symbol's match on the venue that does list it.
@@ -192,6 +201,28 @@ mod tests {
         assert_eq!(lookup.query, "BTCUSDT");
         assert_eq!(lookup.venue, Some(DataSource::Binance));
         assert_eq!(lookup.unsupported, None);
+    }
+
+    #[test]
+    fn a_euronext_name_off_the_list_is_searched_on_yahoo_and_no_venue_called_unsupported() {
+        let listed = of("euronext:asml", Scope::All);
+        assert_eq!(
+            (listed.query.as_str(), listed.venue),
+            ("asml.AS", Some(DataSource::Yahoo))
+        );
+        // Half typed, or a company's name.
+        for name in ["airbus", "air liquide"] {
+            let lookup = Lookup::of(
+                &format!("euronext:{name}"),
+                Scope::All,
+                Some(DataSource::Coinbase),
+            );
+            assert_eq!(
+                (lookup.query.as_str(), lookup.venue),
+                (name, Some(DataSource::Yahoo))
+            );
+            assert_eq!(lookup.unsupported, None);
+        }
     }
 
     #[test]

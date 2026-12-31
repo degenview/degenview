@@ -373,8 +373,8 @@ pub enum MarketHours {
     /// A future or a currency pair: the trading day that rolls over at 17:00 New York, over a
     /// week that runs from Sunday evening to Friday evening.
     TradingDay,
-    /// A European fund: the trading date of its exchange, which for a session from 09:00 to 17:30
-    /// Central European time is the UTC date.
+    /// A European listing: the trading date of its exchange, which for a session from 09:00 to
+    /// 17:30 Central European time is the UTC date.
     ExchangeDays,
     /// A Saudi Exchange listing: the trading date on the Riyadh clock, which for a session from
     /// 10:00 to 15:00 (07:00 to 12:00 UTC) is the UTC date.

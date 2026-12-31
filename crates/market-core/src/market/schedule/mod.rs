@@ -138,6 +138,15 @@ impl Schedule {
             .fold(clock, gcd)
     }
 
+    /// Whether the date that holds `t_ms` has had a session shut by then and none trades. A day
+    /// the week does not name (a special weekend session) has none.
+    pub fn is_after_close(&self, t_ms: i64) -> bool {
+        !self.is_open(t_ms)
+            && self
+                .sessions_at(t_ms)
+                .any(|(window, into_day)| into_day >= window.close)
+    }
+
     /// Whether a session shuts at the very moment `t_ms`.
     pub fn is_close(&self, t_ms: i64) -> bool {
         self.sessions_at(t_ms)
