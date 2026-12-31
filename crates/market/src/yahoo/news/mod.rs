@@ -16,6 +16,9 @@ use degenview_market_core::news::{Article, NewsFeed, plain_text, web_url};
 use serde_json::Value;
 
 const COUNT: usize = 50;
+/// The latest publication time taken for one, the end of the year 9999 in seconds: what lies past
+/// it is no date, and overflows the arithmetic of those that read it.
+const LAST_TIME: i64 = 253_402_300_799;
 
 impl Yahoo {
     /// The newest stories about `query`; see the module for what it finds.
@@ -42,7 +45,10 @@ fn article(story: &Value) -> Option<Article> {
     let text = |key: &str| story.get(key).and_then(Value::as_str).unwrap_or_default();
     let id = text("uuid");
     let headline = plain_text(text("title"));
-    let published = story.get("providerPublishTime").and_then(Value::as_i64)?;
+    let published = story
+        .get("providerPublishTime")
+        .and_then(Value::as_i64)
+        .filter(|seconds| (0..=LAST_TIME).contains(seconds))?;
     if id.is_empty() || headline.is_empty() {
         return None;
     }
@@ -57,7 +63,7 @@ fn article(story: &Value) -> Option<Article> {
         headline,
         body: String::new(),
         url: web_url(text("link")),
-        published_ms: published.saturating_mul(1_000),
+        published_ms: published * 1_000,
         tickers: story
             .get("relatedTickers")
             .and_then(Value::as_array)

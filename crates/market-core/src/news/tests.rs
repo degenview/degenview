@@ -12,6 +12,14 @@ fn html_reads_as_paragraphs_with_entities_and_without_scripts() {
 }
 
 #[test]
+fn every_skipped_element_ends_at_its_own_closing_tag_in_any_case() {
+    let html = "<SCRIPT>a()</Script>one<style>p{}</STYLE>two".to_owned()
+        + &"<script>x</script>".repeat(3)
+        + "three";
+    assert_eq!(plain_text(&html), "onetwothree");
+}
+
+#[test]
 fn text_that_is_no_html_stays() {
     for text in [
         "1 < 2 & 3 > 2",

@@ -46,9 +46,7 @@ pub fn plain_text(html: &str) -> String {
             .to_ascii_lowercase();
         rest = &after[end + 1..];
         if !closing && SKIPPED.contains(&name.as_str()) {
-            let close = format!("</{name}");
-            // ASCII lowering keeps every byte where it was.
-            rest = match rest.to_ascii_lowercase().find(&close) {
+            rest = match closing_tag(rest, &name) {
                 Some(found) => {
                     let tail = &rest[found..];
                     tail.find('>').map_or("", |end| &tail[end + 1..])
@@ -61,6 +59,16 @@ pub fn plain_text(html: &str) -> String {
     }
     decode_into(&mut out, rest);
     paragraphs(&out)
+}
+
+/// Where `html` closes the element `name`, in any case. It looks no further than that tag, so a
+/// story of many such elements is still read once through.
+fn closing_tag(html: &str, name: &str) -> Option<usize> {
+    html.match_indices("</").map(|(at, _)| at).find(|at| {
+        html[at + 2..]
+            .get(..name.len())
+            .is_some_and(|tag| tag.eq_ignore_ascii_case(name))
+    })
 }
 
 /// Runs of space as one, and runs of empty lines as one blank line.

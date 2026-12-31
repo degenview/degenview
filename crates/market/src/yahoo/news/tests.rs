@@ -5,7 +5,8 @@ const ANSWER: &str = r#"{"explains":[],"count":2,"quotes":[],"news":[
 {"uuid":"3a31","title":"Borrowing Mistakes","publisher":"Trefis",
  "link":"https://finance.yahoo.com/a.html","providerPublishTime":1798662655,"type":"STORY",
  "relatedTickers":["SPY","AAPL"]},
-{"uuid":"","title":"No id","providerPublishTime":1}
+{"uuid":"","title":"No id","providerPublishTime":1},
+{"uuid":"far","title":"No such time","providerPublishTime":9223372036854775807}
 ]}"#;
 
 #[test]
