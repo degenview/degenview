@@ -9,6 +9,8 @@ pub(crate) mod bench;
 #[cfg(test)]
 pub(crate) mod chart_type;
 #[cfg(test)]
+mod collection_history;
+#[cfg(test)]
 pub(crate) mod configured_timeframe;
 #[cfg(feature = "corpus")]
 pub(crate) mod corpus;

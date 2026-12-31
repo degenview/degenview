@@ -2,9 +2,9 @@
 
 use std::ops::Deref;
 
-/// A vector read as a slice and changed only at its end. A checkpoint costs nothing however long it
-/// is: appending needs no record, and an element is copied only when one that was there at the
-/// checkpoint is removed or replaced.
+/// A vector read as a slice and changed at its end. A checkpoint costs nothing however long it is:
+/// appending needs no record, and an element is copied only when one that was there at the checkpoint
+/// is removed or replaced.
 #[derive(Clone, Debug)]
 pub struct Log<T> {
     items: Vec<T>,
@@ -40,6 +40,12 @@ impl<T: Clone> Log<T> {
     pub fn replace_last(&mut self, value: T) {
         self.pop();
         self.items.push(value);
+    }
+
+    /// Replaces the value at `index`. While there is a checkpoint, what follows it is copied too.
+    pub fn replace(&mut self, index: usize, value: T) {
+        self.preserve_from(index);
+        self.items[index] = value;
     }
 
     pub fn clear(&mut self) {

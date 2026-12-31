@@ -1,12 +1,12 @@
 //! How far back a program can read each series, which is how far back `reclaim` has to keep what a
-//! history entry names. Read off the syntax, so it holds for every bar of every run: an offset that
-//! is not written as a number reaches all the way back.
+//! history entry names. Read off the syntax, so it holds for every bar of a run: an offset that is
+//! not made of numbers and of inputs, which are the same on every bar, reaches all the way back.
 
 use crate::compiler::program::CompiledProgram;
 use crate::runtime::fast_hash::FastMap;
-use crate::runtime::session::INTERNAL_PREFIX;
-use crate::syntax::ast::{Expression, Statement};
-use crate::syntax::traversal::{children, expressions, nested_blocks};
+use crate::runtime::session::{INTERNAL_PREFIX, LOCAL_PREFIX};
+use crate::syntax::ast::{BinaryOperator, Expression, Literal, Statement};
+use crate::syntax::traversal::{blocks_within, children, expressions, nested_blocks};
 
 /// The depth of a series that can be read any number of bars back.
 const ALL: usize = usize::MAX;
@@ -21,13 +21,23 @@ pub(super) struct HistoryReads {
     /// The same by history key, which holds a call site too and so is only known once the
     /// expression has run (`name_expression`).
     computed: FastMap<String, usize>,
+    /// What each input variable of the program being read is set to, where that is a whole number
+    /// and nothing assigns the variable another.
+    inputs: FastMap<String, i64>,
 }
 
 impl HistoryReads {
-    /// Of `program` and the libraries it imports.
-    pub(super) fn of(program: &CompiledProgram) -> Self {
-        let mut reads = Self::default();
-        reads.program(program);
+    /// Of `program`, whose input variables are set to `inputs`, and the libraries it imports.
+    pub(super) fn of(program: &CompiledProgram, inputs: FastMap<String, i64>) -> Self {
+        let mut reads = Self {
+            inputs,
+            ..Self::default()
+        };
+        reads.forget_assigned(&program.statements);
+        reads.statements(&program.statements);
+        // The names of a library are its own.
+        reads.inputs.clear();
+        reads.imports(program);
         reads
     }
 
@@ -46,18 +56,60 @@ impl HistoryReads {
         }
         // A function's local keeps a series per call site: `fn:<site>:<name>`.
         let name = key
-            .strip_prefix("fn:")
+            .strip_prefix(LOCAL_PREFIX)
             .and_then(|rest| rest.split_once(':'))
             .map_or(key, |(_, local)| local);
         self.names.get(name).copied()
     }
 
-    fn program(&mut self, program: &CompiledProgram) {
-        self.statements(&program.statements);
+    fn imports(&mut self, program: &CompiledProgram) {
         for import in &program.imports {
             if let Some(library) = &import.library {
-                self.program(library);
+                self.statements(&library.statements);
+                self.imports(library);
             }
+        }
+    }
+
+    /// Takes the variables `statements` assign to out of the inputs.
+    fn forget_assigned(&mut self, statements: &[Statement]) {
+        if self.inputs.is_empty() {
+            return;
+        }
+        for statement in statements {
+            if let Statement::Assignment { name, .. } = statement {
+                self.inputs.remove(name);
+            }
+            for block in blocks_within(statement) {
+                self.forget_assigned(block);
+            }
+        }
+    }
+
+    /// The bars back `offset` always is; None when it can differ from bar to bar.
+    fn fixed(&self, offset: &Expression) -> Option<usize> {
+        let bars = match offset {
+            Expression::Literal(value, _) => value.history_bars(),
+            _ => self.whole(offset),
+        };
+        usize::try_from(bars?).ok()
+    }
+
+    /// The whole number `expression` always is.
+    fn whole(&self, expression: &Expression) -> Option<i64> {
+        match expression {
+            Expression::Literal(Literal::Int(value), _) => Some(*value),
+            Expression::Identifier(name, _) => self.inputs.get(name).copied(),
+            Expression::Binary { lhs, op, rhs, .. } => {
+                let (lhs, rhs) = (self.whole(lhs)?, self.whole(rhs)?);
+                match op {
+                    BinaryOperator::Add => lhs.checked_add(rhs),
+                    BinaryOperator::Subtract => lhs.checked_sub(rhs),
+                    BinaryOperator::Multiply => lhs.checked_mul(rhs),
+                    _ => None,
+                }
+            }
+            _ => None,
         }
     }
 
@@ -84,13 +136,7 @@ impl HistoryReads {
                 offset,
                 range,
             } => {
-                let depth = match offset.as_ref() {
-                    Expression::Literal(value, _) => value
-                        .history_bars()
-                        .and_then(|bars| usize::try_from(bars).ok())
-                        .unwrap_or(ALL),
-                    _ => ALL,
-                };
+                let depth = self.fixed(offset).unwrap_or(ALL);
                 match base.as_ref() {
                     Expression::Identifier(name, _) => self.read(name, depth),
                     // Two sources (a script and a library) can write one at the same offset.

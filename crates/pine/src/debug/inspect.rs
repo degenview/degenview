@@ -209,7 +209,7 @@ impl Env<'_> {
 
     fn has_history(&self, name: &str) -> bool {
         // An input is the same on every bar: there is no series to look back through.
-        if self.session.input_variables.contains(name) {
+        if self.session.input_variables.contains_key(name) {
             return false;
         }
         self.session
@@ -335,7 +335,12 @@ fn unassigned(name: &str) -> Variable {
 fn describe(env: &Env<'_>, frame: usize, name: &str, value: &RuntimeValue) -> Variable {
     let (full, type_name) = summarize(env, value);
     let structural = is_compound(value);
-    let series = !structural && env.has_history(name);
+    // A function's local has no rows of earlier values: the series under its name is the script's.
+    let local = env
+        .frames
+        .get(frame)
+        .is_some_and(|call| call.declares(name));
+    let series = !structural && !local && env.has_history(name);
     let expand = (structural || series).then(|| ValueRef {
         generation: env.generation,
         frame,

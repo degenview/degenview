@@ -5,11 +5,13 @@ use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use super::{INTERNAL_PREFIX, IntrabarObject, RunError, STRATEGY_SERIES, Session};
+use super::{INTERNAL_PREFIX, IntrabarObject, LOCAL_PREFIX, RunError, STRATEGY_SERIES, Session};
 use crate::builtins::array;
 use crate::outputs::drawings::CHART_POINT_TYPE;
 use crate::runtime::arrays::Array;
+use crate::runtime::collection_history::Snapshots;
 use crate::runtime::fast_hash::FastMap;
+use crate::runtime::rewind::Log;
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::strategy::builtins;
@@ -98,6 +100,10 @@ impl Session {
             }
             if let Some(captured) = self.capture(kind, id, &mut pending) {
                 self.intrabar_objects.push(captured);
+                // Still read-only on the bar's next tick (TradingView, 2026-12-24).
+                if self.working.historical.contains(id) {
+                    self.intrabar_objects.push(IntrabarObject::PastValue(id));
+                }
             }
         }
         let copies = self.detached_copies_written(&seen);
@@ -368,6 +374,7 @@ impl Session {
                     self.working.instances.insert(id, object);
                     self.working.next_reference = self.working.next_reference.max(id + 1);
                 }
+                IntrabarObject::PastValue(id) => self.working.historical.hold(id),
                 IntrabarObject::Fields {
                     id,
                     type_name,
@@ -495,6 +502,45 @@ impl Session {
         }
         self.working.histories = histories;
         self.working.expression_values.clear();
+        self.snapshot_collections();
+        self.working.historical.clear();
+    }
+
+    /// Puts a snapshot in the histories the program reads back where this bar left a collection
+    /// (`runtime::collection_history`). Runs once the bar is recorded, as a function's call leaves
+    /// its locals' values in their histories before the bar is over.
+    fn snapshot_collections(&mut self) {
+        let mut taken = Snapshots::default();
+        // The histories that hold more than they did, to be weighed once the bar's collections are
+        // known.
+        let mut grown = Vec::new();
+        for (series, depth) in self.reclaim.read_back() {
+            // A function that did not run on this bar added nothing to its locals' series.
+            if series.starts_with(LOCAL_PREFIX)
+                && self.working.local_history_bar.get(series) != Some(&self.working.bar_index)
+            {
+                continue;
+            }
+            let (value, earlier) = match self.working.histories.get(series).map(Log::as_slice) {
+                Some([.., earlier, value]) => (value.clone(), Some(earlier.clone())),
+                Some([value]) => (value.clone(), None),
+                _ => continue,
+            };
+            if let Some(snapshot) = self.working.snapshot(&value, earlier.as_ref(), &mut taken)
+                && let Some(history) = self.working.histories.get_mut(series)
+            {
+                // The same snapshot again adds no elements to what the history holds: the oldest
+                // entry can only have left it, so there is nothing to weigh.
+                if earlier.as_ref() != Some(&snapshot) {
+                    grown.push((series, depth));
+                }
+                history.replace_last(snapshot);
+            }
+        }
+        let share = self.reclaim.most_elements / taken.collections().max(1);
+        for (series, depth) in grown {
+            self.working.forget_oldest_snapshots(series, depth, share);
+        }
     }
 
     pub(super) fn budget(&mut self) -> Result<(), Diagnostic> {
