@@ -1,16 +1,16 @@
 [
   {
     "kind": "fixed-rc",
-    "rank": 7,
+    "rank": 5,
     "text": {
-      "en": "Daily, weekly and monthly candles of Yahoo's currency pairs now close at the right price. Days run from 17:00 to 17:00 New York time, like the pair's intraday charts.",
-      "de": "Tages-, Wochen- und Monatskerzen der Währungspaare von Yahoo schließen jetzt zum richtigen Kurs. Ein Tag läuft von 17:00 bis 17:00 Uhr New Yorker Zeit, wie in den Intraday-Charts des Paars.",
-      "es": "Las velas diarias, semanales y mensuales de los pares de divisas de Yahoo cierran ahora al precio correcto. Los días van de las 17:00 a las 17:00, hora de Nueva York, como en los gráficos intradía del par.",
-      "hi": "Yahoo के मुद्रा जोड़ों की दैनिक, साप्ताहिक और मासिक कैंडल अब सही भाव पर बंद होती हैं। दिन न्यूयॉर्क समय के 17:00 से 17:00 तक चलता है, जैसे उस जोड़े के इंट्राडे चार्ट में।",
-      "pl": "Świece dzienne, tygodniowe i miesięczne par walutowych z Yahoo zamykają się teraz po właściwej cenie. Dzień trwa od 17:00 do 17:00 czasu nowojorskiego, tak jak na wykresach śróddziennych pary.",
-      "ru": "Дневные, недельные и месячные свечи валютных пар Yahoo теперь закрываются по правильной цене. День длится с 17:00 до 17:00 по Нью-Йорку, как на внутридневных графиках пары.",
-      "zh": "Yahoo 货币对的日线、周线和月线现在以正确的价格收盘。每个交易日从纽约时间 17:00 到次日 17:00，与该货币对的日内图表一致。",
-      "zh-Hant": "Yahoo 貨幣對的日線、週線和月線現在以正確的價格收盤。每個交易日從紐約時間 17:00 到翌日 17:00，與該貨幣對的日內圖表一致。"
+      "en": "Daily, weekly and monthly candles of Yahoo's currency pairs now close much nearer the market's price. In the last two years, days run from 17:00 to 17:00 New York time, like the pair's intraday charts.",
+      "de": "Tages-, Wochen- und Monatskerzen der Währungspaare von Yahoo schließen jetzt viel näher am Marktkurs. In den letzten zwei Jahren läuft ein Tag von 17:00 bis 17:00 Uhr New Yorker Zeit, wie in den Intraday-Charts des Paars.",
+      "es": "Las velas diarias, semanales y mensuales de los pares de divisas de Yahoo cierran ahora mucho más cerca del precio de mercado. En los dos últimos años, los días van de las 17:00 a las 17:00, hora de Nueva York, como en los gráficos intradía del par.",
+      "hi": "Yahoo के मुद्रा जोड़ों की दैनिक, साप्ताहिक और मासिक कैंडल अब बाज़ार भाव के बहुत करीब बंद होती हैं। पिछले दो वर्षों में दिन न्यूयॉर्क समय के 17:00 से 17:00 तक चलता है, जैसे उस जोड़े के इंट्राडे चार्ट में।",
+      "pl": "Świece dzienne, tygodniowe i miesięczne par walutowych z Yahoo zamykają się teraz znacznie bliżej ceny rynkowej. W ostatnich dwóch latach dzień trwa od 17:00 do 17:00 czasu nowojorskiego, tak jak na wykresach śróddziennych pary.",
+      "ru": "Дневные, недельные и месячные свечи валютных пар Yahoo теперь закрываются намного ближе к рыночной цене. За последние два года день длится с 17:00 до 17:00 по Нью-Йорку, как на внутридневных графиках пары.",
+      "zh": "Yahoo 货币对的日线、周线和月线现在的收盘价更接近市场价格。最近两年的每个交易日从纽约时间 17:00 到次日 17:00，与该货币对的日内图表一致。",
+      "zh-Hant": "Yahoo 貨幣對的日線、週線和月線現在的收盤價更接近市場價格。最近兩年的每個交易日從紐約時間 17:00 到翌日 17:00，與該貨幣對的日內圖表一致。"
     }
   }
 ]

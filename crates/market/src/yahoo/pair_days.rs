@@ -1,13 +1,14 @@
 //! A currency pair's days. Yahoo's daily row for a pair is none of the app's: it holds London's
 //! day, midnight to midnight, where a pair's trading day runs from 17:00 New York, and its close is
-//! about its own open (measured 2026-12-31, see [`close_at_the_next_open`]). So the days are made
-//! from Yahoo's hours, which nest in the trading day and reach back two years, and only older ones
-//! are Yahoo's rows.
+//! about its own open (see [`FALSE_CLOSES_FROM`]). So the days are made from Yahoo's hours, which
+//! nest in the trading day and reach back two years. Older days are Yahoo's rows, and so is one
+//! whose hours are mostly missing ([`FEWEST_HOURS`]).
 //!
 //! An open chart asks for all its days every few seconds, and two years of hours are a megabyte.
 //! So the finished days are kept ([`Kept`]) and the next request is for the hours of the newest.
 
 use super::Yahoo;
+use super::daily::flatten_priceless;
 use super::klines::{DAY_MS, close_ms, earliest_start_ms, lead_ms};
 use crate::error::ProviderError;
 use degenview_market_core::lock::lock;
@@ -15,6 +16,7 @@ use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::session::forex;
 use degenview_market_core::{DataSource, Kline, Timeframe};
+use std::collections::HashMap;
 use std::ops::{Range, RangeInclusive};
 
 /// How long kept days are shown before all of them are asked for again.
@@ -23,6 +25,17 @@ const KEEP_MS: i64 = 12 * 3_600_000;
 /// How many calendar days before today's are asked for again with it: Yahoo may still correct the
 /// hours of the last few. Friday's are asked for until the week opens on Sunday evening.
 const UNSETTLED_DAYS: i64 = 3;
+
+/// A settled day with fewer hours than this is Yahoo's row instead, where there is one. A day has 24
+/// (22 to 24 in Yahoo's answers). With hours taken out of 4,872 whole days (measured 2027-01-01), the
+/// row came nearer to TradingView's candle once more than eight were missing.
+const FEWEST_HOURS: usize = 16;
+
+/// The date, 4 August 2010, from which Yahoo's rows close about where they open, whatever the day
+/// did: 97 % of them within a tenth of the day's range, in all 28 pairs, and one in ten, by chance,
+/// before it (measured 2027-01-01 on the pairs' whole history). The two are seldom equal: outside
+/// 2022 to 2025 at most three rows in twenty close at their very open.
+const FALSE_CLOSES_FROM: i64 = 14_825;
 
 /// How far past the last day wanted of Yahoo's rows they are asked for: to the next one over a
 /// weekend and a holiday.
@@ -46,37 +59,19 @@ pub(super) fn is_pair(symbol: &str) -> bool {
 }
 
 impl Yahoo {
-    /// The newest `limit` days of the pair `symbol`, oldest first, from the one that holds
-    /// `asked.start` to the last that opens before `until`.
+    /// The days of the pair `symbol`, oldest first, from the one that holds `asked.start` to the
+    /// last that opens before `until`.
     pub(super) fn pair_days(
         &self,
         symbol: &str,
         grid: Grid,
         asked: Range<i64>,
         until: i64,
-        limit: usize,
         now: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
         let first = asked.start.div_euclid(DAY_MS);
-        let last = grid.trading_day(now).min((until - 1).div_euclid(DAY_MS));
-        // A range is asked for from far before the days it is to hold, for a daily row costs
-        // little. An hour of each of its days does not, so only as many days are asked for.
-        let near = first.max(last - weekdays_span(limit));
-        let mut days = self.days_of(symbol, grid, near..=last, now)?;
-        if days.len() < limit && near > first {
-            days = self.days_of(symbol, grid, first..=last, now)?;
-        }
-        Ok(days)
-    }
-
-    fn days_of(
-        &self,
-        symbol: &str,
-        grid: Grid,
-        dates: RangeInclusive<i64>,
-        now: i64,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        let (first, last) = dates.into_inner();
+        let today = grid.trading_day(now);
+        let last = today.min((until - 1).div_euclid(DAY_MS));
         if first > last {
             return Ok(Vec::new());
         }
@@ -89,65 +84,92 @@ impl Yahoo {
         let hourly = grid
             .trading_day(earliest_start_ms(Timeframe::HOUR_1, now) + lead_ms(Timeframe::HOUR_1))
             + 1;
+        // The rows of the whole range, where some of its days are rows: one request brings them
+        // all, and those of the later days stand in for missing hours.
+        let mut rows = None;
         let mut held = match kept {
             Some(kept) => kept,
-            None => Kept {
-                dates: first..=first.max(hourly) - 1,
-                days: if first < hourly {
-                    self.rows_of(symbol, grid, first..=last.min(hourly - 1), now)?
-                } else {
-                    Vec::new()
-                },
-                asked_at: now,
-            },
+            None => {
+                let mut days = Vec::new();
+                if first < hourly {
+                    days = self.rows_of(symbol, grid, first..=last, now)?;
+                    rows = Some(days.clone());
+                    days.retain(|day| date(day) < hourly);
+                }
+                Kept {
+                    dates: first..=first.max(hourly) - 1,
+                    days,
+                    asked_at: now,
+                }
+            }
         };
+        let settled = today - UNSETTLED_DAYS;
         let missing = held.dates.end() + 1;
         if missing <= last {
-            held.days
-                .extend(self.days_of_hours(symbol, grid, missing..=last, now)?);
+            let (mut days, holed) = self.days_of_hours(symbol, grid, missing..=last, now)?;
+            let holed: Vec<i64> = holed.into_iter().filter(|day| *day <= settled).collect();
+            if let (Some(from), Some(to)) = (holed.first(), holed.last()) {
+                let rows = match rows {
+                    Some(rows) => rows,
+                    None => self.rows_of(symbol, grid, *from..=*to, now)?,
+                };
+                for row in rows.into_iter().filter(|row| holed.contains(&date(row))) {
+                    days.retain(|day| date(day) != date(&row));
+                    days.push(row);
+                }
+                days.sort_by_key(|day| day.open_time);
+            }
+            held.days.extend(days);
         }
         let mut days = held.days.clone();
-        days.retain(|day| (first..=last).contains(&day.open_time.div_euclid(DAY_MS)));
-        let today = grid.trading_day(now);
+        days.retain(|day| (first..=last).contains(&date(day)));
         // A range that ended earlier is one of the past: it says nothing of the newest days.
         if last == today {
             // No further than the answer: days it lacks may only be late.
-            let newest = held.days.last().map(|day| day.open_time.div_euclid(DAY_MS));
-            let through = newest.map(|newest| newest.min(today - UNSETTLED_DAYS));
+            let through = held.days.last().map(|day| date(day).min(settled));
             if let Some(through) = through.filter(|through| through >= held.dates.start()) {
                 held.dates = *held.dates.start()..=through;
-                held.days
-                    .retain(|day| day.open_time.div_euclid(DAY_MS) <= through);
+                held.days.retain(|day| date(day) <= through);
                 lock(&self.pair_days).insert(symbol.to_owned(), held);
             }
         }
         Ok(days)
     }
 
-    /// The days of `dates` made from Yahoo's hours.
+    /// The days of `dates` made from Yahoo's hours, and the trading days with too few hours or none.
     fn days_of_hours(
         &self,
         symbol: &str,
         grid: Grid,
         dates: RangeInclusive<i64>,
         now: i64,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    ) -> Result<(Vec<Kline>, Vec<i64>), ProviderError> {
         let hour = Timeframe::HOUR_1;
         let opens = forex::day_open_ms(*dates.start());
         let ends = forex::day_open_ms(dates.end() + 1).min(now);
-        let (mut hours, _) = self.fetch_window(symbol, hour, grid, opens..ends, ends, now)?;
+        let (hours, _) = self.fetch_window(symbol, hour, grid, opens..ends, ends, now)?;
+        let mut hours = grid.retain_traded(hours, hour);
+        flatten_priceless(symbol, &mut hours);
         hours.sort_by_key(|hour| hour.open_time);
         hours.dedup_by_key(|hour| hour.open_time);
+        let mut count: HashMap<i64, usize> = HashMap::new();
+        for hour in &hours {
+            *count.entry(grid.trading_day(hour.open_time)).or_default() += 1;
+        }
         let mut days = grid.fold(&hours, Timeframe::DAY_1, false);
         for day in &mut days {
             // As every daily bar from Yahoo is written, at its date.
             day.open_time = grid.dated_ms(day.open_time);
             day.close_time = close_ms(Timeframe::DAY_1, grid, day.open_time);
         }
-        Ok(days)
+        let holed = dates
+            .filter(|day| forex::is_trading_day(*day))
+            .filter(|day| count.get(day).is_none_or(|hours| *hours < FEWEST_HOURS))
+            .collect();
+        Ok((days, holed))
     }
 
-    /// The days of `dates` as Yahoo's rows have them.
+    /// The days of `dates` as Yahoo's rows have them, without one whose close cannot be told yet.
     fn rows_of(
         &self,
         symbol: &str,
@@ -161,36 +183,34 @@ impl Yahoo {
         let to = ((dates.end() + 1 + NEXT_ROW_DAYS) * DAY_MS).min(now);
         let (rows, _) = self.fetch_window(symbol, day, grid, from..to, to, now)?;
         let mut rows = grid.retain_traded(rows, day);
+        flatten_priceless(symbol, &mut rows);
         rows.sort_by_key(|row| row.open_time);
         rows.dedup_by_key(|row| row.open_time);
         close_at_the_next_open(&mut rows);
-        rows.retain(|row| dates.contains(&row.open_time.div_euclid(DAY_MS)));
+        rows.retain(|row| dates.contains(&date(row)));
         Ok(rows)
     }
 }
 
-/// How many calendar days back `count` weekdays lie at the most.
-fn weekdays_span(count: usize) -> i64 {
-    (count as i64 * 7 + 4) / 5 + 2
+/// The date a daily bar stands for, in days since the epoch.
+fn date(day: &Kline) -> i64 {
+    day.open_time.div_euclid(DAY_MS)
 }
 
-/// Gives each of Yahoo's `rows` that needs one the close it had: the price the next row opens at,
-/// which is the same moment, midnight in London.
+/// Gives each of Yahoo's `rows` with a false close ([`FALSE_CLOSES_FROM`]) the price the next row
+/// opens at, which is the same moment, midnight in London, and drops a last one that has no next.
 ///
-/// Nearly every row since 2011 ends about where it opens, whatever the day did (measured 2026-12-31
-/// on twelve pairs from September 2024: half of them end over 45 % of the day's range away from
-/// TradingView's close, which the next row's open misses by 8 %). Those before 2009 have a close of
-/// their own, and the two years between are mixed, so a row is judged by which of the two its close
-/// is nearer to.
-/// Over a weekend the next open may lie outside the day: the close is then the high or the low.
-fn close_at_the_next_open(rows: &mut [Kline]) {
+/// Over a weekend that is Monday's open: where it lies outside Friday's range the close is the high
+/// or the low, and where it lies inside, the gap over the weekend is gone from the chart.
+fn close_at_the_next_open(rows: &mut Vec<Kline>) {
     for i in 1..rows.len() {
         let next = rows[i].open;
         let row = &mut rows[i - 1];
-        if (row.close - row.open).abs() < (row.close - next).abs() {
+        if date(row) >= FALSE_CLOSES_FROM {
             row.close = next.max(row.low).min(row.high);
         }
     }
+    rows.pop_if(|last| date(last) >= FALSE_CLOSES_FROM);
 }
 
 #[cfg(test)]
@@ -205,10 +225,10 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
-    /// What Yahoo answered for `GBPCHF=X` on 31 December 2026, in rows of stamp, open, high, low
-    /// and close: hours around the end of its reach, both clock changes of 2026 and the turn of
-    /// the year, and days around the same moments and in 2005.
-    const CAPTURED: &str = include_str!("testdata/gbpchf.json");
+    /// What Yahoo answered on 31 December 2026, in rows of stamp, open, high, low and close:
+    /// `GBPCHF=X` around the end of its reach, both clock changes of 2026, its hole of 4 May, the
+    /// turn of the year, and days of 2005, 2008 and 2012; `USDJPY=X` around its hole of 2 February.
+    const CAPTURED: &str = include_str!("testdata/pair_days.json");
 
     /// Yahoo with the captured rows: a request is answered those of the period it names, and
     /// refused where hours are asked for from further back than Yahoo serves them.
@@ -251,7 +271,9 @@ mod tests {
                 return Err(Error::Network("down".into()));
             }
             assert!(interval != "1h" || period.start >= self.now_s - 730 * 86_400);
-            let rows: Vec<&Value> = self.rows[&interval]
+            let path = request.url.split('?').next().expect("path");
+            let symbol = path.rsplit('/').next().expect("symbol").replace("%3D", "=");
+            let rows: Vec<&Value> = self.rows[&symbol][&interval]
                 .as_array()
                 .expect("rows")
                 .iter()
@@ -259,7 +281,7 @@ mod tests {
                 .collect();
             let column = |i: usize| rows.iter().map(|row| row[i].clone()).collect::<Vec<_>>();
             let body = json!({"chart": {"error": null, "result": [{
-                "meta": {"symbol": "GBPCHF=X", "currency": "CHF", "exchangeName": "CCY",
+                "meta": {"symbol": symbol, "currency": &symbol[3..6], "exchangeName": "CCY",
                     "instrumentType": "CURRENCY"},
                 "timestamp": column(0),
                 "indicators": {"quote": [{"open": column(1), "high": column(2),
@@ -275,11 +297,19 @@ mod tests {
 
     /// Yahoo at `now_s`, its clock and the host behind it.
     fn yahoo_at(now_s: i64) -> (Yahoo, Rig, Arc<Host>) {
+        yahoo_with(now_s, captured())
+    }
+
+    fn captured() -> Value {
+        serde_json::from_str(CAPTURED).expect("captured rows")
+    }
+
+    fn yahoo_with(now_s: i64, rows: Value) -> (Yahoo, Rig, Arc<Host>) {
         let rig = Rig::new();
         rig.clock
             .advance(Duration::from_millis((now_s * 1_000 - Rig::NOON) as u64));
         let host = Arc::new(Host {
-            rows: serde_json::from_str(CAPTURED).expect("captured rows"),
+            rows,
             now_s,
             asked: Mutex::default(),
             refuses: Mutex::default(),
@@ -309,9 +339,12 @@ mod tests {
     const NOW: i64 = 1_798_722_000;
 
     fn between(yahoo: &Yahoo, dates: Range<i64>) -> Vec<Kline> {
-        let pair = pair();
+        between_of(yahoo, &pair(), dates)
+    }
+
+    fn between_of(yahoo: &Yahoo, pair: &VenueSymbol, dates: Range<i64>) -> Vec<Kline> {
         let request = CandleRequest::between(
-            &pair,
+            pair,
             Timeframe::DAY_1,
             dates.start * DAY_MS,
             dates.end * DAY_MS,
@@ -409,27 +442,105 @@ mod tests {
         }
     }
 
-    /// In 2005 Yahoo's rows had closes of their own, which stay.
+    /// Yahoo's row of `date`, as it came.
+    fn row(date: i64) -> [f64; 4] {
+        let rows = captured();
+        let rows = rows["GBPCHF=X"]["1d"].as_array().expect("rows").clone();
+        let row = rows
+            .iter()
+            .find(|row| (row[0].as_i64().expect("stamp") + 7_200) / 86_400 == date)
+            .expect("row");
+        [1, 2, 3, 4].map(|i| row[i].as_f64().expect("price"))
+    }
+
+    /// Until August 2010 Yahoo's rows had closes of their own, which stay, also on a Friday that
+    /// closed nearer to its open than to Monday's (5 September 2008, a gap of 80 % of its range).
     #[test]
     fn a_row_with_a_close_of_its_own_keeps_it() {
         let (yahoo, _, _) = yahoo_at(NOW);
-        let days = between(&yahoo, date(2005, 3, 7)..date(2005, 3, 12));
-        let rows: Value = serde_json::from_str(CAPTURED).expect("rows");
-        for day in &days {
-            let row = rows["1d"]
-                .as_array()
-                .expect("rows")
-                .iter()
-                .find(|row| {
-                    (row[0].as_i64().expect("stamp") + 7_200) / 86_400 == day.open_time / DAY_MS
-                })
-                .expect("row");
-            assert!(
-                (row[4].as_f64().expect("close") - day.close).abs() < 1e-4,
-                "{day:?}"
-            );
+        for (from, count) in [(date(2005, 3, 7), 5), (date(2008, 9, 4), 3)] {
+            let days = between(&yahoo, from..from + 5);
+            assert_eq!(days.len(), count);
+            for day in &days {
+                let close = row(super::date(day))[3];
+                assert!((close - day.close).abs() < 1e-4, "{day:?}");
+            }
         }
-        assert_eq!(days.len(), 5);
+    }
+
+    /// Friday 4 May 2012 closes at its own open in Yahoo's row, and the week after it opened over
+    /// Friday's high: Friday closes at the nearest price it had.
+    #[test]
+    fn a_friday_before_a_gap_closes_within_its_own_range() {
+        let (yahoo, _, _) = yahoo_at(NOW);
+        let friday = date(2012, 5, 4);
+        let days = between(&yahoo, friday..friday + 4);
+        let [open, high, _, close] = row(friday);
+        assert_eq!(open, close);
+        assert_eq!(dates(&days), [friday, friday + 3]);
+        assert!(days[1].open > days[0].high);
+        assert_eq!(days[0].close, days[0].high);
+        assert!((days[0].high - high).abs() < 1e-4);
+    }
+
+    /// Yahoo has 3 hours of USDJPY's 2 February 2026, so its row stands in; and 18 of every pair's
+    /// 4 May, which make a day as near to TradingView's as the row does.
+    #[test]
+    fn a_day_with_few_hours_is_yahoos_row() {
+        let (yahoo, _, host) = yahoo_at(NOW);
+        let dollar = VenueSymbol::new(DataSource::Yahoo, "USDJPY=X");
+        let days = between_of(&yahoo, &dollar, date(2026, 1, 30)..date(2026, 2, 4));
+        let expected = [date(2026, 1, 30), date(2026, 2, 2), date(2026, 2, 3)];
+        assert_eq!(dates(&days), expected);
+        // The row's open, high and low, and the open of the row of the 3rd.
+        assert_eq!(prices(&days[1]), [155.135, 155.685, 154.569, 155.503]);
+        let intervals: Vec<String> = host.asked().into_iter().map(|ask| ask.0).collect();
+        assert_eq!(intervals, ["1h", "1d"]);
+
+        let days = between(&yahoo, date(2026, 5, 4)..date(2026, 5, 6));
+        assert_eq!(days.len(), 2);
+        let intervals: Vec<String> = host.asked().into_iter().map(|ask| ask.0).collect();
+        assert_eq!(intervals, ["1h"]);
+    }
+
+    /// A row or an hour of a price and nothing else has no low of 0.
+    #[test]
+    fn a_price_alone_is_no_low_of_zero() {
+        let mut rows = captured();
+        for (interval, stamp) in [("1h", 1_798_639_200), ("1d", 1_220_486_400)] {
+            let rows = rows["GBPCHF=X"][interval].as_array_mut().expect("rows");
+            let near = |row: &&mut Value| row[0].as_i64().expect("stamp") >= stamp;
+            let row = rows.iter_mut().find(near).expect("row");
+            for i in [1, 2, 3] {
+                row[i] = json!(0.0);
+            }
+        }
+        let (yahoo, _, _) = yahoo_with(NOW, rows);
+        for from in [date(2008, 9, 4), date(2026, 12, 28)] {
+            let days = between(&yahoo, from..from + 5);
+            assert!(days.len() >= 3);
+            assert!(days.iter().all(|day| day.low > 1.0), "{days:?}");
+        }
+    }
+
+    /// A chart of weeks or months loads with one request for the rows of all its days and one for
+    /// the hours of the last two years, and a poll is one request for the hours of the last days.
+    #[test]
+    fn weeks_and_months_load_with_two_requests_and_poll_with_one() {
+        for timeframe in [Timeframe::DAY_1, Timeframe::WEEK_1, Timeframe::MONTH_1] {
+            let (yahoo, rig, host) = yahoo_at(NOW);
+            let pair = pair();
+            let request = CandleRequest::latest(&pair, timeframe, 500);
+            yahoo.fetch_candles(&request).expect("load");
+            let intervals: Vec<String> = host.asked().into_iter().map(|ask| ask.0).collect();
+            assert_eq!(intervals, ["1d", "1h"], "{timeframe:?}");
+            rig.clock.advance(Duration::from_secs(5));
+            yahoo.fetch_candles(&request).expect("poll");
+            let asked = host.asked();
+            assert_eq!(asked.len(), 1, "{timeframe:?}");
+            assert_eq!(asked[0].0, "1h");
+            assert!(asked[0].1.end - asked[0].1.start <= 9 * 86_400);
+        }
     }
 
     /// An open chart asks for all its days again and again: the finished ones are kept, one small

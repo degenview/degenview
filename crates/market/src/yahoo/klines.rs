@@ -247,7 +247,7 @@ impl Yahoo {
         let bar = plan.base();
         if bar == Timeframe::DAY_1 && is_pair(symbol) {
             let whole_from = asked.start;
-            let mut bars = self.pair_days(symbol, plan.grid(), asked, until, limit, now)?;
+            let mut bars = self.pair_days(symbol, plan.grid(), asked, until, now)?;
             bars.drain(..bars.len().saturating_sub(limit));
             return Ok(Bars { bars, whole_from });
         }
