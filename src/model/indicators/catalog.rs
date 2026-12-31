@@ -344,6 +344,28 @@ mod tests {
         assert_eq!(search(&found, "   ", Depth::Names).len(), found.len());
     }
 
+    /// Someone looking for a plain moving average finds SMA by its short name, its long name and
+    /// "ma", and the EMA and the ribbon stay in the list for them to compare.
+    #[test]
+    fn the_sma_is_found_by_its_names() {
+        let found = all(&[]);
+        let titles = |query: &str| -> Vec<String> {
+            search(&found, query, Depth::Names)
+                .into_iter()
+                .map(|e| e.title)
+                .collect()
+        };
+        assert_eq!(titles("sma")[0], "SMA");
+        assert_eq!(titles("simple moving average"), ["SMA"]);
+        let moving = titles("moving average");
+        assert_eq!(moving[0], "Moving Average Ribbon", "{moving:?}");
+        assert!(moving.contains(&"SMA".to_owned()), "{moving:?}");
+        let ma = titles("ma");
+        for expected in ["SMA", "EMA", "Moving Average Ribbon"] {
+            assert!(ma.contains(&expected.to_owned()), "{expected} in {ma:?}");
+        }
+    }
+
     #[test]
     fn a_scripts_text_is_searched_only_when_asked_and_ranks_last() {
         let scripts = vec![

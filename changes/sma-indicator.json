@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "A Simple Moving Average (SMA) indicator, with an adjustable length and source.",
+      "de": "Ein Indikator für den einfachen gleitenden Durchschnitt (SMA) mit einstellbarer Länge und Quelle.",
+      "es": "Un indicador de media móvil simple (SMA), con longitud y fuente ajustables.",
+      "hi": "सिंपल मूविंग एवरेज (SMA) इंडिकेटर, जिसकी लंबाई और स्रोत बदले जा सकते हैं।",
+      "pl": "Wskaźnik prostej średniej ruchomej (SMA) z regulowaną długością i źródłem.",
+      "ru": "Индикатор простой скользящей средней (SMA) с настраиваемыми длиной и источником.",
+      "zh": "新增简单移动平均线（SMA）指标，可调整长度和数据源。",
+      "zh-Hant": "新增簡單移動平均線（SMA）指標，可調整長度和資料來源。"
+    }
+  }
+]

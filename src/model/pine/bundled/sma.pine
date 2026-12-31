@@ -1,0 +1,9 @@
+//@version=6
+// Built-in indicator bundled with DegenView. Original work, GPL-3.0-only.
+// Simple Moving Average: the plain mean of the last N values, every bar weighing the same.
+indicator("SMA", overlay = true)
+
+length = input.int(20, "Length", minval = 1)
+source = input.source(close, "Source")
+
+plot(ta.sma(source, length), "SMA", color = color.blue, linewidth = 2)

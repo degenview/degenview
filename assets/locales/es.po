@@ -61,6 +61,10 @@ msgstr "El historial se guarda en este ordenador"
 msgid "Price history"
 msgstr "Historial de precios"
 
+#: src/model/pine/bundled/mod.rs
+msgid "SMA"
+msgstr "SMA"
+
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Tiingo to search forex"
 msgstr "Configura Tiingo para buscar divisas"
@@ -68,6 +72,10 @@ msgstr "Configura Tiingo para buscar divisas"
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr "Configura tu clave de API de Tiingo en Ajustes antes de usar sus gráficos."
+
+#: src/model/pine/bundled/mod.rs
+msgid "Simple moving average, drawn on the price scale."
+msgstr "Media móvil simple, dibujada en la escala de precios."
 
 #: src/ui/settings/tiingo.rs
 msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
@@ -88,6 +96,10 @@ msgstr "El historial nombra sus columnas de otra forma que los mensajes: no tien
 #: src/host/settings/mod.rs
 msgid "The history was deleted, but its file could not be made smaller: {error}"
 msgstr "El historial se eliminó, pero no se pudo reducir su archivo: {error}"
+
+#: src/model/pine/bundled/mod.rs
+msgid "The plain average of the last N values, each weighing the same. It smooths out noise to show the trend and turns later than an EMA. Set the length and source in its settings, and add more copies to compare lengths such as 50 and 200."
+msgstr "La media simple de los últimos N valores, todos con el mismo peso. Suaviza el ruido para mostrar la tendencia y gira más tarde que una EMA. Ajusta la longitud y la fuente en su configuración y añade más copias para comparar longitudes como 50 y 200."
 
 #: src/service/provider_message.rs
 msgid "The price history saved on this computer could not be read or written: {error}"
