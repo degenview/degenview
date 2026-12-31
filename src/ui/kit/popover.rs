@@ -404,30 +404,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn asking_whether_a_popover_is_up_survives_repaint_requests_from_other_threads() {
-        use std::sync::atomic::{AtomicBool, Ordering};
-        // egui keeps the cause of each request until the next frame, and here none is drawn: without
-        // an end to them a fast worker filled more than 20 GB while the loop below ran.
-        const MOST_REQUESTS: usize = 1_000_000;
+    fn asking_whether_a_popover_is_up_survives_other_threads_writing_to_the_context() {
         let ctx = Context::default();
-        let stop = std::sync::Arc::new(AtomicBool::new(false));
-        let worker = std::thread::spawn({
-            let (ctx, stop) = (ctx.clone(), stop.clone());
+        let asking = std::thread::spawn({
+            let ctx = ctx.clone();
             move || {
-                for _ in 0..MOST_REQUESTS {
-                    if stop.load(Ordering::Relaxed) {
-                        break;
-                    }
-                    ctx.request_repaint();
+                for _ in 0..200_000 {
+                    assert!(!is_open(&ctx));
                 }
             }
         });
-        // A second lock inside the first stops here: egui's debug build panics after 10 s.
-        for _ in 0..200_000 {
-            assert!(!is_open(&ctx));
+        // A second lock inside the first stops both threads: egui's debug build panics after 10 s.
+        // The write stands for a worker's `request_repaint`, which takes the same lock but keeps the
+        // cause of every request until the next frame. None is drawn here, so those filled memory.
+        while !asking.is_finished() {
+            ctx.data_mut(|_| ());
         }
-        stop.store(true, Ordering::Relaxed);
-        worker.join().expect("the worker");
+        asking.join().expect("the thread that asks");
     }
 
     fn window() -> Rect {
