@@ -29762,6 +29762,14 @@ msgstr "Ошибка не даёт скрипту запуститься."
 msgid "A warning lets it run."
 msgstr "С предупреждением он запускается."
 
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "Шаблон с таким именем уже существует. После замены он получит текущий вид этого графика. Графики, которые уже его используют, сохранят свой вид."
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "«{name}» заменён."
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Logs cleared"
 msgstr "Журналы очищены"

@@ -114,6 +114,16 @@ impl ChartTemplateStore {
         self.mutate(|book| book.save(new_user_id(), name, description, appearance, now_ms()))
     }
 
+    /// Saves over the template `id`: see [`TemplateBook::save_over`].
+    pub fn save_over(
+        &mut self,
+        id: TemplateId,
+        description: &str,
+        appearance: &ChartAppearance,
+    ) -> Result<(), String> {
+        self.mutate(|book| book.save_over(id, description, appearance, now_ms()))
+    }
+
     pub fn rename(&mut self, id: TemplateId, name: &str, description: &str) -> Result<(), String> {
         self.mutate(|book| book.rename(id, name, description, now_ms()))
     }

@@ -28078,6 +28078,14 @@ msgstr "Un error impide que el script se ejecute."
 msgid "A warning lets it run."
 msgstr "Un aviso deja que se ejecute."
 
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "Ya existe una plantilla con ese nombre. Al sustituirla, toma el aspecto actual de este gráfico. Los gráficos que ya la usan conservan el suyo."
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "Sustituida “{name}”."
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Logs cleared"
 msgstr "Registros borrados"

@@ -28176,6 +28176,14 @@ msgstr "गड़बड़ी होने पर स्क्रिप्ट �
 msgid "A warning lets it run."
 msgstr "चेतावनी होने पर भी वह चलती है।"
 
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "इस नाम का टेम्पलेट पहले से मौजूद है। बदलने पर उसे इस चार्ट का मौजूदा लुक मिल जाता है। जो चार्ट पहले से इसका इस्तेमाल करते हैं, उनका लुक वैसा ही रहता है।"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "“{name}” बदला गया।"
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Logs cleared"
 msgstr "लॉग साफ़ किए गए"

@@ -30646,6 +30646,14 @@ msgstr "Błąd uniemożliwia uruchomienie skryptu."
 msgid "A warning lets it run."
 msgstr "Ostrzeżenie pozwala go uruchomić."
 
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie obecny wygląd tego wykresu. Wykresy, które już go używają, zachowają swój wygląd."
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "Zamieniono „{name}”."
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Logs cleared"
 msgstr "Logi wyczyszczone"
