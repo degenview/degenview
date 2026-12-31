@@ -101,7 +101,11 @@ impl AppColor {
     pub fn translucent(self) -> bool {
         matches!(
             self,
-            Self::Segment | Self::ChartGrid | Self::ChartCrosshair | Self::ChartWatermark
+            Self::Segment
+                | Self::ChartGrid
+                | Self::ChartScaleLine
+                | Self::ChartCrosshair
+                | Self::ChartWatermark
         )
     }
 

@@ -36,7 +36,8 @@ person can duplicate any of them and change its colours. The Pine editor has its
   appearance. Older versions know only `appTheme` and still follow it. A slot naming a theme that is
   not here wears the built-in Light or Dark, without rewriting the choice.
 - **Charts.** A chart's own colours and its template win. Without either, it takes the theme's chart
-  and candle colours ([Chart canvas](chart-canvas.md)).
+  and candle colours ([Chart canvas](chart-canvas.md)). *Scale lines* is see-through in every built-in:
+  a theme that wants the lines gives the token an opacity.
 
 ## Theme files
 

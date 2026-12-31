@@ -794,7 +794,7 @@ impl ChartCard {
         let plot = layout.plot;
         self.axis_width = full_rect.max.x - plot.max.x;
         let pane_rects = &layout.pane_rects;
-        let chart_hovered = ui.rect_contains_pointer(full_rect);
+        let chart_hovered = buttons::pointer_on(ui, full_rect);
         let (regions, view) =
             self.handle_frame_input(ui, &response, &data, &layout, drawing, replay);
 

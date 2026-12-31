@@ -96,10 +96,12 @@ const fn dark(key: AppColor) -> Rgba {
         C::TextTertiary => Rgba::hex(0x626266),
         C::TabIdleText => Rgba::hex(0x7D8186),
         C::Border | C::Separator => Rgba::hex(0x2C3539),
-        C::ChartScaleLine => Rgba::hex(0x394449),
+        // No lines beside the scales, as on TradingView; a theme or a chart can bring them back.
+        C::ChartScaleLine => Rgba::with_alpha(0x394449, 0),
         C::Grid => Rgba::hex(0x242C30),
-        // The "Default Dark" chart template's background, grid and scales.
-        C::ChartGrid => Rgba::with_alpha(0x5A6970, 110),
+        // As faint on the chart as Light's grid is on its own. The "Default Dark" chart template
+        // has the same.
+        C::ChartGrid => Rgba::with_alpha(0x5A6970, 49),
         C::Widget => Rgba::hex(0x333D42),
         C::WidgetHovered => Rgba::hex(0x414C51),
         C::WidgetActive => Rgba::hex(0x4D585E),
@@ -139,7 +141,8 @@ const fn light(key: AppColor) -> Rgba {
         C::TextSecondary | C::ChartText => Rgba::hex(0x6E6E73),
         C::TextTertiary => Rgba::hex(0xAAAAAF),
         C::TabIdleText => Rgba::hex(0x58585E),
-        C::Border | C::ChartScaleLine => Rgba::hex(0xD0D1D5),
+        C::Border => Rgba::hex(0xD0D1D5),
+        C::ChartScaleLine => Rgba::with_alpha(0xD0D1D5, 0),
         C::Separator => Rgba::hex(0xDADBDE),
         C::Grid | C::ChartGrid => Rgba::hex(0xECEDF0),
         C::Widget => Rgba::hex(0xE4E5E8),

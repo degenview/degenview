@@ -30,7 +30,9 @@ same card when kind and portfolio match; adding one that exists focuses it. The 
 ## Look
 
 - The header badge is neutral (an inked tile, grey glyph), like the tile of a settings card; colour is
-  kept for gains, losses and chart series. The same badge is the watchlist row icon.
+  kept for gains, losses and chart series. The same badge is the watchlist row icon. It stands in the
+  card's corner as a chart's logo does, with the title and the portfolio's name centred on it. The
+  card's buttons are a chart's own ([Charts](agent-guides/charts.md#the-header-over-the-plot)).
 - Controls (summary, range switch) are one row from 420 pt of card width up. Narrower, the switch
   drops to its own row stretched across the card (`controls_height`), so the headline is never
   truncated by it.

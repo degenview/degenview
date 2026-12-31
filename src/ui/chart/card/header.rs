@@ -7,8 +7,8 @@ use crate::ui::paper::chart_trading::QUICK_TRADE_HEIGHT;
 
 /// The height of the title row, so that its middle is the header's title line.
 const TITLE_ROW: f32 = 2.0 * header_buttons::TITLE_LINE;
-/// How far the star's own margins eat into the row's gaps, on each side of it.
-const STAR_TUCK: f32 = 3.0;
+/// The least room between the title and what stands right of it.
+const TITLE_GAP: f32 = 8.0;
 
 impl ChartCard {
     /// How high the header stands: a second row only where the last one drawn needed it.
@@ -20,8 +20,7 @@ impl ChartCard {
         }
     }
 
-    /// Header row. Reordering has its own handle so clicking the market title
-    /// never moves its icon and text into egui's drag preview layer.
+    /// Header row: the title at its left end, the trade pills and the card's buttons at its right.
     #[allow(clippy::too_many_arguments)]
     pub fn header(
         &self,
@@ -40,10 +39,17 @@ impl ChartCard {
         controls.clear();
         // The body sets the card's own copy; the header is drawn from the market it is given.
         let places = source.quoted_decimals(symbol);
-        // The right end holds the cross and little else. A chart alone in its tab has none, except
-        // a CoinMarketCap gauge, which nothing else would remove.
+        // A chart alone in its tab has no cross, except a CoinMarketCap gauge, which nothing else
+        // would remove.
         let closable = self.closable || source == DataSource::CoinMarketCap;
-        let corner_end = header_buttons::corner_reach(closable);
+        // What is kept free at the right end: the card's buttons, which stand there whether seen or
+        // not, and the price axis the header is drawn over.
+        let buttons_end = if self.preview {
+            0.0
+        } else {
+            header_buttons::reach(closable)
+        };
+        let end = buttons_end.max(self.axis_clearance());
         let paper_price = if self.paper.trading_enabled {
             candles
                 .last()
@@ -52,33 +58,22 @@ impl ChartCard {
             None
         };
         let live_pills = self.live.pills_visible();
-        let reserved = 108.0
-            + paper_price.as_deref().map_or(0.0, |price_text| {
-                chart_trading::quick_trade_width(ui, price_text) + 8.0
-            })
-            + if live_pills {
-                crate::ui::broker::chart_trading::quick_trade_width(
-                    ui,
-                    self.live.bid.as_deref(),
-                    self.live.ask.as_deref(),
-                ) + 8.0
-            } else {
-                0.0
-            }
-            // The corner and the gap after it.
-            + corner_end
-            // And what the pills need beyond it to stay clear of the price axis.
-            + if paper_price.is_some() || live_pills {
-                (self.axis_clearance() - corner_end).max(0.0)
-            } else {
-                0.0
-            };
-        let title_block_width = (header_width - reserved).max(96.0);
+        let pills = paper_price.as_deref().map_or(0.0, |price_text| {
+            chart_trading::quick_trade_width(ui, price_text) + 8.0
+        }) + if live_pills {
+            crate::ui::broker::chart_trading::quick_trade_width(
+                ui,
+                self.live.bid.as_deref(),
+                self.live.ask.as_deref(),
+            ) + 8.0
+        } else {
+            0.0
+        };
+        let title_content_width = (header_width - end - pills - TITLE_GAP).max(78.0);
         // What the title is painted on.
         let fill = CanvasStyle::resolve(&self.appearance.canvas).fill.head();
         let ink = theme::text_on(fill);
         let notice_ink = theme::dimmed_on(ink, fill, 0.7);
-        let title_content_width = title_block_width - 18.0;
         let show_replay_badge = replaying && header_width >= 430.0;
         let session_badge = self
             .shown_extended_quote()
@@ -110,9 +105,6 @@ impl ChartCard {
             // Top-aligned: what shares the title line is placed on it, however tall the header is.
             egui::Layout::left_to_right(egui::Align::Min),
             |ui| {
-                if !self.preview {
-                    controls.push(self.drag_handle(ui, drag_id));
-                }
                 ui.vertical(|ui| {
                     ui.set_width(title_content_width);
                     ui.spacing_mut().item_spacing.y = -3.0;
@@ -135,15 +127,8 @@ impl ChartCard {
                         if icon_response.settings_tip(source, self.preview).clicked() {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
-                        // The star keeps its place however narrow the card: the words make room.
-                        let star_width = if self.preview {
-                            0.0
-                        } else {
-                            ui.spacing().item_spacing.x + header_buttons::SIZE - 2.0 * STAR_TUCK
-                        };
                         let title_max_width = (title_content_width
                             - 26.0
-                            - star_width
                             - if show_replay_badge { 72.0 } else { 0.0 }
                             - if session_badge.is_some() { 104.0 } else { 0.0 })
                         .max(20.0);
@@ -245,18 +230,6 @@ impl ChartCard {
                                     .color(theme::text_secondary()),
                             );
                         }
-                        if !self.preview {
-                            ui.add_space(-STAR_TUCK);
-                            let tip = if is_favorite {
-                                tr!("Remove from watchlist")
-                            } else {
-                                tr!("Add to watchlist")
-                            };
-                            let star =
-                                header_buttons::star(ui, is_favorite, ink, tip, watchlists, action);
-                            controls.push(star.rect);
-                            ui.add_space(-STAR_TUCK);
-                        }
                         match (fit.delay, delay) {
                             (Some(DelayMark::Badge), Some((Some(delayed), _, _))) => {
                                 crate::ui::kit::delay_badge(ui, delayed);
@@ -341,9 +314,20 @@ impl ChartCard {
                 });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if let Some(cross) = header_buttons::corner(ui, closable) {
-                        controls.push(cross.rect);
-                        action.remove_requested |= cross.clicked();
+                    if !self.preview {
+                        let own = header_buttons::CardButtons {
+                            card: drag_id,
+                            closable,
+                            is_favorite,
+                            star_tip: if is_favorite {
+                                tr!("Remove from watchlist")
+                            } else {
+                                tr!("Add to watchlist")
+                            },
+                            watchlists,
+                            hovered: buttons::pointer_on(ui, self.body_rect),
+                        };
+                        controls.push(own.show(ui, action));
                     }
                     if paper_price.is_some() || self.live.pills_visible() {
                         // The header is drawn over the plot, so the pills would cover the price
@@ -390,25 +374,6 @@ impl ChartCard {
                 });
             },
         );
-    }
-}
-
-impl ChartCard {
-    /// The grip a chart is dragged by to another place in its grid.
-    fn drag_handle(&self, ui: &mut egui::Ui, drag_id: u64) -> Rect {
-        ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
-            let (rect, _) = ui.allocate_exact_size(Vec2::new(10.0, TITLE_ROW), Sense::hover());
-            let color = theme::text_secondary().gamma_multiply(0.7);
-            for x in [-2.0, 2.0] {
-                for y in [-4.0, 0.0, 4.0] {
-                    ui.painter()
-                        .circle_filled(rect.center() + Vec2::new(x, y), 1.0, color);
-                }
-            }
-        })
-        .response
-        .on_hover_text(tr!("Drag to reorder charts"))
-        .rect
     }
 }
 

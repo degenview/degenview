@@ -19,7 +19,7 @@ use crate::model::chart::canvas::{
     BackgroundAppearance, BackgroundMode, ChartCanvas, ChartMargins, LineAppearance,
     ScaleAppearance, ScaleTextSize, WatermarkAppearance, WatermarkMode,
 };
-use crate::model::chart::kind::LineDash;
+use crate::model::chart::kind::{LineDash, Rgba};
 use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
 
@@ -205,6 +205,53 @@ const fn grey(value: u8, alpha: u8) -> Option<[u8; 4]> {
     Some([value, value, value, alpha])
 }
 
+/// The colours of what a look draws behind the bars: the vertical and the horizontal grid lines and
+/// the lines beside the scales.
+type Lines = [Option<Rgba>; 3];
+
+fn lines(canvas: &mut ChartCanvas) -> [&mut Option<Rgba>; 3] {
+    [
+        &mut canvas.vertical_grid.color,
+        &mut canvas.horizontal_grid.color,
+        &mut canvas.scales.line_color,
+    ]
+}
+
+/// The lines Default Dark and Default Light had in earlier versions.
+const FORMER_LINES: [(Lines, fn() -> ChartAppearance); 2] = [
+    (
+        [
+            Some([90, 105, 112, 70]),
+            Some([90, 105, 112, 110]),
+            Some([57, 68, 73, 255]),
+        ],
+        default_dark,
+    ),
+    (
+        [
+            Some([200, 203, 210, 90]),
+            Some([200, 203, 210, 140]),
+            Some([208, 209, 213, 255]),
+        ],
+        default_light,
+    ),
+];
+
+/// `canvas` with the lines of the preset it wears as the preset draws them now. Applying a preset
+/// copies its colours, so a chart that was given one before the preset changed holds what it was
+/// then, though nobody picked it. One line coloured by hand, and the canvas keeps all three.
+pub fn with_current_lines(mut canvas: ChartCanvas) -> ChartCanvas {
+    for (former, preset) in FORMER_LINES {
+        if lines(&mut canvas).map(|line| *line) == former {
+            let mut now = preset().canvas;
+            for (line, current) in lines(&mut canvas).into_iter().zip(lines(&mut now)) {
+                *line = *current;
+            }
+        }
+    }
+    canvas
+}
+
 fn default_dark() -> ChartAppearance {
     ChartAppearance {
         canvas: ChartCanvas {
@@ -214,16 +261,16 @@ fn default_dark() -> ChartAppearance {
                 ..BackgroundAppearance::default()
             },
             vertical_grid: LineAppearance {
-                color: Some([90, 105, 112, 70]),
+                color: Some([90, 105, 112, 32]),
                 ..LineAppearance::default()
             },
             horizontal_grid: LineAppearance {
-                color: Some([90, 105, 112, 110]),
+                color: Some([90, 105, 112, 49]),
                 ..LineAppearance::default()
             },
             scales: ScaleAppearance {
                 text_color: Some([152, 152, 157, 255]),
-                line_color: Some([57, 68, 73, 255]),
+                line_color: Some([57, 68, 73, 0]),
                 ..ScaleAppearance::default()
             },
             ..ChartCanvas::default()
@@ -243,11 +290,11 @@ fn default_light() -> ChartAppearance {
                 ..BackgroundAppearance::default()
             },
             vertical_grid: LineAppearance {
-                color: Some([200, 203, 210, 90]),
+                color: Some([200, 203, 210, 57]),
                 ..LineAppearance::default()
             },
             horizontal_grid: LineAppearance {
-                color: Some([200, 203, 210, 140]),
+                color: Some([200, 203, 210, 88]),
                 ..LineAppearance::default()
             },
             crosshair: LineAppearance {
@@ -256,7 +303,7 @@ fn default_light() -> ChartAppearance {
             },
             scales: ScaleAppearance {
                 text_color: Some([110, 110, 115, 255]),
-                line_color: Some([208, 209, 213, 255]),
+                line_color: Some([208, 209, 213, 0]),
                 ..ScaleAppearance::default()
             },
             ..ChartCanvas::default()

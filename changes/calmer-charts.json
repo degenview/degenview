@@ -1,0 +1,44 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Charts are calmer: the grid is fainter, the lines beside the scales are gone, and a chart's own buttons show while the pointer is on it. The lines can be switched back on in the chart settings, under Canvas.",
+      "de": "Charts wirken ruhiger: Das Gitter ist blasser, die Linien an den Skalen sind weg, und die eigenen Buttons eines Charts erscheinen, solange der Mauszeiger darauf steht. Die Linien lassen sich in den Chart-Einstellungen unter „Leinwand“ wieder einschalten.",
+      "es": "Los gráficos se ven más limpios: la cuadrícula es más tenue, ya no hay líneas junto a las escalas y los botones propios de un gráfico aparecen mientras el puntero está sobre él. Las líneas se pueden volver a activar en los ajustes del gráfico, en Lienzo.",
+      "hi": "चार्ट अब ज़्यादा साफ़ दिखते हैं: ग्रिड हल्का है, स्केल के पास की लाइनें हट गई हैं, और चार्ट के अपने बटन तभी दिखते हैं जब पॉइंटर उस पर हो। लाइनें चार्ट सेटिंग में कैनवस के अंतर्गत फिर से चालू की जा सकती हैं।",
+      "pl": "Wykresy są spokojniejsze: siatka jest bledsza, linie przy skalach zniknęły, a własne przyciski wykresu pojawiają się, gdy wskaźnik jest na nim. Linie można ponownie włączyć w ustawieniach wykresu, w sekcji Płótno.",
+      "ru": "Графики стали спокойнее: сетка бледнее, линий у шкал больше нет, а собственные кнопки графика появляются, пока на нём находится указатель. Линии можно снова включить в свойствах графика, в разделе «Холст».",
+      "zh": "图表更清爽：网格更淡，刻度旁的线条已去掉，图表自己的按钮在指针位于图表上时才显示。可以在图表设置的“画布”中重新打开这些线条。",
+      "zh-Hant": "圖表更清爽：格線更淡，刻度旁的線條已移除，圖表自己的按鈕在指標位於圖表上時才顯示。可以在圖表設定的「畫布」中重新開啟這些線條。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Prices on a chart's price scale are no longer cut in half at its top and bottom or half hidden behind the current price.",
+      "de": "Preise auf der Preisskala eines Charts werden oben und unten nicht mehr halb abgeschnitten und nicht mehr halb vom aktuellen Preis verdeckt.",
+      "es": "Los precios de la escala de precios de un gráfico ya no aparecen cortados por la mitad arriba y abajo ni medio tapados por el precio actual.",
+      "hi": "चार्ट के कीमत स्केल पर कीमतें अब ऊपर और नीचे आधी कटी हुई या मौजूदा कीमत के पीछे आधी छिपी हुई नहीं दिखतीं।",
+      "pl": "Ceny na skali cen wykresu nie są już przycinane w połowie u góry i u dołu ani zasłaniane do połowy przez bieżącą cenę.",
+      "ru": "Цены на шкале цен графика больше не обрезаются наполовину сверху и снизу и не прячутся наполовину за текущей ценой.",
+      "zh": "图表价格刻度上的价格不再在顶部和底部被截掉一半，也不再被当前价格遮住一半。",
+      "zh-Hant": "圖表價格刻度上的價格不再在頂部和底部被截掉一半，也不再被目前價格遮住一半。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 1,
+    "text": {
+      "en": "In a light theme, the buttons on a chart no longer turn black under the pointer.",
+      "de": "In einem hellen Theme werden die Buttons auf einem Chart unter dem Mauszeiger nicht mehr schwarz.",
+      "es": "Con un tema claro, los botones de un gráfico ya no se ponen negros bajo el puntero.",
+      "hi": "लाइट थीम में चार्ट के बटन अब पॉइंटर के नीचे काले नहीं होते।",
+      "pl": "W jasnym motywie przyciski na wykresie nie robią się już czarne pod wskaźnikiem.",
+      "ru": "В светлой теме кнопки на графике больше не становятся чёрными под указателем.",
+      "zh": "在浅色主题下，图表上的按钮在指针经过时不再变黑。",
+      "zh-Hant": "在淺色主題下，圖表上的按鈕在指標經過時不再變黑。"
+    }
+  }
+]

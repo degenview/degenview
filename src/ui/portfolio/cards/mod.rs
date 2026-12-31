@@ -1,7 +1,7 @@
 //! Portfolio cards on the chart grid: the header (an icon badge, the title and the portfolio it
-//! covers, a star beside the title, a remove button) and a body per kind. A card paints a `CardData` it is handed
-//! and never reaches for the ledger, the network or the database, so every state (loading,
-//! empty, privacy) is a function of that value.
+//! covers, and the buttons every card has in its corner) and a body per kind. A card paints a
+//! `CardData` it is handed and never reaches for the ledger, the network or the database, so every
+//! state (loading, empty, privacy) is a function of that value.
 //!
 //! The body is drawn with the painter like the candle charts; each kind lives in its own file.
 //! A card is not a market chart: it has no indicators, alerts, drawings or scripts, and the
@@ -19,17 +19,26 @@ use crate::model::portfolio::card::{CardData, CardKind, PortfolioCard};
 use crate::model::portfolio::format::Tone;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::ui::accessibility;
+use crate::ui::chart::buttons;
 use crate::ui::chart::card::header_buttons;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
+use crate::ui::workspace::grid::card::PADDING;
 use crate::ui::{ChartCardAction, WatchlistMembership};
 use eframe::egui::{
-    self, Align2, Color32, Id, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, Vec2,
+    self, Align2, Color32, FontId, Id, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, Vec2,
 };
 use std::sync::Arc;
 
-pub const HEADER_HEIGHT: f32 = 45.0;
+/// The badge at a header's left end, which the title and the line under it stand beside.
+const BADGE: f32 = 28.0;
+/// Between the header and the body.
+const UNDER_HEADER: f32 = 8.0;
+/// The text sizes of the title and of the line under it, and the gap between the two.
+const TITLE_SIZE: f32 = 13.0;
+const SCOPE_SIZE: f32 = 11.0;
+const TITLE_GAP: f32 = 1.0;
 /// The row of summary and range control above a body.
 const CONTROLS_HEIGHT: f32 = 36.0;
 /// Below this width the summary and the range switch no longer fit one row, so the switch drops
@@ -77,7 +86,7 @@ pub fn paint_badge(painter: &egui::Painter, rect: Rect, kind: CardKind) {
 
 // MARK: Header
 
-/// The header row. Reordering has its own handle, like a market card's.
+/// The header row. `ui` is the card inside its padding.
 #[allow(clippy::too_many_arguments)]
 pub fn header(
     ui: &mut Ui,
@@ -89,64 +98,36 @@ pub fn header(
     action: &mut ChartCardAction,
 ) {
     let width = ui.available_width();
-    // Handle, badge and remove button take this much; the rest is the title and its star.
-    let title_width = (width - 10.0 - 28.0 - header_buttons::corner_reach(true) - 24.0).max(60.0);
+    // The badge and the card's buttons take this much; the rest is the title.
+    let title_width = (width - BADGE - header_buttons::reach(true) - 18.0).max(60.0);
+    let hovered = buttons::pointer_on(ui, ui.max_rect().expand(f32::from(PADDING)));
+    // The two lines are as tall as they are, so that the row centres them on the badge.
+    let line = |size| ui.fonts_mut(|fonts| fonts.row_height(&FontId::proportional(size)));
+    let lines = Vec2::new(title_width, line(TITLE_SIZE) + TITLE_GAP + line(SCOPE_SIZE));
     ui.allocate_ui_with_layout(
-        Vec2::new(width, HEADER_HEIGHT),
+        Vec2::new(width, BADGE),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
-                let (rect, _) = ui.allocate_exact_size(Vec2::new(10.0, 20.0), Sense::hover());
-                let color = theme::text_secondary().gamma_multiply(0.7);
-                for x in [-2.0, 2.0] {
-                    for y in [-4.0, 0.0, 4.0] {
-                        ui.painter()
-                            .circle_filled(rect.center() + Vec2::new(x, y), 1.0, color);
-                    }
-                }
-            })
-            .response
-            .on_hover_text(tr!("Drag to reorder charts"));
-
-            let (badge, _) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
+            let (badge, _) = ui.allocate_exact_size(Vec2::splat(BADGE), Sense::hover());
             paint_badge(ui.painter(), badge, card.kind);
 
-            ui.vertical(|ui| {
+            ui.allocate_ui_with_layout(lines, egui::Layout::top_down(egui::Align::Min), |ui| {
                 ui.set_width(title_width);
-                ui.spacing_mut().item_spacing.y = 1.0;
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 3.0;
-                    ui.scope(|ui| {
-                        ui.set_max_width(title_width - 3.0 - header_buttons::SIZE);
-                        ui.add(
-                            egui::Label::new(kit::text(
-                                card.kind.display_title(),
-                                13.0,
-                                kit::SEMIBOLD,
-                                theme::text_primary(),
-                            ))
-                            .truncate(),
-                        );
-                    });
-                    let tip = if is_favorite {
-                        tr!("Remove from Favorites")
-                    } else {
-                        tr!("Add to Favorites")
-                    };
-                    header_buttons::star(
-                        ui,
-                        is_favorite,
+                ui.spacing_mut().item_spacing.y = TITLE_GAP;
+                ui.add(
+                    egui::Label::new(kit::text(
+                        card.kind.display_title(),
+                        TITLE_SIZE,
+                        kit::SEMIBOLD,
                         theme::text_primary(),
-                        tip,
-                        watchlists,
-                        action,
-                    );
-                });
+                    ))
+                    .truncate(),
+                );
                 ui.add(
                     egui::Label::new(kit::text(
                         scope,
-                        11.0,
+                        SCOPE_SIZE,
                         kit::REGULAR,
                         theme::text_secondary(),
                     ))
@@ -155,12 +136,23 @@ pub fn header(
             });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if header_buttons::corner(ui, true).is_some_and(|cross| cross.clicked()) {
-                    action.remove_requested = true;
-                }
+                let own = header_buttons::CardButtons {
+                    card: drag_id,
+                    closable: true,
+                    is_favorite,
+                    star_tip: if is_favorite {
+                        tr!("Remove from Favorites")
+                    } else {
+                        tr!("Add to Favorites")
+                    },
+                    watchlists,
+                    hovered,
+                };
+                own.show(ui, action);
             });
         },
     );
+    ui.add_space(UNDER_HEADER);
 }
 
 // MARK: Body

@@ -49,6 +49,8 @@ pub(super) struct Drawn {
     pub(super) paths: Vec<Vec<Pos2>>,
     /// The centre and fill of every filled circle.
     pub(super) circles: Vec<(Pos2, Color32)>,
+    /// The centre of every picture.
+    pub(super) pictures: Vec<Pos2>,
 }
 
 fn collect(shape: &Shape, out: &mut Drawn) {
@@ -75,6 +77,7 @@ fn collect(shape: &Shape, out: &mut Drawn) {
                 .push((centre, text.galley.text().to_owned(), size));
         }
         Shape::Mesh(mesh) => out.meshes.push(Arc::clone(mesh)),
+        Shape::Rect(rect) if rect.brush.is_some() => out.pictures.push(rect.rect.center()),
         Shape::Rect(rect) => out.rects.push((rect.rect, rect.fill)),
         Shape::Path(path) => out.paths.push(path.points.clone()),
         Shape::Circle(circle) => out.circles.push((circle.center, circle.fill)),
@@ -116,6 +119,10 @@ pub(super) struct Harness {
     pub(super) symbol: &'static str,
     /// The time of the next frame in seconds, for what waits on it (a tooltip's delay).
     pub(super) clock: f64,
+    /// Draws the header over the chart, as the grid does.
+    pub(super) header: bool,
+    /// What the header was asked for, over all frames.
+    pub(super) asked: ChartCardAction,
     /// The pointer as last told to egui: a still pointer sends no event, as in a real window.
     sent: Option<Pos2>,
     /// A press or a release of `held_button` to send with the next frame.
@@ -161,6 +168,8 @@ impl Harness {
             source: DataSource::Binance,
             symbol: "BTCUSDT",
             clock: 0.0,
+            header: false,
+            asked: ChartCardAction::default(),
             sent: None,
             button: None,
             tap: false,
@@ -219,13 +228,28 @@ impl Harness {
                 .collect(),
             ..Default::default()
         };
-        self.sent = self.pointer;
         let mut input = input;
+        if self.sent.is_some() && self.pointer.is_none() {
+            input.events.push(egui::Event::PointerGone);
+        }
+        self.sent = self.pointer;
         let lifted = |event: &egui::Event| {
             matches!(event, egui::Event::PointerButton { pressed: false, .. })
         };
-        if self.finger && input.events.iter().any(lifted) {
-            // As egui-winit reports the end of a touch.
+        if self.finger
+            && let Some(pos) = self.pointer
+            && input.events.iter().any(lifted)
+        {
+            // As egui-winit reports a touch: itself, then as a pointer that is gone once it ends.
+            let touch = |phase| egui::Event::Touch {
+                device_id: egui::TouchDeviceId(1),
+                id: egui::TouchId(1),
+                phase,
+                pos,
+                force: None,
+            };
+            let ends = [egui::TouchPhase::Start, egui::TouchPhase::End].map(touch);
+            input.events.splice(0..0, ends);
             input.events.push(egui::Event::PointerGone);
             self.sent = None;
         }
@@ -247,6 +271,13 @@ impl Harness {
         let magnet = self.magnet;
         let selected = self.selected.clone();
         let commands = &mut self.commands;
+        let asked = &mut self.asked;
+        let header = self.header.then(|| {
+            let padding = f32::from(crate::ui::workspace::grid::card::PADDING);
+            let size = Vec2::new(self.size.x - 2.0 * padding, card.header_height());
+            card.set_top_inset(padding + size.y);
+            Rect::from_min_size(Pos2::ZERO + Vec2::splat(padding), size)
+        });
         let mut output = self.ctx.run_ui(input, |ui| {
             let mut drawing = DrawingFrame::new(drawings, tool, None, 1)
                 .with_selection(selected.clone())
@@ -273,6 +304,19 @@ impl Harness {
                 &mut replay,
             );
             commands.append(&mut drawing.commands);
+            if let Some(header) = header {
+                card.header(
+                    &mut ui.new_child(egui::UiBuilder::new().max_rect(header)),
+                    symbol,
+                    source,
+                    candles,
+                    replay_active,
+                    false,
+                    &[],
+                    asked,
+                    1,
+                );
+            }
         });
         output.textures_delta.clear();
         self.cursor = output.platform_output.cursor_icon;
@@ -289,7 +333,7 @@ impl Harness {
     }
 }
 
-fn horizontal_lines(drawn: &Drawn) -> Vec<f32> {
+pub(super) fn horizontal_lines(drawn: &Drawn) -> Vec<f32> {
     drawn
         .segments
         .iter()
@@ -713,7 +757,10 @@ fn the_horizontal_grid_stands_on_the_price_labels() {
 
 #[test]
 fn the_price_labels_are_round_numbers_in_order() {
-    let mut harness = Harness::new(ChartCanvas::default());
+    // No tag on the axis, which a label would give way to.
+    let mut canvas = ChartCanvas::default();
+    canvas.last_price_label = false;
+    let mut harness = Harness::new(canvas);
     let (drawn, _) = harness.draw();
     let mut labels = price_labels(&drawn);
     labels.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -729,6 +776,76 @@ fn the_price_labels_are_round_numbers_in_order() {
     assert!(
         steps.iter().all(|step| (step - steps[0]).abs() < 1e-6),
         "evenly spaced prices: {values:?}"
+    );
+}
+
+#[test]
+fn a_price_label_is_drawn_whole_or_not_at_all_wherever_the_chart_is_panned() {
+    let mut canvas = ChartCanvas::default();
+    canvas.last_price_label = false;
+    let mut harness = Harness::new(canvas);
+    harness.draw();
+    let at_rest = harness.card.probe.expect("drawn");
+    let mut labels = 0;
+    // A 200th of the plot at a time, over more than the distance between two labels.
+    for step in 0..40 {
+        let by = (at_rest.maximum - at_rest.minimum) * f64::from(step) / 200.0;
+        harness.card.viewport.vertical.manual =
+            Some(PriceRange::new(at_rest.minimum + by, at_rest.maximum + by));
+        let (drawn, _) = harness.draw();
+        let plot = harness.card.probe.expect("drawn").plot;
+        for (at, text, size) in &drawn.texts {
+            if at.x <= plot.right() || text.parse::<f64>().is_err() {
+                continue;
+            }
+            assert!(
+                at.y - size / 2.0 >= plot.top() && at.y + size / 2.0 <= plot.bottom(),
+                "{text} at {at:?} in {plot:?}"
+            );
+            labels += 1;
+        }
+    }
+    assert!(labels > 100, "{labels}");
+}
+
+#[test]
+fn a_price_label_never_shows_from_behind_a_tag_on_the_axis() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.draw();
+    let at_rest = harness.card.probe.expect("drawn");
+    let last = harness.candles.last().expect("candles").close;
+    // Half of a label's text, a rounded pixel aside.
+    let half = CanvasStyle::resolve(&ChartCanvas::default()).price_size / 2.0 - 1.0;
+    // The scale stands still while the live price falls past its labels.
+    harness.card.viewport.vertical.manual = Some(PriceRange::new(at_rest.minimum, at_rest.maximum));
+    let (mut labels, mut behind) = (0, 0);
+    for step in 0..40 {
+        let close = last - (at_rest.maximum - at_rest.minimum) * f64::from(step) / 200.0;
+        harness.candles.last_mut().expect("candles").close = close;
+        let (drawn, _) = harness.draw();
+        let tag = drawn
+            .rects
+            .iter()
+            .map(|(rect, _)| *rect)
+            .find(|rect| rect.left() > at_rest.plot.right())
+            .expect("the last price's tag");
+        let covered = |y: f32| y + half > tag.top() && y - half < tag.bottom();
+        let own = format!("{close:.2}");
+        let shown: Vec<(f32, String)> = price_labels(&drawn)
+            .into_iter()
+            .filter(|(_, text)| *text != own)
+            .collect();
+        assert!(
+            !shown.iter().any(|(y, _)| covered(*y)),
+            "{shown:?} with a tag at {tag:?}"
+        );
+        labels += shown.len();
+        let lines = horizontal_lines(&drawn);
+        behind += lines.into_iter().filter(|y| covered(*y)).count();
+    }
+    assert!(
+        labels > 100 && behind > 0,
+        "{labels} labels, {behind} behind"
     );
 }
 
@@ -969,16 +1086,18 @@ fn a_price_based_charts_time_axis_ends_at_its_newest_bar() {
 /// A chart panned into the empty space, with its own crosshair there: whether the time under it
 /// is named.
 fn names_the_time_ahead(mut harness: Harness) -> bool {
+    // Of a hundred slots, in the middle of one and not on the edge between two.
+    const FRACTION: f64 = 0.905;
     harness.crosshair = Some(CrosshairInfo {
         frozen: false,
         owner_id: 1,
-        x_fraction: 0.9,
+        x_fraction: FRACTION,
         time: None,
         level: None,
     });
     let (drawn, _) = harness.draw();
     let probe = harness.card.probe.expect("a frame was drawn");
-    let x = probe.plot.left() + probe.plot.width() * 0.9;
+    let x = probe.plot.left() + probe.plot.width() * FRACTION as f32;
     let slot = probe.start as i64
         + ((x - probe.plot.left()) / probe.slot_width - probe.lead).floor() as i64;
     assert!(slot >= harness.candles.len() as i64, "slot {slot} is empty");
@@ -1449,14 +1568,9 @@ fn the_watermark_names_the_market_timeframe_and_source_and_sits_behind_the_candl
 
 // MARK: DegenView mark
 
-/// The names of the mark in the pane's corner, centred where they are written.
-fn brand_marks(drawn: &Drawn) -> Vec<Pos2> {
-    drawn
-        .texts
-        .iter()
-        .filter(|(_, text, _)| text == "DegenView")
-        .map(|(at, ..)| *at)
-        .collect()
+/// The marks in the panes' corners: the only pictures a chart without its header has.
+fn brand_marks(drawn: &Drawn) -> &[Pos2] {
+    &drawn.pictures
 }
 
 #[test]
@@ -1513,8 +1627,7 @@ fn the_navigation_group_stands_in_the_middle_of_the_foot_on_the_degenview_marks_
                 && rect.height() < 30.0
         })
         .expect("the navigation group");
-    // The name is centred at `mark`: its whole width is to the left of the group, which is in
-    // the middle of the plot.
+    // All of the mark, centred at `mark`, is left of the group in the middle of the plot.
     assert!(
         pill.left() > mark.x + 30.0 && (pill.center().y - mark.y).abs() < 6.0,
         "{pill:?} against the mark at {mark:?}"
@@ -3312,6 +3425,52 @@ fn a_restored_card_heals_a_canvas_with_out_of_range_values() {
     let healed = card.appearance().canvas;
     assert_eq!(healed, healed.sanitized());
     assert!(healed.margins.top + healed.margins.bottom <= ChartMargins::MAX_COMBINED);
+}
+
+#[test]
+fn a_chart_saved_with_a_default_look_draws_that_looks_lines_as_they_are_now() {
+    let lines = |canvas: &ChartCanvas| {
+        [
+            canvas.vertical_grid.color,
+            canvas.horizontal_grid.color,
+            canvas.scales.line_color,
+        ]
+    };
+    // What the two looks wrote into a chart before their lines were made fainter.
+    let former = [
+        (
+            "Default Dark",
+            [[90, 105, 112, 70], [90, 105, 112, 110], [57, 68, 73, 255]],
+        ),
+        (
+            "Default Light",
+            [
+                [200, 203, 210, 90],
+                [200, 203, 210, 140],
+                [208, 209, 213, 255],
+            ],
+        ),
+    ];
+    for (name, [vertical, horizontal, scale]) in former {
+        let preset = chart::template::BUILT_INS
+            .iter()
+            .find(|preset| preset.name == name)
+            .expect("a preset")
+            .appearance();
+        let mut saved = preset;
+        saved.canvas.vertical_grid.color = Some(vertical);
+        saved.canvas.horizontal_grid.color = Some(horizontal);
+        saved.canvas.scales.line_color = Some(scale);
+        let mut card = ChartCard::default();
+        card.set_appearance(saved);
+        assert_eq!(card.appearance().canvas, preset.canvas, "{name}");
+
+        // Coloured by hand since: all of them stay.
+        saved.canvas.vertical_grid.color = Some([1, 2, 3, 255]);
+        card.set_appearance(saved);
+        let kept = &card.appearance().canvas;
+        assert_eq!(lines(kept), lines(&saved.canvas), "{name}");
+    }
 }
 
 #[test]

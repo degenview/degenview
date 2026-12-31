@@ -796,14 +796,10 @@ pub(super) fn draw_script_pane(
         if let Some(grid) = style.horizontal_grid {
             canvas::horizontal(painter, (plot.left(), plot.right()), y, grid);
         }
-        price_text::paint(
-            painter,
-            Pos2::new(pane.right() - 7.0, y),
-            Align2::RIGHT_CENTER,
-            &label,
-            price_text::label_font(painter, style.price_font(), bold),
-            style.text_color,
-        );
+        let font = price_text::label_font(painter, style.price_font(), bold);
+        let axis = (plot.right(), pane.right());
+        price_text::PriceText::new(painter, &label, font, style.text_color)
+            .paint_on_axis(painter, axis, y);
     }
     // The user's drawings sit under the script's plots, as on TradingView.
     drawings(Pass::Under, painter, plot, &scale);

@@ -64,9 +64,9 @@ use std::time::Instant;
 const PRICE_AXIS_WIDTH: f32 = 44.0;
 /// The header's height: one row, the name and what follows it. The header is drawn over the top of
 /// the plot (`set_top_inset`), which reaches the card's top edge.
-pub const HEADER_HEIGHT: f32 = 30.0;
+pub const HEADER_HEIGHT: f32 = 20.0;
 /// Its height with a second row: the bar's change, where the title's row has no room for it.
-const HEADER_TWO_ROWS: f32 = 45.0;
+const HEADER_TWO_ROWS: f32 = 35.0;
 /// A plot shorter than this is not drawn: only the time axis stays.
 const MIN_PLOT_HEIGHT: f32 = 16.0;
 /// How many screens from the oldest bar held the view asks for an older page.
@@ -784,7 +784,7 @@ impl ChartCard {
         // A saved row may hold values the builders cannot use: heal them rather than draw nothing.
         self.appearance = ChartAppearance {
             style: appearance.style.sanitized(),
-            canvas: appearance.canvas.sanitized(),
+            canvas: chart::template::with_current_lines(appearance.canvas.sanitized()),
             ..appearance
         };
     }
@@ -1312,6 +1312,8 @@ mod frame;
 mod go_to;
 mod header;
 pub(in crate::ui) mod header_buttons;
+#[cfg(test)]
+mod header_buttons_tests;
 mod indicator_hit;
 mod legend;
 mod legend_change;

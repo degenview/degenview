@@ -87,7 +87,7 @@ pub fn paint_header(
             painter.circle_stroke(
                 logo.center(),
                 diameter / 2.0,
-                Stroke::new(1.0, style.scale_line),
+                Stroke::new(1.0, style.hairline),
             );
         }
         Some(Logo::Emblem { emblem, flags }) => kit::emblem::paint(

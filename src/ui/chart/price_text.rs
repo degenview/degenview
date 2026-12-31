@@ -9,8 +9,34 @@ use crate::ui::theme;
 use eframe::egui::{Align2, Color32, FontId, Galley, Painter, Pos2, Rect, Vec2};
 use std::sync::Arc;
 
+/// How far into the price axis its labels start.
+const LABEL_INSET: f32 = 11.0;
+/// The room a tag on the price axis leaves at the axis's two edges.
+const TAG_MARGIN: f32 = 3.0;
 /// The least room left and right of the text of a tag on the price axis.
 const TAG_PADDING: f32 = 4.0;
+
+/// Where a line `width` wide starts on the price axis, which runs from `axis.0` to `axis.1`: every
+/// label and the text of every tag at one left edge, as on TradingView, and only what the axis
+/// cannot hold there further left.
+pub fn label_left(axis: (f32, f32), width: f32) -> f32 {
+    (axis.0 + LABEL_INSET).min(axis.1 - TAG_MARGIN - TAG_PADDING - width)
+}
+
+/// A tag on the price axis: its plate, and where its lines start.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tag {
+    pub rect: Rect,
+    text_left: f32,
+}
+
+impl Tag {
+    /// Writes one of the tag's lines, centred on the height `y`.
+    pub fn write(&self, painter: &Painter, y: f32, text: &str, font: FontId, ink: Color32) {
+        let at = Pos2::new(self.text_left, y);
+        paint(painter, at, Align2::LEFT_CENTER, text, font, ink);
+    }
+}
 
 /// Where a tag on the price axis stands: across the axis, which runs from `axis.0` to `axis.1`,
 /// between the heights `ends`. The axis is sized by its labels and the prices that stay on it, so a
@@ -22,15 +48,19 @@ pub fn axis_tag(
     ends: (f32, f32),
     lines: &[&str],
     font: &FontId,
-) -> Rect {
+) -> Tag {
     let widest = lines.iter().fold(0.0f32, |widest, line| {
         let shape = widest_digits(painter, line, font);
         let text = PriceText::new(painter, &shape, font.clone(), Color32::PLACEHOLDER);
         widest.max(text.size().x)
     });
-    let right = axis.1 - 3.0;
-    let left = (axis.0 + 3.0).min(right - widest - 2.0 * TAG_PADDING);
-    Rect::from_min_max(Pos2::new(left, ends.0), Pos2::new(right, ends.1))
+    let text_left = label_left(axis, widest);
+    let left = (axis.0 + TAG_MARGIN).min(text_left - TAG_PADDING);
+    let right = axis.1 - TAG_MARGIN;
+    Tag {
+        rect: Rect::from_min_max(Pos2::new(left, ends.0), Pos2::new(right, ends.1)),
+        text_left,
+    }
 }
 
 /// Black or white text, whichever reads on `fill`: dark on the greens and lighter colours white
@@ -170,6 +200,13 @@ impl PriceText {
     /// Width and height of the line, not counting what the count hangs below it.
     pub fn size(&self) -> Vec2 {
         self.size
+    }
+
+    /// Paints the label as one of the price axis, which runs from `axis.0` to `axis.1`, centred on
+    /// the height `y`.
+    pub fn paint_on_axis(&self, painter: &Painter, axis: (f32, f32), y: f32) {
+        let at = Pos2::new(label_left(axis, self.size.x), y);
+        self.paint(painter, Align2::LEFT_CENTER, at);
     }
 
     /// Paints the label with `anchor` of its box at `pos`, like `Painter::text`.
@@ -314,11 +351,16 @@ mod tests {
             let font = FontId::proportional(10.0);
             let tag =
                 |lines: &[&str]| axis_tag(ui.painter(), (100.0, 152.0), (0.0, 18.0), lines, &font);
+            let short = tag(&["268.04"]);
             let across = Rect::from_min_max(Pos2::new(103.0, 0.0), Pos2::new(149.0, 18.0));
-            assert_eq!(tag(&["268.04"]), across);
+            assert_eq!(short.rect, across);
+            // Whatever the axis holds starts where a label without a tag does.
+            assert_eq!(tag(&["2.04"]), short);
+            assert_eq!(label_left((100.0, 152.0), 20.0), short.text_left);
             let long = tag(&["268.04", "0.000098000"]);
-            assert!(long.left() < across.left(), "{long:?}");
-            assert_eq!(long.right(), across.right());
+            assert!(long.rect.left() < across.left(), "{long:?}");
+            assert!(long.text_left > long.rect.left());
+            assert_eq!(long.rect.right(), across.right());
             // By shape, not digits: the edge does not move as a countdown counts.
             assert_eq!(tag(&["11:11:11.11111"]), tag(&["08:08:08.08888"]));
         });

@@ -656,6 +656,8 @@ pub fn well_fill() -> Color32 {
     pick(Color32::from_black_alpha(70), ink(26))
 }
 
+/// `color` at `opacity`, whatever alpha it had. To fade a colour that may be translucent already, such
+/// as an [`ink`] wash, use `Color32::gamma_multiply`.
 pub fn with_alpha(color: Color32, opacity: f32) -> Color32 {
     with_alpha_byte(color, (255.0 * opacity.clamp(0.0, 1.0)).round() as u8)
 }

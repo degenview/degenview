@@ -372,9 +372,11 @@ impl Overlays for LiveOverlays<'_> {
                 inverted: scale.inverted,
                 logarithmic_drawn: scale.logarithmic,
             };
-            if let Some(pick) =
-                scale_menu::show(self.ui, scale_menu::id(self.chart_id), cell, &state)
-            {
+            let id = scale_menu::id(self.chart_id);
+            let opacity = buttons::reveal(self.ui, id, self.chart_hovered, &[id]);
+            let mut corner = self.ui.new_child(egui::UiBuilder::new().max_rect(cell));
+            corner.multiply_opacity(opacity);
+            if let Some(pick) = scale_menu::show(&mut corner, id, cell, &state) {
                 self.scale_pick = Some(pick);
             }
         }

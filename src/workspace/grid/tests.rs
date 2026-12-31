@@ -10,7 +10,7 @@ use crate::workspace::chart::snapshot::select_tests::{Rig, SIZE};
 use crate::workspace::test_support::{empty_workspace, rectangle};
 use degenview_chart_core::grid::{PRESETS, reading_order};
 use degenview_market_core::{DataSource, InstrumentId};
-use eframe::egui::{PointerButton, Pos2, pos2, vec2};
+use eframe::egui::{Event, PointerButton, Pos2, pos2, vec2};
 
 /// A drawn grid that a screen reader can be asked about.
 fn rig(symbols: &[&str]) -> Rig {
@@ -355,13 +355,37 @@ fn only_a_chart_with_company_has_a_cross_to_remove_it() {
 
     let mut beside = rig(&["BTCUSDT", "ETHUSDT"]);
     let cross = beside.label_at("Remove Chart");
-    // Level with the star, which is where it is on a chart with no cross.
-    let star = beside.label_at("Add to watchlist");
-    assert!((cross.y - star.y).abs() < 0.1, "{cross:?} {star:?}");
-    assert!((star.y - alone.label_at("Add to watchlist").y).abs() < 0.1);
+    // It comes up under the pointer.
+    beside.frame(vec![Event::PointerMoved(cross)]);
+    beside.settle();
     beside.press(cross);
     beside.release(cross);
     assert!(beside.workspace.removing_chart.is_some());
+}
+
+#[test]
+fn a_chart_is_carried_to_another_place_by_the_dots_in_its_corner() {
+    let mut rig = rig(&["BTCUSDT", "ETHUSDT"]);
+    let (carried, other) = (rig.ids[0], rig.ids[1]);
+    // The star, the dots and the cross are the header's rightmost control.
+    let corner = rig
+        .card(0)
+        .header_control_rects()
+        .into_iter()
+        .max_by(|a, b| a.right().total_cmp(&b.right()))
+        .expect("the header was drawn");
+    let dots = corner.left_center() + vec2(30.0, 0.0);
+    // The lower half of the chart beside it: under that one.
+    let under = rig.at(1, (0.5, 0.9));
+    rig.drag(dots, under);
+
+    let columns: Vec<_> = rig
+        .workspace
+        .columns
+        .iter()
+        .map(|column| column.chart_ids().to_vec())
+        .collect();
+    assert_eq!(columns, [vec![other, carried]]);
 }
 
 #[test]

@@ -106,6 +106,12 @@ with what is known of their arrival.
   it.
 - No interaction on the header's empty space: no widget there, a drag pans. Portfolio cards keep
   header-above-body.
+- The card's own buttons are one pill at the header's right end, the same on a portfolio card: the
+  star, the grip a card is dragged by and the cross (`card/header_buttons.rs`). The pill shows while the
+  pointer is on the card, and while one of its buttons has the keyboard or its menu is open; on a
+  touch screen it stays (`chart::buttons::reveal`, which the price scale's button uses too). Its room
+  is kept whether it shows or not, so nothing moves when it comes up. A press counts once it can be
+  seen. The keyboard and a screen reader reach the buttons always.
 
 ## Navigation
 

@@ -151,8 +151,8 @@ fn gallery_of_the_inverted_scale() {
 /// are not the series, and the axis rewrites its labels).
 fn ink(shapes: &[egui::epaint::ClippedShape], plot: Rect, band_top: f32) -> Vec<(f32, f32)> {
     let drawn = super::canvas_tests::gather(shapes);
-    // The legend's rows hug the left edge, over the series.
-    let inside = |at: Pos2| plot.contains(at) && at.y >= band_top && at.x > plot.left() + 10.0;
+    // The legend's rows and the DegenView mark stand at the left edge, over the series.
+    let inside = |at: Pos2| plot.contains(at) && at.y >= band_top && at.x > plot.left() + 30.0;
     // What reaches across most of the plot is the backdrop or a vertical grid line.
     let tall = 0.8 * plot.height();
     let mut points = Vec::new();

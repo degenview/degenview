@@ -656,7 +656,9 @@ fn a_snapshot_may_show_fewer_bars_than_a_chart_ever_does() {
 
 #[test]
 fn the_geometry_is_where_the_snapshot_paints() {
-    let harness = settled_harness();
+    let mut harness = settled_harness();
+    // The lines beside the scales are drawn where a colour was picked for them.
+    harness.card.appearance_mut().canvas.scales.line_color = Some([200, 100, 50, 255]);
     let input = input(&harness, false);
     let SnapshotGeometry {
         view,

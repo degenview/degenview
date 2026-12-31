@@ -13,6 +13,7 @@ use crate::model::portfolio::{
     PortfolioAsset, PortfolioCurrency, PortfolioHolding, PortfolioSnapshot,
 };
 use crate::ui::render_tests::{Screen, gallery_dir};
+use crate::ui::workspace::grid::card::PADDING;
 use crate::ui::{ChartCardAction, theme};
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Pos2, Rect, Vec2, vec2};
@@ -145,13 +146,14 @@ fn card_at(
     egui::Frame::new()
         .fill(theme::surface())
         .corner_radius(10.0)
-        .inner_margin(egui::Margin::same(6))
+        .inner_margin(egui::Margin::same(PADDING))
         .stroke(egui::Stroke::new(1.0, theme::border()))
         .show(
             &mut ui.new_child(egui::UiBuilder::new().max_rect(rect)),
             |ui| {
-                ui.set_min_size(rect.size() - vec2(14.0, 14.0));
-                ui.set_max_size(rect.size() - vec2(14.0, 14.0));
+                let inside = rect.size() - Vec2::splat(2.0 * (f32::from(PADDING) + 1.0));
+                ui.set_min_size(inside);
+                ui.set_max_size(inside);
                 let scope = data.map_or("All Portfolios".to_owned(), |d| d.scope_name.clone());
                 let mut action = ChartCardAction::default();
                 header(ui, &card, &scope, id, false, &[], &mut action);
