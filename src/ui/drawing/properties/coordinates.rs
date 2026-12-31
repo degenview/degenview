@@ -5,7 +5,9 @@ use super::{CONTROL_WIDTH, CoordinateText, DrawingProperties, MAX_LISTED};
 use crate::format;
 use crate::i18n::{tr, tr_n};
 use crate::model::{Anchor, Geometry, Tool};
-use crate::ui::chart::settings::style::{number_field, number_field_sized};
+use crate::ui::chart::settings::style::{
+    FIELD_SURROUNDINGS, field_width, number_field, number_field_sized,
+};
 use crate::ui::icons::Icon;
 use crate::ui::kit::date_picker;
 use crate::ui::{kit, settings::card, theme};
@@ -14,8 +16,9 @@ use eframe::egui::{Id, Ui};
 /// The time picker's width: room for "Oct 9, 2026 14:03" and the calendar glyph.
 const TIME_FIELD_WIDTH: f32 = 150.0;
 
-/// The price field has the stepper beside it, and the card's 14 pt gap, so it is narrower.
-const PRICE_FIELD_WIDTH: f32 = CONTROL_WIDTH - 18.0 - 16.0 - 14.0;
+/// The least width of a price field: with the stepper beside it, as wide as the other controls. A
+/// price with more digits widens it, over the room its one-word title leaves.
+const PRICE_FIELD_WIDTH: f32 = CONTROL_WIDTH - FIELD_SURROUNDINGS;
 
 /// The label of anchor `index` of a drawing by `tool`.
 pub(super) fn anchor_label(tool: Tool, index: usize) -> String {
@@ -213,6 +216,7 @@ impl DrawingProperties {
             let decimals = price_decimals(anchor.price);
             let step = 10f64.powi(-(decimals as i32));
             let price_id = Id::unique(("drawing-price", self.draft.id(), index));
+            let price_width = field_width(ui, price_id, anchor.price, decimals, PRICE_FIELD_WIDTH);
             if reads_price
                 && let Some(price) = card::card(ui, Icon::Tag, tr!("Price"), None, |ui| {
                     number_field_sized(
@@ -222,7 +226,7 @@ impl DrawingProperties {
                         step,
                         -1e12..=1e12,
                         decimals,
-                        PRICE_FIELD_WIDTH,
+                        price_width,
                     )
                 })
             {

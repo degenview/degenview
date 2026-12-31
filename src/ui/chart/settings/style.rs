@@ -429,13 +429,14 @@ pub(in crate::ui) fn int_row(
 
 /// The text area of a [`number_field`], inside its border.
 const FIELD_WIDTH: f32 = 56.0;
-/// The most it grows to, for a long number: a position's account may be `1000000000000.00`.
+/// The widest text area a number is given: room for a position's largest account,
+/// `1000000000000.00`.
 const FIELD_MAX_WIDTH: f32 = 116.0;
 const FIELD_HEIGHT: f32 = 22.0;
 const FIELD_FONT_SIZE: f32 = 12.0;
-/// What a [`number_field`] takes in a card beside its text area: the stepper, the card's gap and the
-/// field's border.
-const FIELD_SURROUNDINGS: f32 = 16.0 + 14.0 + 18.0;
+/// What a number field takes in a card beside its text area: the stepper, the card's gap, and the
+/// field's border and margins.
+pub(in crate::ui) const FIELD_SURROUNDINGS: f32 = kit::STEPPER_SIZE.x + 14.0 + 18.0;
 
 /// What the field shows: the text being typed, else the value.
 fn field_text(ui: &Ui, id: Id, value: f64, decimals: usize) -> String {
@@ -443,21 +444,22 @@ fn field_text(ui: &Ui, id: Id, value: f64, decimals: usize) -> String {
         .unwrap_or_else(|| format!("{value:.decimals$}"))
 }
 
-/// The text area `text` needs, at least `width` points.
-fn field_width(ui: &Ui, text: &str, width: f32) -> f32 {
-    let caret = 2.0;
+/// The text area that shows the whole number, at least `least` points: for a
+/// [`number_field_sized`] with room to grow beside it.
+pub(in crate::ui) fn field_width(ui: &Ui, id: Id, value: f64, decimals: usize, least: f32) -> f32 {
     let written = kit::galley(
         ui,
-        text,
+        &field_text(ui, id, value, decimals),
         FIELD_FONT_SIZE,
         kit::REGULAR,
         theme::text_primary(),
         f32::INFINITY,
     );
-    (written.size().x + caret).clamp(width, FIELD_MAX_WIDTH.max(width))
+    let caret = 2.0;
+    (written.size().x + caret).clamp(least, FIELD_MAX_WIDTH)
 }
 
-/// A card with a [`number_field`]: the words beside it leave a long number its room.
+/// A card with a number field that grows with its number: the words beside it leave it the room.
 #[allow(clippy::too_many_arguments)]
 pub(in crate::ui) fn number_card(
     ui: &mut Ui,
@@ -470,10 +472,10 @@ pub(in crate::ui) fn number_card(
     range: std::ops::RangeInclusive<f64>,
     decimals: usize,
 ) -> Option<f64> {
-    let field = field_width(ui, &field_text(ui, id, value, decimals), FIELD_WIDTH);
-    let reserve = card::CONTROL_RESERVE.max(field + FIELD_SURROUNDINGS);
+    let width = field_width(ui, id, value, decimals, FIELD_WIDTH);
+    let reserve = card::CONTROL_RESERVE.max(width + FIELD_SURROUNDINGS);
     card::card_reserving(ui, icon, title, hint, reserve, |ui| {
-        number_field(ui, id, value, step, range, decimals)
+        number_field_sized(ui, id, value, step, range, decimals, width)
     })
 }
 
@@ -490,8 +492,7 @@ pub(in crate::ui) fn number_field(
     number_field_sized(ui, id, value, step, range, decimals, FIELD_WIDTH)
 }
 
-/// [`number_field`] with a text area of at least `width` points. It grows with a number that needs
-/// more room.
+/// [`number_field`] with a text area of `width` points, for a value that needs more room.
 pub(in crate::ui) fn number_field_sized(
     ui: &mut Ui,
     id: Id,
@@ -508,7 +509,6 @@ pub(in crate::ui) fn number_field_sized(
     let edit_id = id.with("edit");
     let shown = format!("{value:.decimals$}");
     let mut text = field_text(ui, id, value, decimals);
-    let width = field_width(ui, &text, width);
     // The same 24-point height and corner as the menu pickers and buttons beside it: the frame's
     // one-point border plus a 22-point row the text is centred in.
     let frame = kit::field_frame(ui.memory(|memory| memory.has_focus(edit_id)))
@@ -965,7 +965,7 @@ fn fade(color: Rgba, alpha: f32) -> Rgba {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::render_tests::Clicker;
+    use crate::ui::render_tests::{Clicker, Screen};
 
     fn draw(card: &mut ChartCard, source: DataSource) -> f32 {
         let ctx = egui::Context::default();
@@ -993,92 +993,52 @@ mod tests {
         assert_eq!(type_then_press(egui::Key::Escape), (Vec::new(), false));
     }
 
-    /// A text on screen: what it says, its rows, where it is and whether all of it can be seen.
-    struct Drawn {
-        text: String,
-        rows: usize,
-        rect: egui::Rect,
-        whole: bool,
-    }
-
-    /// The texts `add` draws in a sheet `width` points wide.
-    fn drawn(width: f32, mut add: impl FnMut(&mut Ui)) -> Vec<Drawn> {
-        let ctx = egui::Context::default();
-        let mut shapes = Vec::new();
-        for _ in 0..2 {
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                ui.set_max_width(width);
-                add(ui);
-            });
-            output.textures_delta.clear();
-            shapes = output.shapes;
-        }
-        let texts = shapes
-            .into_iter()
-            .filter_map(|clipped| match clipped.shape {
-                egui::Shape::Text(text) => {
-                    let rect = text.galley.rect.translate(text.pos.to_vec2());
-                    Some(Drawn {
-                        text: text.galley.text().to_owned(),
-                        rows: text.galley.rows.len(),
-                        rect,
-                        whole: clipped.clip_rect.expand(1.0).contains_rect(rect),
-                    })
-                }
-                _ => None,
-            });
-        texts.collect()
-    }
-
+    /// A long number in a card, at rest: whole, on one line, and clear of the card's words.
     #[test]
-    fn a_long_number_is_seen_whole_on_one_line() {
-        for (value, decimals, written) in [
-            (3.0, 0, "3"),
-            (10_000_000.0, 2, "10000000.00"),
-            (1e12, 2, "1000000000000.00"),
-        ] {
-            let texts = drawn(400.0, |ui| {
-                number_field(ui, Id::unique("n"), value, 1.0, 0.0..=1e12, decimals);
-            });
-            let [number] = &texts[..] else {
-                panic!("{written}: {} texts", texts.len());
-            };
-            assert_eq!(number.text, written);
-            assert!(number.rows == 1 && number.whole, "{written}");
-        }
-    }
-
-    #[test]
-    fn a_long_number_runs_over_no_word_of_its_card() {
-        for value in [100_000.0, 1e7, 1e10, 1e12] {
+    fn a_long_number_is_seen_whole_beside_its_cards_words() {
+        for (value, decimals) in [(3.0, 0), (1e7, 2), (1e9, 4), (1e12, 2)] {
             for width in [300.0, 408.0] {
-                let texts = drawn(width, |ui| {
-                    let hint = "The balance the risk and the size are worked from.";
-                    let id = Id::unique("n");
-                    let range = 0.0..=1e12;
-                    number_card(
-                        ui,
-                        id,
-                        Icon::Hash,
-                        "Account size",
-                        Some(hint),
-                        value,
-                        1.0,
-                        range,
-                        2,
-                    );
-                });
-                let (numbers, words): (Vec<_>, Vec<_>) = texts
+                let mut screen = Screen::new(vec2(width, 200.0));
+                let mut last = None;
+                for _ in 0..2 {
+                    last = Some(screen.run(Vec::new(), |ui| {
+                        number_card(
+                            ui,
+                            Id::unique("n"),
+                            Icon::Hash,
+                            "Account size",
+                            Some("The balance the risk and the size are worked from."),
+                            value,
+                            1.0,
+                            0.0..=1e12,
+                            decimals,
+                        );
+                    }));
+                }
+                let shapes = last.expect("a frame").shapes;
+                let texts: Vec<_> = shapes
                     .iter()
-                    .partition(|drawn| drawn.text.parse::<f64>().is_ok());
-                assert_eq!((numbers.len(), words.len()), (1, 2));
-                assert!(numbers[0].whole, "{value} in {width}");
-                for word in words {
-                    let field = numbers[0].rect.expand2(vec2(8.0, 0.0));
+                    .filter_map(|clipped| match &clipped.shape {
+                        egui::Shape::Text(text) => Some((clipped.clip_rect, text)),
+                        _ => None,
+                    })
+                    .collect();
+                let written = format!("{value:.decimals$}");
+                let (clip, number) = texts
+                    .iter()
+                    .find(|(_, text)| text.galley.text() == written)
+                    .unwrap_or_else(|| panic!("{written} is not drawn"));
+                let field = number.visual_bounding_rect();
+                assert_eq!(number.galley.rows.len(), 1, "{written}");
+                assert!(clip.contains_rect(field), "{written} is cut in {width}");
+                for (_, word) in texts
+                    .iter()
+                    .filter(|(_, text)| text.galley.text() != written)
+                {
                     assert!(
-                        !field.intersects(word.rect),
-                        "{value} in {width}: {}",
-                        word.text
+                        !field.expand(8.0).intersects(word.visual_bounding_rect()),
+                        "{written} in {width} runs over {}",
+                        word.galley.text()
                     );
                 }
             }
