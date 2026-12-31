@@ -13,6 +13,7 @@ use super::array::{self, Bound, new_array};
 use crate::runtime::containers::Matrix;
 use crate::runtime::operators;
 use crate::runtime::rewind::Lent;
+use crate::runtime::size_limits;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::ast::BinaryOperator;
@@ -112,6 +113,11 @@ pub fn handles(name: &str) -> bool {
 
 fn runtime_error(code: &str, message: String, range: SourceRange) -> Diagnostic {
     Diagnostic::error(code, DiagnosticCategory::Runtime, message, range)
+}
+
+/// Stops a call whose matrix would be larger than one may be. Asked before it is allocated.
+fn check_size(rows: usize, columns: usize, range: SourceRange) -> Result<(), Diagnostic> {
+    size_limits::matrix(rows, columns).map_err(|full| full.at(range))
 }
 
 fn new_matrix(state: &mut RuntimeState, matrix: Matrix) -> RuntimeValue {
@@ -241,10 +247,9 @@ pub fn call(
             .get("initial_value")
             .cloned()
             .unwrap_or(RuntimeValue::Na);
-        return Ok(new_matrix(
-            state,
-            Matrix::new(dimension("rows"), dimension("columns"), initial),
-        ));
+        let (rows, columns) = (dimension("rows"), dimension("columns"));
+        check_size(rows, columns, range)?;
+        return Ok(new_matrix(state, Matrix::new(rows, columns, initial)));
     }
     let not_a_matrix = || {
         runtime_error(
@@ -344,6 +349,7 @@ fn apply(
             if matrix.is_empty() {
                 matrix.reshape_empty(0, values.len());
             }
+            check_size(matrix.rows() + 1, matrix.columns(), range)?;
             matrix.insert_row(at, &values);
             RuntimeValue::Void
         }
@@ -360,6 +366,7 @@ fn apply(
             if matrix.is_empty() {
                 matrix.reshape_empty(values.len(), 0);
             }
+            check_size(matrix.rows(), matrix.columns() + 1, range)?;
             matrix.insert_column(at, &values);
             RuntimeValue::Void
         }
@@ -505,7 +512,11 @@ fn apply(
                     range,
                 ));
             };
-            if rows < 0 || columns < 0 || (rows as usize) * (columns as usize) != matrix.count() {
+            let cells = usize::try_from(rows)
+                .ok()
+                .zip(usize::try_from(columns).ok())
+                .and_then(|(rows, columns)| rows.checked_mul(columns));
+            if cells != Some(matrix.count()) {
                 return Err(dimensions(
                     name,
                     &format!(
@@ -517,6 +528,7 @@ fn apply(
                     range,
                 ));
             }
+            check_size(rows as usize, columns as usize, range)?;
             matrix.reshape(rows as usize, columns as usize);
             RuntimeValue::Void
         }
@@ -848,6 +860,7 @@ fn binary(
                     range,
                 ));
             }
+            check_size(matrix.rows(), other.columns(), range)?;
             let mut elements = Vec::with_capacity(matrix.rows() * other.columns());
             for row in 0..matrix.rows() {
                 for column in 0..other.columns() {
@@ -881,11 +894,19 @@ fn binary(
                 .collect();
             return Ok(new_array(state, product));
         }
-        ("kron", Operand::Matrix(other)) => matrix_of(&dense(matrix).kronecker(&dense(other))),
+        ("kron", Operand::Matrix(other)) => {
+            check_size(
+                matrix.rows().saturating_mul(other.rows()),
+                matrix.columns().saturating_mul(other.columns()),
+                range,
+            )?;
+            matrix_of(&dense(matrix).kronecker(&dense(other)))
+        }
         ("concat", Operand::Matrix(other)) => {
             if matrix.is_empty() {
                 **matrix = other.clone();
             } else if matrix.columns() == other.columns() {
+                check_size(matrix.rows() + other.rows(), matrix.columns(), range)?;
                 matrix.append_rows(other);
             } else {
                 return Err(dimensions(

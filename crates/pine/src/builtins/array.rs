@@ -6,8 +6,9 @@
 use std::cmp::Ordering;
 
 use super::number_format;
-use crate::runtime::arrays::{Array, MAX_SLICE_DEPTH, OutOfBounds, Removal, Window};
+use crate::runtime::arrays::{Array, MAX_SLICE_DEPTH, Refused, Removal, Window};
 use crate::runtime::fast_hash::FastMap;
+use crate::runtime::size_limits;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -164,9 +165,20 @@ fn runtime_error(code: &str, message: String, range: SourceRange) -> Diagnostic 
     Diagnostic::error(code, DiagnosticCategory::Runtime, message, range)
 }
 
-/// A fresh array holding `items`; the handle value a script keeps.
+/// A fresh array holding `items`; the handle value a script keeps. For as many as another
+/// collection holds, or a fixed few: any other number has to ask first (`sized_array`).
 pub fn new_array(state: &mut RuntimeState, items: Vec<RuntimeValue>) -> RuntimeValue {
     allocate(state, Array::Own(items))
+}
+
+/// `new_array` for a number of items nothing has bounded yet.
+pub fn sized_array(
+    state: &mut RuntimeState,
+    items: Vec<RuntimeValue>,
+    range: SourceRange,
+) -> Result<RuntimeValue, Diagnostic> {
+    size_limits::array(items.len()).map_err(|full| full.at(range))?;
+    Ok(new_array(state, items))
 }
 
 fn allocate(state: &mut RuntimeState, array: Array) -> RuntimeValue {
@@ -174,6 +186,10 @@ fn allocate(state: &mut RuntimeState, array: Array) -> RuntimeValue {
 }
 
 fn insert(state: &mut RuntimeState, array: Array) -> usize {
+    debug_assert!(
+        size_limits::array(array.own().len()).is_ok(),
+        "unchecked array size"
+    );
     state.next_reference += 1;
     let id = state.next_reference;
     state.arrays.insert(id, array);
@@ -364,10 +380,11 @@ pub fn call(
             None | Some(RuntimeValue::Na) if name == "array.new_bool" => RuntimeValue::Bool(false),
             given => given.cloned().unwrap_or(RuntimeValue::Na),
         };
+        size_limits::array(size).map_err(|full| full.at(range))?;
         return Ok(new_array(state, vec![initial; size]));
     }
     if name == "array.from" {
-        return Ok(new_array(state, all_arguments.to_vec()));
+        return sized_array(state, all_arguments.to_vec(), range);
     }
     if let Some(read) = name.strip_prefix("array.").and_then(Read::of) {
         return read.run(&[bound.get("id"), bound.get("index")], state, range);
@@ -473,8 +490,11 @@ impl Context<'_> {
     /// Operations that change the array. None when the call is not one of them.
     fn mutate(&self, state: &mut RuntimeState) -> Result<Option<RuntimeValue>, Diagnostic> {
         let (id, size) = (self.id, self.size);
-        let refused = |error: OutOfBounds| {
-            out_of_bounds(self.name, &error.index.to_string(), error.size, self.range)
+        let refused = |refused: Refused| match refused {
+            Refused::OutOfBounds(error) => {
+                out_of_bounds(self.name, &error.index.to_string(), error.size, self.range)
+            }
+            Refused::TooLarge(full) => full.at(self.range),
         };
         match self.name {
             "array.push" => state

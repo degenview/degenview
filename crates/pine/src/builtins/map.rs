@@ -87,7 +87,7 @@ fn key_of(
         })
 }
 
-/// The error for a write a map's declared types refuse.
+/// The error for a write a map refuses.
 fn refused(name: &str, rejected: Rejected, range: SourceRange) -> Diagnostic {
     match rejected {
         Rejected::Key(None) => runtime_error(
@@ -105,6 +105,7 @@ fn refused(name: &str, rejected: Rejected, range: SourceRange) -> Diagnostic {
             format!("{name}: the value must be {}.", kind.name()),
             range,
         ),
+        Rejected::Full(full) => full.at(range),
     }
 }
 
