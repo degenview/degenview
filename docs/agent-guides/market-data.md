@@ -732,6 +732,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   Refusals are HTTP 200 with `"result":false` and a `code`; `MARKET_INVALID_SYMBOL` and
   `TAPI_QUOTE_INVALID_SYMBOL` (listed, but dead) are unknown markets. A market's names come from
   splitting `symbol`, not from `baseCurrency`, which is sometimes an inner name (`ZEROG` for `0G`).
+  TradingView lists the perpetuals only and writes about fifteen of them by the inner name
+  (`PIONEX:ZEROGUSDT.P`), so an import does not find those.
   Coin-margined perpetuals quoted in a coin that is no quote elsewhere (`USDT_HYPE_PERP`) cannot be
   named by the grammar and are left out. Shares and commodities (`AAPLX_USDT`) are not flagged
   traditional: nothing in the lists marks them, and `X` also ends `AVAX`. Quotes are the whole

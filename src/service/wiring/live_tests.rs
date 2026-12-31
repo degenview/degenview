@@ -1277,7 +1277,8 @@ fn live_pionex_serves_candles_pairs_and_every_native_of_both_markets() {
         }
         // Folded lengths: days, weeks and months are cut at UTC in both markets.
         for (timeframe, least) in [
-            (Timeframe::parse("22m").unwrap(), 500),
+            // Folded from one-minute bars, of which there are 10,000.
+            (Timeframe::parse("22m").unwrap(), 400),
             (Timeframe::HOUR_2, 500),
             (Timeframe::parse("3D").unwrap(), 300),
             (Timeframe::WEEK_1, 52),

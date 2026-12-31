@@ -458,15 +458,15 @@ fn run_session(
                 let mut listening = true;
                 let mut held = session.after.as_ref();
                 while listening && !shutdown.load(Ordering::Acquire) {
-                    if !up && outbox.waiting.is_empty() {
-                        up = true;
-                        on_link(true);
-                    }
                     if let Some(changes) = changes {
                         outbox.add(changes.take_unsent());
                     }
                     if !outbox.send_due(&mut socket) {
                         break;
+                    }
+                    if !up && outbox.waiting.is_empty() {
+                        up = true;
+                        on_link(true);
                     }
                     let wanted = outbox.read_timeout(idle);
                     if wanted != read_timeout {
