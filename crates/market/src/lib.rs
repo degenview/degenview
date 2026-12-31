@@ -43,6 +43,7 @@ mod oanda;
 mod okx;
 mod open_interest;
 mod paging;
+mod pionex;
 mod polymarket;
 pub mod ports;
 pub mod retry;

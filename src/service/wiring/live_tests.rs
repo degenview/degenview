@@ -1238,6 +1238,109 @@ fn live_bingx_serves_candles_pairs_and_every_native_of_both_markets() {
 
 #[test]
 #[ignore = "needs the network"]
+fn live_pionex_serves_candles_pairs_and_every_native_of_both_markets() {
+    let hits = search(&venues().pionex, "btcusdt").expect("search");
+    assert_eq!(hits[0].symbol, "BTCUSDT");
+    assert!(hits.iter().any(|hit| hit.symbol == "BTCUSDT.P"));
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("after 1970")
+        .as_millis() as i64;
+    for market in ["BTCUSDT", "BTCUSDT.P"] {
+        let fetch = |timeframe, wanted| {
+            venues()
+                .pionex
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol(DataSource::Pionex, market),
+                    timeframe,
+                    wanted,
+                ))
+                .unwrap_or_else(|error| panic!("{market} {timeframe}: {error:?}"))
+        };
+        for native in DataSource::Pionex.natives() {
+            // Asks past one page so the cursor is exercised; a length has at most 10,000 candles.
+            let candles = fetch(*native, 1_500);
+            assert!(
+                candles.len() > 1_000,
+                "{market} {native}: {}",
+                candles.len()
+            );
+            assert!(
+                candles.windows(2).all(|pair| {
+                    pair[0].open_time < pair[1].open_time
+                        && pair[1].open_time - pair[0].open_time == native.nominal_ms()
+                }),
+                "{market} {native} has a gap or a repeat"
+            );
+            let newest = candles.last().expect("candles");
+            assert!(newest.close_time >= now - 5_000, "{market} {native} lags");
+        }
+        // Folded lengths: days, weeks and months are cut at UTC in both markets.
+        for (timeframe, least) in [
+            (Timeframe::parse("22m").unwrap(), 500),
+            (Timeframe::HOUR_2, 500),
+            (Timeframe::parse("3D").unwrap(), 300),
+            (Timeframe::WEEK_1, 52),
+            (Timeframe::MONTH_1, 12),
+        ] {
+            let candles = fetch(timeframe, 500);
+            assert!(
+                candles.len() >= least,
+                "{market} {timeframe}: {}",
+                candles.len()
+            );
+            assert!(
+                candles
+                    .windows(2)
+                    .all(|pair| pair[0].open_time < pair[1].open_time),
+                "{market} {timeframe}"
+            );
+        }
+        let days = fetch(Timeframe::DAY_1, 5);
+        assert!(
+            days.iter().all(|day| day.open_time % 86_400_000 == 0),
+            "{market}: days open at UTC midnight"
+        );
+    }
+    for name in ["NOPEUSDT", "NOPEUSDT.P"] {
+        let error = venues()
+            .pionex
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Pionex, name),
+                Timeframe::HOUR_1,
+                5,
+            ))
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::UnknownSymbol, "{name}");
+    }
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    for (market, names) in [
+        (Market::Spot, ["BTCUSDT", "NOPEUSDT"]),
+        (Market::Perpetual, ["BTCUSDT.P", "NOPEUSDT.P"]),
+    ] {
+        let requests: Vec<_> = names
+            .iter()
+            .map(|name| QuoteRequest::plain(DataSource::Pionex, name))
+            .collect();
+        let outcome = venues()
+            .pionex
+            .fetch_quotes(market, &requests)
+            .expect("quotes")
+            .outcome;
+        let btc = &outcome.quotes[names[0]];
+        assert!(btc.price > 0.0 && btc.previous_day_price.is_some_and(|price| price > 0.0));
+        assert!(btc.volume_24h.is_some_and(|volume| volume > 0.0));
+        assert!(
+            outcome.rejected.iter().any(|name| name == names[1]),
+            "{:?}",
+            outcome.rejected
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the network"]
 fn live_mexc_serves_candles_pairs_and_every_native() {
     let mexc = &venues().mexc;
     let hits = search(mexc, "btc-usdt").expect("search");
@@ -3853,6 +3956,8 @@ fn live_every_exchange_publishes_the_price_step_of_its_bitcoin() {
         (DataSource::BingX, "BTCUSDT.P"),
         (DataSource::Gate, "BTC_USDT"),
         (DataSource::Mexc, "BTCUSDT"),
+        (DataSource::Pionex, "BTCUSDT"),
+        (DataSource::Pionex, "BTCUSDT.P"),
         (DataSource::Bitvavo, "BTC-EUR"),
         (DataSource::Bitstamp, "BTCUSD"),
         (DataSource::Robinhood, "BTC-USD"),

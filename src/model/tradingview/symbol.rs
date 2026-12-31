@@ -104,19 +104,20 @@ impl fmt::Display for TvSymbol {
 
 /// The exchanges a pair missing from its own venue is looked for on, in order: the ones that
 /// trade real currencies first for a pair priced in one.
-pub fn substitutes(quote: &str) -> [DataSource; 12] {
+pub fn substitutes(quote: &str) -> [DataSource; 13] {
     use DataSource::{
-        Binance, BingX, Bitget, Bitstamp, Bitvavo, Bybit, Coinbase, Gate, Kraken, KuCoin, Mexc, Okx,
+        Binance, BingX, Bitget, Bitstamp, Bitvavo, Bybit, Coinbase, Gate, Kraken, KuCoin, Mexc,
+        Okx, Pionex,
     };
     if matches!(quote, "USD" | "EUR" | "GBP" | "CHF" | "CAD" | "AUD" | "JPY") {
         [
             Coinbase, Kraken, Bitstamp, Bitvavo, Binance, Okx, Bybit, Bitget, KuCoin, BingX, Gate,
-            Mexc,
+            Mexc, Pionex,
         ]
     } else {
         [
-            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, KuCoin, BingX, Gate, Mexc, Bitstamp,
-            Bitvavo,
+            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, KuCoin, BingX, Gate, Mexc, Pionex,
+            Bitstamp, Bitvavo,
         ]
     }
 }
@@ -133,7 +134,7 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     if source == DataSource::Hyperliquid {
         return None;
     }
-    // Binance, Bybit, Bitget and BingX write a perpetual here as TradingView does, `BTCUSDT.P`.
+    // Binance, Bybit, Bitget, BingX and Pionex write a perpetual here as TradingView does, `BTCUSDT.P`.
     let ticker = symbol.ticker().to_uppercase();
     if grammar::of(source).market(&ticker) == Market::Perpetual {
         return Some((source, ticker));
@@ -339,6 +340,7 @@ mod tests {
             ("BYBIT:BTCUSDT.P", DataSource::Bybit),
             ("BITGET:BTCUSDT.P", DataSource::Bitget),
             ("BINGX:BTCUSDT.P", DataSource::BingX),
+            ("PIONEX:BTCUSDT.P", DataSource::Pionex),
         ] {
             let perp = symbol(text);
             assert!(perp.is_derivative(), "{text}");

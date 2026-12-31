@@ -85,6 +85,7 @@ pub(super) fn session(symbols: &[VenueSymbol], message: impl Fn(&VenueSymbol) ->
             .iter()
             .map(|symbol| message(symbol).to_string())
             .collect(),
+        message_gap: None,
         after: None,
         max_data_silence: if all_shut_weekends {
             MAX_SHUT_SILENCE

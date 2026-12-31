@@ -63,6 +63,7 @@ pub(super) fn session(subscriptions: impl IntoIterator<Item = Value>) -> Session
             .map(|subscription| message("subscribe", &subscription))
             .collect(),
         // A market nobody trades is quiet for minutes: the pongs say the socket is alive.
+        message_gap: None,
         after: None,
         max_data_silence: Duration::from_secs(600),
         // The server closes a connection it sent nothing to for a minute.

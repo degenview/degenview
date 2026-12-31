@@ -250,6 +250,7 @@ mod tests {
             ("BITGET", DataSource::Bitget),
             ("KUCOIN", DataSource::KuCoin),
             ("BINGX", DataSource::BingX),
+            ("PIONEX", DataSource::Pionex),
             ("GATEIO", DataSource::Gate),
             ("MEXC", DataSource::Mexc),
             ("MOEX", DataSource::Moex),

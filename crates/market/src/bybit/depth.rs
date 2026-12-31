@@ -46,6 +46,7 @@ impl DepthVenue for Book {
                 port: 443,
                 subscribe: vec![json!({"op": "subscribe", "args": topics}).to_string()],
                 // A thin market can be quiet for a long while: the pong says the socket is alive.
+                message_gap: None,
                 after: None,
                 max_data_silence: Duration::from_secs(600),
                 keepalive: KEEPALIVE,

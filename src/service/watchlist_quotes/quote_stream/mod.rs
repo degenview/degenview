@@ -191,6 +191,7 @@ mod tests {
                 host: "127.0.0.1".to_owned(),
                 port: self.0,
                 subscribe: vec![products.iter().map(VenueSymbol::as_str).collect()],
+                message_gap: None,
                 after: None,
                 max_data_silence: std::time::Duration::from_secs(60),
                 keepalive: Keepalive::Frame,
@@ -474,6 +475,31 @@ mod tests {
         assert_eq!(
             seen.into_iter().collect::<Vec<_>>(),
             ["BTCUSDT.P", "ETHUSDT.P"]
+        );
+    }
+
+    /// Run with `cargo test --lib quote_stream::tests::live_pionex -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_pionex_streams_the_trades_of_both_markets_beside_an_unknown_product() {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let _socket = connect(
+            DataSource::Pionex,
+            &["NOPEUSDT.P", "BTCUSDT.P", "BTCUSDT"],
+            sender,
+        );
+        let mut seen = std::collections::BTreeSet::new();
+        while seen.len() < 2 {
+            let tick = receiver
+                .recv_timeout(std::time::Duration::from_secs(30))
+                .expect("a tick in 30 s");
+            assert_eq!(tick.source, DataSource::Pionex);
+            assert!(tick.quote.price > 0.0 && tick.quote.timestamp_ms.is_some());
+            seen.insert(tick.product_id);
+        }
+        assert_eq!(
+            seen.into_iter().collect::<Vec<_>>(),
+            ["BTCUSDT", "BTCUSDT.P"]
         );
     }
 

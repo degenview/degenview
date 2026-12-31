@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
-pub const CRYPTO_SOURCES: [DataSource; 17] = [
+pub const CRYPTO_SOURCES: [DataSource; 18] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -34,6 +34,7 @@ pub const CRYPTO_SOURCES: [DataSource; 17] = [
     DataSource::BingX,
     DataSource::Gate,
     DataSource::Mexc,
+    DataSource::Pionex,
     DataSource::Bitvavo,
     DataSource::Bitstamp,
     DataSource::Bitpanda,
@@ -685,6 +686,7 @@ mod tests {
                 | DataSource::BingX
                 | DataSource::Gate
                 | DataSource::Mexc
+                | DataSource::Pionex
                 | DataSource::Bitvavo
                 | DataSource::Bitstamp
                 | DataSource::Bitpanda

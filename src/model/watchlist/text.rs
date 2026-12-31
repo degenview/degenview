@@ -344,7 +344,11 @@ fn instrument_on(
             let name = deriv::find(&rest).map_or(rest.as_str(), |index| index.name);
             Ok(item(source, &rest, name, &rest))
         }
-        DataSource::Binance | DataSource::Bybit | DataSource::Bitget | DataSource::BingX => {
+        DataSource::Binance
+        | DataSource::Bybit
+        | DataSource::Bitget
+        | DataSource::BingX
+        | DataSource::Pionex => {
             let symbol = rest.to_uppercase();
             // A perpetual's open interest (`BTCUSDT.P_OI`) is named after the perpetual.
             let perpetual = source.open_interest_of(&symbol).unwrap_or(&symbol);
@@ -1233,6 +1237,7 @@ mod tests {
             (S::Bybit, &["BTCUSDT.P_OI", "1000000BABYDOGEUSDT"]),
             (S::Bitget, &["龙虾USDT.P", "哈基米USDT.P"]),
             (S::BingX, &["NCSKAAPL2USDUSDT.P", "NCCO1OILWTI2USDUSDT.P"]),
+            (S::Pionex, &["BTCUSDT.P", "USDTBTC.P", "龙虾USDT.P"]),
             (S::Mexc, &["GOLD(XAUT)USDT", "奶蛙USDT", "我踏马来了USDT"]),
             (S::Bitstamp, &["BTCUSD"]),
             (S::Coinbase, &["USELESS-USD"]),

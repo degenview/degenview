@@ -5,6 +5,7 @@
 use super::{current, proxy};
 use degenview_market::venue::socket::{Frame, Keepalive, Session};
 use degenview_market_core::lock::lock;
+use std::collections::VecDeque;
 use std::io;
 use std::net::TcpStream;
 use std::sync::Mutex;
@@ -372,10 +373,55 @@ impl Changes {
     }
 }
 
-fn send_all(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>, messages: &[String]) -> bool {
-    messages
-        .iter()
-        .all(|message| socket.send(Message::Text(message.as_str().into())).is_ok())
+/// Messages on their way out of a connection, no closer together than its server allows
+/// ([`Session::message_gap`]).
+struct Outbox {
+    waiting: VecDeque<String>,
+    gap: Option<Duration>,
+    last_sent: Option<Instant>,
+}
+
+impl Outbox {
+    fn new(gap: Option<Duration>) -> Self {
+        Self {
+            waiting: VecDeque::new(),
+            gap,
+            last_sent: None,
+        }
+    }
+
+    fn add(&mut self, messages: impl IntoIterator<Item = String>) {
+        self.waiting.extend(messages);
+    }
+
+    /// Sends what may go out now; `false` when the socket failed.
+    fn send_due(&mut self, socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> bool {
+        while !self.waiting.is_empty() {
+            let too_soon = self
+                .gap
+                .zip(self.last_sent)
+                .is_some_and(|(gap, sent)| sent.elapsed() < gap);
+            if too_soon {
+                break;
+            }
+            let Some(message) = self.waiting.pop_front() else {
+                break;
+            };
+            if socket.send(Message::Text(message.into())).is_err() {
+                return false;
+            }
+            self.last_sent = Some(Instant::now());
+        }
+        true
+    }
+
+    /// How long a read may block without holding up the next message.
+    fn read_timeout(&self, idle: Duration) -> Duration {
+        match self.gap {
+            Some(gap) if !self.waiting.is_empty() => gap.min(idle),
+            _ => idle,
+        }
+    }
 }
 
 fn run_session(
@@ -393,33 +439,48 @@ fn run_session(
             if shutdown.load(Ordering::Acquire) {
                 return;
             }
-            let subscribed = match changes {
-                Some(changes) => {
-                    // A quiet socket must still send a change soon.
-                    set_read_timeout(&mut socket, CHANGE_POLL).is_ok()
-                        && send_all(&mut socket, &changes.on_connect(session))
-                }
-                None => send_all(&mut socket, &session.subscribe),
+            // A quiet socket must still send a change soon.
+            let idle = if changes.is_some() {
+                CHANGE_POLL
+            } else {
+                READ_TIMEOUT
             };
-            if subscribed {
+            let mut outbox = Outbox::new(session.message_gap);
+            outbox.add(changes.map_or_else(
+                || session.subscribe.clone(),
+                |changes| changes.on_connect(session),
+            ));
+            let mut read_timeout = outbox.read_timeout(idle);
+            if set_read_timeout(&mut socket, read_timeout).is_ok() && outbox.send_due(&mut socket) {
                 let mut health = Health::new(session.max_data_silence, session.keepalive, route);
-                on_link(true);
+                // Up once everything asked for on connecting has gone out.
+                let mut up = false;
                 let mut listening = true;
                 let mut held = session.after.as_ref();
                 while listening && !shutdown.load(Ordering::Acquire) {
-                    if let Some(changes) = changes
-                        && !send_all(&mut socket, &changes.take_unsent())
-                    {
+                    if !up && outbox.waiting.is_empty() {
+                        up = true;
+                        on_link(true);
+                    }
+                    if let Some(changes) = changes {
+                        outbox.add(changes.take_unsent());
+                    }
+                    if !outbox.send_due(&mut socket) {
                         break;
+                    }
+                    let wanted = outbox.read_timeout(idle);
+                    if wanted != read_timeout {
+                        if set_read_timeout(&mut socket, wanted).is_err() {
+                            break;
+                        }
+                        read_timeout = wanted;
                     }
                     match health.read(&mut socket) {
                         Ok(Some(Message::Text(text))) => {
                             if let Some(gate) = held
                                 && text.as_str().contains(gate.awaits)
                             {
-                                if !send_all(&mut socket, &gate.then) {
-                                    break;
-                                }
+                                outbox.add(gate.then.iter().cloned());
                                 held = None;
                             }
                             backoff.reset();
@@ -433,7 +494,9 @@ fn run_session(
                         Ok(_) => {}
                     }
                 }
-                on_link(false);
+                if up {
+                    on_link(false);
+                }
                 // Stopped, or given up for a new one: the venue hears of it either way.
                 close(&mut socket);
                 if !listening || shutdown.load(Ordering::Acquire) {
@@ -524,12 +587,65 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["one".to_owned(), "two".to_owned(), "three".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
         };
         run(&session, &AtomicBool::new(false), |_| false);
         assert_eq!(server.join().unwrap(), ["one", "two", "three"]);
+    }
+
+    #[test]
+    fn a_server_that_limits_messages_gets_them_spaced_and_the_link_is_up_after_the_last() {
+        const GAP: Duration = Duration::from_millis(60);
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let arrived: Vec<(String, Instant)> = (0..4)
+                .map(|_| {
+                    let text = socket.read().unwrap().into_text().unwrap().to_string();
+                    // A frame between two messages does not hurry the next.
+                    socket.send(Message::Text("data".into())).unwrap();
+                    (text, Instant::now())
+                })
+                .collect();
+            std::thread::sleep(Duration::from_millis(300));
+            arrived
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: ["one", "two", "three", "four"].map(str::to_owned).to_vec(),
+            message_gap: Some(GAP),
+            after: None,
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let mut up_at = None;
+        let mut frames = 0;
+        run_linked(
+            &session,
+            &AtomicBool::new(false),
+            |up| {
+                if up {
+                    up_at = Some(Instant::now());
+                }
+            },
+            |_| {
+                frames += 1;
+                frames < 4
+            },
+        );
+        let arrived = server.join().unwrap();
+        let texts: Vec<&str> = arrived.iter().map(|(text, _)| text.as_str()).collect();
+        assert_eq!(texts, ["one", "two", "three", "four"]);
+        // Arrivals can bunch up on a busy machine; the whole cannot take less than its gaps.
+        assert!(arrived[3].1 - arrived[0].1 >= GAP * 2);
+        assert!(up_at.expect("came up") > arrived[2].1);
     }
 
     #[test]
@@ -558,6 +674,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["first".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
@@ -601,6 +718,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["subscribe".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_millis(100),
             keepalive: Keepalive::Frame,
@@ -635,6 +753,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: Vec::new(),
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
@@ -669,6 +788,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["auth".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
@@ -705,6 +825,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: Vec::new(),
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
@@ -726,6 +847,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["subscribe".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
@@ -761,6 +883,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["subscribe".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
@@ -783,6 +906,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["subscribe".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_millis(400),
             keepalive: Keepalive::Frame,
@@ -811,6 +935,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["subscribe".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Text {
@@ -839,6 +964,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["subscribe".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Text {
@@ -886,6 +1012,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["subscribe".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Gzipped {
@@ -940,6 +1067,7 @@ mod tests {
             host: "127.0.0.1".to_owned(),
             port,
             subscribe: vec!["subscribe".to_owned()],
+            message_gap: None,
             after: None,
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Beat {

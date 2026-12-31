@@ -587,6 +587,7 @@ mod tests {
             (DataSource::BingX, None),
             (DataSource::Gate, None),
             (DataSource::Mexc, None),
+            (DataSource::Pionex, None),
             (DataSource::Bitvavo, None),
             (DataSource::Bitstamp, None),
             (DataSource::Bitpanda, Some(0)),

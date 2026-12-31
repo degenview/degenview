@@ -68,6 +68,7 @@ pub fn session(connection: &Connection, asks: Vec<Value>) -> Session {
         host: connection.host.clone(),
         port: connection.port,
         subscribe,
+        message_gap: None,
         after,
         max_data_silence: Duration::from_secs(300),
         keepalive: Keepalive::Beat {
