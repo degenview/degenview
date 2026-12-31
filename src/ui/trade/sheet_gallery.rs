@@ -3,19 +3,17 @@
 //! hand: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib sheet_gallery`.
 
 use crate::service::work_queue::wait_until;
-use std::io::{Read as _, Write as _};
-use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
-use degenview_brokers::testing::mock::{MockServer, RecordedRequest, Reply};
 use degenview_brokers::{BrokerId, Env, MarketRef, MemorySecretStore, Side, Status};
 use eframe::egui::{self, Vec2};
 
 use super::order_sheet::{self, SheetAction, SheetInput, SheetState};
+use super::refusing_front_tests::refusing_front;
 use crate::host::broker::{BrokerHost, store_journal, test_support};
 use crate::host::paper::PaperHost;
 use crate::host::trading::TradingHub;
@@ -69,41 +67,6 @@ fn rig_at(exchange: CoinbaseExchange, env: Env) -> Rig {
         symbol: std::cell::RefCell::new("BTC-USD".to_owned()),
         with_face: std::cell::Cell::new(true),
     }
-}
-
-/// Stands before `exchange` and passes everything on, but refuses every order it is asked to check
-/// while `refuses` is set. The exchange itself refuses only sizes that the ticket stops before it
-/// is asked.
-fn refusing_front(exchange: &CoinbaseExchange, refuses: Arc<AtomicBool>) -> MockServer {
-    let address = exchange.rest.url().trim_start_matches("http://").to_owned();
-    MockServer::start(move |request| {
-        if request.path().ends_with("/orders/preview") && refuses.load(Ordering::SeqCst) {
-            return Reply::json(
-                200,
-                r#"{"errs":["PREVIEW_INSUFFICIENT_FUND"],"warning":[]}"#,
-            );
-        }
-        pass_on(&address, request).unwrap_or(Reply::Drop)
-    })
-}
-
-/// What the mock exchange at `address` answers to `request`; none when it hangs up.
-fn pass_on(address: &str, request: &RecordedRequest) -> Option<Reply> {
-    let RecordedRequest {
-        method,
-        target,
-        body,
-        ..
-    } = request;
-    let mut stream = TcpStream::connect(address).ok()?;
-    let length = body.len();
-    let sent = format!("{method} {target} HTTP/1.1\r\nContent-Length: {length}\r\n\r\n{body}");
-    stream.write_all(sent.as_bytes()).ok()?;
-    let mut answer = String::new();
-    stream.read_to_string(&mut answer).ok()?;
-    let (head, body) = answer.split_once("\r\n\r\n")?;
-    let status = head.split_whitespace().nth(1)?.parse().ok()?;
-    Some(Reply::json(status, body))
 }
 
 impl Rig {
