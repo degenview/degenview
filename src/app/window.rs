@@ -232,6 +232,10 @@ fn show_window(
     let mut events = output.events;
     // Titles belong to the tabs and the style to the app, not to the window host.
     events.retain(|event| match event {
+        tab_bar::TabBarEvent::ToggleFullScreen => {
+            env.tabs.windows().toggle_full_screen(&ctx, window_id);
+            false
+        }
         tab_bar::TabBarEvent::SetCustomTitle { tab, title } => {
             env.tabs.set_custom_title(*tab, title.clone());
             false
@@ -305,9 +309,8 @@ fn show_window(
         if let Some(forward) = cycle {
             env.tabs.windows().cycle_window(window_id, forward);
         }
-        // Sent from outside the input closure, which holds the context's lock.
         if toggle_full_screen {
-            crate::ui::window::chrome::toggle_full_screen(&ctx);
+            env.tabs.windows().toggle_full_screen(&ctx, window_id);
         }
         if toggle_doji {
             env.doji.toggle(env.tabs.content(window.active).as_deref());

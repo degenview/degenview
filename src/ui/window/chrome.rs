@@ -148,13 +148,6 @@ pub const fn resizes_itself() -> bool {
     cfg!(not(target_os = "macos"))
 }
 
-/// Puts the window in front of this pass into full screen, over the taskbar, or back to what it
-/// was (maximized or not).
-pub fn toggle_full_screen(ctx: &egui::Context) {
-    let on = ctx.input(|input| input.viewport().fullscreen == Some(true));
-    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!on));
-}
-
 /// Makes `rect` work as the window's title bar: a drag moves the window and a double-click
 /// maximizes or restores it. Call it before the widgets inside are added, so they take the
 /// pointer where they are. A full screen window has nowhere to be moved, so there it does nothing.

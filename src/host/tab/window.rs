@@ -221,6 +221,36 @@ struct Opening {
     entered: bool,
 }
 
+/// The commands that put a window into full screen (`on`) or take it out, where `maximized` says
+/// whether it is maximized outside full screen. winit's Windows backend sizes a window that is
+/// maximized and full screen at once to the work area, and leaves it at the screen's size
+/// afterwards. So on `windows` it is never both: unmaximized going in, maximized again coming out.
+fn full_screen_commands(on: bool, maximized: bool, windows: bool) -> Vec<ViewportCommand> {
+    let restore = maximized && windows;
+    let mut commands = Vec::new();
+    if restore && on {
+        commands.push(ViewportCommand::Maximized(false));
+    }
+    commands.push(ViewportCommand::Fullscreen(on));
+    if restore && !on {
+        commands.push(ViewportCommand::Maximized(true));
+    }
+    commands
+}
+
+/// The commands that switch a launch's window into the mode it was left in. Maximized comes first,
+/// so it is what leaving full screen goes back to.
+fn opening_commands(mode: WindowMode, windows: bool) -> Vec<ViewportCommand> {
+    let mut commands = Vec::new();
+    if mode.is_maximized() {
+        commands.push(ViewportCommand::Maximized(true));
+    }
+    if mode.is_fullscreen() {
+        commands.extend(full_screen_commands(true, mode.is_maximized(), windows));
+    }
+    commands
+}
+
 /// How long a window may take to reach the mode it opens in before it is taken as ordinary.
 const OPENING_MS: u64 = 5_000;
 
@@ -286,12 +316,14 @@ impl State {
     fn entering(&mut self, now: u64) -> Option<(WindowId, WindowMode)> {
         let opening = self.opening.as_mut()?;
         opening.since.get_or_insert(now);
-        let view = self.views.get(&opening.window)?;
+        let view = self.views.get_mut(&opening.window)?;
         // One already there was cleared as it reported it (`publish_view`).
         if opening.entered || view.state == WindowState::Minimized {
             return None;
         }
         opening.entered = true;
+        // Known even where the window never showed itself maximized, to go back to it.
+        view.maximized |= opening.mode.is_maximized();
         Some((opening.window, opening.mode))
     }
 
@@ -498,6 +530,23 @@ impl TabWindowHost {
             .unwrap_or_default()
     }
 
+    /// Puts `window` into full screen, over the taskbar, or back to what it was.
+    pub fn toggle_full_screen(&self, ctx: &egui::Context, window: WindowId) {
+        let Some((on, maximized)) = self
+            .lock()
+            .views
+            .get(&window)
+            .map(|view| (view.state != WindowState::Fullscreen, view.maximized))
+        else {
+            return;
+        };
+        let viewport = Self::viewport_id(window);
+        for command in full_screen_commands(on, maximized, cfg!(windows)) {
+            ctx.send_viewport_cmd_to(viewport, command);
+        }
+        ctx.request_repaint_of(viewport);
+    }
+
     /// Applies what a window's strip reported.
     pub fn apply(&self, window: WindowId, events: Vec<TabBarEvent>) {
         let mut state = self.lock();
@@ -549,7 +598,8 @@ impl TabWindowHost {
                 }
                 // Not about the window host: the window answers these itself (the update host,
                 // and the titles, which belong to the tab and the app).
-                TabBarEvent::UpdateClicked
+                TabBarEvent::ToggleFullScreen
+                | TabBarEvent::UpdateClicked
                 | TabBarEvent::SetCustomTitle { .. }
                 | TabBarEvent::SetTitleStyle(_)
                 | TabBarEvent::SetLink { .. }
@@ -732,12 +782,8 @@ impl TabWindowHost {
         }
         if let Some((window, mode)) = entering {
             let viewport = Self::viewport_id(window);
-            // Maximized first, so it is what leaving full screen goes back to.
-            if mode.is_maximized() {
-                ctx.send_viewport_cmd_to(viewport, ViewportCommand::Maximized(true));
-            }
-            if mode.is_fullscreen() {
-                ctx.send_viewport_cmd_to(viewport, ViewportCommand::Fullscreen(true));
+            for command in opening_commands(mode, cfg!(windows)) {
+                ctx.send_viewport_cmd_to(viewport, command);
             }
             ctx.request_repaint_of(viewport);
         }
@@ -1619,6 +1665,29 @@ mod tests {
             Some((window, WindowMode::Fullscreen))
         );
         assert_eq!(host.lock().entering(1_500), None, "only once");
+    }
+
+    #[test]
+    fn on_windows_a_window_is_never_maximized_and_full_screen_at_once() {
+        use ViewportCommand::{Fullscreen, Maximized};
+        assert_eq!(
+            full_screen_commands(true, true, true),
+            [Maximized(false), Fullscreen(true)]
+        );
+        assert_eq!(
+            full_screen_commands(false, true, true),
+            [Fullscreen(false), Maximized(true)]
+        );
+        assert_eq!(full_screen_commands(true, false, true), [Fullscreen(true)]);
+        assert_eq!(full_screen_commands(true, true, false), [Fullscreen(true)]);
+        assert_eq!(
+            opening_commands(WindowMode::FullscreenOverMaximized, true),
+            [Maximized(true), Maximized(false), Fullscreen(true)]
+        );
+        assert_eq!(
+            opening_commands(WindowMode::FullscreenOverMaximized, false),
+            [Maximized(true), Fullscreen(true)]
+        );
     }
 
     #[test]

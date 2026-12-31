@@ -143,6 +143,8 @@ pub enum TabBarEvent {
     New,
     /// The settings button was clicked (Windows and Linux; macOS has Settings in its menu).
     OpenSettings,
+    /// The full screen button was clicked (Windows and Linux; macOS has it in its View menu).
+    ToggleFullScreen,
     /// The update mark was clicked: the app decides what that means for the update's phase.
     UpdateClicked,
     /// The pointer pressed on `tab` and started dragging; `grab` is its offset inside the tab.
@@ -397,7 +399,7 @@ impl TabBar<'_> {
                 &full_screen_label,
                 full_screen_icon,
             ) {
-                chrome::toggle_full_screen(&ctx);
+                events.push(TabBarEvent::ToggleFullScreen);
             }
             let label = shortcut::OPEN_SETTINGS.hint(tr!("Settings"));
             let at = (buttons_left + STRIP_BUTTON_WIDTH, full);
@@ -459,7 +461,9 @@ impl TabBar<'_> {
             Some(Control::Minimize) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
             }
-            Some(Control::ToggleMaximize) if fullscreen => chrome::toggle_full_screen(&ctx),
+            Some(Control::ToggleMaximize) if fullscreen => {
+                events.push(TabBarEvent::ToggleFullScreen);
+            }
             Some(Control::ToggleMaximize) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
             }
