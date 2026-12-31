@@ -25,18 +25,28 @@ impl QuoteSource for Yahoo {
     }
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
-        let symbols: Vec<String> = requests
+        // Yahoo's short name for a pair is no market here: an answer under it is the pair's.
+        let (short, asked): (Vec<&str>, Vec<&str>) = requests
             .iter()
             .map(|request| request.symbol.as_str())
             .filter(|symbol| is_symbol(symbol))
+            .partition(|symbol| listed_name(symbol) != *symbol);
+        let short = short.into_iter().map(str::to_uppercase);
+        let symbols: Vec<String> = asked
+            .into_iter()
             .map(crate::url::encode_component)
             .collect();
         if symbols.is_empty() {
-            return Ok(Fetched::default());
+            return Ok(Outcome {
+                rejected: short.collect(),
+                ..Outcome::default()
+            }
+            .into());
         }
         let url = format!("{QUOTE_URL}?symbols={}", symbols.join(","));
         let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
-        let (quotes, rejected) = parse(&body, self.clock.now_ms())?;
+        let (quotes, mut rejected) = parse(&body, self.clock.now_ms())?;
+        rejected.extend(short);
         Ok(Outcome {
             quotes,
             rejected,

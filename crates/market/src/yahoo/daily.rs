@@ -360,32 +360,41 @@ fn price_the_latest_days(
     if let Some(calendar) = ForexDays::of(symbol, grid) {
         let today = calendar.date_of(now);
         let date = |day: &Kline| calendar.date_of(day.open_time);
+        // Yahoo has a row of a holiday's own now and then: it holds none of the next day.
+        let held_date = |day: &Kline| {
+            let own = day.open_time.div_euclid(DAY_MS);
+            if calendar.is_future && session::is_holiday(own) {
+                own
+            } else {
+                date(day)
+            }
+        };
         let recent = priceless.iter().map(date).find(|day| *day >= today - 7);
         if let Some(dated) = recent {
             // From the day after the last one with prices: the row may be stamped a day
             // late, with the time of a trade of the evening.
             let start = days
                 .iter()
-                .map(date)
+                .map(held_date)
                 .rfind(|day| *day < dated)
                 .map_or(dated, |before| before + 1)
                 .max(today - 7);
             if let Some(halves) = half_hours.get() {
                 // As far as Yahoo's days reach, or to today where its newest row has no price.
-                let newest = days.last().map(date);
+                let newest = days.last().map(held_date);
                 let end = match newest {
                     Some(newest) if priceless.last().map(date) < Some(newest) => newest,
                     _ => today,
                 };
                 let made: Vec<Kline> = (start..=end)
                     .filter(|day| calendar.has_day(*day))
-                    .filter(|day| !days.iter().any(|held| date(held) == *day))
+                    .filter(|day| !days.iter().any(|held| held_date(held) == *day))
                     .filter_map(|day| calendar.made(halves, day))
                     .collect();
                 days.extend(made);
             }
         }
-        priceless.retain(|row| !days.iter().any(|day| date(day) == date(row)));
+        priceless.retain(|row| !days.iter().any(|day| held_date(day) == date(row)));
     }
     days.append(&mut priceless);
     days.sort_by_key(|day| day.open_time);

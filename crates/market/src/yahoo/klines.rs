@@ -65,6 +65,8 @@ const FUTURE_SPAN_MS: i64 = 15 * DAY_MS / 2;
 
 /// The most bars one fetch keeps.
 const MAX_BARS: usize = 20_000;
+/// How far before a daily range of a future or pair is asked: past a weekend with a holiday.
+const DAILY_CONTEXT_MS: i64 = 7 * DAY_MS;
 
 /// The `interval` Yahoo takes for a length it serves natively.
 fn token(timeframe: Timeframe) -> String {
@@ -234,7 +236,8 @@ impl Yahoo {
         limit: usize,
         now: i64,
     ) -> Result<Bars, ProviderError> {
-        if !is_symbol(symbol) {
+        // Yahoo's short name for a pair is no market here, though its answers carry it.
+        if !is_symbol(symbol) || listed_name(symbol) != symbol {
             return Err(ProviderError::new(
                 DataSource::Yahoo,
                 ErrorKind::UnknownSymbol,
@@ -244,18 +247,26 @@ impl Yahoo {
         let window = window_ms(bar);
         let lead = lead_ms(bar);
         let earliest = earliest_start_ms(bar, now);
+        // Which day an evening's row is shows beside the days before it, so those of a future or
+        // pair are asked for too, and cut once the days are told apart.
+        let told_apart = bar == Timeframe::DAY_1 && DataSource::Yahoo.contract(symbol).is_some();
+        let start = if told_apart {
+            asked.start.saturating_sub(DAILY_CONTEXT_MS)
+        } else {
+            asked.start
+        };
         let mut bars: Vec<Kline> = Vec::new();
         let mut dropped_to = None;
         let mut hi = asked.end;
-        while hi > asked.start && bars.len() < limit {
+        while hi > start && bars.len() < limit {
             // Between two bars: `period2` cuts off the bar it falls in.
             let cut = hi - window;
-            let mut lo = (cut - cut.rem_euclid(bar.nominal_ms())).max(asked.start);
+            let mut lo = (cut - cut.rem_euclid(bar.nominal_ms())).max(start);
             // A window whose lead passes the end of Yahoo's reach takes all that is left, so one
             // window at most drops its first bar, the oldest of the fetch. It spans less than the
             // window and the lead together.
             if lo - lead < earliest {
-                lo = asked.start;
+                lo = start;
             }
             // An older window ends where the newer one starts.
             let mut before = if hi == asked.end { until } else { hi };
@@ -275,6 +286,10 @@ impl Yahoo {
         // Before the cut, which may take the day a copy was made of.
         if bar == Timeframe::DAY_1 {
             bars = self.repair_days(symbol, plan.grid(), bars, until, now);
+            if told_apart {
+                // The day that holds the start stays, as it does in a narrow range's answer.
+                bars.retain(|day| day.open_time.saturating_add(DAY_MS) > asked.start);
+            }
         } else {
             flatten_priceless(symbol, &mut bars);
         }
@@ -1332,6 +1347,65 @@ mod tests {
         assert_eq!(got[4], (date(wednesday) + 1, opened, 1_198.0));
     }
 
+    /// A range that starts at the new day holds that day alone, though the days before it are
+    /// read to tell which day Yahoo's row is.
+    #[test]
+    fn a_range_from_the_new_day_holds_no_day_before_it() {
+        let settled = (1_798_002_000, [3616.1, 3642.2, 3581.6, 3618.6], 80_442);
+        let evening = 1_798_066_800;
+        let opened = (evening + 2_300, [3641.6, 3644.3, 3635.8, 3640.7], 1_198);
+        let halves = [
+            (evening - 5_400, [3615.0, 3642.2, 3581.6, 3641.4], 70_000),
+            (evening, opened.1, 1_198),
+        ];
+        let rows: [&[PricedRow]; 2] = [&[settled, opened], &[opened]];
+        for rows in rows {
+            let rig = Rig::new();
+            let wait = (evening + 2_400) * 1_000 - rig.clock.now_ms();
+            rig.clock
+                .advance(Duration::from_millis(wait.unsigned_abs()));
+            let answer = |rows: &[PricedRow]| priced_as("GC=F", "CMX", "FUTURE", rows);
+            rig.http.on("interval=1d&", &answer(rows));
+            rig.http.on("interval=30m&", &answer(&halves));
+            let thursday = (evening + 3_600) * 1_000;
+            let bars = venue(&rig)
+                .fetch_candles(&CandleRequest::between(
+                    &symbol("GC=F"),
+                    Timeframe::DAY_1,
+                    thursday,
+                    (evening + 2_401) * 1_000 + DAY_MS,
+                    9,
+                ))
+                .expect("days");
+            let got: Vec<_> = bars.iter().map(|day| day.open_time).collect();
+            assert_eq!(got, [thursday]);
+        }
+    }
+
+    /// 2027-03-26 is Good Friday, for which Yahoo may send a row as it did for 4 July 2025. The
+    /// Monday after it, with a price alone, is still made.
+    #[test]
+    fn a_holidays_own_row_does_not_stand_for_the_next_day() {
+        let friday = 1_806_033_600;
+        let (thursday, monday) = (friday - 86_400, friday + 3 * 86_400);
+        let rows = [
+            (thursday, [100.0, 104.0, 99.0, 101.0], 500),
+            (friday, [101.0, 103.0, 100.0, 102.0], 0),
+            (monday, [0.0, 0.0, 0.0, 105.0], 0),
+        ];
+        let halves = [
+            (friday + 3_600, [101.0, 103.0, 100.0, 102.0], 10),
+            (monday + 3_600, [104.0, 106.0, 103.0, 105.0], 50),
+        ];
+        let (got, _) = evening_days(GOLD, monday + 36_000, &rows, Some(&halves[..]));
+        // Made with the holiday's trading, as the day after any holiday is.
+        let last = got.last().expect("days");
+        assert_eq!(
+            (last.0, last.1),
+            (monday / 86_400, [101.0, 106.0, 100.0, 105.0])
+        );
+    }
+
     /// Where the evening row cannot be told apart for want of half hours, nothing is made
     /// beside it, though a later request would bring them: it would show one day twice.
     #[test]
@@ -1767,6 +1841,22 @@ mod tests {
         // Yahoo's `EUR=X` is dollars in euros, which is not listed.
         let body = market_body("EUR=X", "CURRENCY", "EUR", &[1_794_891_600]);
         assert!(parse_bars(&body, Timeframe::DAY_1, i64::MAX).is_err());
+    }
+
+    /// `JPY=X` is what Yahoo may call the pair, not a market to ask for: its answer would be
+    /// taken for a share's.
+    #[test]
+    fn a_pairs_short_name_is_not_charted_when_asked_for() {
+        let rig = Rig::new();
+        let error = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("JPY=X"),
+                Timeframe::DAY_1,
+                9,
+            ))
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+        assert!(rig.http.urls().is_empty());
     }
 
     /// 2026-11-17 is a Tuesday; Yahoo stamps a future's day at midnight New York (05:00 UTC), on a
