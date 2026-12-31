@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "After a script’s code changes, a value you had set that the input no longer allows (a new minimum, maximum, list of choices or type) is left out and the default is used. Before, the script could run with an impossible value or lose a line from the chart.",
+      "de": "Ändert sich der Code eines Skripts, wird ein von dir gesetzter Wert, den die Eingabe nicht mehr zulässt (neues Minimum, Maximum, neue Auswahlliste oder neuer Typ), nicht mehr verwendet, sondern der Standardwert. Vorher konnte das Skript mit einem unmöglichen Wert laufen oder eine Linie im Chart verlieren.",
+      "es": "Cuando cambia el código de un script, un valor que habías puesto y que el parámetro ya no admite (nuevo mínimo, máximo, lista de opciones o tipo) se deja fuera y se usa el valor por defecto. Antes, el script podía ejecutarse con un valor imposible o perder una línea del gráfico.",
+      "hi": "स्क्रिप्ट का कोड बदलने के बाद, आपका सेट किया हुआ वह मान जिसे इनपुट अब स्वीकार नहीं करता (नया न्यूनतम, अधिकतम, विकल्पों की सूची या प्रकार) छोड़ दिया जाता है और डिफ़ॉल्ट इस्तेमाल होता है। पहले स्क्रिप्ट किसी असंभव मान के साथ चल सकती थी या चार्ट से कोई रेखा गायब हो जाती थी।",
+      "pl": "Po zmianie kodu skryptu ustawiona przez ciebie wartość, której parametr już nie dopuszcza (nowe minimum, maksimum, lista opcji lub typ), jest pomijana i używana jest wartość domyślna. Wcześniej skrypt mógł działać z niemożliwą wartością albo tracił linię na wykresie.",
+      "ru": "Если после изменения кода скрипта параметр больше не допускает заданное вами значение (новый минимум, максимум, список вариантов или тип), оно не используется и берётся значение по умолчанию. Раньше скрипт мог работать с невозможным значением или терять линию на графике.",
+      "zh": "脚本代码更改后，如果输入项不再接受你设置的值（新的最小值、最大值、选项列表或类型），该值将被忽略并使用默认值。此前脚本可能带着无法成立的值运行，或使图表上的某条线消失。",
+      "zh-Hant": "腳本程式碼變更後，如果輸入項不再接受你設定的值（新的最小值、最大值、選項清單或類型），該值會被忽略並改用預設值。先前腳本可能帶著不可能的值執行，或讓圖表上的某條線消失。"
+    }
+  }
+]

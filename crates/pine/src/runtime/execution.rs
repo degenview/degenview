@@ -289,7 +289,7 @@ impl ExecutionController {
             self.partial = false;
             self.visible_range = visible_range;
             self.session.visible_range = visible_range;
-            self.session.reset(None);
+            self.session.reset();
             self.last_error = None;
             return (Vec::new(), None, true);
         }

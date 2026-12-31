@@ -25,6 +25,7 @@ use eframe::egui::{
     Vec2, vec2,
 };
 use std::collections::HashMap;
+use std::sync::Arc;
 
 const WIDTH: f32 = 480.0;
 const PADDING: i8 = 16;
@@ -80,6 +81,8 @@ pub struct PineSettingsPopover {
     instance_id: u64,
     anchor: Rect,
     title: String,
+    /// The code `title` and `schema` were read from.
+    source: Arc<str>,
     schema: InputSchema,
     rows: Vec<StyleRow>,
     /// The edits so far; nothing reaches the chart until Apply.
@@ -111,21 +114,15 @@ impl PineSettingsPopover {
     /// `rows` are the styleable outputs of the script's last run; with none (it has not run, or
     /// draws nothing) there is no Style page.
     pub fn open(chart_id: u64, instance: &PineInstance, rows: Vec<StyleRow>, anchor: Rect) -> Self {
-        let program = compiler::compile(&instance.source, Limits::default(), &LibraryRegistry);
-        let declared = program.declaration.title.trim();
-        let title = if declared.is_empty() {
-            tr!("Script").to_owned()
-        } else {
-            declared.to_owned()
-        };
-        let mut values = instance.input_values();
-        program.input_schema.type_values(&mut values);
+        let (title, schema) = declared_by(&instance.source);
+        let values = instance.accepted_inputs(&schema);
         Self {
             chart_id,
             instance_id: instance.id,
             anchor,
             title,
-            schema: program.input_schema,
+            source: instance.source.clone(),
+            schema,
             rows,
             opened: values.clone(),
             inputs: values,
@@ -186,8 +183,14 @@ impl PineSettingsPopover {
     /// Takes in a change made to the script while the popover is up (an undo, MCP, sync): what
     /// was not edited here follows it, so Apply does not write the old values back.
     pub fn follow(&mut self, instance: &PineInstance) {
-        let mut saved = instance.input_values();
-        self.schema.type_values(&mut saved);
+        // A panel that stays up sees its script updated: it lists what the new code declares.
+        if self.source != instance.source {
+            (self.title, self.schema) = declared_by(&instance.source);
+            self.source = instance.source.clone();
+            self.inputs = values::prune_values(&self.inputs, &self.schema);
+            self.opened = values::prune_values(&self.opened, &self.schema);
+        }
+        let saved = instance.accepted_inputs(&self.schema);
         rebase(&mut self.inputs, &mut self.opened, saved);
         rebase(
             &mut self.style,
@@ -544,6 +547,18 @@ fn switch_with_label(ui: &mut Ui, on: &mut bool, label: &str) {
     ));
 }
 
+/// The title and inputs a script declares.
+fn declared_by(source: &str) -> (String, InputSchema) {
+    let program = compiler::compile(source, Limits::default(), &LibraryRegistry);
+    let declared = program.declaration.title.trim();
+    let title = if declared.is_empty() {
+        tr!("Script").to_owned()
+    } else {
+        declared.to_owned()
+    };
+    (title, program.input_schema)
+}
+
 /// Moves `draft`, edited from `opened`, onto `now`: the entries edited keep their edit, every
 /// other one is `now`'s.
 fn rebase<V: Clone + PartialEq>(
@@ -789,6 +804,36 @@ mod tests {
                 style: None
             }
         );
+    }
+
+    #[test]
+    fn a_panel_left_up_over_an_updated_script_lists_the_new_inputs_without_stale_values() {
+        let before = "//@version=6\nindicator(\"X\")\nlen = input.int(10, \"Length\")\nplot(close)";
+        let mut saved = instance(before);
+        saved.set_input_values(&InputValues::from([(
+            "len".to_owned(),
+            InputValue::Int(30),
+        )]));
+        let mut popover = PineSettingsPopover::open(1, &saved, Vec::new(), anchor());
+
+        saved.source = before
+            .replace("\"Length\"", "\"Length\", maxval = 20")
+            .into();
+        popover.follow(&saved);
+        assert_eq!(popover.schema.inputs[0].max_value, Some(20.0));
+        assert!(popover.inputs.is_empty(), "30 no longer fits: the default");
+        assert_eq!(
+            popover.applied(),
+            Outcome::Apply {
+                inputs: None,
+                style: None
+            }
+        );
+
+        // Stored still, so a script that takes it again has it back.
+        saved.source = before.into();
+        popover.follow(&saved);
+        assert_eq!(popover.inputs.get("len"), Some(&InputValue::Int(30)));
     }
 
     #[test]

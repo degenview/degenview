@@ -340,9 +340,7 @@ impl PineAlertEditorState {
         self.schema = description.schema;
         self.capabilities = description.capabilities;
         self.current_script_error = None;
-        if self.creating || self.legacy || updating {
-            self.values = values::prune_values(&self.values, &self.schema);
-        }
+        self.values = values::prune_values(&self.values, &self.schema);
         if self.selected.is_none() && self.creating && !updating {
             self.selected = match (
                 self.capabilities.has_alert_calls,

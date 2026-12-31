@@ -51,8 +51,8 @@ pub fn holds(
     let environment: HashMap<String, RuntimeValue> = inputs
         .iter()
         .map(|input| {
-            let value = values.get(&input.id).unwrap_or(&input.default_value);
-            (input.id.clone(), runtime_value(value))
+            let value = input.held(values.get(&input.id));
+            (input.id.clone(), runtime_value(&value))
         })
         .collect();
     // A condition that cannot be evaluated was checked when it was compiled; leaving the input

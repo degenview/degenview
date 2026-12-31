@@ -874,7 +874,11 @@ workers that fetch candles.
   (`pine_studio::inputs`). Stored values stay plain `InputValue`, so saved inputs are unchanged.
   `display` is warned.
   A value holds its input's declared type (`InputValue::typed`: a whole number for a float input
-  is a float), in defaults, `options` and stored overrides alike. `CompiledProgram::input_sites`
+  is a float), in defaults, `options` and stored overrides alike. A stored value outlives the code
+  it was chosen for: `InputDefinition::refusal` says whether the input still takes it (type,
+  `minval`/`maxval`, `options`), and every reader goes through it (`InputDefinition::held`,
+  `values::prune_values`), so the runtime, legend, settings, alerts and MCP never see one that does
+  not fit. It stays stored, for code that takes it again. `CompiledProgram::input_sites`
   maps each `input.*` call to its id, from the same walk that builds the schema; never find
   inputs a second way. Every call is a setting wherever it stands: a declaration's value (id = the
   variable; `len#N` in an `if` or `switch` block, `len#fN` in the body of a function, loop or `once`: each

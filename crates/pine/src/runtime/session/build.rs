@@ -8,6 +8,7 @@ use super::{DEFAULT_MINTICK, STRATEGY_SERIES, Session};
 use crate::Limits;
 use crate::builtins::random::Generator;
 use crate::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
+use crate::inputs::values;
 use crate::outputs::drawings;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::reclaim::Reclaimer;
@@ -135,8 +136,7 @@ impl Session {
             || calls(&program, "request.security_lower_tf")
             || (symbol.grid != Grid::Utc && calls(&program, "timeframe.change"));
         let keeps_known_bars = looks_ahead(&program);
-        let mut inputs = inputs;
-        program.input_schema.type_values(&mut inputs);
+        let mut inputs = values::prune_values(&inputs, &program.input_schema);
         let input_ids = program.input_sites.clone();
         // A source input reads another series on every bar; every other input is one value.
         let constant: HashSet<usize> = input_ids

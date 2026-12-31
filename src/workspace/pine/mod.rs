@@ -122,7 +122,14 @@ impl ChartWorkspace {
                     chart_id,
                     instrument: instrument.clone(),
                     timeframe: chart.timeframe_in(self.shared_timeframe),
-                    instance: instance.clone(),
+                    instance: {
+                        let mut shown = instance.clone();
+                        let declared = chart.chart.declaration(instance);
+                        if declared.valid {
+                            shown.set_input_values(&instance.accepted_inputs(&declared.schema));
+                        }
+                        shown
+                    },
                     run: chart
                         .chart
                         .current_pine_status(

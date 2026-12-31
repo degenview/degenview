@@ -13,15 +13,14 @@ pub enum InputEdit {
     Reset,
 }
 
-/// Keeps only the overrides whose input still exists with the same type of value.
+/// Keeps only the overrides whose input still exists and still takes them, each in the input's
+/// type. What a script runs with and what its settings show is this, never the stored map.
 pub fn prune_values(values: &InputValues, schema: &InputSchema) -> InputValues {
     values
         .iter()
         .filter_map(|(id, value)| {
             let input = schema.inputs.iter().find(|input| input.id == *id)?;
-            let value = value.clone().typed(input.kind);
-            (std::mem::discriminant(&input.default_value) == std::mem::discriminant(&value))
-                .then(|| (id.clone(), value))
+            Some((id.clone(), input.accept(value)?))
         })
         .collect()
 }
@@ -76,6 +75,37 @@ mod tests {
         assert_eq!(
             prune_values(&values, &schema).get("level"),
             Some(&InputValue::Float(120.0))
+        );
+    }
+
+    #[test]
+    fn values_the_input_no_longer_takes_are_pruned() {
+        let schema = schema(
+            "len = input.int(15, \"Length\", minval = 5, maxval = 20)\n\
+             mult = input.float(2.0, \"Mult\", options = [1, 2, 3])\n\
+             mode = input.string(\"a\", \"Mode\", options = [\"a\", \"b\"])",
+        );
+        let kept = |id: &str, value: InputValue| {
+            let values = InputValues::from([(id.to_owned(), value)]);
+            prune_values(&values, &schema).remove(id)
+        };
+        assert_eq!(kept("len", InputValue::Int(20)), Some(InputValue::Int(20)));
+        assert_eq!(kept("len", InputValue::Int(30)), None, "above maxval");
+        assert_eq!(kept("len", InputValue::Int(1)), None, "below minval");
+        assert_eq!(
+            kept("mult", InputValue::Int(3)),
+            Some(InputValue::Float(3.0))
+        );
+        assert_eq!(kept("mult", InputValue::Float(4.0)), None, "not an option");
+        assert_eq!(kept("mode", InputValue::String("c".into())), None);
+        let held = schema.held(
+            "len",
+            &InputValues::from([("len".into(), InputValue::Int(30))]),
+        );
+        assert_eq!(
+            held,
+            Some(InputValue::Int(15)),
+            "the default takes its place"
         );
     }
 

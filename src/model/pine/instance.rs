@@ -5,7 +5,8 @@
 
 use crate::model::pine::bundled;
 use crate::model::pine::script::SavedScript;
-use degenview_pine::compiler::program::InputValue;
+use degenview_pine::compiler::program::{InputSchema, InputValue};
+use degenview_pine::inputs::values;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -184,6 +185,12 @@ impl PineInstance {
             .iter()
             .map(|(id, value)| (id.clone(), value.clone().into()))
             .collect()
+    }
+
+    /// The overrides the script as `schema` declares it still takes. The rest stay stored, for a
+    /// script that takes them again, but are neither run with nor shown.
+    pub fn accepted_inputs(&self, schema: &InputSchema) -> HashMap<String, InputValue> {
+        values::prune_values(&self.input_values(), schema)
     }
 
     /// The saved script of the user's this instance came from, whose source the editor can open:
