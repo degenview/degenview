@@ -287,33 +287,21 @@ fn every_module_names_each_module_of_the_crate() {
     assert_eq!(declared, listed, "keep EVERY_MODULE in step with lib.rs");
 }
 
-/// Every non-test `.rs` file of `module` (`src/<module>/` or the single file `src/<module>.rs`),
-/// relative to `src/`.
-fn module_sources(module: &str) -> Vec<(String, String)> {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let single = src.join(format!("{module}.rs"));
-    if single.is_file() {
-        let text = fs::read_to_string(&single).expect("source readable");
-        return vec![(format!("{module}.rs"), text)];
-    }
+/// Every `.rs` file under `dir`, as its path relative to `root` with `/` and its text, sorted. A
+/// directory that is gone fails the test that reads it.
+fn rust_files(root: &Path, dir: &Path) -> Vec<(String, String)> {
     let mut files = Vec::new();
-    let mut pending = vec![src.join(module)];
+    let mut pending = vec![dir.to_path_buf()];
     while let Some(dir) = pending.pop() {
-        for entry in fs::read_dir(&dir)
-            .expect("source directory readable")
-            .flatten()
-        {
-            let path = entry.path();
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let is_test_file = name == "tests.rs" || name.ends_with("_tests.rs");
+        let entries = fs::read_dir(&dir)
+            .unwrap_or_else(|error| panic!("{} is not readable: {error}", dir.display()));
+        for path in entries.flatten().map(|entry| entry.path()) {
             if path.is_dir() {
-                if name != "tests" {
-                    pending.push(path);
-                }
-            } else if name.ends_with(".rs") && !is_test_file {
+                pending.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
                 let relative = path
-                    .strip_prefix(&src)
-                    .expect("under src")
+                    .strip_prefix(root)
+                    .expect("under the root")
                     .to_string_lossy()
                     .replace('\\', "/");
                 let text = fs::read_to_string(&path).expect("source readable");
@@ -323,6 +311,31 @@ fn module_sources(module: &str) -> Vec<(String, String)> {
     }
     files.sort();
     files
+}
+
+/// Every `.rs` file of `module` (`src/<module>/` or the single file `src/<module>.rs`), tests
+/// included, relative to `src/`.
+fn module_sources_with_tests(module: &str) -> Vec<(String, String)> {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let single = src.join(format!("{module}.rs"));
+    if single.is_file() {
+        let text = fs::read_to_string(&single).expect("source readable");
+        return vec![(format!("{module}.rs"), text)];
+    }
+    rust_files(&src, &src.join(module))
+}
+
+/// [`module_sources_with_tests`] without the files only tests use.
+fn module_sources(module: &str) -> Vec<(String, String)> {
+    let is_test_file = |file: &str| {
+        file.split('/').any(|part| part == "tests")
+            || file.ends_with("/tests.rs")
+            || file.ends_with("_tests.rs")
+    };
+    module_sources_with_tests(module)
+        .into_iter()
+        .filter(|(file, _)| !is_test_file(file))
+        .collect()
 }
 
 #[test]
@@ -367,6 +380,8 @@ fn no_layer_imports_a_layer_above_it() {
 struct Import {
     path: Vec<String>,
     local: Option<String>,
+    /// The module the `use` stands in.
+    module: Vec<String>,
 }
 
 /// What reading a file as Rust finds.
@@ -379,6 +394,9 @@ struct Survey {
     /// c::d()` names `a::b::d`), however many `use`s it takes. `self::` and `super::` are
     /// resolved from where the file, or the inline module, sits.
     named: Vec<Vec<String>>,
+    /// Each name a `use` gives the module it stands in, as other files can write it, and what it
+    /// stands for (`use trading::Hub as H;` in `crate::host` is `crate::host::H`, `trading::Hub`).
+    aliases: Vec<(Vec<String>, Vec<String>)>,
 }
 
 /// Reads `source` the way the compiler does, leaving out its test-only code. `module` is where the
@@ -432,7 +450,19 @@ fn survey_code(source: &str, module: &[String], with_tests: bool) -> Survey {
     for path in written {
         named.extend(through_imports(&imports, path, &mut Vec::new()));
     }
-    Survey { test_only, named }
+    let mut aliases = Vec::new();
+    for (at, import) in imports.iter().enumerate() {
+        let Some(local) = &import.local else { continue };
+        let known_as: Vec<String> = import.module.iter().chain([local]).cloned().collect();
+        for target in through_imports(&imports, import.path.clone(), &mut vec![at]) {
+            aliases.push((known_as.clone(), target));
+        }
+    }
+    Survey {
+        test_only,
+        named,
+        aliases,
+    }
 }
 
 /// `path` with its first segment replaced by what an import stands for it, as every import that
@@ -560,7 +590,11 @@ impl Reader {
     fn use_tree(&mut self, prefix: &[String], tree: &UseTree) {
         let mut import = |path: Vec<String>, local: Option<String>| {
             let path = absolute(&self.module, path);
-            self.imports.push(Import { path, local });
+            self.imports.push(Import {
+                path,
+                local,
+                module: self.module.clone(),
+            });
         };
         let with = |name: &Ident| -> Vec<String> {
             prefix.iter().cloned().chain([name.to_string()]).collect()
@@ -1093,35 +1127,11 @@ fn workspace_crates() -> Vec<String> {
 
 /// The `.rs` files of a market crate under `crates/<name>/src`, tests included, relative to it.
 fn crate_sources(name: &str) -> Vec<(String, String)> {
-    fn walk(root: &Path, dir: &Path, files: &mut Vec<(String, String)>) {
-        for entry in fs::read_dir(dir)
-            .expect("source directory readable")
-            .flatten()
-        {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(root, &path, files);
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
-                let relative = path
-                    .strip_prefix(root)
-                    .expect("under the root")
-                    .to_string_lossy()
-                    .replace('\\', "/");
-                files.push((
-                    relative,
-                    fs::read_to_string(&path).expect("source readable"),
-                ));
-            }
-        }
-    }
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("crates")
         .join(name)
         .join("src");
-    let mut files = Vec::new();
-    walk(&root, &root, &mut files);
-    files.sort();
-    files
+    rust_files(&root, &root)
 }
 
 /// What `source`, a file of a market crate at `module`, names of [`MARKET_CRATES_NEVER_NAME`] (as
@@ -1697,4 +1707,292 @@ fn the_metatrader_terminal_is_only_read() {
             }
         }
     }
+}
+
+/// What leads to a live broker: the crate, the hosts that hold it, the layer the order tickets
+/// stand on, and the keys. The workspace's side of it (`workspace/trade`) is visible to the
+/// workspace alone, so the compiler keeps the rest of the app from it.
+const BROKER_PATHS: &[&[&str]] = &[
+    &["degenview_brokers"],
+    &["crate", "host", "broker"],
+    &["crate", "host", "trading"],
+    &["crate", "service", "keychain", "broker_secrets"],
+    &["crate", "service", "net", "proxy", "broker"],
+    &["crate", "trading"],
+];
+
+/// The same by name, wherever it stands in the text: a field or a method needs no path, and a glob
+/// hides where a type came from.
+const BROKER_NAMES: &[&str] = &[
+    "BrokerCommands",
+    "BrokerHost",
+    "TradingBackend",
+    "TradingHub",
+    "broker_host",
+    "degenview_brokers",
+    "trading_hub",
+];
+
+/// The names of what scripts, alerts, webhooks, MCP clients and the assistant reach. Every directory
+/// and file under `src/` with one of these names is in [`KEPT_FROM_BROKERS`].
+const REACHED_BY_SCRIPTS_AND_AGENTS: &[&str] = &[
+    "alert",
+    "alerts",
+    "doji",
+    "llm",
+    "mcp",
+    "pine",
+    "pine_studio",
+    "webhook",
+];
+
+/// Where nothing may lead to a live broker, tests included. The crates under `crates/` are kept
+/// from the broker crate by [`MARKET_CRATE_DEPENDENCIES`].
+const KEPT_FROM_BROKERS: &[&str] = &[
+    "app/alert",
+    "app/mcp",
+    "app/pine",
+    "bin/degenview-alert-agent",
+    "host/alert",
+    "host/doji",
+    "host/mcp",
+    "host/pine",
+    "http_server",
+    "ingest",
+    "mcp",
+    "model/alert",
+    "model/doji",
+    "model/mcp",
+    "model/pine",
+    "model/webhook",
+    "pine_studio",
+    "service/alert",
+    "service/doji",
+    "service/llm",
+    "service/webhook",
+    "store/alert",
+    "store/doji",
+    "store/mcp",
+    "store/pine",
+    "store/sync/alert",
+    "store/webhook",
+    "sync/engine/apply/alert",
+    "ui/alert",
+    "ui/doji",
+    "ui/mcp",
+    "ui/pine",
+    "ui/settings/mcp",
+    "ui/settings/pine_studio",
+    "ui/webhook",
+    "workspace/alerts",
+    "workspace/pine",
+];
+
+/// The names other files can write for something under [`BROKER_PATHS`], because a `use` somewhere in
+/// the app brought it into its module (`pub use trading::TradingHub as Hub;` in `host/mod.rs` makes
+/// it `crate::host::Hub`), however many times it is passed on. `files` are `(path under src/, text)`.
+fn broker_aliases(files: &[(String, String)]) -> Vec<Vec<String>> {
+    let aliases: Vec<(Vec<String>, Vec<String>)> = files
+        .iter()
+        .flat_map(|(file, text)| survey(text, &module_of(file)).aliases)
+        .collect();
+    let mut found: Vec<Vec<String>> = Vec::new();
+    loop {
+        let more: BTreeSet<Vec<String>> = aliases
+            .iter()
+            .filter(|(known_as, _)| !leads_to_a_broker(known_as, &found))
+            .filter(|(known_as, target)| {
+                // `use trading::Hub;` can also start at a module beside it.
+                let beside: Vec<String> = known_as[..known_as.len() - 1]
+                    .iter()
+                    .chain(target)
+                    .cloned()
+                    .collect();
+                leads_to_a_broker(target, &found) || leads_to_a_broker(&beside, &found)
+            })
+            .map(|(known_as, _)| known_as.clone())
+            .collect();
+        if more.is_empty() {
+            return found;
+        }
+        found.extend(more);
+    }
+}
+
+/// Whether a resolved `path` names something under [`BROKER_PATHS`] or one of `aliases`.
+fn leads_to_a_broker(path: &[String], aliases: &[Vec<String>]) -> bool {
+    BROKER_PATHS.iter().any(|door| reaches(path, door))
+        || aliases
+            .iter()
+            .any(|alias| path.len() >= alias.len() && path[..alias.len()] == alias[..])
+}
+
+/// What `source`, a file at `module`, names that leads to a live broker, its tests included.
+fn broker_named(source: &str, module: &[String], aliases: &[Vec<String>]) -> BTreeSet<String> {
+    let paths = survey_with_tests(source, module)
+        .named
+        .into_iter()
+        .filter(|path| leads_to_a_broker(path, aliases))
+        .map(|path| path.join("::"));
+    let names = BROKER_NAMES
+        .iter()
+        .filter(|name| source.contains(*name))
+        .map(|name| (*name).to_owned());
+    paths.chain(names).collect()
+}
+
+fn app_sources() -> Vec<(String, String)> {
+    EVERY_MODULE
+        .iter()
+        .flat_map(|module| module_sources(module))
+        .collect()
+}
+
+/// Live trading has no path to scripts, alerts, webhooks, MCP or the assistant
+/// (docs/broker-trading.md). A future automated-trading feature needs its own design and its own
+/// permission, not a side door through one of these.
+#[test]
+fn nothing_that_scripts_or_agents_reach_can_touch_a_broker() {
+    let aliases = broker_aliases(&app_sources());
+    let mut offenders = Vec::new();
+    for area in KEPT_FROM_BROKERS {
+        let files = module_sources_with_tests(area);
+        assert!(
+            !files.is_empty(),
+            "{area} holds no source: where did it go?"
+        );
+        for (file, text) in files {
+            for name in broker_named(&text, &module_of(&file), &aliases) {
+                offenders.push(format!("{file} names `{name}`"));
+            }
+        }
+    }
+    // Settings passes the trading hub on, for the choices about paper trading, and no more.
+    const THE_HUB: &[&str] = &[
+        "TradingHub",
+        "crate::host::trading::TradingHub",
+        "trading_hub",
+    ];
+    for (file, text) in module_sources("host/settings") {
+        for name in broker_named(&production_code(&text), &module_of(&file), &aliases) {
+            if !THE_HUB.contains(&name.as_str()) {
+                offenders.push(format!("{file} names `{name}`"));
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "live trading is out of reach of scripts and agents (docs/broker-trading.md):\n{}",
+        offenders.join("\n")
+    );
+}
+
+/// A new directory or file that says by its name that scripts or agents reach it is guarded too.
+#[test]
+fn every_place_scripts_or_agents_reach_is_kept_from_brokers() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut missing = BTreeSet::new();
+    for (file, _) in rust_files(&src, &src) {
+        let parts: Vec<&str> = file.trim_end_matches(".rs").split('/').collect();
+        let Some(at) = parts
+            .iter()
+            .position(|part| REACHED_BY_SCRIPTS_AND_AGENTS.contains(part))
+        else {
+            continue;
+        };
+        let place = parts[..=at].join("/");
+        if !KEPT_FROM_BROKERS
+            .iter()
+            .any(|area| place == *area || place.starts_with(&format!("{area}/")))
+        {
+            missing.insert(place);
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "add these to KEPT_FROM_BROKERS: {missing:?}"
+    );
+}
+
+#[test]
+fn a_way_to_a_broker_is_found_however_it_is_written() {
+    let at = module_of("host/mcp/paper.rs");
+    let found = |source: &str| !broker_named(source, &at, &[]).is_empty();
+    for source in [
+        "use degenview_brokers::Side;",
+        "use crate::host::broker::Connection;",
+        "use crate::host::{paper::PaperHost, trading as t};",
+        "use crate::{host::{broker as b}, clock};",
+        "use crate::trading as desk;\nfn f() { desk::confirm::needs_review(); }",
+        "use super::super::trading::Venue;",
+        "use crate::host::*;",
+        "fn f() { crate::service::keychain::broker_secrets::store(); }",
+        "fn f(app: &App) { app.trading_hub.connect_enabled(); }",
+        "fn f() { let _ = format!(\"{}\", crate::trading::money::sum()); }",
+        "#[cfg(test)]\nmod tests { use crate::trading::draft; }",
+        "use crate::{\r\n    clock,\r\n    trading::draft,\r\n};\r\n",
+    ] {
+        assert!(found(source), "{source}");
+    }
+    for source in [
+        "use crate::host::paper::PaperHost;",
+        "use crate::host::tradingview::Start;",
+        "use crate::model::paper::PaperOrderSide;",
+        "// Nothing here reaches a broker, and live trading is out of reach.",
+    ] {
+        assert!(!found(source), "{source}");
+    }
+}
+
+#[test]
+fn a_way_to_a_broker_is_found_through_another_module() {
+    let file = |path: &str, text: &str| (path.to_owned(), text.to_owned());
+    let aliases = broker_aliases(&[
+        file("host/mod.rs", "pub use trading::Venue as Desk;"),
+        file("workspace/mod.rs", "pub use crate::host::Desk;"),
+        file(
+            "model/mod.rs",
+            "pub use crate::{workspace::{Desk as Table}, clock};",
+        ),
+        file("format.rs", "pub use crate::host::paper::PaperHost;"),
+    ]);
+    let found =
+        |source: &str| !broker_named(source, &module_of("mcp/tools.rs"), &aliases).is_empty();
+    assert!(found("use crate::host::Desk;"));
+    assert!(found("use crate::workspace::{ChartWorkspace, Desk as D};"));
+    assert!(found("fn f() { crate::model::Table::open(); }"));
+    assert!(!found("use crate::format::PaperHost;"));
+    assert!(!found("use crate::workspace::ChartWorkspace;"));
+}
+
+/// The screens never hold a broker's runtime: what a connected broker is asked goes through
+/// `trading::broker::commands::BrokerCommands`, whose answers they poll, and what it says is read
+/// through `TradingBackend` and `TradingHub::prefs`. Only Settings ▸ Brokers manages connections, so
+/// only it holds the host.
+#[test]
+fn the_screens_never_hold_a_brokers_runtime() {
+    let mut offenders = Vec::new();
+    for module in ["ui", "workspace"] {
+        for (file, text) in module_sources(module) {
+            if file.contains("gallery") || file.contains("test_support") {
+                continue;
+            }
+            let code = production_code(&text);
+            for name in ["BrokerRuntime", "host.runtime("] {
+                if code.contains(name) {
+                    offenders.push(format!(
+                        "{file} names `{name}`: ask the broker through `BrokerCommands`"
+                    ));
+                }
+            }
+            for name in ["BrokerHost", "BrokerSnapshot"] {
+                if file != "ui/settings/brokers.rs" && code.contains(name) {
+                    offenders.push(format!(
+                        "{file} names `{name}`: read the venue through `TradingBackend`"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(offenders.is_empty(), "{}", offenders.join("\n"));
 }
