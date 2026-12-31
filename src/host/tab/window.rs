@@ -169,6 +169,8 @@ struct State {
     /// platform hides window positions.
     views: HashMap<WindowId, View>,
     drag: Option<Drag>,
+    /// Where each window in full screen stood before it, if it was ordinary.
+    before_full_screen: HashMap<WindowId, Rect>,
     windows: TabWindows,
     placement: HashMap<WindowId, Placement>,
     /// Windows by most recent focus, newest first.
@@ -227,7 +229,15 @@ struct Opening {
 /// afterwards. So on `windows` it is never both: unmaximized going in, maximized again coming out.
 /// And its undecorated windows carry a shadow that leaves a black line along the top of a full
 /// screen one; only `Decorations` makes egui look at that again.
-fn full_screen_commands(on: bool, maximized: bool, windows: bool) -> Vec<ViewportCommand> {
+///
+/// `frame` is where an ordinary window stood (outer position, inner size). Windows would put a
+/// snapped one back to where it floated before the snap, so it is sent after leaving.
+fn full_screen_commands(
+    on: bool,
+    maximized: bool,
+    frame: Option<Rect>,
+    windows: bool,
+) -> Vec<ViewportCommand> {
     let restore = maximized && windows;
     let mut commands = Vec::new();
     if restore && on {
@@ -240,6 +250,14 @@ fn full_screen_commands(on: bool, maximized: bool, windows: bool) -> Vec<Viewpor
     if restore && !on {
         commands.push(ViewportCommand::Maximized(true));
     }
+    if windows
+        && !on
+        && !maximized
+        && let Some(frame) = frame
+    {
+        commands.push(ViewportCommand::OuterPosition(frame.min));
+        commands.push(ViewportCommand::InnerSize(frame.size()));
+    }
     commands
 }
 
@@ -251,7 +269,12 @@ fn opening_commands(mode: WindowMode, windows: bool) -> Vec<ViewportCommand> {
         commands.push(ViewportCommand::Maximized(true));
     }
     if mode.is_fullscreen() {
-        commands.extend(full_screen_commands(true, mode.is_maximized(), windows));
+        commands.extend(full_screen_commands(
+            true,
+            mode.is_maximized(),
+            None,
+            windows,
+        ));
     }
     commands
 }
@@ -283,6 +306,8 @@ impl State {
         self.focus.retain(|id| windows.window(*id).is_some());
         self.geometry.retain(|id, _| windows.window(*id).is_some());
         self.views.retain(|id, _| windows.window(*id).is_some());
+        self.before_full_screen
+            .retain(|id, _| windows.window(*id).is_some());
         self.ordinary.retain(|id, _| windows.window(*id).is_some());
         // A drag ends with the window its press is in, and shows again what it had hidden.
         if let Some(drag) = self.drag
@@ -537,16 +562,33 @@ impl TabWindowHost {
 
     /// Puts `window` into full screen, over the taskbar, or back to what it was.
     pub fn toggle_full_screen(&self, ctx: &egui::Context, window: WindowId) {
-        let Some((on, maximized)) = self
-            .lock()
-            .views
-            .get(&window)
-            .map(|view| (view.state != WindowState::Fullscreen, view.maximized))
-        else {
-            return;
+        let (on, maximized, frame) = {
+            let mut state = self.lock();
+            let Some((on, maximized)) = state
+                .views
+                .get(&window)
+                .map(|view| (view.state != WindowState::Fullscreen, view.maximized))
+            else {
+                return;
+            };
+            let frame = if on {
+                let now = state
+                    .geometry
+                    .get(&window)
+                    .filter(|geometry| geometry.state == WindowState::Normal)
+                    .map(|geometry| Rect::from_min_size(geometry.outer.min, geometry.inner.size()));
+                match now {
+                    Some(now) => state.before_full_screen.insert(window, now),
+                    None => state.before_full_screen.remove(&window),
+                };
+                None
+            } else {
+                state.before_full_screen.remove(&window)
+            };
+            (on, maximized, frame)
         };
         let viewport = Self::viewport_id(window);
-        for command in full_screen_commands(on, maximized, cfg!(windows)) {
+        for command in full_screen_commands(on, maximized, frame, cfg!(windows)) {
             ctx.send_viewport_cmd_to(viewport, command);
         }
         ctx.request_repaint_of(viewport);
@@ -1751,18 +1793,36 @@ mod tests {
     fn on_windows_a_window_is_never_maximized_and_full_screen_at_once() {
         use ViewportCommand::{Decorations, Fullscreen, Maximized};
         assert_eq!(
-            full_screen_commands(true, true, true),
+            full_screen_commands(true, true, None, true),
             [Maximized(false), Fullscreen(true), Decorations(false)]
         );
         assert_eq!(
-            full_screen_commands(false, true, true),
+            full_screen_commands(false, true, None, true),
             [Fullscreen(false), Decorations(false), Maximized(true)]
         );
         assert_eq!(
-            full_screen_commands(true, false, true),
+            full_screen_commands(true, false, None, true),
             [Fullscreen(true), Decorations(false)]
         );
-        assert_eq!(full_screen_commands(true, true, false), [Fullscreen(true)]);
+        assert_eq!(
+            full_screen_commands(true, true, None, false),
+            [Fullscreen(true)]
+        );
+        // A snapped window is ordinary to Windows, which would bring back where it floated.
+        let snapped = Rect::from_min_size(pos2(-7.0, 0.0), vec2(779.0, 941.0));
+        assert_eq!(
+            full_screen_commands(false, false, Some(snapped), true),
+            [
+                Fullscreen(false),
+                Decorations(false),
+                ViewportCommand::OuterPosition(snapped.min),
+                ViewportCommand::InnerSize(snapped.size()),
+            ]
+        );
+        assert_eq!(
+            full_screen_commands(false, false, Some(snapped), false),
+            [Fullscreen(false)]
+        );
         assert_eq!(
             opening_commands(WindowMode::FullscreenOverMaximized, true),
             [
