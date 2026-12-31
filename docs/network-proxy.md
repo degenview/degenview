@@ -160,6 +160,15 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
   it dialled under (`Route`), `Health::new` keeps it, and `Health::read` checks it once a second
   and fails with "the network settings changed", which the feed loops already answer by reconnecting
   after their backoff.
+- **A socket never waits by its own time-out.** What `proxy::dial` hands back is a
+  `net::timed::TimedStream`: a non-blocking socket that is polled for at most so long, after which a
+  read answers `WouldBlock` and may be made again. `TcpStream::set_read_timeout` must not be used
+  for that. On Windows, bytes that arrive just as such a receive runs out of time can be lost (the
+  receive fails with error 997) and the outcome is written to the caller's stack after the call has
+  returned; Microsoft wants the connection closed after every such time-out. A layout test
+  (`no_socket_waits_by_its_own_time_out`) keeps it out of production code. Three crates still
+  set the time-outs of their own sockets: `ureq` (which ends the request then), `ibapi`, and
+  `degenview-brokers` on the socket `BrokerNetwork` hands it.
 - The Settings host saves the setting on the frame (cheap), then hands it to `proxy::submit`
   (`proxy/applier.rs`). A worker on the `SNAPSHOTS` queue applies it (reading the system proxy and
   the Keychain block): one drain loop, the latest setting wins, and a save that keeps the password

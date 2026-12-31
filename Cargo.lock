@@ -1290,6 +1290,7 @@ dependencies = [
  "rmcp",
  "roxmltree 0.21.3",
  "rusqlite",
+ "rustix 1.1.5",
  "rustls-native-certs",
  "rustls-webpki",
  "ruzstd",

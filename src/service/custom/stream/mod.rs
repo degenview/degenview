@@ -6,22 +6,20 @@
 
 use super::import::{Gate, ImportError, Imported, Writer};
 use super::web;
-use crate::service::net::ws;
+use crate::service::net::ws::{self, Socket};
 use degenview_data::ingest::{Ingest, Span};
 use degenview_data::rest::RestError;
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data::stream::{FollowUp, Heartbeat, Listener, StreamSettings, common_shape};
 use degenview_data_core::{Observation, ObservationStore, SymbolCode, SymbolDefinition};
 use degenview_market::venue::socket::Keepalive;
-use std::net::TcpStream;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 use tungstenite::client::IntoClientRequest;
 use tungstenite::http::{HeaderName, HeaderValue};
 use tungstenite::protocol::WebSocketConfig;
-use tungstenite::stream::MaybeTlsStream;
-use tungstenite::{HandshakeError, Message, WebSocket};
+use tungstenite::{HandshakeError, Message};
 
 /// The most one message may hold.
 const MAX_MESSAGE_BYTES: usize = 4 << 20;
@@ -42,8 +40,6 @@ const LOOK_ROWS: u64 = 20;
 const HISTORY_ASKS: usize = 100;
 const RETRY_HISTORY: Duration = Duration::from_secs(30);
 const RETRY_HISTORY_AT_MOST: Duration = Duration::from_secs(15 * 60);
-
-type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
 
 /// What happens while listening.
 #[derive(Debug)]

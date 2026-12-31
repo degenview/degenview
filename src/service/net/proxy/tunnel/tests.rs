@@ -329,6 +329,28 @@ fn a_proxy_that_is_down_is_an_error_not_a_hang() {
 }
 
 #[test]
+fn a_proxy_that_never_answers_is_said_to() {
+    let (hang_up, held) = std::sync::mpsc::channel::<()>();
+    let (port, thread) = serve(move |_stream| {
+        let _ = held.recv();
+    });
+    let error = open(
+        &proxy(ProxyProtocol::Http, port, None),
+        "a.example",
+        443,
+        Duration::from_millis(500),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(&error, TunnelError::Proxy(why) if why.kind() == io::ErrorKind::TimedOut),
+        "{error}"
+    );
+    assert_eq!(error.to_string(), "proxy: no answer in time");
+    drop(hang_up);
+    thread.join().unwrap();
+}
+
+#[test]
 fn a_direct_connection_that_fails_does_not_blame_a_proxy() {
     let _applied =
         crate::service::net::proxy::AppliedProxy::new(crate::service::net::proxy::ProxyConfig {
