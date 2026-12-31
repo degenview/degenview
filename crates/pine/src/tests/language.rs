@@ -6984,7 +6984,7 @@ fn active_reads_a_namespaces_constant_though_an_input_has_the_namespaces_name() 
     );
     let n = schema.inputs.iter().find(|i| i.id == "n").expect("n");
     assert!(schema.is_active(n, &HashMap::new()));
-    let other = HashMap::from([("size".to_owned(), InputValue::String("normal".into()))]);
+    let other = HashMap::from([("size".to_owned(), InputValue::String("size.normal".into()))]);
     assert!(!schema.is_active(n, &other));
 }
 
