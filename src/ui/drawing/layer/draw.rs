@@ -1149,9 +1149,10 @@ fn layout_labels(
     placed
 }
 
-/// A shape's pivot names and ratios, laid out by [`layout_labels`]. A chart pattern's sit on
-/// plates in its line colour, in its text colour; a wave's are the text alone with a halo.
-/// Returns where each was painted.
+/// A shape's pivot names and ratios, laid out by [`layout_labels`]: each the text once, on the
+/// plate its look gives it or straight on the chart, as TradingView writes a level's. Never fake
+/// an outline with copies of the text: it thickens every glyph and reads as an embossed edge on a
+/// canvas that is not the theme's colour. Returns where each was painted.
 fn draw_labels(
     painter: &Painter,
     screen: &Screen,
@@ -1161,8 +1162,7 @@ fn draw_labels(
     let ppp = painter.ctx().pixels_per_point();
     let snap = |value: f32| (value * ppp).round() / ppp;
     let plate = series::color(style.stroke.color);
-    let ink = series::color(style.text.color);
-    let halo = theme::with_alpha_byte(theme::surface(), 210);
+    let text_color = series::color(style.text.color);
     for PlacedLabel {
         index,
         rect,
@@ -1170,7 +1170,6 @@ fn draw_labels(
     } in placed
     {
         let (rect, galley) = (*rect, galley.clone());
-        let label = &screen.labels[*index];
         let size = galley.size();
         // egui anchors a galley at its alignment point, so it is moved back by where its
         // rectangle starts.
@@ -1178,17 +1177,14 @@ fn draw_labels(
             snap(rect.center().x - size.x / 2.0),
             snap(rect.center().y - size.y / 2.0),
         ) - galley.rect.min.to_vec2();
-        match label.look {
+        let ink = match screen.labels[*index].look {
             LabelLook::Pill => {
                 painter.rect_filled(rect, 4.0, plate);
+                text_color
             }
             LabelLook::Plate { fill, ink } => {
                 painter.rect_filled(rect, 4.0, series::color(fill));
-                painter.add(
-                    TextShape::new(origin, galley, series::color(ink))
-                        .with_override_text_color(series::color(ink)),
-                );
-                continue;
+                series::color(ink)
             }
             LabelLook::Ratio => {
                 painter.rect(
@@ -1198,47 +1194,14 @@ fn draw_labels(
                     Stroke::new(1.0, plate),
                     StrokeKind::Inside,
                 );
+                // The plate is the chart's own surface, so the text is the theme's, not the
+                // drawing's (which is written for the plate of a pivot's name).
+                theme::text_primary()
             }
-            LabelLook::Ink(color) => {
-                let ink = series::color(color);
-                for offset in [
-                    vec2(-1.0, 0.0),
-                    vec2(1.0, 0.0),
-                    vec2(0.0, -1.0),
-                    vec2(0.0, 1.0),
-                ] {
-                    painter.add(
-                        TextShape::new(origin + offset, galley.clone(), ink)
-                            .with_override_text_color(halo),
-                    );
-                }
-                painter.add(TextShape::new(origin, galley, ink).with_override_text_color(ink));
-                continue;
-            }
-            LabelLook::Plain => {
-                for offset in [
-                    vec2(-1.0, 0.0),
-                    vec2(1.0, 0.0),
-                    vec2(0.0, -1.0),
-                    vec2(0.0, 1.0),
-                ] {
-                    painter.add(
-                        TextShape::new(origin + offset, galley.clone(), ink)
-                            .with_override_text_color(halo),
-                    );
-                }
-            }
-        }
-        if label.look == LabelLook::Ratio {
-            // The plate is the chart's own surface, so the text is the theme's, not the
-            // drawing's (which is written for the plate of a pivot's name).
-            painter.add(
-                TextShape::new(origin, galley, theme::text_primary())
-                    .with_override_text_color(theme::text_primary()),
-            );
-        } else {
-            painter.galley(origin, galley, ink);
-        }
+            LabelLook::Ink(color) => series::color(color),
+            LabelLook::Plain => text_color,
+        };
+        painter.add(TextShape::new(origin, galley, ink).with_override_text_color(ink));
     }
     placed.iter().map(|placed| placed.rect).collect()
 }
