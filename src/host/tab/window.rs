@@ -56,8 +56,8 @@ impl Placement {
     }
 
     /// `builder` opened where and how big this placement says. A window to open maximized is
-    /// created maximized, so its first frame is drawn at the size it is shown at; it is still at
-    /// its saved place, so the OS puts it on the display it was left on. Fullscreen is not asked
+    /// created maximized, so its first frame is drawn at the size it is shown at; where its place
+    /// is saved (macOS), the OS puts it on the display it was left on. Fullscreen is not asked
     /// for here: a window made fullscreen from the start opens on the main display, so it is
     /// switched into it after it has drawn (see [`Opening`]). Where the OS ignores the maximized
     /// window, the same switch maximizes it.
@@ -206,9 +206,9 @@ struct View {
 }
 
 /// A window opened maximized or fullscreen, until it is seen in the mode. A maximized one is built
-/// maximized; a fullscreen one is built as an ordinary window at its saved place, so the OS puts
-/// it on the display it was left on (made fullscreen from the start it opens on the main display,
-/// whatever its position), and then switched into the mode. So is a maximized one the window
+/// maximized; a fullscreen one is built as an ordinary window at its saved place where there is
+/// one (macOS), so the OS puts it on the display it was left on (made fullscreen from the start it
+/// opens on the main display, whatever its position), and then switched into the mode. So is a maximized one the window
 /// manager showed ordinary. The OS keeps the frame to leave the mode to, so none is sent: a window
 /// the user snaps or drags out of it stays where it is put.
 #[derive(Clone, Copy, Debug)]
@@ -937,7 +937,11 @@ impl TabWindowHost {
                 Some(geometry) => {
                     // The OS's cursor when it tells us. Window-relative pointer positions are
                     // only trustworthy while the source window stands still.
-                    let source_moves = drag.floating == Some(source);
+                    // A full screen window stays on its screen: its only tab still looks for
+                    // another strip, but the window is neither moved nor hidden.
+                    let pinned =
+                        drag.floating == Some(source) && geometry.state == WindowState::Fullscreen;
+                    let source_moves = drag.floating == Some(source) && !pinned;
                     let cursor = os_cursor
                         .or_else(|| {
                             (!source_moves && is_source)
@@ -965,14 +969,15 @@ impl TabWindowHost {
                             // Over a strip the dragged tab shows there as a ghost, so its own
                             // window is hidden.
                             let hovering = drag.hover.is_some();
-                            if hovering != drag.hidden {
-                                drag.hidden = hovering;
+                            let hide = hovering && !pinned;
+                            if hide != drag.hidden {
+                                drag.hidden = hide;
                                 commands.push((
                                     Self::viewport_id(floating),
-                                    ViewportCommand::Visible(!hovering),
+                                    ViewportCommand::Visible(!hide),
                                 ));
                             }
-                            if !hovering {
+                            if !hovering && !pinned {
                                 commands.push((
                                     Self::viewport_id(floating),
                                     ViewportCommand::OuterPosition(
@@ -1059,8 +1064,7 @@ impl TabWindowHost {
             if let Some(new) = Self::detach_with(state, drag.tab, Some(position), size) {
                 drag.floating = Some(new);
             }
-        } else if geometry.state != WindowState::Fullscreen {
-            // A full screen window stays on its screen.
+        } else {
             drag.floating = Some(window);
         }
     }
@@ -1450,10 +1454,38 @@ mod tests {
     }
 
     #[test]
-    fn a_full_screen_window_is_not_carried_off_by_its_only_tab() {
-        let host = TabWindowHost::restore([1], Placement::default());
-        drag_out(&host, 1, WindowState::Fullscreen);
-        assert_eq!(host.lock().drag.and_then(|drag| drag.floating), None);
+    fn a_full_screen_windows_only_tab_can_still_join_another_window() {
+        let host = TabWindowHost::restore([1, 2], Placement::default());
+        let home = host.focused_window().unwrap();
+        host.apply(home, vec![TabBarEvent::MoveToNewWindow(2)]);
+        let other = host.window_of(2).unwrap();
+        // The other window stands 900 points to the right of the full screen one.
+        let strip = Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, tab_bar::HEIGHT));
+        let inner = Rect::from_min_size(pos2(1000.0, 128.0), vec2(800.0, 600.0));
+        host.publish_geometry(
+            other,
+            Some(inner),
+            Some(inner),
+            strip,
+            0.0,
+            WindowState::Normal,
+        );
+        show(&host, home, 0.0, WindowState::Fullscreen);
+        host.apply(
+            home,
+            vec![TabBarEvent::DragStarted {
+                tab: 1,
+                grab: vec2(10.0, 5.0),
+            }],
+        );
+        drag_to(&host, home, pos2(300.0, 400.0));
+        drag_to(&host, home, pos2(910.0, 17.0));
+        let drag = host.lock().drag.unwrap();
+        assert_eq!(drag.hover.map(|(window, _)| window), Some(other));
+        assert!(!drag.hidden, "a full screen window is never hidden");
+
+        host.drive_drag_with(&egui::Context::default(), home, false, None);
+        assert_eq!(host.window_of(1), Some(other));
     }
 
     #[test]
