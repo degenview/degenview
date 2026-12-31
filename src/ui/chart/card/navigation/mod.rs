@@ -7,6 +7,7 @@
 //! through time with the main chart, and its axis stretches that pane's values. A pane's stretch is
 //! the one number kept outside the viewport: it belongs to the script's pane, as its height does.
 
+mod glide;
 mod motion;
 mod wheel;
 
@@ -80,7 +81,11 @@ impl Regions {
 /// What a press that became a drag is doing.
 pub(super) enum Kind {
     /// Dragging the chart; `vertical` is false in a pane, which has no price scale to move.
-    Pan { drag: PanGesture },
+    Pan {
+        drag: PanGesture,
+        /// How fast the pointer moves, for the glide a release starts.
+        speed: glide::Speed,
+    },
     /// Dragging the price axis.
     PriceAxis { origin: VerticalViewport },
     /// Dragging the axis of the pane of script `id`.
@@ -104,6 +109,24 @@ impl ActiveGesture {
         if let Kind::Pan { drag, .. } = &mut self.kind {
             drag.arrived(bars);
         }
+    }
+}
+
+/// The chart going on after a drag was let go.
+#[derive(Clone, Copy)]
+pub(super) struct Gliding {
+    glide: glide::Glide,
+    /// The offset it was let go at.
+    from: f64,
+    /// The bars' place as the glide last left it: anything else that moves them ends it.
+    left: HorizontalViewport,
+}
+
+impl Gliding {
+    /// Bars that arrived while the view held on to its bars.
+    fn arrived(&mut self, bars: f64) {
+        self.from += bars;
+        self.left.right_offset += bars;
     }
 }
 
@@ -164,6 +187,10 @@ impl ChartCard {
         let response = nav.response;
         let primary = egui::PointerButton::Primary;
 
+        self.advance_glide(ui, nav);
+        if response.drag_stopped_by(primary) {
+            self.let_go(ui);
+        }
         // A drag that lost its button (focus left the window, the pointer was released outside
         // it) must not stay half-alive.
         if self.gesture.is_some() && !ui.input(|input| input.pointer.primary_down()) {
@@ -178,9 +205,14 @@ impl ChartCard {
 
         if response.drag_started_by(primary)
             && !nav.drawing_claims
-            && let Some(origin) = ui.input(|input| input.pointer.press_origin())
+            && let (Some(origin), Some(pressed)) = ui.input(|input| {
+                (
+                    input.pointer.press_origin(),
+                    input.pointer.press_start_time(),
+                )
+            })
         {
-            self.begin_gesture(nav, origin);
+            self.begin_gesture(nav, origin, pressed);
         }
 
         let escaped = self
@@ -195,10 +227,7 @@ impl ChartCard {
         if response.dragged_by(primary)
             && let Some(total) = response.total_drag_delta()
         {
-            self.update_gesture(nav, (total.x, total.y));
-        }
-        if response.drag_stopped_by(primary) {
-            self.gesture = None;
+            self.update_gesture(nav, (total.x, total.y), ui.input(|input| input.time));
         }
 
         self.viewport.horizontal.clamp(nav.bar_axis());
@@ -228,6 +257,9 @@ impl ChartCard {
                     }
                     if let Some(active) = self.gesture.as_mut() {
                         active.arrived(arrived);
+                    }
+                    if let Some(gliding) = self.glide.as_mut() {
+                        gliding.arrived(arrived);
                     }
                 }
             }
@@ -386,7 +418,48 @@ impl ChartCard {
         }
     }
 
-    fn begin_gesture(&mut self, nav: &Navigation<'_>, origin: Pos2) {
+    /// The drag's button came up: a pan that was still moving glides on.
+    fn let_go(&mut self, ui: &egui::Ui) {
+        let Some(active) = self.gesture.take().filter(|active| !active.cancelled) else {
+            return;
+        };
+        if let Kind::Pan { speed, .. } = active.kind
+            && ui.style().animation_time > 0.0
+            && let Some(glide) = speed.released(ui.input(|input| input.time))
+        {
+            self.glide = Some(Gliding {
+                glide,
+                from: self.viewport.horizontal.right_offset,
+                left: self.viewport.horizontal,
+            });
+            ui.ctx().request_repaint();
+        }
+    }
+
+    /// Moves a let-go chart on to where this frame has it. A press on the chart catches it, and
+    /// so does anything else that moves or zooms the bars.
+    fn advance_glide(&mut self, ui: &egui::Ui, nav: &Navigation<'_>) {
+        let Some(mut gliding) = self.glide.take() else {
+            return;
+        };
+        let (time, pressed) = ui.input(|input| (input.time, input.pointer.any_pressed()));
+        if (pressed && nav.response.contains_pointer())
+            || self.viewport.horizontal != gliding.left
+            || self.snapshot_select
+        {
+            return;
+        }
+        let (points, over) = gliding.glide.travelled(time);
+        let horizontal = &mut self.viewport.horizontal;
+        horizontal.pan(gliding.from, points, nav.slot_width, nav.bar_axis());
+        if !over {
+            gliding.left = *horizontal;
+            self.glide = Some(gliding);
+            ui.ctx().request_repaint();
+        }
+    }
+
+    fn begin_gesture(&mut self, nav: &Navigation<'_>, origin: Pos2, pressed: f64) {
         let start = self.viewport;
         let region = nav.regions.of(origin);
         let kind = match region {
@@ -400,6 +473,7 @@ impl ChartCard {
                 let shown = nav.shown.filter(|_| region == Region::Plot);
                 Kind::Pan {
                     drag: PanGesture::begin(&self.viewport, shown),
+                    speed: glide::Speed::pressed(pressed),
                 }
             }
             Region::PriceAxis if nav.shown.is_some() => Kind::PriceAxis {
@@ -417,7 +491,7 @@ impl ChartCard {
         });
     }
 
-    fn update_gesture(&mut self, nav: &Navigation<'_>, (dx, dy): (f32, f32)) {
+    fn update_gesture(&mut self, nav: &Navigation<'_>, (dx, dy): (f32, f32), time: f64) {
         let Some(active) = self.gesture.as_mut().filter(|active| !active.cancelled) else {
             return;
         };
@@ -429,7 +503,8 @@ impl ChartCard {
                 scale.stretch(&origin, taller, false);
                 self.set_pane_zoom(id, scale.zoom);
             }
-            Kind::Pan { drag } => {
+            Kind::Pan { drag, speed } => {
+                speed.sample(dx, time);
                 // Dragged content follows the pointer: on an inverted scale a drag down shows
                 // lower prices, not higher.
                 let dy = if nav.inverted { -dy } else { dy };

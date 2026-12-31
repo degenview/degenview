@@ -82,6 +82,21 @@ focus) the gesture is dropped, so there is no stuck drag.
 
 Linking the charts of a workspace is built on this viewport: see [linked charts](chart-sync.md).
 
+## A flicked chart glides
+
+A plot or pane let go while the pointer is still moving goes on and slows down
+(`navigation/glide.rs`). Measured on tradingview.com by dispatching timed mouse events and reading
+`timeScale().rightOffset()` every frame:
+
+- It leaves at the drag's speed, capped near 530 points a second, and slows exponentially with a
+  time constant of 85 ms: at most about 43 points, in under 0.3 s. Bar spacing does not matter.
+- Recent movements count more than older ones.
+- A pointer that rested about 0.1 s or longer before the release stops the chart dead.
+- Only time glides; prices stay where the drag put them.
+
+A press on the chart catches it, and so does anything else that moves or zooms the bars. Linked
+charts follow it. Axis drags do not glide, and neither does anything with animations off.
+
 ## Scroll to the most recent bar button
 
 `buttons::latest` draws a 24 pt plate at the right end of the navigation group's row (bottom-right
@@ -132,9 +147,18 @@ one.
   setting, as in Chromium.
 - Both are read from the frame's `Event::MouseWheel`s, not from egui's `smooth_scroll_delta`,
   which spreads a wheel that counts in lines over the next tenth of a second. A Windows touchpad
-  counts in lines, so the chart trailed the fingers.
-- **Not done:** a Windows touchpad's flick does not coast. winit receives it as plain wheel
-  messages, without finger-up or momentum; Chromium takes it from DirectManipulation.
+  read as a wheel counts in lines, so the chart trailed the fingers.
+
+### A Windows touchpad's flick
+
+Plain wheel messages stop when the fingers do, so a flick did not coast. As Chromium and Firefox
+do, `ui::window::touchpad` takes a precision touchpad's contacts into DirectManipulation
+(`windows_dm.rs`, one viewport a window) and turns what it reports into egui's own events
+(`gesture.rs`): point-sized `MouseWheel`s with `Start`/`Move`/`End` phases, `Momentum` while it
+coasts, and `Event::Zoom` for a pinch. The whole app gets them, not only charts, since Windows
+sends no wheel messages for a contact DirectManipulation holds. A mouse wheel, a touch screen and
+a touchpad without precision support keep the wheel messages, as does a window where
+DirectManipulation cannot be set up (printed to stderr).
 
 ## Wheel transition
 

@@ -209,10 +209,19 @@ impl Rig {
         self.frame(Vec::new());
     }
 
+    /// A drag that comes to rest before the button does, so nothing glides on.
     fn drag(&mut self, from: Pos2, delta: Vec2) {
         self.press(from);
         self.drag_to(from, from + delta);
+        self.rest();
         self.release(from + delta);
+    }
+
+    /// The hand holds still.
+    fn rest(&mut self) {
+        for _ in 0..8 {
+            self.frame(Vec::new());
+        }
     }
 
     fn in_plot(&self) -> Pos2 {
@@ -518,6 +527,7 @@ fn a_drag_has_no_dead_zone_and_no_jump_on_release() {
     rig.press(from);
     rig.drag_to(from, from + Vec2::new(40.0, 0.0));
     let held = rig.offset();
+    rig.rest();
     rig.release(from + Vec2::new(40.0, 0.0));
     assert_eq!(rig.offset(), held, "nothing moves on release");
     let slot = rig.slot_width();
@@ -726,6 +736,7 @@ fn a_drag_released_outside_the_chart_ends() {
     let from = rig.in_plot();
     rig.press(from);
     rig.drag_to(from, Pos2::new(SIZE.x + 100.0, from.y));
+    rig.rest();
     rig.release(Pos2::new(SIZE.x + 100.0, from.y));
     assert!(rig.card.gesture.is_none());
     let held = rig.offset();
@@ -786,6 +797,60 @@ fn a_swipe_counted_in_lines_moves_at_once() {
     assert!(at_once > 0.0, "the swipe scrolls in its own frame");
     rig.frames(&[]);
     assert_eq!(rig.offset(), at_once, "no tail after the fingers stop");
+}
+
+/// TradingView: a chart let go while the pointer moves goes on a little and stops.
+#[test]
+fn a_flicked_chart_glides_on() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    let to = from + Vec2::new(120.0, 0.0);
+    rig.press(from);
+    rig.drag_to(from, to);
+    let held = rig.offset();
+    let slot = f64::from(rig.slot_width());
+    rig.release(to);
+    let early = rig.offset();
+    assert!(early > held, "on toward older bars");
+    for _ in 0..30 {
+        rig.frame(Vec::new());
+    }
+    let travelled = (rig.offset() - held) * slot;
+    assert!((travelled - 43.4).abs() < 0.5, "{travelled}");
+    let stopped = rig.offset();
+    rig.frame(Vec::new());
+    assert_eq!(rig.offset(), stopped);
+}
+
+/// A press, a wheel zoom or a reset catches a gliding chart.
+#[test]
+fn a_glide_ends_where_something_else_takes_over() {
+    let flicked = || {
+        let mut rig = Rig::new();
+        let from = rig.in_plot();
+        rig.press(from);
+        rig.drag_to(from, from + Vec2::new(120.0, 0.0));
+        rig.release(from + Vec2::new(120.0, 0.0));
+        rig
+    };
+
+    let mut rig = flicked();
+    let at = rig.in_plot();
+    rig.press(at);
+    let caught = rig.offset();
+    rig.rest();
+    assert_eq!(rig.offset(), caught);
+
+    let mut rig = flicked();
+    rig.wheel_frame(Vec2::new(0.0, 60.0), Modifiers::NONE);
+    let zoomed = rig.offset();
+    rig.rest();
+    assert_eq!(rig.offset(), zoomed);
+
+    let mut rig = flicked();
+    rig.card.reset_view();
+    rig.rest();
+    assert_eq!(rig.offset(), 0.0);
 }
 
 /// Zoomed out until a bar is narrower than a point, a swipe still moves the chart as far as the

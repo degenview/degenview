@@ -216,6 +216,8 @@ impl Tabs {
                 from + delta * (step as f32 / 6.0),
             )]);
         }
+        // The hand holds still before letting go, so nothing glides on.
+        self.frames(8);
         self.frame(vec![Self::button(from + delta, false)]);
         self.frames(4);
     }
