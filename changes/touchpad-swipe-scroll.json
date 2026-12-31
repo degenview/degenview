@@ -3,14 +3,14 @@
     "kind": "fixed",
     "rank": 6,
     "text": {
-      "en": "Swiping a chart sideways on a touchpad now follows your fingers without lag, and on Windows moves it twice as far, as TradingView does.",
-      "de": "Seitliches Wischen über ein Chart mit dem Touchpad folgt jetzt verzögerungsfrei den Fingern und verschiebt es unter Windows doppelt so weit, wie bei TradingView.",
-      "es": "Al deslizar lateralmente un gráfico con el panel táctil, ahora sigue los dedos sin retraso y, en Windows, avanza el doble, como en TradingView.",
-      "hi": "टचपैड पर चार्ट को बाएँ-दाएँ स्वाइप करने पर अब वह बिना देरी के उँगलियों के साथ चलता है, और Windows पर TradingView की तरह दोगुनी दूरी तय करता है।",
-      "pl": "Przesuwanie wykresu w bok na touchpadzie nadąża teraz za palcami bez opóźnienia, a w systemie Windows przesuwa go dwa razy dalej, tak jak w TradingView.",
-      "ru": "Прокрутка графика вбок на тачпаде теперь следует за пальцами без задержки, а в Windows сдвигает его вдвое дальше, как в TradingView.",
-      "zh": "在触控板上左右滑动图表现在会无延迟地跟随手指，在 Windows 上移动距离也增加一倍，与 TradingView 一致。",
-      "zh-Hant": "在觸控板上左右滑動圖表現在會零延遲跟隨手指，在 Windows 上移動距離也加倍，與 TradingView 一致。"
+      "en": "Swiping a chart on a touchpad now follows your fingers without lag. On Windows a flick also keeps the chart gliding, and a sideways swipe moves it twice as far, as TradingView does.",
+      "de": "Wischen über ein Chart mit dem Touchpad folgt jetzt verzögerungsfrei den Fingern. Unter Windows gleitet das Chart nach einem Schwung außerdem weiter, und seitliches Wischen verschiebt es doppelt so weit, wie bei TradingView.",
+      "es": "Al deslizar un gráfico con el panel táctil, ahora sigue los dedos sin retraso. En Windows, además, un gesto rápido deja el gráfico deslizándose y el deslizamiento lateral avanza el doble, como en TradingView.",
+      "hi": "टचपैड पर चार्ट को स्वाइप करने पर अब वह बिना देरी के उँगलियों के साथ चलता है। Windows पर तेज़ झटके के बाद चार्ट फिसलता रहता है और बाएँ-दाएँ स्वाइप TradingView की तरह दोगुनी दूरी तय करता है।",
+      "pl": "Przesuwanie wykresu na touchpadzie nadąża teraz za palcami bez opóźnienia. W systemie Windows po szybkim machnięciu wykres sunie dalej, a przesunięcie w bok przenosi go dwa razy dalej, tak jak w TradingView.",
+      "ru": "Прокрутка графика на тачпаде теперь следует за пальцами без задержки. В Windows после быстрого взмаха график продолжает скользить, а прокрутка вбок сдвигает его вдвое дальше, как в TradingView.",
+      "zh": "在触控板上滑动图表现在会无延迟地跟随手指。在 Windows 上，快速一划后图表还会继续滑行，左右滑动的移动距离也增加一倍，与 TradingView 一致。",
+      "zh-Hant": "在觸控板上滑動圖表現在會零延遲跟隨手指。在 Windows 上，快速一劃後圖表還會繼續滑行，左右滑動的移動距離也加倍，與 TradingView 一致。"
     }
   }
 ]

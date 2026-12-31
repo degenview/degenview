@@ -1032,6 +1032,12 @@ pub fn round_window_corners() {
 
 /// The windows the calling thread owns, as handle values.
 #[cfg(windows)]
+pub fn windows_of_this_thread() -> Vec<isize> {
+    thread_windows::all()
+}
+
+/// The windows the calling thread owns, as handle values.
+#[cfg(windows)]
 mod thread_windows {
     use std::ffi::c_void;
 

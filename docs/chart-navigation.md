@@ -132,9 +132,18 @@ one.
   setting, as in Chromium.
 - Both are read from the frame's `Event::MouseWheel`s, not from egui's `smooth_scroll_delta`,
   which spreads a wheel that counts in lines over the next tenth of a second. A Windows touchpad
-  counts in lines, so the chart trailed the fingers.
-- **Not done:** a Windows touchpad's flick does not coast. winit receives it as plain wheel
-  messages, without finger-up or momentum; Chromium takes it from DirectManipulation.
+  read as a wheel counts in lines, so the chart trailed the fingers.
+
+### A Windows touchpad's flick
+
+Plain wheel messages stop when the fingers do, so a flick did not coast. As Chromium and Firefox
+do, `ui::window::touchpad` takes a precision touchpad's contacts into DirectManipulation
+(`windows_dm.rs`, one viewport a window) and turns what it reports into egui's own events
+(`gesture.rs`): point-sized `MouseWheel`s with `Start`/`Move`/`End` phases, `Momentum` while it
+coasts, and `Event::Zoom` for a pinch. The whole app gets them, not only charts, since Windows
+sends no wheel messages for a contact DirectManipulation holds. A mouse wheel, a touch screen and
+a touchpad without precision support keep the wheel messages, as does a window where
+DirectManipulation cannot be set up (logged as a warning).
 
 ## Wheel transition
 

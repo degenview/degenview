@@ -233,6 +233,7 @@ impl DegenViewApp {
             let _ = scripts.all_scripts();
         }
         native_bridge::install(&creation.egui_ctx);
+        crate::ui::window::touchpad::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()
             && let Some(render_state) = creation.wgpu_render_state.as_ref()
         {
