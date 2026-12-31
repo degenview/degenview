@@ -23399,6 +23399,14 @@ msgid "This chart has no market to trade."
 msgstr ""
 
 #: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr ""
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
+msgstr ""
+
+#: src/ui/chart/indicator_host.rs
 msgid "This chart takes no indicators."
 msgstr ""
 

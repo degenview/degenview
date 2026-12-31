@@ -1623,12 +1623,14 @@ impl ChartWorkspace {
         let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
             return;
         };
-        // A chart that takes no indicators has none on it, and those that wait are not removed.
-        let mut parts = if chart.takes_indicators() {
-            vec![Snapshot::built_ins_of(chart), Snapshot::scripts_of(chart)]
-        } else {
-            Vec::new()
-        };
+        // Only what the chart can have on it: those that wait are not removed.
+        let mut parts = Vec::new();
+        if chart.takes_indicators() {
+            parts.push(Snapshot::built_ins_of(chart));
+        }
+        if chart.takes_scripts() {
+            parts.push(Snapshot::scripts_of(chart));
+        }
         // With no compared markets left the axis goes back to Regular, and undo puts it back.
         let reverts = reverts_to_regular(chart.scale_mode);
         if !chart.overlays.is_empty() {

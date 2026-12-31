@@ -4,8 +4,8 @@ use super::ChartSettingsContext;
 use super::style::{color_sub_row, switch_row};
 use crate::i18n::tr;
 use crate::model::{
-    BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, EMA_PERIODS, SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
-    VOLUME_FOLLOW_ALPHA,
+    BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, BuiltIn, EMA_PERIODS, SUPERTREND_MULTIPLIER,
+    SUPERTREND_PERIOD, VOLUME_FOLLOW_ALPHA,
 };
 use crate::ui::icons::Icon;
 use crate::ui::kit;
@@ -26,8 +26,9 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
     let has_volume = c.card.has_volume(source);
     let appearance = c.card.appearance();
     let config = &mut *c.indicators;
-    // Line sources report one price per timestamp and no turnover at all.
-    if !source.is_line_chart() {
+    // Only what the market gives enough for: a line is one price per timestamp and no turnover.
+    let feed = source.indicator_feed();
+    if BuiltIn::Volume.works_on(feed) {
         let hint = if has_volume {
             tr!("Turnover per candle, drawn along the bottom of the chart.").to_owned()
         } else if source.reports_volume() {
@@ -117,17 +118,19 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
             card::switch(ui, &mut config.show_bollinger);
         },
     );
-    card::card(
-        ui,
-        Icon::Cycle,
-        tr!("Trend Flips"),
-        Some(&tr!(
-            "Bullish and bearish markers from {period}-period ATR × {multiplier}. Signals appear after the candle closes and can whipsaw in sideways markets.",
-            period = SUPERTREND_PERIOD,
-            multiplier = SUPERTREND_MULTIPLIER as i64
-        )),
-        |ui| {
-            card::switch(ui, &mut config.show_trend_flips);
-        },
-    );
+    if BuiltIn::TrendFlips.works_on(feed) {
+        card::card(
+            ui,
+            Icon::Cycle,
+            tr!("Trend Flips"),
+            Some(&tr!(
+                "Bullish and bearish markers from {period}-period ATR × {multiplier}. Signals appear after the candle closes and can whipsaw in sideways markets.",
+                period = SUPERTREND_PERIOD,
+                multiplier = SUPERTREND_MULTIPLIER as i64
+            )),
+            |ui| {
+                card::switch(ui, &mut config.show_trend_flips);
+            },
+        );
+    }
 }

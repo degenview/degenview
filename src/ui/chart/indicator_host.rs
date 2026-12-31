@@ -12,7 +12,7 @@ use crate::ui::indicator_picker::{
     Then, Wording, YOURS, family_sections,
 };
 use crate::ui::pine::script_catalog;
-use degenview_market_core::DataSource;
+use degenview_market_core::{DataSource, IndicatorFeed};
 use eframe::egui;
 
 /// The chart an indicator would be added to.
@@ -53,10 +53,17 @@ pub fn availability(entry: &CatalogEntry, target: Option<&Target>) -> Availabili
     let Some(target) = target else {
         return Availability::Blocked(tr!("Open a chart to add indicators to it."));
     };
-    if !target.source.takes_indicators() {
+    let feed = target.source.indicator_feed();
+    if feed == IndicatorFeed::Nothing {
         return Availability::Blocked(tr!("This chart takes no indicators."));
     }
     match &entry.key {
+        EntryKey::Native(kind) if !kind.works_on(feed) => Availability::Blocked(tr!(
+            "This indicator needs highs, lows or volume, which this market does not have."
+        )),
+        EntryKey::Bundled(_) | EntryKey::Script(_) if !target.source.takes_scripts() => {
+            Availability::Blocked(tr!("Pine scripts do not run on this market."))
+        }
         EntryKey::Native(kind) if kind.applied(&target.config) => Availability::Remove,
         _ if target.has(entry) => Availability::AddAnother,
         _ => Availability::Add,
@@ -93,9 +100,9 @@ pub fn show(
         return None;
     }
     let scripts = script_catalog::scripts(ctx);
-    // Saved scripts only run on charts that take indicators, so the others list none.
+    // Charts that take no scripts list none of the saved ones.
     let scripts: &[_] = match target {
-        Some(target) if !target.source.takes_indicators() => &[],
+        Some(target) if !target.source.takes_scripts() => &[],
         _ => &scripts[..],
     };
     let entries = catalog::all(scripts);

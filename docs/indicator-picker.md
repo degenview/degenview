@@ -39,15 +39,31 @@ a portfolio card is not a target) through `apply_indicator_action`, so undo is o
   and closes, Shift-Return adds and stays open, F stars the selected one (only when the search
   field is not focused), Esc or the Done button (bottom right) closes. Return never removes. The keys are taken before the search
   field is drawn (`read_keys`), like the chart-type menu's.
-- **Availability** (`availability`): no focused market chart, or a chart that takes no indicators (a
-  prediction market or a CoinMarketCap gauge, `DataSource::takes_indicators`), is blocked with the
-  reason shown; blocked entries are dimmed and Return does nothing. The toolbar's Indicators button
-  is disabled on such a chart too, and its settings have no Indicators or Scripts page.
-- **A chart keeps its indicators across such a market.** Built-ins and scripts are the chart's, not
-  the market's: while it shows a market that takes none they wait (`workspace::chart::studies`),
-  neither drawn, run nor listed, and are back with their settings on the next market that takes them.
-  Sessions, saved layouts and iCloud Sync hold them meanwhile, and a script saved in Pine Studio
-  reaches them. "Remove indicators" on such a chart removes only what shows.
+- **Availability** (`availability`) follows what the market gives an indicator to work from
+  (`DataSource::indicator_feed`), against what the indicator needs (`BuiltIn::works_on`):
+
+  | `IndicatorFeed` | Markets | Takes |
+  | --- | --- | --- |
+  | `Bars` | everything with candles | every built-in, and Pine scripts (`DataSource::takes_scripts`) |
+  | `Values` | prediction markets: one probability per bar | EMA and Bollinger Bands |
+  | `Nothing` | CoinMarketCap gauges, portfolio cards, no focused chart | nothing |
+
+  A blocked entry is dimmed with the reason shown, and Return does nothing. The toolbar's Indicators
+  button is disabled only where nothing is taken; the chart's settings have the Indicators and
+  Scripts pages where there is something to put on them, and list no built-in the market has too
+  little for. A new built-in says what it needs in `BuiltIn::needs`, never which providers it is for.
+- **On a prediction market** the indicators read the chart's own choice: the one its candles, price
+  tag, values line and MCP candles are of (the first one ticked). The other lines of a chart of
+  several choices, the leading one the header's change names included, have none. The price scale
+  fits the lines and not the indicators, as on every chart, so bands that pass 0 or 100% (two
+  deviations of a jump to 99% can) leave the plot rather than stretch the axis.
+- **A chart keeps its indicators across a market that takes fewer.** Built-ins and scripts are the
+  chart's, not the market's: those the market gives too little for wait
+  (`workspace::chart::studies`), neither drawn, run nor listed, and are back with their settings on
+  the next market they work on. Those that do work are the chart's as anywhere: what is changed on a
+  prediction market stays changed on the next one. Sessions, saved layouts and iCloud Sync hold them
+  all meanwhile, and a script saved in Pine Studio reaches those that wait. "Remove indicators"
+  removes only what shows.
 - **A bundled indicator's source is the app's.** A chart stores a copy with its inputs and style, and
   takes the shipped source again each time it is loaded (`PineInstance::take_bundled`), as it does
   for a saved script, so a change to a bundled script reaches the charts that have it. Neither counts
@@ -111,13 +127,14 @@ section.
 The chart header's "+" menu (`ui::add_indicator_menu`) is gone: the toolbar's Indicators button opens
 the picker for the focused chart, and nothing else adds an indicator from a card. The picker lists the
 native built-ins not yet applied, the bundled indicators and the saved scripts; a chart that takes
-none (prediction market, gauge) lists the saved scripts' place empty and blocks every row. A bundled row's tooltip is its family and summary, and it shows "On chart"
+no scripts (prediction market, gauge) lists the saved scripts' place empty and blocks the bundled
+rows. A bundled row's tooltip is its family and summary, and it shows "On chart"
 when the chart already has an instance (a bundled indicator can be added again). A pick is an
 `Action` (`Add`, `AddScript`, `AddBundled`) that `ChartWorkspace::apply_indicator_action` applies as
-one undo step; it refuses every add on a chart that takes no indicators (which has none on it to
-take off), so any surface can call it, as the MCP tools and Pine Studio's "Add to Chart" do through
+one undo step; it refuses to add what the chart's market gives too little for (which is never on it
+to take off), so any surface can call it, as the MCP tools and Pine Studio's "Add to Chart" do through
 `apply_indicator`, `insert_script` and `add_script_on_focused`. Replacing a chart's market with one
-that takes none puts its indicators and scripts aside (above); it removes nothing.
+that takes fewer puts the others aside (above); it removes nothing.
 
 Families (`Family`: Trend, Momentum, Volatility, Volume & Flow, Structure) are what an indicator
 measures. Every family must have at least one entry (a test checks it). Natives get their family,

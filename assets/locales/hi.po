@@ -18744,6 +18744,14 @@ msgstr "इस चार्ट में घड़ी के हिसाब स
 msgid "This chart has no market to trade."
 msgstr "इस चार्ट में ट्रेड करने के लिए कोई मार्केट नहीं है।"
 
+#: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr "Pine स्क्रिप्ट इस बाज़ार पर नहीं चलतीं।"
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
+msgstr "इस इंडिकेटर को हाई, लो या वॉल्यूम चाहिए, जो इस बाज़ार में नहीं हैं।"
+
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "This chart takes no indicators."
 msgstr "इस चार्ट पर इंडिकेटर नहीं लगाए जा सकते।"

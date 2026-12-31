@@ -17358,6 +17358,14 @@ msgstr "Este gráfico no tiene barras que cierren a una hora fija"
 msgid "This chart has no market to trade."
 msgstr "Este gráfico no tiene ningún mercado en el que operar."
 
+#: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr "Los scripts de Pine no se ejecutan en este mercado."
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
+msgstr "Este indicador necesita máximos, mínimos o volumen, y este mercado no los tiene."
+
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "This chart takes no indicators."
 msgstr "Este gráfico no admite indicadores."

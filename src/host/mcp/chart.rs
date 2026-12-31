@@ -323,8 +323,8 @@ pub fn apply_indicator(
         Err(IndicatorError::NoSuchChart) => Err(McpError::NotFound(format!(
             "No chart {chart_id} in workspace {workspace_id}"
         ))),
-        Err(IndicatorError::UnsupportedOnLineChart) => Err(McpError::Unsupported(format!(
-            "{} is not available on line charts",
+        Err(IndicatorError::UnsupportedOnChart) => Err(McpError::Unsupported(format!(
+            "{} is not available on this chart: its market does not give it what it is computed from",
             indicator.title()
         ))),
         Err(IndicatorError::NoParameters) => Err(McpError::InvalidArgument(format!(

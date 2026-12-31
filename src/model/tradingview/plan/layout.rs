@@ -318,21 +318,14 @@ fn indicators(
     own_scripts: &mut Vec<(u64, u64, String)>,
     left_out: &mut Vec<LeftOut>,
 ) {
-    if !chart.source.takes_indicators() {
-        left_out.extend(
-            source
-                .studies
-                .iter()
-                .map(|study| LeftOut::Indicator(study.name.clone())),
-        );
-        return;
-    }
+    let feed = chart.source.indicator_feed();
+    let takes_scripts = chart.source.takes_scripts();
     for study in &source.studies {
         let (kind, package) = study.id.split_once('@').unwrap_or((&study.id, ""));
         let built_in = package == "tv-basicstudies";
         let instance_id = chart.pine_instances.len() as u64 + 1;
         // The native EMA is one line, at one of a few lengths.
-        if built_in && kind == "MAExp" {
+        if built_in && kind == "MAExp" && BuiltIn::Ema.works_on(feed) {
             // TradingView's default length, when the study does not say.
             let length = study.length.map_or(9, |length| length as usize);
             if chart.indicators.show_ema || !EMA_PERIODS.contains(&length) {
@@ -341,12 +334,17 @@ fn indicators(
                 BuiltIn::Ema.set_applied(&mut chart.indicators, true);
                 chart.indicators.ema_period = length;
             }
-        } else if built_in && let Some((_, native)) = NATIVE.iter().find(|(id, _)| *id == kind) {
+        } else if built_in
+            && let Some((_, native)) = NATIVE
+                .iter()
+                .find(|(id, native)| *id == kind && native.works_on(feed))
+        {
             native.set_applied(&mut chart.indicators, true);
             if *native == BuiltIn::Bollinger && study.length.is_some_and(|l| l != 20) {
                 left_out.push(LeftOut::IndicatorSettings(study.name.clone()));
             }
-        } else if built_in
+        } else if takes_scripts
+            && built_in
             && let Some(indicator) = BUNDLED
                 .iter()
                 .find(|(id, _)| *id == kind)
@@ -359,7 +357,7 @@ fn indicators(
                 indicator.source,
             ));
             left_out.push(LeftOut::IndicatorSettings(study.name.clone()));
-        } else if let Some(script) = own_script(study, library) {
+        } else if takes_scripts && let Some(script) = own_script(study, library) {
             chart.pine_instances.push(PineInstance::new(
                 instance_id,
                 None,

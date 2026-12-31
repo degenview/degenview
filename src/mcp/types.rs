@@ -4,6 +4,7 @@
 
 use crate::mcp::chart::drawings::McpDash;
 use crate::model::chart::kind::Rgba;
+use degenview_market_core::IndicatorFeed;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -208,7 +209,7 @@ pub struct IndicatorSpecInfo {
     pub description: String,
     /// `overlay` (drawn on the price pane) or `pane` (a pane of its own).
     pub placement: IndicatorPlacement,
-    /// Chart types it works on: `candles`, `line`.
+    /// Charts it works on: `candles`, and `line` for a prediction market's (one value per bar).
     pub chart_types: Vec<String>,
     /// Empty for indicators with fixed settings.
     pub parameters: Vec<IndicatorParameterInfo>,
@@ -743,7 +744,7 @@ pub fn indicator_catalog() -> Vec<IndicatorSpecInfo> {
             } else {
                 IndicatorPlacement::Pane
             },
-            chart_types: if kind.supports_line_charts() {
+            chart_types: if kind.works_on(IndicatorFeed::Values) {
                 vec!["candles".to_owned(), "line".to_owned()]
             } else {
                 vec!["candles".to_owned()]
@@ -769,7 +770,7 @@ pub fn indicator_catalog() -> Vec<IndicatorSpecInfo> {
             description: "Relative Strength Index over 14 periods, with 30/70 levels, in a pane of its own. Fixed settings."
                 .to_owned(),
             placement: IndicatorPlacement::Pane,
-            chart_types: vec!["candles".to_owned(), "line".to_owned()],
+            chart_types: vec!["candles".to_owned()],
             parameters: Vec::new(),
         },
     );
@@ -816,7 +817,11 @@ mod tests {
 
         let volume = catalog.iter().find(|spec| spec.id == "volume").unwrap();
         assert_eq!(volume.placement, IndicatorPlacement::Pane);
-        assert_eq!(volume.chart_types, ["candles"]);
+        let on_lines = catalog
+            .iter()
+            .filter(|spec| spec.chart_types.iter().any(|kind| kind == "line"));
+        let on_lines: Vec<_> = on_lines.map(|spec| spec.id.as_str()).collect();
+        assert_eq!(on_lines, ["ema", "bollinger"]);
         for spec in catalog.iter().filter(|spec| spec.id != "ema") {
             assert!(spec.parameters.is_empty(), "{} has no parameters", spec.id);
         }

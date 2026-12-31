@@ -1102,7 +1102,7 @@ impl SymbolPicker {
             return None;
         }
         if self.mode == PickMode::Script
-            && !matches!(&pick, Pick::Market(result) if result.source.takes_indicators())
+            && !matches!(&pick, Pick::Market(result) if result.source.takes_scripts())
         {
             return None;
         }

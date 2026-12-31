@@ -36,7 +36,7 @@ use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::live::{LiveFold, LiveMark};
 use degenview_market_core::market::session::SessionMode;
-use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
+use degenview_market_core::{DataSource, IndicatorFeed, Kline, PmSeries, Timeframe};
 use drawing_sets::ChartDrawings;
 use eframe::egui;
 use std::sync::Arc;
@@ -335,10 +335,24 @@ impl Chart {
             .is_some_and(ProviderError::is_unknown_symbol)
     }
 
-    /// Whether indicators and scripts can be put on this chart: a market chart whose source has
-    /// a price to study (not a prediction market or a CoinMarketCap gauge).
+    /// What the chart gives an indicator to work from: nothing on a portfolio card, else what its
+    /// source does.
+    pub(super) fn indicator_feed(&self) -> IndicatorFeed {
+        if self.is_market() {
+            self.source.indicator_feed()
+        } else {
+            IndicatorFeed::Nothing
+        }
+    }
+
+    /// Whether any indicator can be put on this chart.
     pub(super) fn takes_indicators(&self) -> bool {
-        self.is_market() && self.source.takes_indicators()
+        self.indicator_feed() != IndicatorFeed::Nothing
+    }
+
+    /// Whether Pine scripts can be put on this chart.
+    pub(super) fn takes_scripts(&self) -> bool {
+        self.is_market() && self.source.takes_scripts()
     }
 
     /// The name shown for the chart: an explicit display title, else its provider symbol.
@@ -431,7 +445,7 @@ impl Chart {
     }
 
     /// Replaces the market-specific state while preserving this card's presentation settings and
-    /// its indicators, which wait while the market takes none ([`Self::fit_studies`]).
+    /// its indicators; those the market takes none of wait ([`Self::fit_studies`]).
     pub(super) fn replace_market(&mut self, item: &WatchlistInstrument) {
         let from = self.drawing_market();
         self.symbol = item.instrument.symbol.clone();

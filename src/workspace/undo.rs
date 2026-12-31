@@ -13,6 +13,7 @@ use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{Drawing, DrawingCommand, IndicatorConfig};
 use crate::ui::{ViewMove, ViewStep};
 use degenview_market::venue::search::SearchResult;
+use degenview_market_core::IndicatorFeed;
 use degenview_market_core::market::session::SessionMode;
 use eframe::egui;
 use std::collections::{HashSet, VecDeque};
@@ -44,8 +45,12 @@ impl UndoEntry {
 pub(super) enum Snapshot {
     /// What a batch of commands did to the chart's drawings, drawing by drawing.
     Drawings(DrawingPatch),
-    /// The applied built-in indicators.
-    BuiltIns(IndicatorConfig),
+    /// The built-in indicators applied on a market that gave `feed`: on another they are not all
+    /// the chart has, or more than it can draw.
+    BuiltIns {
+        feed: IndicatorFeed,
+        config: IndicatorConfig,
+    },
     /// The scripts on the chart.
     Scripts(Vec<crate::model::pine::instance::PineInstance>),
     /// The market the chart showed before it was replaced. Putting it back reloads the candles.
@@ -88,7 +93,10 @@ impl Snapshot {
 
     /// The built-in indicators `chart` has now.
     pub(super) fn built_ins_of(chart: &Chart) -> Self {
-        Self::BuiltIns(chart.indicators)
+        Self::BuiltIns {
+            feed: chart.indicator_feed(),
+            config: chart.indicators,
+        }
     }
 
     /// The scripts `chart` holds now.
@@ -105,12 +113,14 @@ impl Snapshot {
         }
     }
 
-    /// Whether restoring this puts indicators or scripts on the chart.
-    fn holds_indicators(&self) -> bool {
+    /// Whether the indicators and scripts this puts on a chart were those of a market that gave
+    /// `feed`; true of a step about neither.
+    fn fits(&self, feed: IndicatorFeed) -> bool {
         match self {
-            Self::BuiltIns(_) | Self::Scripts(_) => true,
-            Self::All(parts) => parts.iter().any(Self::holds_indicators),
-            _ => false,
+            Self::BuiltIns { feed: on, .. } => *on == feed,
+            Self::Scripts(_) => feed == IndicatorFeed::Bars,
+            Self::All(parts) => parts.iter().all(|part| part.fits(feed)),
+            _ => true,
         }
     }
 
@@ -142,9 +152,10 @@ impl Snapshot {
                 *shared = changes;
                 Self::Drawings(inverse)
             }
-            Self::BuiltIns(config) => {
-                Self::BuiltIns(std::mem::replace(&mut chart.indicators, config))
-            }
+            Self::BuiltIns { feed, config } => Self::BuiltIns {
+                feed,
+                config: std::mem::replace(&mut chart.indicators, config),
+            },
             Self::Session(session) => Self::Session(std::mem::replace(&mut chart.session, session)),
             Self::Scripts(mut scripts) => {
                 let current = Self::scripts_of(chart);
@@ -287,13 +298,13 @@ impl UndoHistory {
     }
 
     /// Forgets what a chart's market, changed without an undo step, makes wrong to put back: the
-    /// drawing steps taken on the market it left, and on a market that takes no indicators the
-    /// steps that would put them on it.
-    pub(super) fn forget_for_new_market(&mut self, chart_id: u64, takes_indicators: bool) {
+    /// drawing steps taken on the market it left, and the indicator steps of a market that gave
+    /// indicators something else than the `feed` of the new one.
+    pub(super) fn forget_for_new_market(&mut self, chart_id: u64, feed: IndicatorFeed) {
         self.forget(|id, before| {
             id == chart_id
                 && (matches!(before, Snapshot::Drawings(_))
-                    || (!takes_indicators && !before.changes_market() && before.holds_indicators()))
+                    || (!before.changes_market() && !before.fits(feed)))
         });
     }
 
@@ -693,8 +704,8 @@ mod tests {
         assert!(!restyle_merges(None, 1, &[7], soon));
     }
 
-    /// A removed chart leaves no presses behind, and a market that takes no indicators gets none
-    /// back from an older step.
+    /// A removed chart leaves no presses behind, and a market gets no indicators back from a step
+    /// taken on one that gave them something else to work from.
     #[test]
     fn steps_that_can_no_longer_be_taken_are_forgotten() {
         let script = || Snapshot::Scripts(Vec::new());
@@ -704,11 +715,21 @@ mod tests {
         history.forget_chart(2);
         assert_eq!(history.steps(), 1);
         history.record(1, Snapshot::Drawings(DrawingPatch::default()));
-        history.forget_for_new_market(1, true);
+        history.forget_for_new_market(1, IndicatorFeed::Bars);
         assert_eq!(history.steps(), 1, "its scripts still fit");
         history.record(1, Snapshot::All(vec![script()]));
-        history.forget_for_new_market(1, false);
+        history.forget_for_new_market(1, IndicatorFeed::Nothing);
         assert_eq!(history.steps(), 0);
+
+        let ema = || Snapshot::BuiltIns {
+            feed: IndicatorFeed::Values,
+            config: IndicatorConfig::default(),
+        };
+        history.record(1, ema());
+        history.forget_for_new_market(1, IndicatorFeed::Values);
+        assert_eq!(history.steps(), 1, "another market of the same kind");
+        history.forget_for_new_market(1, IndicatorFeed::Bars);
+        assert_eq!(history.steps(), 0, "it knows nothing of what waited");
     }
 
     #[test]
@@ -1443,28 +1464,36 @@ mod tests {
     }
 
     #[test]
-    fn a_market_that_takes_no_indicators_removes_them_and_undo_brings_them_back() {
+    fn a_market_that_takes_fewer_indicators_removes_the_others_and_undo_brings_them_back() {
         use degenview_market_core::DataSource;
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(12);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
         workspace.charts[0].indicators.show_ema = true;
+        workspace.charts[0].indicators.show_volume = true;
         workspace.charts[0]
             .chart
             .add_pine_instance(None, "Mine", "plot(close)");
 
-        for (source, symbol) in [
-            (DataSource::Polymarket, "some-market"),
-            (DataSource::CoinMarketCap, "fear-greed"),
+        for (source, symbol, ema) in [
+            (DataSource::Polymarket, "some-market", true),
+            (DataSource::CoinMarketCap, "fear-greed", false),
         ] {
             assert!(replace(&mut workspace, chart, source, symbol, &ctx));
-            assert_eq!(workspace.charts[0].indicators, IndicatorConfig::default());
+            assert_eq!(
+                workspace.charts[0].indicators,
+                IndicatorConfig {
+                    show_ema: ema,
+                    ..IndicatorConfig::default()
+                }
+            );
             assert!(workspace.charts[0].chart.pine_instances().is_empty());
             assert_eq!(workspace.history.undo.len(), 1, "one step for both");
 
             workspace.undo(&ctx);
             assert_eq!(market(&workspace), (DataSource::Binance, "BTCUSDT".into()));
             assert!(workspace.charts[0].indicators.show_ema);
+            assert!(workspace.charts[0].indicators.show_volume);
             assert_eq!(workspace.charts[0].chart.pine_instances().len(), 1);
             workspace.redo(&ctx);
             assert!(workspace.charts[0].chart.pine_instances().is_empty());

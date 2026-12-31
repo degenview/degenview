@@ -57,7 +57,7 @@ impl PreviewState {
             shared.lock().ok().and_then(|store| f(&store))
         };
         let market = read(&|s| s.setting::<PreviewMarket>(MARKET_KEY))
-            .filter(|m| m.source.takes_indicators())
+            .filter(|m| m.source.takes_scripts())
             .unwrap_or_else(PreviewMarket::default_market);
         let (timeframe, candles, y_zoom) = shared
             .lock()

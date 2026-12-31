@@ -20634,6 +20634,14 @@ msgid "This chart has no market to trade."
 msgstr "Na tym wykresie nie ma rynku do handlu."
 
 #: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr "Skrypty Pine nie działają na tym rynku."
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
+msgstr "Ten wskaźnik wymaga maksimów, minimów lub wolumenu, których ten rynek nie podaje."
+
+#: src/ui/chart/indicator_host.rs
 msgid "This chart takes no indicators."
 msgstr "Ten wykres nie obsługuje wskaźników."
 

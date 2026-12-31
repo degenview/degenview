@@ -17308,6 +17308,14 @@ msgstr "此图表没有按时间收盘的K线"
 msgid "This chart has no market to trade."
 msgstr "此图表没有可交易的市场。"
 
+#: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr "Pine 脚本无法在此市场上运行。"
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
+msgstr "此指标需要最高价、最低价或成交量，而此市场没有这些数据。"
+
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "This chart takes no indicators."
 msgstr "这个图表不支持指标。"

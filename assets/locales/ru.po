@@ -18478,6 +18478,14 @@ msgstr "На этом графике нет баров, закрывающихс
 msgid "This chart has no market to trade."
 msgstr "На этом графике нет рынка для торговли."
 
+#: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr "Pine-скрипты на этом рынке не работают."
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
+msgstr "Этому индикатору нужны максимумы, минимумы или объём, а у этого рынка их нет."
+
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "This chart takes no indicators."
 msgstr "Этот график не принимает индикаторы."

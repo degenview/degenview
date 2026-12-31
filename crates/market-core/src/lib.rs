@@ -14,6 +14,7 @@ pub mod news;
 pub mod taker_flow;
 
 pub use market::grammar::symbol::VenueSymbol;
+pub use market::indicator_feed::IndicatorFeed;
 pub use market::instrument::InstrumentId;
 pub use market::kline::Kline;
 pub use market::listing::Listing;

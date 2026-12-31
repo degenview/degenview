@@ -1,6 +1,6 @@
 //! The picker as a script's market choice: what Pine Studio tries a script on, and what a script
 //! alert watches. Neither has a chart, a watchlist or a portfolio behind it, and both offer the
-//! markets a chart takes a script on ([`DataSource::takes_indicators`]).
+//! markets a chart takes a script on ([`DataSource::takes_scripts`]).
 
 use super::{Env, Output, PickMode, SymbolPicker, quotes, search};
 use degenview_market_core::{DataSource, InstrumentId};

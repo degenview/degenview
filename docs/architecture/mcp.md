@@ -133,7 +133,9 @@ Delete and saved-source writes require their own grants.
 - Workspace ids are persisted tab ids. Reject Portfolio/Pine Studio tabs. Timeframe is
   workspace-wide; adding an existing market returns its chart.
 - Indicators use `model::BuiltIn` and `ChartWorkspace::apply_indicator`: one instance per chart,
-  EMA alone takes one of `EMA_PERIODS`, and any indicator is invalid on a chart that takes none (prediction markets, CoinMarketCap).
+  EMA alone takes one of `EMA_PERIODS`, and an
+  indicator is invalid on a chart whose market gives it too little (`BuiltIn::works_on`): a prediction
+  market takes `ema` and `bollinger`, a CoinMarketCap gauge none. `chart_types` in the list says so.
 - Alert tools plan on the app thread with `PriceAlertDraft` (the sheet's own rules), then queue the runtime's
   `Save`/`SetState`/`Delete`. Responses briefly settle to report applied vs queued state. Alert ids
   are strings. Market is immutable; duplicates conflict; paused remains paused; changed conditions

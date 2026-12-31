@@ -19498,6 +19498,14 @@ msgid "This chart has no market to trade."
 msgstr "此圖表沒有可交易的市場。"
 
 #: src/ui/chart/indicator_host.rs
+msgid "Pine scripts do not run on this market."
+msgstr "Pine 腳本無法在此市場上執行。"
+
+#: src/ui/chart/indicator_host.rs
+msgid "This indicator needs highs, lows or volume, which this market does not have."
+msgstr "此指標需要最高價、最低價或成交量，而此市場沒有這些資料。"
+
+#: src/ui/chart/indicator_host.rs
 msgid "This chart takes no indicators."
 msgstr "這個圖表不支援指標。"
 

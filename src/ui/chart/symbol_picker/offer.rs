@@ -67,7 +67,7 @@ impl Offer {
             PickMode::Script => Self {
                 enabled: item
                     .and_then(Item::market)
-                    .is_some_and(|market| market.source.takes_indicators()),
+                    .is_some_and(|market| market.source.takes_scripts()),
                 ..plain(Primary::Select)
             },
             PickMode::Watchlist => Self {

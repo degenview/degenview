@@ -417,7 +417,7 @@ impl PineAlertEditorState {
             && self.current_script_error.is_none()
             && self.selector_is_valid()
             && self.market().is_some_and(|(market, session)| {
-                market.source.takes_indicators()
+                market.source.takes_scripts()
                     && Timeframe::parse(&self.draft.timeframe)
                         .is_ok_and(|timeframe| serves_timeframe(&market, session, timeframe))
             })
@@ -1057,15 +1057,14 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
     });
     if market
         .as_ref()
-        .is_some_and(|(instrument, _)| !instrument.source.takes_indicators())
+        .is_some_and(|(instrument, _)| !instrument.source.takes_scripts())
     {
         label(ui, tr!("Script alerts are unavailable for this market."));
     }
     match (Timeframe::parse(&state.draft.timeframe), market) {
         (Err(_), _) => label(ui, tr!("Enter a timeframe such as 15m, 1h or 1D.")),
         (Ok(timeframe), Some((market, session)))
-            if market.source.takes_indicators()
-                && !serves_timeframe(&market, session, timeframe) =>
+            if market.source.takes_scripts() && !serves_timeframe(&market, session, timeframe) =>
         {
             label(
                 ui,
