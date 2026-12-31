@@ -166,9 +166,10 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
   for that. On Windows, bytes that arrive just as such a receive runs out of time can be lost (the
   receive fails with error 997) and the outcome is written to the caller's stack after the call has
   returned; Microsoft wants the connection closed after every such time-out. A layout test
-  (`no_socket_waits_by_its_own_time_out`) keeps it out of production code. Three crates still
-  set the time-outs of their own sockets: `ureq` (which ends the request then), `ibapi`, and
-  `degenview-brokers` on the socket `BrokerNetwork` hands it.
+  (`no_socket_waits_by_its_own_time_out`) keeps it out of production code. Two crates still
+  set the time-outs of their own sockets: `ureq` (which ends the request then) and
+  `degenview-brokers` on the socket `BrokerNetwork` hands it. `ibapi` would, but is handed a
+  `TimedStream` (`wiring::gateway::stream`).
 - The Settings host saves the setting on the frame (cheap), then hands it to `proxy::submit`
   (`proxy/applier.rs`). A worker on the `SNAPSHOTS` queue applies it (reading the system proxy and
   the Keychain block): one drain loop, the latest setting wins, and a save that keeps the password

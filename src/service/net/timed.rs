@@ -2,14 +2,15 @@
 //! socket and still have to look up now and then.
 
 use std::io::{self, Read, Write};
-use std::net::TcpStream;
+use std::net::{Shutdown, TcpStream};
 use std::time::{Duration, Instant};
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::Errno;
 
-/// The most one poll waits; systems refuse very long ones. A longer wait polls again.
-const LONGEST_POLL: Duration = Duration::from_secs(3600);
+/// The most one poll waits; a longer wait tries the socket and polls again. Windows leaves a poll
+/// waiting when another thread ends the connection ([`TimedStream::shutdown`]).
+const LONGEST_POLL: Duration = Duration::from_millis(250);
 /// The rest after a poll that reported a socket ready which was not.
 const FALSE_ALARM_PAUSE: Duration = Duration::from_millis(1);
 
@@ -52,6 +53,34 @@ impl TimedStream {
     pub fn set_write_wait(&mut self, wait: Duration) -> io::Result<()> {
         self.write_wait = some_time(wait)?;
         Ok(())
+    }
+
+    /// Sends what is written at once, however little it is, instead of gathering it.
+    pub fn set_nodelay(&self, nodelay: bool) -> io::Result<()> {
+        self.stream.set_nodelay(nodelay)
+    }
+
+    /// Reads, waiting at most `wait`. For a connection that threads share, one reading while
+    /// another writes; they are to share the stream itself, not copies of its socket. Windows can
+    /// take a copy made right after `TcpStream::connect_timeout` for one that is not connected, for
+    /// good: it reads and writes, but [`shutdown`](Self::shutdown) fails (`WSAENOTCONN`).
+    pub fn read_within(&self, buffer: &mut [u8], wait: Duration) -> io::Result<usize> {
+        self.when_ready(PollFlags::IN, some_time(wait)?, |mut stream| {
+            stream.read(buffer)
+        })
+    }
+
+    /// Writes, waiting at most `wait`; see [`read_within`](Self::read_within).
+    pub fn write_within(&self, buffer: &[u8], wait: Duration) -> io::Result<usize> {
+        self.when_ready(PollFlags::OUT, some_time(wait)?, |mut stream| {
+            stream.write(buffer)
+        })
+    }
+
+    /// Ends the connection for every thread that shares it: a read or a write that is waiting
+    /// returns within [`LONGEST_POLL`].
+    pub fn shutdown(&self) -> io::Result<()> {
+        self.stream.shutdown(Shutdown::Both)
     }
 
     /// The socket itself, which never blocks, for a caller with an event loop of its own.
@@ -113,17 +142,13 @@ fn some_time(wait: Duration) -> io::Result<Duration> {
 
 impl Read for TimedStream {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        self.when_ready(PollFlags::IN, self.read_wait, |mut stream| {
-            stream.read(buffer)
-        })
+        self.read_within(buffer, self.read_wait)
     }
 }
 
 impl Write for TimedStream {
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
-        self.when_ready(PollFlags::OUT, self.write_wait, |mut stream| {
-            stream.write(buffer)
-        })
+        self.write_within(buffer, self.write_wait)
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -204,6 +229,8 @@ mod tests {
         for refused in [
             near.set_read_wait(Duration::ZERO),
             near.set_write_wait(Duration::ZERO),
+            near.read_within(&mut [0; 16], Duration::ZERO).map(drop),
+            near.write_within(&[0; 16], Duration::ZERO).map(drop),
         ] {
             assert_eq!(refused.unwrap_err().kind(), io::ErrorKind::InvalidInput);
         }
@@ -230,6 +257,43 @@ mod tests {
             .unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
         assert!(attempts.get() <= 1000, "{} attempts", attempts.get());
+    }
+
+    /// Runs `wait` on a thread, ends the connection from this one, and says how long `wait` went on
+    /// after that.
+    fn ended_after<T: Send>(
+        near: &TimedStream,
+        wait: impl FnOnce(&TimedStream) -> T + Send,
+    ) -> (T, Duration) {
+        std::thread::scope(|scope| {
+            let waiting = scope.spawn(|| (wait(near), Instant::now()));
+            std::thread::sleep(Duration::from_millis(300));
+            assert!(!waiting.is_finished(), "it did not wait");
+            let ended = Instant::now();
+            near.shutdown().unwrap();
+            let (outcome, returned) = waiting.join().unwrap();
+            (outcome, returned.duration_since(ended))
+        })
+    }
+
+    #[test]
+    fn ending_the_connection_ends_a_read_that_waits() {
+        let (near, _far) = timed_pair(Duration::from_millis(1));
+        let (outcome, took) =
+            ended_after(&near, |near| near.read_within(&mut [0; 16], Duration::MAX));
+        assert!(!matches!(outcome, Ok(1..)), "{outcome:?}");
+        assert!(took < Duration::from_secs(2), "{took:?}");
+    }
+
+    #[test]
+    fn ending_the_connection_ends_a_write_that_waits() {
+        let (near, _far) = timed_pair(Duration::from_millis(1));
+        let (outcome, took) = ended_after(&near, |near| {
+            let block = vec![0_u8; 1 << 20];
+            (0..1000).find_map(|_| near.write_within(&block, Duration::MAX).err())
+        });
+        assert!(outcome.is_some(), "it went on writing");
+        assert!(took < Duration::from_secs(2), "{took:?}");
     }
 
     #[test]

@@ -1543,12 +1543,14 @@ fn only_the_network_layer_opens_connections() {
     );
 }
 
-/// How a socket is given a time-out of its own.
+/// How a socket is given a time-out of its own; `ibapi` does so to the one its `Client::connect`
+/// opens.
 const OWN_TIME_OUTS: &[&str] = &[
     ".set_read_timeout(",
     ".set_write_timeout(",
     "TcpStream::set_read_timeout",
     "TcpStream::set_write_timeout",
+    "Client::connect(",
 ];
 
 /// Windows loses data and overwrites the caller's stack when a socket's own time-out runs out just

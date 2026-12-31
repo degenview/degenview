@@ -40,7 +40,7 @@ pub fn dial(host: &str, port: u16, timeout: Duration) -> Result<TimedStream, Tun
     refresh_if_stale();
     match route(host) {
         Some(proxy) => open(&proxy, host, port, timeout),
-        None => connect(host, port, timeout).map_err(TunnelError::Connect),
+        None => dial_directly(host, port, timeout).map_err(TunnelError::Connect),
     }
 }
 
@@ -57,7 +57,7 @@ pub fn open(
         ProxyProtocol::Https => return Err(TunnelError::Unsupported("HTTPS")),
         _ => return Err(TunnelError::Unsupported("SOCKS4")),
     };
-    let mut stream = connect(&proxy.spec.host, proxy.spec.port, timeout)?;
+    let mut stream = dial_directly(&proxy.spec.host, proxy.spec.port, timeout)?;
     let credentials = proxy
         .spec
         .username
@@ -72,8 +72,9 @@ pub fn open(
     Ok(stream)
 }
 
-/// A plain TCP connection with `timeout` for the connect and for each read and write after.
-fn connect(host: &str, port: u16, timeout: Duration) -> io::Result<TimedStream> {
+/// A plain TCP connection, past any proxy, with `timeout` for the connect and for each read and
+/// write after. For [`dial`], and for a program that runs on this computer or near it.
+pub fn dial_directly(host: &str, port: u16, timeout: Duration) -> io::Result<TimedStream> {
     let mut last = None;
     for address in crate::service::net::dns::resolve(host, port, timeout)?
         .into_iter()

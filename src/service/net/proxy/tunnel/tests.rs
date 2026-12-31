@@ -98,7 +98,7 @@ fn a_bracketed_ipv6_target_is_dialled() {
     };
     let port = listener.local_addr().unwrap().port();
     let thread = std::thread::spawn(move || listener.accept().unwrap());
-    connect("[::1]", port, WAIT).unwrap();
+    dial_directly("[::1]", port, WAIT).unwrap();
     thread.join().unwrap();
 }
 
