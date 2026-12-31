@@ -465,7 +465,7 @@ at the foot whatever markers stand there, and are painted over them.
   widest, so its edge holds still as the digits change.
 - **Frame.** The workspace resolves it once per frame (`Chart::bar_countdown`, one clock reading for
   all charts) and pushes it into the card (`ChartCard::set_countdown`), like the replay cutoff. The
-  card never reads the clock; the Pine Studio preview has no data age and shows none. A repaint is
+  card never reads the clock. A repaint is
   asked only at the next change of the text (`Countdown::next_repaint`), by drawn charts only.
   Nothing is stored, fetched, recomputed or marked dirty by a tick.
 - **Snapshots** include it, frozen at the capture (`ChartParts::countdown`, resolved once in
@@ -515,8 +515,6 @@ market, not the look.
   layouts and duplicated charts keep their own look, and *Reset chart appearance* still returns to
   the app's own defaults. A Mac that has the choice but not yet the template (iCloud) starts
   charts from the app's look until it arrives.
-  The Pine Studio preview chart follows the same choice (`PreviewState::follow_default_look`, colours
-  and canvas only: it keeps its own chart type) and restyles when the choice or the template changes.
 - **Names** are trimmed, 1–48 characters, no control characters, unique ignoring case (presets
   included); descriptions are up to 200 characters.
 - **Storage**: the `chart_template` document table (`id/position/payload`). The sheet reads it

@@ -72,7 +72,7 @@ impl Section {
         match self {
             Self::Favorites => tr!("No favorites yet. Star an indicator to keep it here."),
             Self::Recents => tr!("Nothing used yet. What you use shows up here."),
-            Self::MyScripts => tr!("No saved scripts yet. Open Pine Studio to write one."),
+            Self::MyScripts => tr!("No saved scripts yet. Open the Pine Editor to write one."),
             _ => tr!("Nothing here."),
         }
     }
@@ -81,7 +81,7 @@ impl Section {
     /// order (Discover's own order is made by [`blocks`]).
     fn entries<'a>(self, all: &'a [CatalogEntry], lists: &Lists) -> Vec<&'a CatalogEntry> {
         if self == Self::Recents {
-            // One the host does not list (a native one in Pine Studio) is passed over.
+            // One the host does not list (a native one in the Pine editor) is passed over.
             return lists
                 .recents
                 .iter()

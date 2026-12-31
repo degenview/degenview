@@ -1,70 +1,56 @@
-# Pine and Pine Studio guidance
+# Pine and the Pine editor
 
-## Editor docked beside a chart
+## Editor beside a chart
 
-A panel coming up with no script open shows the one it had last, else creates "Untitled script"
-(`fill_empty_panel`), as TradingView starts an untitled script. The Pine Studio tab keeps its empty
-state.
+The Pine editor is a panel of a chart tab (`workspace::code_editor`, `pine_studio::dock`), as
+TradingView's Pine Editor. There is no editor tab: a Pine Studio tab an older version saved comes
+back as a chart of the market it tried scripts on, with the panel open
+(`ChartWorkspace::from_studio_tab`, which reads `scriptPreview.market` and `.timeRange`; those keys
+and `pineStudio.layout` are only read). The module and type are still named `pine_studio` /
+`PineStudio`.
 
-A chart tab docks the editor at its right (`workspace::code_editor`, `pine_studio::dock`), as
-TradingView's Pine Editor. It opens from the toolbar's Pine Editor button, an indicator's Source code
-button or menu, Pine logs' "Source code", and every "Open Pine Editor" link on a chart tab. It is a
-`PineStudio` in dock mode, so saving, the script watch, sheets and the unsaved-changes question are
-the Pine Studio tab's.
+It opens from the toolbar's Pine Editor button, View ▸ Pine Editor, an indicator's Source code button
+or menu, Pine logs' "Source code", and every "Open Pine Editor" link on a chart. A panel coming up
+with no script open shows the one it had last, else creates "Untitled script" (`fill_empty_panel`),
+as TradingView starts an untitled script.
 
-- Measured on TradingView (web, 2026-12-31): the panel covers the right side at full height, is
-  resized by its left edge, and its `…` menu offers "Open editor: New window / New tab".
+- Measured on TradingView (web, 2026-12-31): the panel covers the right side at full height and is
+  resized by its left edge; a console button at the bottom left opens its messages; the Strategy
+  Report opens under the chart.
 - The header has the script's menu, Add to chart (Update on chart once the focused chart runs the
-  script; both save first), Save, `…` and ✕. Under the code is one status bar: changed lines at the
-  left, the problems chip at the right, which opens the list (`editor::show_text`).
-- The rail down its right edge is the tab's (`rail`, `preview: None`): assistant, profiler,
-  debugger, Create Alert. No preview chart, inputs, report or logs: those are in the tab.
-- The debugger, the profiler and the assistant run the script on the **focused chart's** bars
+  script; both save first), Save, `…` and ✕. The script menu and `…` (Edit, Theme, Strategy Report,
+  Editor Settings) are `pine_studio::menus`.
+- Under the code is the status strip: the console button, changed lines, notices, and the problems
+  chip, which opens the console on Problems.
+- The console (`dock_body`, `drawer::header`) has Problems and Logs, plus Profile while the profiler
+  is on. Its height and tab are saved (`LayoutPrefs`).
+- The rail down its right edge (`rail`): assistant, profiler, debugger, Create Alert.
+- Each frame the tab lends the panel the run of the open script on the **focused chart**
+  (`ChartRun`: instance, source, runtime failure, Pine logs, whether realtime messages are kept).
+  Problems and the editor's underline show that failure only while the run is of the editor's text.
+- The debugger, the profiler and the assistant run the script on the focused chart's bars
   (`run_bars::RunBars`): those its scripts run over (built ones for Renko and the like, cut at a
-  replay), with the inputs of the script's instance on that chart, else the stored ones. The tab
-  hands them over while `wants_chart_bars`. "Stop at bar" takes a click on that chart.
-- Open in New Tab or New Window moves the open script there, unsaved typing and undo history
-  included (`take_open` / `adopt_open`), and closes the panel. A debugging session does not move.
+  replay), with the inputs of the script's instance on that chart, else the declared defaults. The
+  tab hands them over while `wants_chart_bars`. "Stop at bar" takes a click on that chart; the Logs
+  tab's "Scroll to bar" and range of bars act on it too (`Dock::picking`, `take_chart_scroll`,
+  `logs_band`).
 - ✕ and the toolbar button only hide the panel. Closing the chart tab asks about unsaved text in
-  its own editor; quitting asks about every draft, as for the tab.
+  its own editor; quitting asks about every draft.
 - Each editor is independent: two with one script behave as the editor and an outside writer do (a
   clean one reloads, a dirty one asks). Anything that reaches "the editor" must reach every one of
   them (`TabContent::pine_mut`, `McpTabs::each_pine_editor`).
 - While a field of the panel has the keyboard the chart's shortcuts are off and ⌘S saves the script.
-- Preferences are its own (`pineStudio.dock`, device-local): the width and a `LayoutPrefs` (script
-  opened last, what is open under the code). It never writes the tab's `pineStudio.layout`. An open panel is restored with
-  its tab (`PersistedWorkspace::pine_editor`).
+- Preferences are `pineStudio.dock`, device-local: the width and a `LayoutPrefs`. An open panel is
+  restored with its tab (`PersistedWorkspace::pine_editor`).
 
-A debugging session's messages (`log.*()` and logpoints) are read there too: a Logs chip in the
-status bar opens Pine Studio's Logs pane, and its "Scroll to bar" and range of bars act on the
-focused chart (`Dock::picking`, `take_chart_scroll`, `logs_band`).
+## Strategy report
 
-## Pine Studio preview chart
-
-The preview is a `ChartCard` with `set_preview`: a workspace chart's header (no drag handle or
-watchlist star; the market's name opens the market picker) and indicator legend. The script's row
-cannot be removed and has no menu; it hides the script and opens `PineSettingsPopover` (not
-dockable), which edits the same inputs as the drawer's Inputs tab. Style choices last as long as the
-script stays open in the preview.
-
-## Pine Studio preview history
-
-The preview runs the script over its history range (`pine_studio::preview::history`): 500 candles
-(the default), 5,000 (`SCRIPT_DEPTH`), 20,000 or 99,000 (`FULL_CANDLES`), saved on this computer as
-`scriptPreview.range`. At 500 the series is each fetch of the newest candles, so it moves on with the
-market and nothing is paged.
-
-A longer range fetches the same newest 500, then pages older ones with the chart tabs' rules
-(`market::history`). Each page is a work queue job of its own, so a provider with one worker serves
-others between pages, and the pages are collected until there are 5,000 candles or ten of them before
-the script sees them. Loaded history is never longer than the range; new candles add to it, as on a
-chart, until it is a page over (`history::bound`), because cutting one for each that opens would start
-the script over on every bar. A shorter range drops the oldest candles and the pages on their way;
-scrolling never loads past the range, so a backtest does not change by looking at it. Sources that
-hold less answer less: the report prints the dates and the bar count of the run whose figures it
-shows. A script that needs more than the runtime's deadline (`Limits::deadline_seconds`, 40 s) over a long
-range fails as it would on a chart. Chart and picker runs use `work_queue::SCRIPTS`, never the
-workers that fetch candles.
+`workspace::report_panel` draws `pine_studio::drawer::report` in a panel under the charts, for a
+strategy on the focused chart. It opens when a person adds a strategy, from a strategy's menus
+("Strategy Report") and from the editor's `…` menu, and is restored with its tab
+(`PersistedWorkspace::strategy_report`). "Load more bars" raises the history the focused chart holds
+(`Chart::wanted_depth`, read by `request_older`) to 20,000, then 99,000 (`FULL_CANDLES`). An input is
+changed in the script's settings from the chart's legend, as on TradingView.
 
 ## Runtime
 
@@ -1335,53 +1321,53 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   never a column. Detection: lexer tokens in `pine_studio::editor::color_sites`. Picker edits rewrite
   from the gesture's starting text, one undo step via `UndoGesture`, never a second undo stack.
 - Editor rail: `pine_studio/rail.rs` mounts a right panel around the whole editor column (code,
-  assistant, debugger) and holds the assistant, profiler and debugger buttons, the preview chart's
-  position menu and toggle. It is drawn by `kit::bar::show_column` (the bar's buttons, vertical,
-  icon only); add a panel's button there, not to the top bar, whose right run is empty.
+  console, assistant, debugger) and holds the assistant, profiler, debugger and Create Alert
+  buttons. It is drawn by `kit::bar::show_column` (the bar's buttons, vertical, icon only); add a
+  panel's button there.
 - Right-click menu, ⌘-hover cue, inline rename box: `editor/navigation.rs`. An egui `Area` takes no
   focus on its first frame (only measures), so the rename field asks on the second.
-- `pine_studio/menu_bar/` draws File, Edit, View and Theme across the entire editor column,
-  with `ProblemsChip` at the right. Menus produce `Entry` rows and `Cmd` actions. Size with
-  `fitted_menu_rows` / `menu_fit_rows` and use `Entry::Scroll` past `kit::MENU_MAX_HEIGHT`.
+- `pine_studio/menus/` draws the script menu and the `…` menu. Menus produce `Entry` rows and `Cmd`
+  actions. Size with `fitted_menu_rows` / `menu_fit_rows` and use `Entry::Scroll` past
+  `kit::MENU_MAX_HEIGHT`.
   - Theme rows mirror Settings (Automatic, bundled and custom names, selected check,
     Configure Themes…). Read `EditorThemeHost::choices()` only while open. `SetEditorTheme`
     uses the shared host's `select`; `OpenThemeSettings` sends
     `PineStudioAction::OpenEditorThemeSettings` to `SettingsHost::open_editor_themes`.
     `with_script_store` uses a placeholder host in tests.
-  - Every Studio context action also appears in the strip except actions on individual list
+  - Every editor context action is also in one of the two menus except actions on individual list
     rows (Problems, Logs, debug variables, watches and breakpoint list).
     Share row builders such as `library::script_actions`, `editor::breakpoint_rows` and
     `change_rows`.
-  - Strip and macOS menu edits queue an `EditAction` via `EditorState::request_edit` for the
+  - Menu and macOS menu edits queue an `EditAction` via `EditorState::request_edit` for the
     next editor frame. Feed the current text to egui's own undoer before undo/redo. Toggle
     Comment, Duplicate and Move Line share `assists::line_edit` with shortcuts.
-  - When Edit is open, `EditorState::menu_state` uses the stored caret/selection independently
+  - When the menu is open, `EditorState::menu_state` uses the stored caret/selection independently
     of focus (the native menu still gates on focus). Undo availability clones history.
     Cache declaration/use and line-movement checks by text hash, selection and caret.
   - If the editor had focus before the menu opened, restore it each frame the menu is open
     and one frame after selection, provided no other field holds it. An unfocused
-    `TextEdit` collapses selection. The strip and picker consume handled Esc to preserve
+    `TextEdit` collapses selection. The menus and picker consume handled Esc to preserve
     the editor's find bar and extra carets.
 
-## Drawer tabs
+## Console and report
 
-- Report, Problems, Profile share `pine_studio::drawer::tab_chrome`: 46px toolbar with a
+- The report, Problems and Profile share `pine_studio::drawer::tab_chrome`: 46px toolbar with a
   `state_field`, hairline, cards of rows. Logs (`ui::pine::logs_view`, shared with the chart
   workspace) mirrors it; keep `TOOLBAR_HEIGHT`, `MARGIN`, `BUTTON` equal.
 - Width before height: `chrome::wide` (520pt) puts parts in `chrome::columns`;
   `pine_logs_view::intro` puts a picture beside its steps. Nothing outside a scroll area may exceed
-  the drawer (minimum 90pt): bodies `chrome::scroll`, empty states `centered` (scrolls), scroll areas
-  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). Check fit
+  the console (minimum 80pt): bodies `chrome::scroll`, empty states `centered` (scrolls), scroll areas
+  `min_scrolled_height(0.0)` (egui's default 64 overflows a short console). Check fit
   in pictures (`DEGENVIEW_GALLERY_DIR`).
 - Empty tabs: `centered` + `pine_logs_view::intro` (picture, three steps, example; see
-  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`).
-- Pine Studio with no scripts (`pine_studio::library::empty_library`): detail area `centered` +
+  `drawer_intro`), never a bare text placeholder.
+- The editor with no scripts (`pine_studio::library::empty_library`): `centered` +
   `intro`, the two ways to begin as footer; the script picker's list a short form with the same
   picture (`empty_library::short`). A search that finds nothing says so in one line. Pictures: `cargo test --lib empty_library -- --ignored`
   with `DEGENVIEW_GALLERY_DIR` set.
 - Problems copy button copies all problems (errors first); right-click a row copies it or just its
   message.
-- `pine_report::show` / `report_content` (chart settings) keep the compact look. The drawer's Report
+- `pine_report::show` / `report_content` (chart settings) keep the compact look. The report panel
   has its own: `drawer/figures.rs` (net profit large, key figures, quieter ones, aligned `grid`; the
   Risk and return card under them),
   `drawer/plot.rs` (the equity and simulation charts: scale at the right edge with the capital,
@@ -1442,9 +1428,8 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   `egui::Panel::right` drawn by `show_script_dock` before the central panel; docked always applies live,
   and opening another script's settings keeps it docked (`set_docked`). The dock is not stored: a new
   session opens the popover on its chip, as TradingView does.
-- `PineStudio` owns its window. `workspace::PreviewState` drives one crypto/stock preview (debounced
-  apply, stale output, no alert coordinator). `pine_studio::inputs` renders a precompiled
-  `InputSchema`, shared with chart settings.
+- `pine_studio::inputs` renders a precompiled `InputSchema` for the script settings popover and the
+  dialog that asks for inputs when a script is added.
 - Scripts can fail at run time after compiling (some names judged only when run).
   `pine_studio::drawer::problems` is the one problem list: compile diagnostics plus chart and profile
   failures, each only if its run was of the editor's current text, never beside a compile error.
@@ -1536,7 +1521,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   - Not part of the hoist, and still different from Pine: `nz(a, ta.sma(…))` evaluates its second
     argument only when `a` is `na` (`Session::scalar_call`), where Pine evaluates both.
 - A run-time failure has no profile (`Profiler::finish`), only the failure, also in Problems.
-- Never close a Pine Studio tab or quit over unsaved editor text or retained drafts without the
+- Never close a chart tab or quit over unsaved editor text or retained drafts without the
   `unsaved` flow. Tab close starts `begin_exit(CloseTab)` and cancels close; quit/update restart use
   `DegenViewApp::request_quit` plus the native termination intercept. Failed save cancels exit.
   Don't Save restores saved text and calls `ScriptStore::discard_draft`.

@@ -352,7 +352,7 @@ the [TradingView import](tradingview-import.md).
 
 ## Empty states
 
-`portfolio_empty` draws them with the `Art` helpers the Pine Studio's Logs, Problems and Profile
+`portfolio_empty` draws them with the `Art` helpers the Pine editor's Logs, Problems and Profile
 introductions use: a disc and a card, with a badge for the page.
 
 - **A page with no transactions** (`portfolio_empty::page`): one picture per section, three steps,

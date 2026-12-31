@@ -75,7 +75,7 @@ Limit restyling to the requested screens.
 
 ## Panels, menus, buttons, links and dialogs
 
-- **One top bar per tab.** Every tab kind (chart, Portfolio, Pine Studio) opens with `ui::kit::bar`: 44 pt (`kit::bar::HEIGHT`) on `theme::chrome()`, flat buttons, hairline separators, labels falling back to icons. Build a new tab's controls as items of that bar ([Workspace toolbar](../workspace-toolbar.md)); never a second header style.
+- **One top bar per tab.** Every tab kind (chart, Portfolio) opens with `ui::kit::bar`, as does the Pine editor's panel header: 44 pt (`kit::bar::HEIGHT`) on `theme::chrome()`, flat buttons, hairline separators, labels falling back to icons. Build a new tab's controls as items of that bar ([Workspace toolbar](../workspace-toolbar.md)); never a second header style.
 - **Docked panels.** Only egui's separator (`theme::border()`). Never `Frame::stroke` or painted edge lines. `show_separator_line(false)` only when deliberately replacing the separator.
 - **Outlined controls.** Segmented controls, tab bars and pull-down pickers share one look from
   `kit::outline`: a dark well with a hairline border (`RADIUS` 8), the chosen segment on a flat lighter
@@ -155,7 +155,7 @@ Use the `settings/window.rs` helpers, not hand-built pages:
 
 Sidebar: `SIDEBAR_WIDTH` wide on `theme::background()`, `theme::separator()` its only edge. Rows 30
 points: bare icon, title, `selected_tint` when open, faint tint on hover. Pages must work at the
-window's minimum size; Pine Studio page tests read `WINDOW_SIZE` and `SIDEBAR_WIDTH`, so change them
+window's minimum size; Pine Editor page tests read `WINDOW_SIZE` and `SIDEBAR_WIDTH`, so change them
 together.
 
 ## Checking it

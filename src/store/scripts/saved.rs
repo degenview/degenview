@@ -1,6 +1,6 @@
 //! The user's scripts as charts are to run them. A chart keeps its own copy of a script's source,
 //! so the saved one has to be carried to it: a save to the open charts ([`take`]), and to charts
-//! loaded later from a layout or a session ([`current`]). Every way of saving (Pine Studio, MCP,
+//! loaded later from a layout or a session ([`current`]). Every way of saving (the Pine editor, MCP,
 //! iCloud Sync) ends in [`super::ScriptStore::save`].
 
 use super::hash_source;

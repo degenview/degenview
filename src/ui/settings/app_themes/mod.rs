@@ -3,7 +3,7 @@
 //! worn always. A theme can be copied and its colours edited; everything takes effect as it is
 //! changed, in every window (see [`AppThemeHost`]).
 //!
-//! The section works on the host directly, as the Pine Studio page does on its own.
+//! The section works on the host directly, as the Pine editor page does on its own.
 
 use crate::host::app_theme::{AppThemeHost, FileRead, FileSave, View};
 use crate::i18n::{tr, tr_n};

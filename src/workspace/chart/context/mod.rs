@@ -443,6 +443,7 @@ impl ChartWorkspace {
                         has_points: self.charts[index].chart.has_point_inputs(instance.id),
                         visible: instance.visible,
                         order: instance.visual_order,
+                        strategy: chart.chart.declaration(instance).strategy,
                     });
             }
             chart::context::Target::Indicator { key } => {
@@ -572,6 +573,7 @@ impl ChartWorkspace {
                 order: None,
                 has_points: false,
                 has_source: false,
+                strategy: false,
             }),
             IndicatorKey::Script(id) => {
                 let Some(instance) = chart
@@ -588,9 +590,11 @@ impl ChartWorkspace {
                         order: None,
                         has_points: false,
                         has_source: false,
+                        strategy: false,
                     });
                 };
-                let overlay = chart.chart.declaration(instance).overlay;
+                let declaration = chart.chart.declaration(instance);
+                let overlay = declaration.overlay;
                 Some(IndicatorFacts {
                     visible: instance.visible,
                     pending: false,
@@ -599,6 +603,7 @@ impl ChartWorkspace {
                     order: overlay.then_some(instance.visual_order),
                     has_points: chart.chart.has_point_inputs(id),
                     has_source: instance.saved_script_id().is_some(),
+                    strategy: declaration.strategy,
                 })
             }
         }
@@ -801,6 +806,10 @@ impl ChartWorkspace {
             }
             Command::OpenPineEditor => self.open_code_editor(),
             Command::PineLogs(instance) => self.open_pine_logs(chart_id, Some(instance)),
+            Command::StrategyReport(instance) => {
+                self.focus_chart(chart_id);
+                self.report.open(Some(instance));
+            }
             Command::AddPineAlert(instance) => self.open_pine_alert(chart_id, instance),
             Command::EditAlert(id) => {
                 if let Some(alert) = self.context.alerts.iter().find(|alert| alert.id == id) {

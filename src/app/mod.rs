@@ -43,7 +43,6 @@ use crate::service::notify::Notify;
 use crate::model::tab::saved_window::{self, SavedWindow};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::native_bridge;
-use crate::pine_studio::PineStudio;
 use crate::service::alert::macos_notifications::{self, Notifier};
 use crate::service::fx::FxRateService;
 use crate::service::portfolio::quotes::PortfolioQuoteFeed;
@@ -66,16 +65,11 @@ enum AppAction {
     Quit,
     /// Quit, after asking about unsaved scripts, and open the app again.
     Restart,
-    /// A Pine Studio answered the "save changes?" question a quit raised.
+    /// A Pine editor answered the "save changes?" question a quit raised.
     QuitDecided {
         proceed: bool,
     },
     OpenPortfolio,
-    /// Move a chart tab's docked Pine editor into the Pine Studio tab.
-    MovePineEditor {
-        tab: u64,
-        new_window: bool,
-    },
     /// The Setup Assistant's "Choose What to Import": the import, started past its welcome.
     ChooseTradingViewImport,
     /// Open the Setup Assistant (Settings ▸ About), in the window the person last worked in.
@@ -98,7 +92,7 @@ enum AppAction {
     ApplyGraphics(crate::graphics::prefs::GraphicsPrefs),
     /// Open Settings on the Snapshots page.
     OpenSnapshotSettings,
-    /// Open Settings on the Pine Studio page, where the editor's themes are.
+    /// Open Settings on the Pine editor page, where the editor's themes are.
     OpenEditorThemeSettings,
     OpenAlerts,
     /// Show a stock's financials.
@@ -126,12 +120,6 @@ enum AppAction {
         baseline: Option<f64>,
     },
     OpenWatchlistInNewTab(WatchlistInstrument),
-    /// Add a Pine script to the focused chart (the Pine Studio's "Add to Chart").
-    AddPineScript {
-        script_id: Option<String>,
-        name: String,
-        source: String,
-    },
     SavePineAlert(Box<crate::model::alert::pine::PineAlertSubscription>),
     OpenPineAlertChart {
         symbol_key: String,
@@ -191,7 +179,7 @@ pub struct DegenViewApp {
     reopen_on_exit: bool,
     /// iCloud Sync: applies other Macs' changes and carries out the Settings page's requests.
     sync: crate::host::sync::SyncHost,
-    /// The Pine Studio's library as last seen by sync, to notice a save.
+    /// The Pine editor's library as last seen by sync, to notice a save.
     script_signature: u64,
     notifier: Arc<dyn Notifier>,
     actions: Arc<Mutex<Vec<AppAction>>>,
@@ -408,7 +396,6 @@ impl DegenViewApp {
             )
         } else {
             let mut has_portfolio = false;
-            let mut has_pine = false;
             let tabs = saved_tabs
                 .into_iter()
                 .filter_map(|saved| match saved {
@@ -431,17 +418,21 @@ impl DegenViewApp {
                             PortfolioTab::new(id, portfolio_quotes.clone()),
                         ))))
                     }
+                    // The Pine Studio tab an older version saved: a chart of the market it
+                    // tried scripts on, with the editor open beside it.
                     PersistedTab::Special(PersistedSpecialTab {
                         id,
                         kind: PersistedSpecialTabKind::Pine,
-                    }) if !has_pine => {
-                        has_pine = true;
-                        Some(TabSlot::new(TabContent::Pine(Box::new(PineStudio::new(
+                    }) => Some(TabSlot::new(TabContent::Chart(Box::new(
+                        ChartWorkspace::from_studio_tab(
                             id,
+                            Arc::clone(&watchlist),
+                            quote_book.clone(),
+                            quote_coordinator.clone(),
                             store.clone(),
-                            editor_themes.clone(),
-                        )))))
-                    }
+                            &creation.egui_ctx,
+                        ),
+                    )))),
                     PersistedTab::Special(_) | PersistedTab::Unknown(_) => None,
                 })
                 .collect();

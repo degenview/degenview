@@ -1082,7 +1082,7 @@ When right-clicking an indicator or Pine visual, show relevant actions:
 - Add alert where supported
 - Open Pine source where appropriate
 
-Reuse the existing indicator legend, Pine instance settings, and Pine Studio.
+Reuse the existing indicator legend, Pine instance settings, and the Pine editor.
 
 Do not remove a Pine script's source file when removing its chart instance.
 

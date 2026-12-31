@@ -1,9 +1,9 @@
-//! The assistant's `profile` tool: runs the draft on a frozen copy of the preview chart's bars and
+//! The assistant's `profile` tool: runs the draft on a frozen copy of the chart's bars and
 //! tells the model, in words, where the time goes.
 //!
 //! This is the engine's profiler (`pine::profile`, see `docs/pine-profiler.md`), the one behind the
-//! editor's Profile tab, on its own session and thread, so it shares nothing with the preview, a
-//! chart, an alert or an order. It is *not* the UI's `Profiler`: that one belongs to the text in the
+//! editor's Profile tab, on its own session and thread, so it shares nothing with a chart, an
+//! alert or an order. It is *not* the UI's `Profiler`: that one belongs to the text in the
 //! editor, and this one profiles the assistant's draft, which is somewhere else. The words come from
 //! `ProfileMarks`, so the model reads the same figures the user would.
 //!
@@ -39,7 +39,7 @@ struct Previous {
 }
 
 pub struct ProfileTool {
-    /// The preview chart's bars as they were when the request was sent; `None` if it had none.
+    /// The chart's bars as they were when the request was sent; `None` if it had none.
     feed: Option<DebugFeed>,
     previous: Mutex<Option<Previous>>,
 }
@@ -56,7 +56,7 @@ impl ProfileTool {
     pub fn run(&self, source: &str, cancel: &AtomicBool) -> Outcome {
         let Some(feed) = &self.feed else {
             return Outcome::error(
-                "There are no bars to run the script on: the preview chart has not loaded any. Tell the user.",
+                "There are no bars to run the script on: the chart has not loaded any. Tell the user.",
             );
         };
         if source

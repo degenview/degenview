@@ -1,122 +1,103 @@
 use super::*;
-use crate::pine_studio::library::prefs::DrawerTab;
-use crate::store::Store;
-use eframe::egui;
-use std::sync::{Arc, Mutex};
+use crate::pine_studio::debug::studio_tests::Rig;
+use crate::pine_studio::library::prefs::{ConsoleTab, LayoutPrefs};
+use crate::ui::PickKind;
 
-fn manager(tag: &str) -> (PineStudio, std::path::PathBuf) {
-    let root = std::env::temp_dir().join(format!("degenview-sm-logs-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    let shared: crate::store::SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
-    let store =
-        crate::pine_studio::ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
-    (PineStudio::with_script_store(1, shared, Some(store)), root)
-}
-
-/// The text drawn by `frames` frames of the manager.
-fn drawn_text(manager: &mut PineStudio, ctx: &egui::Context, frames: usize) -> String {
-    let mut text = String::new();
-    for _ in 0..frames {
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            manager.ui(ui, None);
-        });
-        output.textures_delta.clear();
-        text.clear();
-        for clipped in output.shapes {
-            if let egui::Shape::Text(shape) = clipped.shape {
-                text.push_str(&shape.galley.job.text);
-                text.push('\n');
-            }
-        }
-    }
-    text
-}
-
-/// A manager with a script open and the drawer showing the Logs tab.
-fn on_the_logs_tab(tag: &str) -> (PineStudio, std::path::PathBuf, egui::Context) {
-    let (mut manager, root) = manager(tag);
-    manager.first_load();
-    let id = manager.scripts[0].id.clone();
-    manager.open_script(&id);
-    manager.prefs.drawer_open = true;
-    manager.prefs.chart_visible = true;
-    manager.prefs.drawer_tab = DrawerTab::Logs;
-    let ctx = egui::Context::default();
-    crate::ui::theme::install_offscreen(&ctx);
-    (manager, root, ctx)
+/// An editor with a script open and the console showing the Logs tab.
+fn on_the_logs_tab(tag: &str) -> Rig {
+    let mut rig = Rig::new(tag);
+    rig.manager.prefs.console_open = true;
+    rig.manager.prefs.console_tab = ConsoleTab::Logs;
+    rig.frame();
+    rig
 }
 
 #[test]
-fn the_switch_in_the_tab_reaches_the_preview() {
-    let (mut manager, root, ctx) = on_the_logs_tab("switch");
-    drawn_text(&mut manager, &ctx, 2);
-    assert!(manager.preview.logging());
-    manager.apply_logs_action(LogsAction::SetLogging(PREVIEW_INSTANCE, false));
-    assert!(!manager.preview.logging());
+fn the_switch_and_clear_in_the_tab_ask_the_chart_that_runs_the_script() {
+    let mut rig = on_the_logs_tab("logs-switch");
+    // Not on the chart: there is nothing to switch.
+    rig.manager
+        .apply_logs_action(LogsAction::SetLogging(0, false));
+    rig.manager.apply_logs_action(LogsAction::Clear);
+    assert!(rig.manager.actions.is_empty());
+
+    rig.add_to_chart();
+    rig.frame();
+    rig.manager
+        .apply_logs_action(LogsAction::SetLogging(0, false));
+    rig.manager.apply_logs_action(LogsAction::Clear);
+    assert_eq!(
+        rig.manager.actions,
+        [
+            PineStudioAction::SetLogging {
+                instance: 1,
+                enabled: false
+            },
+            PineStudioAction::ClearLogs { instance: 1 },
+        ]
+    );
     // A message that is not there leaves things as they are.
-    manager.apply_logs_action(LogsAction::Source(99));
-    manager.apply_logs_action(LogsAction::ScrollToBar(99));
-    manager.apply_logs_action(LogsAction::Clear);
-    assert!(manager.error.is_none());
-    let _ = std::fs::remove_dir_all(root);
+    rig.manager.apply_logs_action(LogsAction::Source(99));
+    rig.manager.apply_logs_action(LogsAction::ScrollToBar(99));
+    assert!(rig.manager.error.is_none());
 }
 
 #[test]
 fn the_tabs_options_are_kept_locally_under_their_own_key() {
-    let (mut manager, root, ctx) = on_the_logs_tab("prefs");
-    manager.logs.view.filter.options.regex = true;
-    drawn_text(&mut manager, &ctx, 2);
-    let saved: Option<LogsPrefs> = manager
-        .shared
-        .lock()
-        .unwrap()
-        .setting::<LogsPrefs>(PREFS_KEY);
+    let mut rig = on_the_logs_tab("logs-prefs");
+    rig.manager.logs.view.filter.options.regex = true;
+    rig.frame();
+    let saved: Option<LogsPrefs> = rig.shared.lock().unwrap().setting::<LogsPrefs>(PREFS_KEY);
     assert!(saved.is_some_and(|prefs| prefs.search.regex));
-    // A manager made afterwards starts from them.
-    let fresh = LogsPane::load(&manager.shared);
+    // An editor made afterwards starts from them.
+    let fresh = LogsPane::load(&rig.shared);
     assert!(fresh.view.filter.options.regex && fresh.view.embedded);
-    let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]
 fn the_logs_tab_is_remembered_with_the_layout() {
-    let prefs = crate::pine_studio::library::prefs::LayoutPrefs {
-        drawer_tab: DrawerTab::Logs,
+    let prefs = LayoutPrefs {
+        console_tab: ConsoleTab::Logs,
         ..Default::default()
     };
     let json = serde_json::to_string(&prefs).unwrap();
     assert!(json.contains("\"logs\""), "{json}");
-    let back: crate::pine_studio::library::prefs::LayoutPrefs =
-        serde_json::from_str(&json).unwrap();
-    assert_eq!(back.drawer_tab, DrawerTab::Logs);
+    let back: LayoutPrefs = serde_json::from_str(&json).unwrap();
+    assert_eq!(back.console_tab, ConsoleTab::Logs);
 }
 
 #[test]
 fn a_drag_over_bars_is_asked_for_by_the_pane_and_answered_into_its_filter() {
-    let (mut manager, root, ctx) = on_the_logs_tab("range");
-    manager.preview.begin_bar_pick();
-    manager.prefs.chart_visible = false;
-    manager.apply_logs_action(LogsAction::PickRange);
-    assert!(
-        manager.prefs.chart_visible,
-        "the chart has to be there to be dragged on"
+    let mut rig = on_the_logs_tab("logs-range");
+    rig.manager.begin_bar_pick();
+    rig.manager.apply_logs_action(LogsAction::PickRange);
+    assert_eq!(
+        rig.manager.chart_pick(),
+        Some(PickKind::LogsRange),
+        "the chart is asked for the drag"
     );
-    assert!(manager.preview.is_picking_range());
-    assert!(!manager.preview.is_picking_bar(), "one pick at a time");
-    manager.sync_logs_range();
-    assert!(manager.logs.view.picking);
+    assert!(!rig.manager.is_picking_bar(), "one pick at a time");
+    rig.manager.sync_logs_range();
+    assert!(rig.manager.logs.view.picking);
 
-    manager.preview.pick_range_for_test(5_000, 2_000);
-    manager.sync_logs_range();
-    assert!(!manager.logs.view.picking);
-    let range = manager.logs.view.filter.range.expect("the range is kept");
+    rig.manager.pick_range((5_000, 2_000));
+    rig.manager.sync_logs_range();
+    assert!(!rig.manager.logs.view.picking);
+    let range = rig
+        .manager
+        .logs
+        .view
+        .filter
+        .range
+        .expect("the range is kept");
     assert_eq!((range.from_ms, range.to_ms), (2_000, 5_000));
-    // It stays after the next frame, and the pane draws with it.
-    let _ = drawn_text(&mut manager, &ctx, 2);
-    assert!(manager.logs.view.filter.range.is_some());
+    // It stays after the next frame, and the chart marks it while the tab shows.
+    rig.frame();
+    assert_eq!(rig.manager.logs_band(), Some((2_000, 5_000)));
+    rig.manager.prefs.console_open = false;
+    assert_eq!(rig.manager.logs_band(), None);
 
-    manager.apply_logs_action(LogsAction::PickRange);
-    manager.apply_logs_action(LogsAction::CancelPick);
-    assert!(!manager.preview.is_picking_range());
-    let _ = std::fs::remove_dir_all(root);
+    rig.manager.apply_logs_action(LogsAction::PickRange);
+    rig.manager.apply_logs_action(LogsAction::CancelPick);
+    assert_eq!(rig.manager.chart_pick(), None);
 }

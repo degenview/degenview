@@ -87,7 +87,7 @@ fn the_page_is_in_the_sidebar_after_appearance() {
     assert_eq!(S::ALL.len(), 16);
     let visible: Vec<_> = S::visible().collect();
     assert_eq!(visible[1], S::PineStudio);
-    assert_eq!(S::PineStudio.title(), "Pine Studio");
+    assert_eq!(S::PineStudio.title(), "Pine Editor");
     // The sidebar still fits the smallest window Settings can be.
     use crate::ui::settings::window::{MIN_SIZE, SIDEBAR_ROW, SIDEBAR_TOP};
     assert!(SIDEBAR_TOP + SIDEBAR_ROW * S::ALL.len() as f32 <= MIN_SIZE.y);

@@ -16,8 +16,7 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 - Every chart price (axes, tags, crosshair/OHLC, ruler/Fibonacci, high/low markers):
   `ChartAppearance::price_format()` and `PriceFormat`. Everywhere else a market's price is written
   with `PriceFormat::quoted(source, symbol)` (the places it is quoted in, `DataSource::quoted_decimals`,
-  and units for a sum of trillions): watchlist rows and detail, the tab title, the Pine preview's
-  price line (its card's), portfolio cards, and the symbol picker's rows, banner and detail through
+  and units for a sum of trillions): watchlist rows and detail, the tab title, portfolio cards, and the symbol picker's rows, banner and detail through
   `watchlist::quote::market_price_text` / `market_change_text`. There is no other price formatter:
   `format::price` is gone, so a market reads the same on every screen.
 - A market written in units (`DataSource::quoted_in_units`: the dollar market caps `TOTAL`, `TOTAL2`,
@@ -63,8 +62,7 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 
 `ChartCard::paint_placeholder` draws what stands there instead, in this order: the provider's error,
 the replay's gap, "Loading market data…", nothing (the market answered with no candles). The card
-is told how long the first answer has been awaited (`body`'s `waited`: `Chart::awaited_for`, and the
-same for Pine Studio's preview, which goes through the same card), never a bare "loading" flag:
+is told how long the first answer has been awaited (`body`'s `waited`: `Chart::awaited_for`), never a bare "loading" flag:
 `Chart::loading` is also up for every refresh, and an empty market would flash the indicator at
 each. A refresh is `None`. The wait runs from the request, so a change of timeframe starts afresh,
 and the message shows after 400 ms (`kit::loading::SHOWN_AFTER`, the wait of a script's busy state

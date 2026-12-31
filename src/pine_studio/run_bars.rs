@@ -94,7 +94,7 @@ impl HeldBars {
 /// field, and whether the last one has closed), the market and timeframe, the inputs and, for a
 /// script that reads them, the chart's colours and the visible range. Two identities are equal
 /// exactly when running the script again would measure the same thing. It is `Copy` and made
-/// without allocating, because the Pine Studio asks for it every frame while the profiler is on.
+/// without allocating, because the Pine editor asks for it every frame while the profiler is on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RunIdentity {
     candles: u64,

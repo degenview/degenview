@@ -24,7 +24,7 @@ fn feed_id() -> egui::Id {
     egui::Id::unique("symbol-picker-quotes")
 }
 
-/// Gives the pickers that have no workspace to feed them (Pine Studio's, a script alert's) the
+/// Gives the pickers that have no workspace to feed them (the Pine editor's, a script alert's) the
 /// app's quote feed, wherever they are drawn.
 pub fn install_quotes(ctx: &egui::Context, quotes: QuoteAccess) {
     ctx.data_mut(|data| data.insert_temp(feed_id(), quotes));

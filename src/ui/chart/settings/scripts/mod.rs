@@ -331,7 +331,7 @@ fn empty_state(ui: &mut Ui, action: &mut Option<ChartSettingsAction>) {
                 ui.add_space(12.0);
                 let (title, message) = (
                     tr!("No scripts yet"),
-                    tr!("Write one in the Pine Studio and it shows up here."),
+                    tr!("Write one in the Pine Editor and it shows up here."),
                 );
                 ui.label(kit::text(
                     title,

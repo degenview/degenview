@@ -10,7 +10,7 @@ use crate::sync::record::scripts::{NamedScript, ScriptSink};
 use std::collections::HashSet;
 
 /// The real sink over the app's `ScriptStore`. `unsaved` holds the ids with unsaved editor text
-/// or a pending draft, supplied by the Pine Studio.
+/// or a pending draft, supplied by the Pine editor.
 pub struct StoreScriptSink<'a> {
     pub store: &'a mut ScriptStore,
     pub unsaved: HashSet<String>,

@@ -1,16 +1,22 @@
 //! The Pine editor docked at the right of a chart tab, as on TradingView. The tab owns it: closing
 //! the panel only hides it, so what is typed and its undo history stay until the tab goes.
 
-use super::chart::displayed_candles;
+use super::chart::{Chart, displayed_candles};
 use super::{ChartWorkspace, WorkspaceAction};
 use crate::host::editor_theme::EditorThemeHost;
 use crate::model::pine::command::NewScript;
+use crate::model::pine::instance::PineInstance;
 use crate::model::pine::logs_view::SourceTarget;
 use crate::pine_studio::run_bars::ChartBars;
-use crate::pine_studio::{ExitDecision, ExitReason, OpenScript, PineStudio, PineStudioAction};
+use crate::pine_studio::{ChartRun, ExitDecision, ExitReason, PineStudio, PineStudioAction};
+use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
+use crate::store::SharedStore;
+use crate::store::watchlist::WatchlistStore;
 use crate::ui::{self, PickKind};
+use degenview_market_core::{DataSource, Timeframe};
 use eframe::egui;
 use serde::{Deserialize, Serialize};
+use std::sync::{Arc, Mutex};
 
 /// The panel is at least this wide, and leaves the charts at least `MIN_CHARTS`.
 const MIN_WIDTH: f32 = 400.0;
@@ -143,10 +149,43 @@ impl ChartWorkspace {
         self.code_editor_mut()?.take_exit_decision()
     }
 
-    /// Closes the panel and hands over its script, for the Pine Studio tab to take.
-    pub fn move_code_editor_out(&mut self) -> Option<OpenScript> {
-        self.hide_code_editor();
-        self.code_editor_mut()?.take_open()
+    /// A tab a version with a Pine Studio tab saved: a chart of the market that tab tried
+    /// scripts on, with the editor open beside it.
+    pub fn from_studio_tab(
+        id: u64,
+        watchlist: Arc<Mutex<WatchlistStore>>,
+        quote_book: WatchlistQuoteBook,
+        quote_coordinator: WatchlistQuoteCoordinator,
+        store: SharedStore,
+        ctx: &egui::Context,
+    ) -> Self {
+        let (market, timeframe) = store
+            .lock()
+            .map(|store| {
+                (
+                    store.setting::<StudioMarket>("scriptPreview.market"),
+                    store.setting::<Timeframe>("scriptPreview.timeRange"),
+                )
+            })
+            .unwrap_or_default();
+        let market = market
+            .filter(|market| market.source.takes_indicators())
+            .unwrap_or_else(|| StudioMarket {
+                ticker: "BTCUSDT".to_owned(),
+                source: DataSource::Binance,
+            });
+        let mut workspace = Self::empty(
+            id,
+            timeframe.unwrap_or(Timeframe::DAY_1),
+            watchlist,
+            quote_book,
+            quote_coordinator,
+            store,
+        );
+        workspace.add_chart_with_symbol(&market.ticker, market.source, ctx);
+        workspace.set_baseline();
+        workspace.open_code_editor();
+        workspace
     }
 
     fn editor_studio(&mut self) -> &mut PineStudio {
@@ -154,7 +193,7 @@ impl ChartWorkspace {
         let editor = &mut self.code_editor;
         editor.studio.get_or_insert_with(|| {
             let themes = editor.themes.clone().unwrap_or_default();
-            let mut studio = PineStudio::docked(id, self.store.clone(), themes);
+            let mut studio = PineStudio::new(id, self.store.clone(), themes);
             if let Some(script) = editor.restored.take() {
                 studio.show_script(&script);
             }
@@ -172,7 +211,13 @@ impl ChartWorkspace {
         let source = self.code_editor.source.take();
         let available = ui.available_width();
         let id = egui::Id::unique(("pine_editor", self.id));
-        let studio = self.editor_studio();
+        let focused = self.resolved_focused_id();
+        self.editor_studio();
+        // Lent apart from the charts, which the editor reads while it is drawn.
+        let Some(studio) = self.code_editor.studio.as_deref_mut() else {
+            return Vec::new();
+        };
+        let run = chart_run(&self.charts, focused, studio.open_script_id());
         if let Some(target) = source {
             studio.reveal_source(&target);
         }
@@ -189,7 +234,7 @@ impl ChartWorkspace {
             .frame(egui::Frame::new().fill(ui::theme::chrome()))
             .show(ui, |ui| {
                 ui.take_available_width();
-                studio.dock_ui(ui, chart)
+                studio.dock_ui(ui, chart, run)
             });
         studio.set_dock_width(response.response.rect.width().round());
         let studio_actions = response.inner;
@@ -278,7 +323,37 @@ impl ChartWorkspace {
         action: PineStudioAction,
         actions: &mut Vec<WorkspaceAction>,
     ) {
+        let focused = self.resolved_focused_id();
+        let card = self
+            .charts
+            .iter_mut()
+            .find(|chart| Some(chart.id) == focused)
+            .map(|chart| &mut chart.chart);
         actions.push(match action {
+            PineStudioAction::ClearLogs { instance } => {
+                if let Some(card) = card {
+                    card.clear_pine_logs(instance);
+                }
+                return;
+            }
+            PineStudioAction::SetLogging { instance, enabled } => {
+                if let Some(card) = card {
+                    card.set_pine_logging(instance, enabled);
+                }
+                return;
+            }
+            PineStudioAction::ShowReport => {
+                let script = self
+                    .code_editor
+                    .studio
+                    .as_ref()
+                    .and_then(|studio| studio.open_script_id());
+                let strategy = card
+                    .and_then(|card| instance_of(card.pine_instances(), script))
+                    .map(|instance| instance.id);
+                self.report.open(strategy);
+                return;
+            }
             PineStudioAction::AddToChart {
                 script_id,
                 name,
@@ -293,9 +368,6 @@ impl ChartWorkspace {
                 self.hide_code_editor();
                 return;
             }
-            PineStudioAction::OpenInTab { new_window } => {
-                WorkspaceAction::MovePineEditor { new_window }
-            }
             PineStudioAction::SavePineAlert(alert) => WorkspaceAction::SavePineAlert(alert),
             PineStudioAction::OpenAlpacaSettings => WorkspaceAction::OpenAlpacaSettings,
             PineStudioAction::OpenOandaSettings => WorkspaceAction::OpenOandaSettings,
@@ -306,5 +378,90 @@ impl ChartWorkspace {
             PineStudioAction::OpenAiSettings => WorkspaceAction::OpenAiSettings,
             PineStudioAction::OpenEditorThemeSettings => WorkspaceAction::OpenEditorThemeSettings,
         });
+    }
+}
+
+/// The market a Pine Studio tab saved as its preview chart's.
+#[derive(Deserialize)]
+struct StudioMarket {
+    ticker: String,
+    source: DataSource,
+}
+
+/// The chart's instance of the script the editor has open.
+fn instance_of<'a>(
+    instances: &'a [PineInstance],
+    script: Option<&str>,
+) -> Option<&'a PineInstance> {
+    instances
+        .iter()
+        .find(|instance| script.is_some() && instance.saved_script_id() == script)
+}
+
+/// How the focused chart runs the script the editor has open.
+fn chart_run<'a>(
+    charts: &'a [Chart],
+    focused: Option<u64>,
+    script: Option<&str>,
+) -> Option<ChartRun<'a>> {
+    let card = &charts.iter().find(|chart| Some(chart.id) == focused)?.chart;
+    let instance = instance_of(card.pine_instances(), script)?;
+    Some(ChartRun {
+        instance: instance.id,
+        source: &instance.source,
+        error: card
+            .pine_status(instance.id)
+            .and_then(|status| status.error),
+        logs: card.pine_logs(instance.id),
+        logging: card.pine_logging(instance.id),
+        fired_alerts: card
+            .pine_status(instance.id)
+            .is_some_and(|status| !status.output.alerts.is_empty()),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::Store;
+
+    /// What the app does with a saved Pine Studio tab, over a store holding `settings`.
+    fn restored(settings: &[(&str, serde_json::Value)]) -> ChartWorkspace {
+        let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        for (key, value) in settings {
+            store.lock().unwrap().set_setting(key, value).unwrap();
+        }
+        let book = WatchlistQuoteBook::default();
+        ChartWorkspace::from_studio_tab(
+            7,
+            Arc::new(Mutex::new(WatchlistStore::new(store.clone()))),
+            book.clone(),
+            WatchlistQuoteCoordinator::new(book, Arc::new(|| {})),
+            store,
+            &egui::Context::default(),
+        )
+    }
+
+    #[test]
+    fn a_saved_pine_studio_tab_comes_back_as_a_chart_tab_with_the_editor_open() {
+        let workspace = restored(&[
+            (
+                "scriptPreview.market",
+                serde_json::json!({ "ticker": "ETHUSDT", "source": DataSource::Binance }),
+            ),
+            (
+                "scriptPreview.timeRange",
+                serde_json::json!(Timeframe::HOUR_1),
+            ),
+        ]);
+        assert!(workspace.code_editor_shown());
+        assert_eq!(workspace.timeframe(), Timeframe::HOUR_1);
+        let markets: Vec<&str> = workspace.charts.iter().map(|c| c.symbol.as_str()).collect();
+        assert_eq!(markets, ["ETHUSDT"], "on its preview chart's market");
+
+        let fresh = restored(&[]);
+        assert!(fresh.code_editor_shown());
+        assert_eq!(fresh.timeframe(), Timeframe::DAY_1);
+        assert_eq!(fresh.charts[0].symbol, "BTCUSDT");
     }
 }

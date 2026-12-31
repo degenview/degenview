@@ -740,9 +740,7 @@ impl ChartCard {
                 Some((_, _, id)) => Some(script(*id)),
                 None => stack.under(&clipped, at, None),
             };
-            if let Some(Source::Indicator(key)) = hit
-                && key != IndicatorKey::Script(PREVIEW_INSTANCE)
-            {
+            if let Some(Source::Indicator(key)) = hit {
                 overlays.clicked_indicator(key, click);
             }
         }
@@ -927,7 +925,6 @@ impl ChartCard {
                 };
             if shows_values(*pane_rect)
                 && (hidden || waiting || held)
-                && *id != PREVIEW_INSTANCE
                 && let Some(scale) = readable_pane_scale(
                     pine,
                     view.visible,
@@ -960,9 +957,9 @@ impl ChartCard {
                     click.map(|(at, _)| at),
                     &mut pane_drawings,
                 );
-                if let Some((_, click)) = click.filter(|_| {
-                    drawn.clicked && !layer.is_over_drawing() && *id != PREVIEW_INSTANCE
-                }) {
+                if let Some((_, click)) =
+                    click.filter(|_| drawn.clicked && !layer.is_over_drawing())
+                {
                     overlays.clicked_indicator(IndicatorKey::Script(*id), click);
                 }
                 tooltip = tooltip.or(drawn.tooltip);
@@ -978,7 +975,7 @@ impl ChartCard {
                 (pane_rect.top(), pane_rect.bottom()),
                 canvas::solid(style.scale_line),
             );
-            if *id != PREVIEW_INSTANCE {
+            {
                 let reach = legend
                     .stacks
                     .iter()

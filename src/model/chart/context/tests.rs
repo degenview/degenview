@@ -566,6 +566,7 @@ fn a_script_pane_menu_acts_on_its_instance() {
         name: "RSI".to_owned(),
         visible: true,
         order: VisualOrder::Front,
+        strategy: false,
     });
     let menu = menu(&pane, &facts);
     assert!(find(&menu, &Command::PaneSettings(4)).is_some());
@@ -881,6 +882,7 @@ fn a_legend_rows_menu_offers_what_its_indicator_can_do() {
         order: None,
         has_points: false,
         has_source: false,
+        strategy: false,
     };
     assert_eq!(
         labels(IndicatorKey::BuiltIn(BuiltIn::Ema), ema.clone()),

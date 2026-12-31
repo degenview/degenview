@@ -1,4 +1,4 @@
-//! The transport buttons that sit in the Pine Studio's toolbar.
+//! The transport buttons that sit in the Pine editor's toolbar.
 
 use eframe::egui::{Color32, Sense, Ui, vec2};
 

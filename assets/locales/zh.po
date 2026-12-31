@@ -907,10 +907,6 @@ msgstr "每条语句约 {statement}，每次函数调用约 {call}，大部分�
 msgid "Above"
 msgstr "上穿"
 
-#: src/pine_studio/library/prefs.rs
-msgid "Above Code"
-msgstr "代码上方"
-
 #: src/model/paper/format.rs
 msgid "Accepted"
 msgstr "已接受"
@@ -1678,10 +1674,6 @@ msgstr "允许“{client}”创建脚本吗？"
 msgid "Allowed"
 msgstr "允许"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Alpaca isn't set up"
-msgstr "尚未设置 Alpaca"
-
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
 msgstr "已在自选列表中"
@@ -1874,16 +1866,6 @@ msgid "Applied {selected} of {count} change. Undo brings the old script back."
 msgid_plural "Applied {selected} of {count} changes. Undo brings the old script back."
 msgstr[0] "已应用 {count} 项更改中的 {selected} 项。撤销可恢复旧脚本。"
 
-#: src/pine_studio/preview/state.rs
-msgid "Applied {title} · {count} bar"
-msgid_plural "Applied {title} · {count} bars"
-msgstr[0] "已应用 {title} · {count} 根K线"
-
-#: src/pine_studio/preview/state.rs
-msgid "Applied {title} · {count} bar · live"
-msgid_plural "Applied {title} · {count} bars · live"
-msgstr[0] "已应用 {title} · {count} 根K线 · 实时"
-
 #: src/ui/drawing/properties/templates.rs
 msgid "Applied “{name}”"
 msgstr "已应用“{name}”"
@@ -1920,10 +1902,6 @@ msgstr "应用"
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr "将脚本应用到图表"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Apply a strategy to the preview chart."
-msgstr "把策略应用到预览图表上。"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Apply all"
@@ -2432,10 +2410,6 @@ msgstr "低于 0.001 时，每个零都会写出来。自动位数会在其后�
 #: src/ui/chart/settings/appearance.rs
 msgid "Below 0.001 the small number counts the zeros after the point: 0.0₅278 is 0.00000278, whatever the decimal places."
 msgstr "低于 0.001 时，用下标小数字表示小数点后零的个数：0.0₅278 即 0.00000278，与小数位数设置无关。"
-
-#: src/pine_studio/library/prefs.rs
-msgid "Below Code"
-msgstr "代码下方"
 
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
@@ -3135,10 +3109,6 @@ msgstr "更改它绘制的任意颜色，编辑器就在旁边，可实时查看
 msgid "Change in ticks"
 msgstr "跳动点变化"
 
-#: src/pine_studio/drawer/intro.rs
-msgid "Change it and the preview chart updates."
-msgstr "修改后，预览图表会随之更新。"
-
 #: src/ui/broker/panel.rs
 msgid "Change live order?"
 msgstr "修改实盘订单？"
@@ -3211,10 +3181,6 @@ msgstr "两台 Mac 同时做了更改。另一个版本已保存为名称含“c
 #: src/ui/settings/sync.rs
 msgid "Changed on two Macs at once. The other version is kept as a paused copy with “conflict from” in its name. Use the … menu ▸ Delete Account on the copy you don't need."
 msgstr "两台 Mac 同时做了更改。另一个版本已保存为名称含“conflict from”的已暂停副本。在你不需要的副本上使用 … 菜单 ▸ 删除账户。"
-
-#: src/ui/settings/sync.rs
-msgid "Changed on two Macs at once. The other version is kept as a script with “conflict from” in its name. Delete the one you don't need in the Pine Studio."
-msgstr "两台 Mac 同时做了更改。另一个版本已保存为名称含“conflict from”的脚本。在 Pine Studio 中删除你不需要的那个。"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "Changes"
@@ -3511,10 +3477,6 @@ msgstr "请选择数据库文件。"
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
 msgstr "请选择单根 K 线的周期。"
-
-#: src/pine_studio/bar.rs
-msgid "Choose the market to test on"
-msgstr "选择用于测试的市场"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Choose the model"
@@ -4038,14 +4000,6 @@ msgstr "对比的标的"
 #: src/model/pine/bundled/mod.rs
 msgid "Compares the close with the high-low range of the last N bars, smoothed into %K and %D. Above the upper level is overbought and below the lower level is oversold."
 msgstr "把收盘价与最近 N 根K线的最高价到最低价区间比较，平滑成 %K 和 %D。高于上限为超买，低于下限为超卖。"
-
-#: src/pine_studio/preview/state.rs
-msgid "Compile failed"
-msgstr "编译失败"
-
-#: src/pine_studio/preview/state.rs
-msgid "Compile failed — last valid output remains active"
-msgstr "编译失败，仍使用上一次有效的输出"
 
 #: src/pine_studio/editor/status.rs
 msgid "Compile status of the code in the editor"
@@ -5110,10 +5064,6 @@ msgstr "统计天数"
 msgid "Days it happened"
 msgstr "发生天数"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Debugger"
-msgstr "调试器"
-
 #: src/ui/settings/data_sources/sheet.rs
 msgid "Decimal comma"
 msgstr "逗号作小数点"
@@ -5129,10 +5079,6 @@ msgstr "小数位数必须是整数。"
 #: src/ui/drawing/properties/levels.rs
 msgid "Decimal places of a ratio."
 msgstr "比例的小数位数。"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Declare one in the script with input.int(), input.bool() and friends."
-msgstr "在脚本中用 input.int()、input.bool() 等函数声明。"
 
 #: src/model/mcp/activity.rs
 msgid "Declined"
@@ -5759,10 +5705,6 @@ msgstr "用左侧的工具绘图或添加指标，它们会列在这里。"
 #: src/pine_studio/drawer/simulation.rs
 msgid "Drawdown, worst 5%"
 msgstr "回撤，最差 5%"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Drawer Tab"
-msgstr "底部面板标签页"
 
 #: src/model/chart/object_tree.rs src/ui/chart/object_tree/mod.rs
 msgid "Drawing"
@@ -6950,10 +6892,6 @@ msgstr "与另一个市场一起适配，便于相互对照。"
 msgid "Fitted together with {owner}, so they can be read against each other."
 msgstr "与 {owner} 一起适配，便于相互对照。"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Fix the errors to update the chart — showing the last working version"
-msgstr "修复错误后才能更新图表，当前显示的是上一个可用版本"
-
 #: src/ui/portfolio/import_preview.rs
 msgid "Fix the source data and import again."
 msgstr "修正源数据后重新导入。"
@@ -7417,10 +7355,6 @@ msgstr "已隐藏"
 msgid "Hide"
 msgstr "隐藏"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Hide Drawer"
-msgstr "隐藏底部面板"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Market Flow"
 msgstr "隐藏市场流向"
@@ -7432,10 +7366,6 @@ msgstr "隐藏其他"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Hide trading panel"
 msgstr "隐藏交易面板"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Hide Preview Chart"
-msgstr "隐藏预览图表"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Watchlists"
@@ -7500,10 +7430,6 @@ msgstr "隐藏 Doji"
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
 msgstr "隐藏调试器"
-
-#: src/pine_studio/rail.rs
-msgid "Hide the preview chart"
-msgstr "隐藏预览图表"
 
 #: src/ui/trade/panel_header.rs
 msgid "Hide trading on charts"
@@ -7953,10 +7879,6 @@ msgstr "正在导入…"
 msgid "Import…"
 msgstr "导入…"
 
-#: src/ui/tradingview/done.rs
-msgid "In Pine Studio"
-msgstr "在 Pine Studio 中"
-
 #: src/ui/settings/api_keys.rs
 msgid ""
 "In Account Management, open Personal Access Tokens and generate a token."
@@ -8128,10 +8050,6 @@ msgstr "地址无效"
 #: src/ui/webhook/settings.rs
 msgid "Invalid header"
 msgstr "请求头无效"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "It appears here as a control, grouped as you set."
-msgstr "它会作为控件显示在这里，并按你的设置分组。"
 
 #: src/trading/broker/backend.rs
 msgid "It filled before the cancel arrived."
@@ -8599,10 +8517,6 @@ msgstr "左侧标签"
 msgid "Left neckline"
 msgstr "左颈线"
 
-#: src/pine_studio/library/prefs.rs
-msgid "Left of Code"
-msgstr "代码左侧"
-
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Left shoulder"
 msgstr "左肩"
@@ -8673,10 +8587,6 @@ msgstr "杠杆"
 #: src/pine_studio/library/picker.rs
 msgid "Libraries"
 msgstr "库"
-
-#: src/pine_studio/preview/chart.rs src/pine_studio/preview/state.rs
-msgid "Libraries export functions — they don't draw on a chart."
-msgstr "库只导出函数，不会在图表上绘制内容。"
 
 #: src/model/pine/script.rs src/ui/chart/indicator_picker/mod.rs
 msgid "Library"
@@ -10467,17 +10377,9 @@ msgstr "没有报告"
 msgid "No results"
 msgstr "无结果"
 
-#: src/ui/chart/indicator_picker/sections.rs
-msgid "No saved scripts yet. Open Pine Studio to write one."
-msgstr "还没有保存的脚本。打开 Pine Studio 编写一个。"
-
 #: src/ui/drawing/properties/templates.rs
 msgid "No saved templates yet"
 msgstr "还没有已保存的模板"
-
-#: src/pine_studio/preview/state.rs
-msgid "No script applied"
-msgstr "未应用脚本"
 
 #: src/pine_studio/workspace.rs
 msgid "No script open"
@@ -10851,10 +10753,6 @@ msgstr "未选择任何内容"
 #: src/ui/market_flow/mod.rs
 msgid "Nothing this size yet"
 msgstr "暂无这个规模的爆仓"
-
-#: src/pine_studio/preview/chart.rs
-msgid "Nothing to chart"
-msgstr "没有可绘制的内容"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Nothing to count yet"
@@ -11243,10 +11141,6 @@ msgstr "打开一个图表后才能添加指标。"
 #: src/ui/settings/mcp/clients.rs
 msgid "Open a client to choose what it may do, whether it can be used from other machines, or to revoke it. Revoking cuts it off at once."
 msgstr "打开客户端，可选择它能做什么、是否可从其他设备使用，或吊销它。吊销后立即断开。"
-
-#: src/pine_studio/bar.rs
-msgid "Open a script"
-msgstr "打开脚本"
 
 #: src/ui/chart/settings/style.rs
 msgid "Open and close ticks"
@@ -11874,10 +11768,6 @@ msgstr "固定到屏幕"
 msgid "Pine Script documentation"
 msgstr "Pine Script 文档"
 
-#: src/native_bridge.rs src/ui/settings/window.rs
-msgid "Pine Studio"
-msgstr "Pine Studio"
-
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_strip.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"
@@ -12206,10 +12096,6 @@ msgstr "预设"
 msgid "Preview"
 msgstr "预览"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Preview Chart"
-msgstr "预览图表"
-
 #: src/ui/tradingview/offer/mod.rs
 msgid "Preview first"
 msgstr "先预览"
@@ -12469,10 +12355,6 @@ msgstr[0] "已分析草稿 · {count} 根K线 · {time}"
 msgid "Profiled the draft · {count} bar · {time} · hottest line {line} ({share})"
 msgid_plural "Profiled the draft · {count} bars · {time} · hottest line {line} ({share})"
 msgstr[0] "已分析草稿 · {count} 根K线 · {time} · 最耗时的是第 {line} 行（{share}）"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Profiler"
-msgstr "性能分析器"
 
 #: src/pine_studio/profiler/ui.rs
 msgid "Profiler off"
@@ -13594,10 +13476,6 @@ msgstr "回撤 A"
 msgid "Retracement C"
 msgstr "回撤 C"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Retry"
-msgstr "重试"
-
 #: src/ui/settings/window.rs
 msgid "Retry Registration"
 msgstr "重试注册"
@@ -13847,14 +13725,6 @@ msgstr "正在 {name} 上运行。在这里下单会接管它。"
 #: src/pine_studio/profiler/ui.rs
 msgid "Runs the script once on the chart's bars and times every line."
 msgstr "在图表的K线上运行一次脚本，并为每一行计时。"
-
-#: src/pine_studio/preview/state.rs
-msgid "Runtime failed"
-msgstr "运行失败"
-
-#: src/pine_studio/preview/state.rs
-msgid "Runtime failed — last valid output remains active"
-msgstr "运行失败，仍使用上一次有效的输出"
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "SAVED"
@@ -14684,10 +14554,6 @@ msgstr "显示已删除的行"
 msgid "Show Details"
 msgstr "显示详情"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Show Drawer"
-msgstr "显示底部面板"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Show Market Flow"
 msgstr "显示市场流向"
@@ -14703,10 +14569,6 @@ msgstr "显示交易面板"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Trading panel"
 msgstr "交易面板"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Show Preview Chart"
-msgstr "显示预览图表"
 
 #: src/native_bridge.rs
 msgid "Show Previous Tab"
@@ -14804,14 +14666,6 @@ msgstr "在图表上显示"
 msgid "Show only messages written on bars you drag over on the chart"
 msgstr "只显示在图表上拖选的K线所写出的消息"
 
-#: src/pine_studio/drawer/mod.rs
-msgid "Show panel"
-msgstr "显示面板"
-
-#: src/pine_studio/preview/chart.rs
-msgid "Show problems"
-msgstr "显示问题"
-
 #: src/ui/chart/settings/compare.rs
 msgid "Show settings"
 msgstr "显示设置"
@@ -14831,10 +14685,6 @@ msgstr "显示调试器：控制、断点、变量、监视"
 #: src/ui/chart/settings/style.rs
 msgid "Show the high and low as wicks."
 msgstr "以影线显示最高价和最低价。"
-
-#: src/pine_studio/rail.rs
-msgid "Show the preview chart"
-msgstr "显示预览图表"
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Show the time range, the price range and their ratio."
@@ -15439,10 +15289,6 @@ msgstr "随机 RSI"
 msgid "Stock"
 msgstr "股票"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Stock candles come from Alpaca. Add your keys in Settings to test on stocks."
-msgstr "股票K线来自 Alpaca。在设置中添加密钥后即可在股票上测试。"
-
 #: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs src/ui/portfolio/asset_picker.rs
 msgid "Stocks"
@@ -15970,10 +15816,6 @@ msgstr "文字颜色"
 msgid "Text that has no color of its own, and the editor's foreground."
 msgstr "没有自身颜色的文本，以及编辑器的前景色。"
 
-#: src/pine_studio/drawer/logs/mod.rs
-msgid "That bar is older than the candles the preview chart has loaded."
-msgstr "这根K线早于预览图表已加载的K线。"
-
 #: src/workspace/pine/logs/mod.rs
 msgid "That bar is older than the candles this chart holds, so it went to the oldest bar."
 msgstr "该K线早于此图表所持有的K线，因此已跳到最早的一根。"
@@ -16082,10 +15924,6 @@ msgstr "该图片超过 10 MB。选择更小的图片。"
 #: src/service/annotation/ingest.rs
 msgid "That picture is too large (over 8192 pixels a side)."
 msgstr "该图片太大（单边超过 8192 像素）。"
-
-#: src/pine_studio/open_script.rs
-msgid "That script is no longer in the Pine Studio."
-msgstr "该脚本已不在 Pine Studio 中。"
 
 #: src/host/snapshot/mod.rs
 msgid "That snapshot host is not available."
@@ -16601,10 +16439,6 @@ msgstr "左侧刻线为开盘价，右侧为收盘价。"
 msgid "The library is busy."
 msgstr "图片库正忙。"
 
-#: src/pine_studio/open_script.rs
-msgid "The library “{name}” is not in the Pine Studio."
-msgstr "库“{name}”不在 Pine Studio 中。"
-
 #: src/ui/chart/settings/canvas.rs
 msgid "The line between the price chart and a script's pane. It appears once a script with its own pane is on the chart."
 msgstr "价格图表与脚本窗格之间的分隔线。图表上出现带独立窗格的脚本后才会显示。"
@@ -16772,10 +16606,6 @@ msgstr "端口必须在 1 到 65535 之间。"
 #: src/host/portfolio/card.rs
 msgid "The portfolio database is unavailable."
 msgstr "投资组合数据库不可用。"
-
-#: src/pine_studio/drawer/logs/mod.rs
-msgid "The preview chart has no bars yet."
-msgstr "预览图表还没有K线。"
 
 #: src/pine_studio/profiler/host.rs
 msgid "The chart has no bars yet. Wait for it to load."
@@ -17445,10 +17275,6 @@ msgstr "无法分析此脚本"
 msgid "This script has no inputs or style options."
 msgstr "此脚本没有输入参数或样式选项。"
 
-#: src/pine_studio/drawer/intro.rs
-msgid "This script has no inputs yet."
-msgstr "这个脚本还没有输入。"
-
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to Doji."
 msgstr "脚本太长，无法发送给 Doji。"
@@ -17911,10 +17737,6 @@ msgstr "重试…"
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Try again"
 msgstr "重试"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Tune a script without editing it"
-msgstr "不改代码也能调整脚本"
 
 #: src/ui/chart/settings/scripts/rows.rs src/ui/settings/mcp/security.rs
 msgid "Turn Off"
@@ -18608,10 +18430,6 @@ msgstr "垂直线"
 msgid "Vertical scales remain independent."
 msgstr "纵向刻度保持独立。"
 
-#: src/pine_studio/menu_bar/mod.rs
-msgid "View"
-msgstr "显示"
-
 #: src/ui/portfolio/overview/top_holdings.rs
 msgid "View All"
 msgstr "查看全部"
@@ -19057,10 +18875,6 @@ msgstr "收盘价位于近期区间的位置，范围 0 到 100。"
 msgid "Where the median starts and ends."
 msgstr "中线的起止位置。"
 
-#: src/pine_studio/rail.rs
-msgid "Where the preview chart sits next to the code"
-msgstr "预览图表相对代码的位置"
-
 #: src/pine_studio/profiler/marks.rs
 msgid "Where the time goes"
 msgstr "时间花在哪里"
@@ -19151,10 +18965,6 @@ msgstr "创建脚本"
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
 msgstr "更改后稍等片刻，自动写入此布局。"
-
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Write one in the Pine Studio and it shows up here."
-msgstr "在 Pine Studio 中编写脚本，它就会显示在这里。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Write one query that starts with SELECT or WITH."
@@ -21026,10 +20836,6 @@ msgstr "{name} · {kind}"
 #: src/ui/chart/card/overlay_card.rs
 msgid "{name} · {source}"
 msgstr "{name} · {source}"
-
-#: src/pine_studio/mod.rs
-msgid "{name} — Edited"
-msgstr "{name} — 已编辑"
 
 #: src/pine_studio/profiler/marks.rs
 msgid "{name}() · {calls} calls"
@@ -24327,21 +24133,6 @@ msgstr "并非同一数值"
 msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
 msgstr "加密市值统计的是与 TradingView 相同的 125 种币，数据来自 CoinMarketCap。近期数值非常接近，较早的数值可能相差几个百分点，因此价位以及画在其上的绘图可能会略有偏差。"
 
-msgid "500 bars"
-msgstr "500 根K线"
-
-msgid "5,000 bars"
-msgstr "5,000 根K线"
-
-msgid "20,000 bars"
-msgstr "20,000 根K线"
-
-msgid "99,000 bars"
-msgstr "99,000 根K线"
-
-msgid "How much history the script runs over"
-msgstr "脚本运行所覆盖的历史长度"
-
 msgid "loading older bars…"
 msgstr "正在加载更早的K线…"
 
@@ -24953,10 +24744,6 @@ msgstr "永不过期"
 #: src/ui/alert/pine_editor.rs
 msgid "Only once"
 msgstr "仅一次"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Open Pine Studio to create a script first."
-msgstr "请先打开 Pine Studio 创建脚本。"
 
 #: src/ui/alert/pine_editor.rs
 msgid "Play sound"
@@ -27999,10 +27786,6 @@ msgid "Close the Pine Editor"
 msgstr "关闭 Pine 编辑器"
 
 #: src/pine_studio/dock/mod.rs
-msgid "Open in New Window"
-msgstr "在新窗口中打开"
-
-#: src/pine_studio/dock/mod.rs
 msgid "Editor Settings…"
 msgstr "编辑器设置…"
 
@@ -28021,3 +27804,43 @@ msgstr "中重要性公布"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "以琥珀色标记；重要的以红色标记。"
+
+#: src/ui/settings/sync.rs
+msgid "Changed on two Macs at once. The other version is kept as a script with “conflict from” in its name. Delete the one you don't need in the Pine Editor."
+msgstr "两台 Mac 同时做了更改。另一个版本已保存为名称含“conflict from”的脚本。在 Pine 编辑器中删除你不需要的那个。"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "Add a strategy to the chart."
+msgstr "给图表添加一个策略。"
+
+#: src/ui/tradingview/done.rs
+msgid "In the Pine Editor"
+msgstr "在 Pine 编辑器中"
+
+#: src/workspace/report_panel.rs
+msgid "Load more bars"
+msgstr "加载更多 K 线"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "No saved scripts yet. Open the Pine Editor to write one."
+msgstr "还没有保存的脚本。打开 Pine 编辑器编写一个。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open the Pine Editor to create a script first."
+msgstr "请先打开 Pine 编辑器创建脚本。"
+
+#: src/workspace/report_panel.rs
+msgid "Strategy Report"
+msgstr "策略报告"
+
+#: src/pine_studio/open_script.rs
+msgid "That script is no longer in the Pine Editor."
+msgstr "该脚本已不在 Pine 编辑器中。"
+
+#: src/pine_studio/open_script.rs
+msgid "The library “{name}” is not in the Pine Editor."
+msgstr "库“{name}”不在 Pine 编辑器中。"
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Write one in the Pine Editor and it shows up here."
+msgstr "在 Pine 编辑器中编写脚本，它就会显示在这里。"

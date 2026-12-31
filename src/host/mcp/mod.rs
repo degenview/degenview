@@ -43,9 +43,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// The app's open tabs, as the commands MCP clients send reach them. The app implements it over
-/// its tab slots, so a command is handed one chart workspace or Pine Studio, never the tabs.
+/// its tab slots, so a command is handed one chart workspace or one Pine editor, never the tabs.
 pub trait McpTabs {
-    /// Runs `action` on the chart workspace with this id. Portfolio and Pine Studio tabs share
+    /// Runs `action` on the chart workspace with this id. Portfolio tabs share
     /// the id space but are not chart workspaces, and are refused as such.
     fn with_workspace<R>(
         &self,
@@ -56,8 +56,7 @@ pub trait McpTabs {
     /// Calls `visit` with every chart workspace, in tab order, and whether it is the focused tab.
     fn each_workspace(&self, visit: impl FnMut(&ChartWorkspace, bool));
 
-    /// Calls `visit` with every Pine editor: the Pine Studio tab's and the ones docked in chart
-    /// tabs.
+    /// Calls `visit` with every Pine editor docked in a chart tab.
     fn each_pine_editor(&self, visit: impl FnMut(&mut PineStudio));
 }
 

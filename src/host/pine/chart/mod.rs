@@ -47,7 +47,7 @@ fn imported_libraries(source: &str) -> Option<u64> {
 }
 
 /// A hash of every field of every candle: two series with equal fingerprints run a script the same
-/// way. The chart's run revision and the Pine Studio's profiler both identify their data by it.
+/// way. The chart's run revision and the Pine editor's profiler both identify their data by it.
 pub(crate) fn candles_fingerprint(candles: &[Kline]) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     candles.len().hash(&mut hasher);
@@ -356,6 +356,7 @@ impl ChartRuns {
     }
 
     /// Stops every run; the next frame starts the visible instances afresh. Logging choices stay.
+    #[cfg(test)]
     pub fn stop_all(&mut self) {
         self.runs.clear();
     }
@@ -452,13 +453,9 @@ impl ChartRuns {
             .is_some_and(|run| is_slow(run.busy_since, now))
     }
 
-    /// The runtime failure that stopped the instance's run early.
-    pub fn error(&self, id: u64) -> Option<&Diagnostic> {
-        self.runs.get(&id)?.error.as_ref()
-    }
-
     /// Whether a run of the instance has finished cleanly, so a later failure leaves real output
     /// up.
+    #[cfg(test)]
     pub fn has_valid_output(&self, id: u64) -> bool {
         self.runs
             .get(&id)
@@ -467,6 +464,7 @@ impl ChartRuns {
 
     /// The instance's output as the script made it (strategy report, alerts), on the run's own bar
     /// numbers, once a script that compiled has computed one.
+    #[cfg(test)]
     pub fn output(&self, id: u64) -> Option<&VisualOutput> {
         self.computed(id).map(|(output, _)| output)
     }

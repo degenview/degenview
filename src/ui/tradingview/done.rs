@@ -113,7 +113,7 @@ pub(super) fn show(ui: &mut Ui, height: f32, summary: &Summary, actions: &mut Ve
             (
                 Icon::Code,
                 tr!("Pine scripts"),
-                tr!("In Pine Studio"),
+                tr!("In the Pine Editor"),
                 &summary.scripts,
             ),
         ] {

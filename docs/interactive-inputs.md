@@ -117,7 +117,7 @@ settings dialog (510 px of content):
   read `pine_instances()`, so none of them can see it. Finishing is one undo step; giving up leaves
   none.
 - `ChartWorkspace::add_script` is the way a person adds a script (indicator picker, chart menus,
-  Pine Studio, chart settings). `insert_script` adds without asking: MCP, which reports
+  Pine editor, chart settings). `insert_script` adds without asking: MCP, which reports
   `confirm_inputs_at_default` instead.
 - The card (`ui/chart/card/points`) draws the prompt and points and reports
   `SetupEvent::Picked { time_ms, price }`. Only a click answers; a drag still pans.
@@ -138,6 +138,5 @@ gestures do, so dragging one never pans.
 
 - A click on a script's plotted line does not select it (TradingView does); only its legend row does.
 - Time inputs are a text field, not a date picker.
-- The Pine Studio preview does not ask; it uses its Inputs tab.
 - Symbol change mid-pick, a second add mid-pick, a half-`confirm` pair and a reset on a running
   separate-pane script have not been checked on TradingView.

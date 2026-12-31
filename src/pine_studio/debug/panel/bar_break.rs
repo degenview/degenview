@@ -1,6 +1,6 @@
 //! "Stop at bar": pause at the start of a chosen bar, whatever the script is running there.
 //!
-//! The bar is chosen by its index, by clicking a candle on the preview chart, or by its date and
+//! The bar is chosen by its index, by clicking a candle on the chart, or by its date and
 //! time, picked from the bars that exist. Whichever way it was chosen, the other two show it.
 
 use eframe::egui::{self, Align, Layout, Rect, Sense, Ui, Vec2, vec2};

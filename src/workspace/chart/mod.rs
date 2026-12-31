@@ -120,6 +120,8 @@ pub(super) struct Chart {
     pub(super) inbox: Option<Receiver<Result<Fetched, ProviderError>>>,
     /// What is known of the history behind the oldest candle, and the request for it, if any.
     pub(super) older: OlderHistory,
+    /// The candles the strategy report asks the chart to hold; 0 when it asks for none.
+    pub(super) wanted_depth: usize,
     pub(super) older_inbox: Option<OlderRequest>,
     /// History is wanted back to here, for a "Go to".
     pub(super) seek: Option<Moment>,
@@ -276,6 +278,7 @@ impl Chart {
             fetch_feed: 0,
             inbox: None,
             older: OlderHistory::default(),
+            wanted_depth: 0,
             seek: None,
             older_inbox: None,
             fetch_generation: Arc::new(AtomicU64::new(0)),
@@ -889,6 +892,17 @@ impl Chart {
         }
     }
 
+    pub(super) fn is_loading_older(&self) -> bool {
+        self.older_inbox.is_some()
+    }
+
+    /// Whether the provider may still have candles before the oldest held.
+    pub(super) fn has_older_history(&self) -> bool {
+        self.data_timeframe.is_some_and(|timeframe| {
+            crate::service::pages_back(self.source, timeframe) && !self.older.is_exhausted()
+        })
+    }
+
     /// Forgets what was learnt of the history behind the candles: they are another market's or
     /// timeframe's now.
     pub(super) fn reset_history(&mut self) {
@@ -981,7 +995,8 @@ impl Chart {
                     self.candles.len(),
                 )
                 || short_for_replay
-                || sought,
+                || sought
+                || self.candles.len() < self.wanted_depth,
             self.candles.len(),
             Instant::now(),
         );

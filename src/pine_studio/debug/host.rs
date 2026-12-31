@@ -1,4 +1,4 @@
-//! The Pine Studio's side of the debugger: starting a session on the open script, routing the
+//! The Pine editor's side of the debugger: starting a session on the open script, routing the
 //! toolbar, the shortcuts, the gutter and the panel to it, and keeping the breakpoints' map of the
 //! script current.
 
@@ -119,7 +119,7 @@ impl PineStudio {
         }
     }
 
-    /// Starts a session on the text in the editor and the preview chart's bars.
+    /// Starts a session on the text in the editor and the chart's bars.
     pub(in crate::pine_studio) fn debug_start(&mut self, mode: StartMode, ctx: &egui::Context) {
         let Some(open) = self.open.as_ref() else {
             return;

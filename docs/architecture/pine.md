@@ -25,24 +25,25 @@ runs were last handed (a bitwise comparison, cheaper than the hash). `host::pine
 of scripts once each over the same bars (the indicator picker's previews), and
 `host::pine::run_script_checked_in_range` runs one script once and returns renderer-neutral output.
 `host::pine::subscription` runs active subscriptions and returns fired `alert()` events.
-`request.*` uses `KlineSecurityDataProvider` with a short REST cache; imports use the Pine
-Studio's `LibraryRegistry`. `request.footprint()` builds a bar's volume footprint from the same
+`request.*` uses `KlineSecurityDataProvider` with a short REST cache; imports use the script
+store's `LibraryRegistry`. `request.footprint()` builds a bar's volume footprint from the same
 provider's finer candles ([Pine volume footprints](../pine-footprint.md)). `run_script_alerts`
 replays the last bar as a realtime close.
 
 `pine/debug/` adds an opt-in debugger without a second interpreter: a `Session` may carry a
 `DebugRuntime` that its statement loop, user-function calls, bar start and `request.security`
 evaluation consult. A `DebugSession` runs a private `ExecutionController` on its own thread over a
-frozen copy of the preview's bars and talks to the UI through bounded channels. See
+frozen copy of the focused chart's bars and talks to the UI through bounded channels. See
 [Pine debugger](../pine-debugger.md).
 
-## Pine Studio
+## Pine editor
 
 Scripts are file-backed (`Scripts/*.pine` plus `ScriptMetadata/`) with stable ids in extended
-attributes. The manager owns the script picker, editor, preview split, and Inputs/Report/Problems drawer;
-the views queue `Cmd`s that it runs after the frame (`pine_studio/commands.rs`), the open script
-and edits made outside the app are `open_script.rs`, and the Swift app's scripts and preview inputs
-come across through `migrate_swift.rs`.
+attributes. The editor is a panel of a chart tab (`workspace::code_editor`, `pine_studio::dock`; the
+module keeps its old name): the script picker, editor and console; the strategy report is a panel
+under the charts (`workspace::report_panel`). The views queue `Cmd`s that run after the frame
+(`pine_studio/commands.rs`), the open script and edits made outside the app are `open_script.rs`, and
+the Swift app's scripts come across through `migrate_swift.rs`.
 Edits recompile for diagnostics. Drafts remain separate from saved source so invalid work cannot
 replace the active saved result. The editor resolves names itself for go to definition and
 rename (`pine_studio/editor/symbols.rs`, token-based so it survives half-typed code) and supports

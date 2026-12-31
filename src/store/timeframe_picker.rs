@@ -1,5 +1,5 @@
 //! The lists the timeframe picker (`kit::timeframe_picker`) keeps, each one `setting` holding
-//! labels and shared by every chart tab and Pine Studio: the custom timeframes the person added
+//! labels and shared by every chart tab and the Pine editor: the custom timeframes the person added
 //! (`pinned`), the presets they removed (`hidden`) and the favorites, which the bars show as
 //! buttons. A favorite is always listed in the picker.
 

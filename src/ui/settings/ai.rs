@@ -1,4 +1,4 @@
-//! Settings ▸ AI Assistant: which provider and model the Pine Studio's assistant uses, and the
+//! Settings ▸ AI Assistant: which provider and model the Pine editor's assistant uses, and the
 //! API key for it, set up in that order: pick the provider, enter its key, then pick one of the
 //! models the provider lists for that key. The key goes to the Keychain through the shared
 //! `AiKeyStore`; provider, model and server are the local `ai.prefs` setting, which the host saves

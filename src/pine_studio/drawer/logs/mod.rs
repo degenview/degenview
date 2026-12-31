@@ -1,21 +1,17 @@
-//! The Logs tab of the Pine Studio's drawer, under the preview chart: what the script in the
-//! editor wrote on the preview chart, next to the code that wrote it.
+//! The console's Logs tab: what the script in the editor wrote on the focused chart, next to the
+//! code that wrote it, or the messages of a debugging session while there is one.
 //!
-//! It is the chart workspace's pane (`ui::pine::logs_view`, without its title) over the preview's
-//! run, so its filters and rows are the same. "Source code" lands in the editor, and "Scroll to
-//! bar" moves the preview chart, which only holds the candles it fetched.
-//!
-//! The editor docked beside a chart has the tab too, for a debugging session's messages; "Scroll
-//! to bar" and the range of bars are the chart's next to it.
+//! It is the chart workspace's pane (`ui::pine::logs_view`, without its title), so its filters and
+//! rows are the same. "Source code" lands in the editor, and "Scroll to bar" and the range of bars
+//! are the chart's next to it.
 
 use crate::i18n::tr;
 use crate::model::pine::logs_view::{LogsPrefs, SourceTarget};
-use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
+use crate::pine_studio::{ChartRun, PineStudio, PineStudioAction};
 use crate::store::SharedStore;
 use crate::ui::pine::logs_view::{self as view, Feed, LogsAction, LogsState, ScriptEntry};
-use crate::ui::{PREVIEW_INSTANCE, Scrolled};
-use degenview_pine::logs::LogHistory;
+use degenview_pine::logs::{LogEvent, LogHistory};
 use eframe::egui::Ui;
 use std::cell::RefCell;
 
@@ -45,10 +41,11 @@ impl LogsPane {
     }
 }
 
-/// The tab's content: the pane over the preview's run of the script being edited.
+/// The tab's content. What the rows ask for is pushed to `cmds`, with the message itself where one
+/// was clicked: the run's messages are the chart's, and only lent for this frame.
 pub(in crate::pine_studio) fn tab(
     ui: &mut Ui,
-    preview: Option<&crate::pine_studio::workspace::PreviewState>,
+    run: Option<&ChartRun<'_>>,
     debug: &crate::pine_studio::debug::DebugPanel,
     state: &mut LogsState,
     name: &str,
@@ -57,8 +54,9 @@ pub(in crate::pine_studio) fn tab(
     // While there is a debugging session its messages are shown: the script's own `log.*()` calls,
     // and the logpoints. The pane is the same; only what feeds it changes.
     let debugging = debug.has_logs();
+    let instance = run.map_or(0, |run| run.instance);
     let scripts = vec![ScriptEntry {
-        id: PREVIEW_INSTANCE,
+        id: instance,
         label: if debugging {
             tr!("{name} (debugger)", name = name)
         } else {
@@ -74,8 +72,8 @@ pub(in crate::pine_studio) fn tab(
             logging: None,
         }
     } else {
-        let logging = preview.map(crate::pine_studio::workspace::PreviewState::logging);
-        match preview.and_then(|preview| preview.logs()) {
+        let logging = run.map(|run| run.logging);
+        match run.and_then(|run| run.logs.as_ref()) {
             Some(logs) => Feed {
                 epoch: logs.epoch,
                 history: logs.history,
@@ -88,8 +86,24 @@ pub(in crate::pine_studio) fn tab(
             },
         }
     };
+    let history: &LogHistory = feed.history;
+    let logged = |sequence: u64| -> Option<Box<LogEvent>> {
+        history
+            .buffer()
+            .iter()
+            .find(|event| event.sequence == sequence)
+            .cloned()
+            .map(Box::new)
+    };
     for action in view::show(ui, state, &scripts, Some(feed)) {
-        cmds.borrow_mut().push(Cmd::Logs(action));
+        let cmd = match action {
+            LogsAction::Source(sequence) => logged(sequence).map(Cmd::LogSource),
+            LogsAction::ScrollToBar(sequence) => {
+                logged(sequence).map(|event| Cmd::LogScroll(event.bar_time_ms))
+            }
+            action => Some(Cmd::Logs(action)),
+        };
+        cmds.borrow_mut().extend(cmd);
     }
 }
 
@@ -104,19 +118,14 @@ impl PineStudio {
         }
     }
 
-    /// Once a frame, before the panes draw: tells the tab whether the chart waits for a drag, takes
-    /// the bars the drag marked, and hands the chart the band to show.
+    /// Once a frame, before the panes draw: tells the tab whether the chart waits for a drag and
+    /// takes the bars the drag marked.
     pub(in crate::pine_studio) fn sync_logs_range(&mut self) {
         self.logs.view.picking = self.is_picking_range();
         let calendar = self.run_bars().map(|bars| bars.calendar());
         self.logs.view.calendar = calendar;
         if let Some((from_ms, to_ms)) = self.take_picked_range() {
             self.logs.view.set_range(from_ms, to_ms);
-        }
-        if self.dock.is_none() {
-            // The tab asks the docked editor for its band (`logs_band`).
-            let band = self.filtered_range();
-            self.preview.set_logs_range(band);
         }
     }
 
@@ -126,76 +135,51 @@ impl PineStudio {
         Some((range.from_ms, range.to_ms))
     }
 
+    /// What the tab's toolbar asked for, on the messages of `instance` (none where the script is
+    /// not on the chart).
     pub(in crate::pine_studio) fn apply_logs_action(&mut self, action: LogsAction) {
+        let instance = self.chart_instance;
         match action {
-            LogsAction::Close | LogsAction::Select(_) => {}
             LogsAction::PickRange => self.begin_range_pick(),
             LogsAction::CancelPick => self.cancel_range_pick(),
             LogsAction::Clear if self.debug.has_logs() => self.debug.logs.clear(),
-            LogsAction::Clear => self.preview.clear_logs(),
-            LogsAction::SetLogging(_, enabled) => self.preview.set_logging(enabled),
-            LogsAction::Source(sequence) => {
-                let Some(event) = self.logged(sequence) else {
-                    return;
-                };
-                let offset = event.range.start.offset;
-                match (&event.library, self.open.as_mut()) {
-                    // The call is in the script on screen: the caret goes there, nothing reopens.
-                    (None, Some(open)) => open.editor.reveal_offset(offset),
-                    (Some(path), _) => self.reveal_source(&SourceTarget {
-                        script_id: None,
-                        library: path
-                            .split('/')
-                            .filter(|part| !part.is_empty())
-                            .nth(1)
-                            .map(str::to_owned),
-                        offset,
-                        ran_source: None,
-                    }),
-                    (None, None) => {}
+            LogsAction::Clear => {
+                if let Some(instance) = instance {
+                    self.actions.push(PineStudioAction::ClearLogs { instance });
                 }
             }
-            LogsAction::ScrollToBar(sequence) => {
-                let Some(event) = self.logged(sequence) else {
-                    return;
-                };
-                if let Some(dock) = self.dock.as_mut() {
-                    dock.scroll_chart_to(event.bar_time_ms);
-                    return;
-                }
-                match self.preview.scroll_to_time(event.bar_time_ms) {
-                    Scrolled::Done => {}
-                    Scrolled::BeforeHistory => {
-                        self.error = Some(
-                            tr!("That bar is older than the candles the preview chart has loaded.")
-                                .to_owned(),
-                        )
-                    }
-                    Scrolled::NoBars => {
-                        self.error = Some(tr!("The preview chart has no bars yet.").to_owned())
-                    }
+            LogsAction::SetLogging(_, enabled) => {
+                if let Some(instance) = instance {
+                    self.actions
+                        .push(PineStudioAction::SetLogging { instance, enabled });
                 }
             }
+            // `tab` turns these into commands that carry the message.
+            LogsAction::Close
+            | LogsAction::Select(_)
+            | LogsAction::Source(_)
+            | LogsAction::ScrollToBar(_) => {}
         }
     }
 
-    fn logged(&self, sequence: u64) -> Option<degenview_pine::logs::LogEvent> {
-        if self.debug.has_logs() {
-            return self
-                .debug
-                .logs
-                .buffer()
-                .iter()
-                .find(|event| event.sequence == sequence)
-                .cloned();
+    /// "Source code" of a message.
+    pub(in crate::pine_studio) fn reveal_logged(&mut self, event: &LogEvent) {
+        let offset = event.range.start.offset;
+        match (&event.library, self.open.as_mut()) {
+            // The call is in the script on screen: the caret goes there, nothing reopens.
+            (None, Some(open)) => open.editor.reveal_offset(offset),
+            (Some(path), _) => self.reveal_source(&SourceTarget {
+                script_id: None,
+                library: path
+                    .split('/')
+                    .filter(|part| !part.is_empty())
+                    .nth(1)
+                    .map(str::to_owned),
+                offset,
+                ran_source: None,
+            }),
+            (None, None) => {}
         }
-        self.preview
-            .logs()?
-            .history
-            .buffer()
-            .iter()
-            .find(|event| event.sequence == sequence)
-            .cloned()
     }
 }
 

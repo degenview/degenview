@@ -1,4 +1,4 @@
-//! The indicator picker as Pine Studio shows it: the person's scripts, libraries included, then the
+//! The indicator picker as the Pine editor shows it: the person's scripts, libraries included, then the
 //! indicators bundled with the app. Choosing a script opens it; choosing a bundled indicator saves
 //! a copy to edit and opens that. A card's right-click menu is what can be done to the script, and
 //! the footer has New Script and the community link.

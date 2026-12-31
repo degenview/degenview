@@ -1,4 +1,4 @@
-//! "Save changes?" before a Pine Studio tab closes or the app quits over edited scripts.
+//! "Save changes?" before a tab closes or the app quits over edited scripts.
 //!
 //! The data side (`UnsavedScript`, `lines_changed`) is pure; `show` is the sheet. The Pine
 //! Studio owns the state and acts on the choice, so a failed save can keep the window open.

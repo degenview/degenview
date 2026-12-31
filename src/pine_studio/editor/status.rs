@@ -1,11 +1,10 @@
-//! The problems chip (drawn at the right end of the menu strip over the editor) and the status
-//! strip under the text: the changed-line counts and notices. Saving is ⌘S or File ▸ Save.
+//! The status strip under the code and console: the changed-line counts, notices and the problems
+//! chip. Saving is ⌘S or the script menu's Save.
 
 use super::EditorState;
 use super::diff::DiffSnapshot;
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::CompileStatus;
-use crate::pine_studio::library::prefs::DrawerTab;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, size};
 use crate::ui::theme;
@@ -96,18 +95,6 @@ impl Chip {
         }
     }
 
-    /// The messages of a debugging session.
-    pub fn logs() -> Self {
-        let tab = DrawerTab::Logs;
-        Self {
-            key: "logs-chip",
-            icon: tab.icon(),
-            color: theme::text_secondary(),
-            text: tab.title().to_owned(),
-            hover: tr!("Logs").to_owned(),
-        }
-    }
-
     /// Draws the chip ending at `right`, centred on `centre_y`. Its text is cut with an ellipsis
     /// where it would pass `left`, so a longer translation never draws over what is there.
     pub fn show(&self, ui: &mut Ui, left: f32, right: f32, centre_y: f32) -> Response {
@@ -144,9 +131,12 @@ pub(in crate::pine_studio) fn status_bar(
     state: &EditorState,
     changes: &DiffSnapshot,
     chips: &[&Chip],
+    lead: f32,
 ) -> Vec<Response> {
     crate::pine_studio::drawer::bottom_bar::paint(ui, bar);
     let mut room = bar.shrink2(Vec2::new(12.0, 0.0));
+    // The host's own control stands at the left end.
+    room.min.x += lead;
     let mut responses = Vec::with_capacity(chips.len());
     for chip in chips {
         let response = chip.show(ui, room.min.x, room.max.x, room.center().y);

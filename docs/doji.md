@@ -4,11 +4,10 @@ Doji is an AI assistant in a window that floats over the app. It answers about a
 has open (in any tab or workspace), draws, writes and applies Pine scripts and sets alerts. It is app-wide
 and works through the MCP tools.
 
-Pine Studio's panel is Doji too (`pine_studio/ai/`, see [AI assistant](ai-assistant.md)): one
-script, its own loop and private draft, under the same name, mark and choice of who answers
-(`ai.prefs`). The floating card shows over **chart tabs only**, so Pine Studio has one Doji; ⌘J /
-View ▸ Doji there opens and closes its panel (`DojiWindow::toggle`). The sidebar and the window of its
-own are not tied to a tab.
+The Pine editor's assistant panel is Doji too (`pine_studio/ai/`, see [AI assistant](ai-assistant.md)):
+one script, its own loop and private draft, under the same name, mark and choice of who answers
+(`ai.prefs`). The floating card shows over **chart tabs only** (`DojiWindow::toggle`). The sidebar and
+the window of its own are not tied to a tab.
 
 ## Teaching Doji a strategy
 
@@ -103,7 +102,7 @@ message, so no tool call is left without its answer.
 
 The engine line under the chat's title (`ui/doji/engine.rs`) is a menu wherever Claude Code is available: it
 chooses `Source::{Api, ClaudeCode}` and, for Claude Code, the model (`Default model`, Sonnet, Opus, Haiku),
-saved in `ai.prefs` (`claudeCode`, `claudeModel`), which Settings and Pine Studio's panel read and
+saved in `ai.prefs` (`claudeCode`, `claudeModel`), which Settings and the Pine editor's panel read and
 write too. A process that did not hear an
 exchange answered by the API key is ended, and the next one is told the chat so far. With the API key chosen, a
 **Change model in Settings…** row opens Settings ▸ AI Assistant; it is the whole menu where Claude
@@ -118,7 +117,7 @@ subscription is what answers. Doji never touches Claude Code's credentials.
 
 Settings ▸ AI Assistant has the same choice as a card, **Claude subscription** (`ui/settings/ai.rs`):
 one switch, for Doji everywhere (the chat and
-[Pine Studio](ai-assistant.md#claude-code-instead-of-a-key)), what was last found of Claude Code,
+[Pine editor](ai-assistant.md#claude-code-instead-of-a-key)), what was last found of Claude Code,
 **Check Claude Code**, which looks again at once (`service::doji::claude::refresh`) and says which
 version was found, where, and whether it is signed in, and **Get Claude Code** when there is none. The
 card is absent where Claude Code cannot be run, and the switch is off limits while a request of the

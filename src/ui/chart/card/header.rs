@@ -110,9 +110,7 @@ impl ChartCard {
             // Top-aligned: what shares the title line is placed on it, however tall the header is.
             egui::Layout::left_to_right(egui::Align::Min),
             |ui| {
-                if !self.preview {
-                    controls.push(self.drag_handle(ui, drag_id));
-                }
+                controls.push(self.drag_handle(ui, drag_id));
                 ui.vertical(|ui| {
                     ui.set_width(title_content_width);
                     ui.spacing_mut().item_spacing.y = -3.0;
@@ -132,15 +130,12 @@ impl ChartCard {
                             true,
                         );
                         controls.push(icon_response.rect);
-                        if icon_response.settings_tip(source, self.preview).clicked() {
+                        if icon_response.settings_tip(source).clicked() {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
                         // The star keeps its place however narrow the card: the words make room.
-                        let star_width = if self.preview {
-                            0.0
-                        } else {
-                            ui.spacing().item_spacing.x + header_buttons::SIZE - 2.0 * STAR_TUCK
-                        };
+                        let star_width =
+                            ui.spacing().item_spacing.x + header_buttons::SIZE - 2.0 * STAR_TUCK;
                         let title_max_width = (title_content_width
                             - 26.0
                             - star_width
@@ -230,7 +225,7 @@ impl ChartCard {
                             })
                             .inner;
                         controls.push(name_response.rect);
-                        if name_response.settings_tip(source, self.preview).clicked() {
+                        if name_response.settings_tip(source).clicked() {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
                         if let Some(context) = context {
@@ -245,18 +240,16 @@ impl ChartCard {
                                     .color(theme::text_secondary()),
                             );
                         }
-                        if !self.preview {
-                            ui.add_space(-STAR_TUCK);
-                            let tip = if is_favorite {
-                                tr!("Remove from watchlist")
-                            } else {
-                                tr!("Add to watchlist")
-                            };
-                            let star =
-                                header_buttons::star(ui, is_favorite, ink, tip, watchlists, action);
-                            controls.push(star.rect);
-                            ui.add_space(-STAR_TUCK);
-                        }
+                        ui.add_space(-STAR_TUCK);
+                        let tip = if is_favorite {
+                            tr!("Remove from watchlist")
+                        } else {
+                            tr!("Add to watchlist")
+                        };
+                        let star =
+                            header_buttons::star(ui, is_favorite, ink, tip, watchlists, action);
+                        controls.push(star.rect);
+                        ui.add_space(-STAR_TUCK);
                         match (fit.delay, delay) {
                             (Some(DelayMark::Badge), Some((Some(delayed), _, _))) => {
                                 crate::ui::kit::delay_badge(ui, delayed);
@@ -416,12 +409,6 @@ impl ChartCard {
 const AXIS_GAP: f32 = 8.0;
 
 impl ChartCard {
-    /// Where the header's buttons stood last frame, for tests that hover them.
-    #[cfg(test)]
-    pub fn header_control_rects(&self) -> Vec<Rect> {
-        self.header_controls.borrow().clone()
-    }
-
     /// Whether the pointer is on a button over the plot, other than the legend's and the overlay
     /// card's, which answer for themselves.
     pub(super) fn control_has_pointer(&self, ctx: &egui::Context) -> bool {
@@ -528,23 +515,19 @@ fn session_pill(ui: &mut egui::Ui, session: ExtendedSession, ink: egui::Color32)
     );
 }
 
-/// The hover hint of the market's icon and name: "Chart settings", or the preview's market search, except where a chart has no settings to open.
+/// The hover hint of the market's icon and name: "Chart settings", except where a chart has no settings to open.
 trait SettingsTip {
-    fn settings_tip(self, source: DataSource, preview: bool) -> Self;
+    fn settings_tip(self, source: DataSource) -> Self;
 }
 
 impl SettingsTip for egui::Response {
-    fn settings_tip(self, source: DataSource, preview: bool) -> Self {
+    fn settings_tip(self, source: DataSource) -> Self {
         if source == DataSource::CoinMarketCap {
             self
         } else {
             // The plot's crosshair cursor is set before the header is drawn over it.
             self.on_hover_cursor(egui::CursorIcon::PointingHand)
-                .on_hover_text(if preview {
-                    tr!("Search symbol")
-                } else {
-                    tr!("Chart settings")
-                })
+                .on_hover_text(tr!("Chart settings"))
         }
     }
 }

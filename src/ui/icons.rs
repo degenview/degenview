@@ -12,9 +12,7 @@ use eframe::egui::{
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Icon {
     ChartLine,
-    ChartLineFlat,
     ChartUptrend,
-    RectLeft,
     RectTop,
     RectBottom,
     Star,
@@ -202,6 +200,8 @@ pub enum Icon {
     SecEdgarMark,
     ChainLinked,
     DocText,
+    /// A prompt in a box: the console.
+    Terminal,
     /// A paperclip: attach a file.
     Paperclip,
     ShareUp,
@@ -653,23 +653,18 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             ]);
             line(&[p(8.0, 5.8), p(11.6, 9.4)]);
         }
-        Icon::ChartLine | Icon::ChartLineFlat => {
+        Icon::ChartLine => {
             line(&[p(2.0, 2.0), p(2.0, 14.0), p(14.0, 14.0)]);
-            if icon == Icon::ChartLine {
-                line(&[p(4.5, 10.5), p(7.0, 7.0), p(9.5, 9.0), p(13.0, 4.0)]);
-            } else {
-                line(&[p(4.5, 9.0), p(13.0, 9.0)]);
-            }
+            line(&[p(4.5, 10.5), p(7.0, 7.0), p(9.5, 9.0), p(13.0, 4.0)]);
         }
         Icon::ChartUptrend => {
             line(&[p(2.0, 2.0), p(2.0, 14.0), p(14.0, 14.0)]);
             line(&[p(4.5, 11.0), p(8.0, 7.5), p(10.0, 9.5), p(13.5, 5.0)]);
             line(&[p(11.0, 4.8), p(13.5, 5.0), p(13.3, 7.5)]);
         }
-        Icon::RectLeft | Icon::RectTop | Icon::RectBottom => {
+        Icon::RectTop | Icon::RectBottom => {
             let outer = rect_of(p(1.5, 2.5), p(14.5, 13.5));
             let half = match icon {
-                Icon::RectLeft => rect_of(p(1.5, 2.5), p(8.0, 13.5)),
                 Icon::RectTop => rect_of(p(1.5, 2.5), p(14.5, 8.0)),
                 _ => rect_of(p(1.5, 8.0), p(14.5, 13.5)),
             };
@@ -2722,6 +2717,16 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 line(&[p(5.4, y), p(10.6, y)]);
             }
         }
+        Icon::Terminal => {
+            painter.rect_stroke(
+                Rect::from_min_max(p(1.6, 2.6), p(14.4, 13.4)),
+                2.4 * scale,
+                stroke,
+                StrokeKind::Middle,
+            );
+            line(&[p(4.4, 5.8), p(6.8, 8.0), p(4.4, 10.2)]);
+            line(&[p(8.4, 10.4), p(11.6, 10.4)]);
+        }
         Icon::Paperclip => line(&[
             p(14.3, 7.4),
             p(8.2, 13.5),
@@ -2850,7 +2855,6 @@ mod tests {
             Folder,
             FolderPlus,
             ChartLine,
-            ChartLineFlat,
             ChartUptrend,
             AlpacaMark,
             OandaMark,
@@ -2861,7 +2865,6 @@ mod tests {
             IbkrMark,
             TwelveDataMark,
             DxFeedMark,
-            RectLeft,
             RectTop,
             RectBottom,
             Star,
@@ -2995,6 +2998,7 @@ mod tests {
             XLogo,
             ChainLinked,
             DocText,
+            Terminal,
             Paperclip,
             ShareUp,
             Minus,

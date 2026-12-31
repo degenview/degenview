@@ -70,7 +70,7 @@ No account. No subscription.
 Write TradingView-style Pine Script v6 and run it locally. Nothing is uploaded.
 
 - **Other markets by TradingView-style names**: `request.security` reads `CRYPTOCAP:TOTAL`, `NASDAQ:AAPL` or `BINANCE:ETHUSDT`.
-- **Pine Studio** with a script library, a smart editor and a live preview chart.
+- **Pine Editor** beside your charts, with a script library, a smart editor, strategy reports, a debugger and a profiler.
 - **Step debugger** and **profiler** to find bugs and slow lines fast.
 - **20 bundled Pine indicators** such as Ichimoku Cloud, MACD, VWAP and Stochastic.
 - **Vibe-code your indicators.** Describe what you want in plain English and the AI assistant writes, compiles and fixes the script for you, using your own API key.
@@ -78,7 +78,7 @@ Write TradingView-style Pine Script v6 and run it locally. Nothing is uploaded.
 
 | Step debugger | Profiler |
 | :---: | :---: |
-| ![Pine Studio paused on a breakpoint, with variables, watches and the call stack](assets/screenshots/pine-debugger.png) | ![Pine Studio profiler showing per-line time bars and the hottest lines and blocks](assets/screenshots/pine-profiler.png) |
+| ![The Pine Editor paused on a breakpoint, with variables, watches and the call stack](assets/screenshots/pine-debugger.png) | ![The Pine profiler showing per-line time bars and the hottest lines and blocks](assets/screenshots/pine-profiler.png) |
 
 ### Alerts
 
@@ -166,7 +166,7 @@ Want to build it yourself? See [BUILDING.md](BUILDING.md).
 
 ## Learn more
 
-- [User guide](https://docs.degenview.app) for markets, charts, Pine Studio, alerts and more
+- [User guide](https://docs.degenview.app) for markets, charts, Pine scripts, alerts and more
 - [BUILDING.md](BUILDING.md) to build from source and package a release
 - [Architecture](docs/architecture.md) for contributors
 

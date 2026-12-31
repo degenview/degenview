@@ -73,8 +73,8 @@
 - A condition tag a build does not know decodes as `Unsupported` and keeps every field it came
   with (`rest`), so an older build that saves or syncs the alert back does not strip its level.
   A new condition is still a format change: ship it in a release candidate first.
-- Use `ui::alert::pine_editor` from the indicator menu, Pine Studio and the Alerts manager: a sheet (`show_sheet`) over a chart
-  or Pine Studio, but a window of its own (`show_window`, opened by `app::alert::window` centred
+- Use `ui::alert::pine_editor` from the indicator menu, the Pine editor and the Alerts manager: a sheet (`show_sheet`) over a chart
+  tab, but a window of its own (`show_window`, opened by `app::alert::window` centred
   over the Alerts window) from the Alerts manager, whose small window cannot hold the script's
   inputs beside the form. A row of inputs that does not fit beside its title stacks (title, then
   its controls wrapping): measure, never guess a width.

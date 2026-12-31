@@ -36,7 +36,6 @@ pub use alert::lines::AlertMove;
 pub use chart::card::ChartPointer;
 #[cfg(test)]
 pub use chart::card::HoverLevel;
-pub use chart::card::PREVIEW_INSTANCE;
 pub use chart::card::PlotMap;
 #[cfg(test)]
 pub use chart::card::has_settings_page;

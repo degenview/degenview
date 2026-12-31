@@ -1,7 +1,7 @@
 //! The colour editor of an app theme: every colour in its group, under a picture of the app. The
 //! app itself wears the theme while it is edited, so a change is seen where it lands.
 //!
-//! As in Pine Studio's theme editor, changes apply as they are made: there is no Apply. *Reset
+//! As in the Pine editor's theme editor, changes apply as they are made: there is no Apply. *Reset
 //! Changes* puts the theme back as it was when the editor was opened and *Reset Theme* back to the
 //! theme it started from, both in the menu beside the name.
 

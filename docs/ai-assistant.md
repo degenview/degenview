@@ -1,7 +1,7 @@
 # AI assistant
 
-The assistant in Pine Studio is **Doji**, the same name and settings as the app-wide chat
-([Doji](doji.md)). Lets a user prompt an LLM from the Pine Studio to change the open Pine script, using **their
+The assistant in the Pine editor is **Doji**, the same name and settings as the app-wide chat
+([Doji](doji.md)). Lets a user prompt an LLM from the editor to change the open Pine script, using **their
 own API key**. This page records what exists, why it is shaped this way, and what is not verified.
 
 ## Status
@@ -118,7 +118,7 @@ its source (provider, address and model), and `HttpProvider` sends it to that so
 - "Within the tool loop" data is never saved with the chat, and is dropped as soon as anything sent
   before it has changed: Claude's signatures are bound to what preceded them.
 - DeepSeek refuses a request with tools whose history lacks the reasoning of any assistant turn
-  (one another model wrote, say), so thinking is switched off for such a request. Pine Studio's
+  (one another model wrote, say), so thinking is switched off for such a request. The editor assistant's
   history keeps only words, so its later requests run without thinking.
 - A DeepSeek model behind OpenCode's gateway is instead sent an empty `reasoning_content` on every
   assistant turn that has none, as OpenCode's own client does.
@@ -245,9 +245,9 @@ answers and asks again until it stops calling. It runs on the request's own thre
 
 `ai_profile::ProfileTool`, offered in every mode. It runs the **draft** (not the editor's text) through
 the engine's profiler (`pine::profile::ProfileSession`, [Pine profiler](pine-profiler.md)) on a frozen
-copy of the preview chart's bars, taken when the request was sent (`preview.debug_feed`, so at most 500
-candles, with the preview's inputs, symbol and timeframe). It is a session of its own on its own thread:
-no alerts, orders, preview or chart are touched. It is **not** the UI's `Profiler`, so it never draws on
+copy of the focused chart's bars, taken when the request was sent (`run_bars::RunBars::feed`, with the
+chart instance's inputs or the declared defaults, its symbol and timeframe). It is a session of its own
+on its own thread: no alerts, orders or chart are touched. It is **not** the UI's `Profiler`, so it never draws on
 the editor's Profile column or tab and a profile the user made is not disturbed.
 
 - **What the model is told**: totals, the ten hottest lines by their own time (share, own time, time with
@@ -260,7 +260,7 @@ the editor's Profile column or tab and a profile the user made is not disturbed.
   executions, with the change as a percentage. Executions are exact and do not vary; times do, and the
   text says not to read a small difference in time as a result. Only complete profiles are compared.
 - **Refused as an answer, not a failure**: the draft has errors (they are listed), it is a library, the
-  preview had no bars, the script fails when it runs (a failure has no profile, as in the Profile tab), or
+  chart had no bars, the script fails when it runs (a failure has no profile, as in the Profile tab), or
   the request was stopped (the run is asked to stop; if it will not within three seconds the tool gives
   up).
 - **What leaves the Mac**: the words above, including trimmed source lines (the script is sent anyway).

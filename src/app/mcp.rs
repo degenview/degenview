@@ -169,20 +169,17 @@ impl DojiWindow {
         &self.host
     }
 
-    /// The shortcut and View ▸ Doji, with `tab` in front. Where the floating card is not shown,
-    /// Pine Studio's own Doji panel is what opens.
+    /// The shortcut and View ▸ Doji, with `tab` in front. A portfolio tab does not show the
+    /// floating card.
     pub(super) fn toggle(&self, tab: Option<&Mutex<TabContent>>) {
         let Ok(mut host) = self.host.lock() else {
             return;
         };
         if host.dock() == crate::model::doji::Dock::Floating
-            && let Some(Ok(mut content)) = tab.map(Mutex::lock)
+            && let Some(Ok(content)) = tab.map(Mutex::lock)
+            && matches!(&*content, TabContent::Portfolio(_))
         {
-            match &mut *content {
-                TabContent::Chart(_) => {}
-                TabContent::Pine(studio) => return studio.toggle_ai_panel(),
-                TabContent::Portfolio(_) => return,
-            }
+            return;
         }
         host.toggle();
     }
@@ -500,11 +497,6 @@ impl McpTabs for TabState {
                 TabContent::Portfolio(tab) if tab.id() == workspace_id => {
                     return Err(McpError::InvalidArgument(format!(
                         "{workspace_id} is a portfolio tab, not a chart workspace"
-                    )));
-                }
-                TabContent::Pine(manager) if manager.id() == workspace_id => {
-                    return Err(McpError::InvalidArgument(format!(
-                        "{workspace_id} is the Pine Studio, not a chart workspace"
                     )));
                 }
                 _ => {}

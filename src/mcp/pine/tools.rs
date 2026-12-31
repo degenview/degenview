@@ -1,4 +1,4 @@
-//! Pine script tools: list, read, compile and edit the Pine Studio's scripts, and read, apply,
+//! Pine script tools: list, read, compile and edit the Pine Editor's scripts, and read, apply,
 //! change and remove the scripts applied to charts. Script reads and compiles run on a worker
 //! against `ScriptStore`; what a chart has computed is read on the app thread.
 
@@ -261,7 +261,7 @@ fn parse_instance_id(raw: &str) -> Result<u64, CallToolResult> {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_list_pine_scripts",
-        description = "List the Pine scripts in DegenView's Pine Studio: script_id (the id every other Pine tool takes; a name is not an id and two scripts can share one), name, type (indicator, strategy, library), whether an unsaved draft exists, and the last compile status. Give `name` to list only the scripts whose name contains it. No file paths are returned.",
+        description = "List the Pine scripts in DegenView's Pine Editor: script_id (the id every other Pine tool takes; a name is not an id and two scripts can share one), name, type (indicator, strategy, library), whether an unsaved draft exists, and the last compile status. Give `name` to list only the scripts whose name contains it. No file paths are returned.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -320,7 +320,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_update_pine_script",
-        description = "Replace a Pine script's DRAFT with new source text (Pine Script version 6, //@version=6). Only the draft changes: the saved source, charts using the script and alert subscriptions are untouched, and nothing is run. The edit is checked against what the user sees now (their open editor, else the draft, else the saved source) using expected_revision; if that moved, it is refused with CONFLICT. The open Pine Studio editor shows the new text. Returns the new revision and the draft's compile diagnostics. Use degenview_save_pine_script to make it the saved source.",
+        description = "Replace a Pine script's DRAFT with new source text (Pine Script version 6, //@version=6). Only the draft changes: the saved source, charts using the script and alert subscriptions are untouched, and nothing is run. The edit is checked against what the user sees now (their open editor, else the draft, else the saved source) using expected_revision; if that moved, it is refused with CONFLICT. The open Pine Editor shows the new text. Returns the new revision and the draft's compile diagnostics. Use degenview_save_pine_script to make it the saved source.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -442,7 +442,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_save_pine_script",
-        description = "Save a Pine script's current draft over its saved source, as the editor's Save does (records a revision, keeps history). Needs expected_revision to match the draft you reviewed, and the draft must compile without errors (COMPILATION_FAILED otherwise; the draft is kept). Open charts running the script switch to the saved source, keeping their inputs and style; independent alerts keep the snapshot they were created with. Saving cannot be undone from here (revision history stays in the Pine Studio). Asks the user to approve it in DegenView first: the first call answers CONFIRMATION_REQUIRED with a confirmation_id and changes nothing; once the user has approved, repeat the exact same call (any change to the arguments is a new question). If the user declines you get CONFIRMATION_DENIED: do not retry it.",
+        description = "Save a Pine script's current draft over its saved source, as the editor's Save does (records a revision, keeps history). Needs expected_revision to match the draft you reviewed, and the draft must compile without errors (COMPILATION_FAILED otherwise; the draft is kept). Open charts running the script switch to the saved source, keeping their inputs and style; independent alerts keep the snapshot they were created with. Saving cannot be undone from here (revision history stays in the Pine Editor). Asks the user to approve it in DegenView first: the first call answers CONFIRMATION_REQUIRED with a confirmation_id and changes nothing; once the user has approved, repeat the exact same call (any change to the arguments is a new question). If the user declines you get CONFIRMATION_DENIED: do not retry it.",
         annotations(
             read_only_hint = false,
             destructive_hint = true,

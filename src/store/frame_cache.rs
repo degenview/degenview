@@ -112,11 +112,11 @@ pub(crate) struct FrameCaches {
     muted_alerts: ChangeCached<HashSet<u64>>,
     /// `(delivered, attempted)` per alert event, for the Alerts window's history chips.
     webhook_summaries: ChangeCachedMap<u64, Option<(usize, usize)>>,
-    /// The timeframe picker's pinned list, which every chart toolbar and Pine Studio bar shows.
+    /// The timeframe picker's pinned list, which every chart toolbar and the Pine editor bar shows.
     pinned_timeframes: ChangeCached<Vec<Timeframe>>,
     /// The presets the person removed from the timeframe picker.
     hidden_timeframes: ChangeCached<Vec<Timeframe>>,
-    /// The favorite timeframes, which every chart toolbar and Pine Studio bar shows as buttons.
+    /// The favorite timeframes, which every chart toolbar and the Pine editor bar shows as buttons.
     favorite_timeframes: ChangeCached<Vec<Timeframe>>,
     /// The starred built-in and bundled indicators, which an open indicator picker shows.
     indicator_favorites: ChangeCached<Vec<EntryKey>>,

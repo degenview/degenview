@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 
 use crate::pine_studio::debug::studio_tests::Rig;
-use crate::pine_studio::*;
 use crate::ui::render_tests::{Screen, gallery_dir};
+use crate::ui::theme;
 use crate::ui::theme::AppTheme;
 
 const OUTSIDE: &str = "//@version=6
@@ -21,10 +21,7 @@ fn frames(rig: &mut Rig, screen: &mut Screen, count: usize) -> egui::FullOutput 
     let mut last = None;
     for _ in 0..count {
         theme::sync(&screen.ctx);
-        let manager = &mut rig.manager;
-        last = Some(screen.run(Vec::new(), |ui| {
-            manager.ui(ui, None);
-        }));
+        last = Some(screen.run(Vec::new(), |ui| rig.show(ui)));
         std::thread::sleep(Duration::from_millis(15));
     }
     last.expect("a frame")
@@ -58,7 +55,7 @@ fn gallery_of_outside_edits() {
         return;
     }
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-        for (layout, width) in [("wide", 1360.0), ("narrow", 760.0)] {
+        for (layout, width) in [("wide", 900.0), ("narrow", 520.0)] {
             let name = format!("{layout}-{theme_name}");
             let mut rig = Rig::new(&format!("ext-gallery-{name}"));
             rig.manager.save_open();

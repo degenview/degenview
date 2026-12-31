@@ -45,6 +45,8 @@ workspace calls its methods:
 | `WatchlistPane` | `watchlist_pane` | `watchlist` | Whether the sidebar shows, its view state, notices, import report and export, the list the symbol picker adds to, a row's open-in-new-tab request |
 | `TradeSide` | `trade` | `trade/` | The trading hub, the order sheet and orders panel and whether they show, the venue, the broker and paper panels |
 | `AlertUi` | `alerts` | `alerts` | The bell's unseen count, the requested and open price-alert sheet, its FX rates |
+| `CodeEditor` | `code_editor` | `code_editor` | The Pine editor panel: the editor (made on first use), whether it shows, the script to restore |
+| `ReportPanel` | `report` | `report_panel` | The strategy report under the charts: whether it shows, the history asked for, the strategy chosen |
 
 `DrawingTools` and `LayoutSession` keep their fields `pub(super)`, visible to their directory
 (`drawing/`, `layout/`) and nowhere else. An operation that spans parts (opening a layout clears the
@@ -203,7 +205,7 @@ and what guards it: `auth`, `cancel`, `limits`, `seal`, `tls`, `tls_protect`.
 
 `app/` splits `impl DegenViewApp` by concern, each child adding an `impl` block (like `workspace/`):
 `tabs` (open, close, show, tab quotes, Tab Linking), `window` (the tab windows and Settings, and their viewports), `commands`
-(native menu commands, quit), `mcp` (the MCP command loop, which routes each command to its domain, and confirmation), `pine` (Pine Studio and
+(native menu commands, quit), `mcp` (the MCP command loop, which routes each command to its domain, and confirmation), `pine` (the Pine editor and
 scripts), `alert/` (the alert coordinator and the Alerts window), `background` (broker notices,
 editor themes, sync), `session` (the saved session) and `tests`. A helper used by one child stays
 private to it; what two children share is `pub(super)`.
@@ -264,8 +266,8 @@ beside the code they exercise.
 | `ai/`, `debug/`, `profiler/` | The assistant, the debugger and the profiler: their state, host, panel, gallery pictures and `studio_tests` |
 | `editor/` | The text editor and everything that edits or reads text: `edit_ops`, `multi_cursor`, `completion`, `signature`, `symbols`, `find`, `syntax/`, `diff`, `call_sites`, `color_sites`; the view itself is `mod.rs` (`show`, the find bar, undoable edits) with `state`, `text_view`, `completion_view`, `signature_view`, `gutter/` (`breakpoints`, `changes`, `profile`), `indent_guides`, `assists`, `navigation` (go to definition, the right-click menu, rename), `edit_actions` (`EditAction`: what the Edit menus ask for, and running it), `menu_state` (what the Edit menu may do) and `status` |
 | `library/` | The script library around its file store (`store::scripts`): `picker`, `script_actions` (the rows of a script's menu, shared by the picker and the File menu), `prefs`, `demo` and `demos/`, `unsaved`, `external/` |
-| `drawer/` | The drawer under the preview: `problems/`, `logs/`, the intro, `bottom_bar`, `tab_chrome` |
-| root | `mod.rs` (the manager) with `commands` (`Cmd` and running it), `bar` (the top bar), `rail` (the editor's right rail), `menu_bar/` (File, Edit and View over the editor: `entry`, `file`, `edit`, `view`), `open_script`, `migrate_swift`; `preview/` (`state`, `source`, `fetch`, `chart`, `market_picker`), `inputs`, `workspace`, `sheets`, `theme_preview/` |
+| `drawer/` | The console under the code (`problems/`, `logs/`, the intro, `bottom_bar`, `tab_chrome`) and the parts of the strategy report (`figures`, `plot`, `simulation`, `trades`) |
+| root | `mod.rs` (the manager) with `commands` (`Cmd` and running it), `dock/` (the panel: header, status strip, console), `rail` (its right rail), `menus/` (the script and `…` menus: `entry`, `file`, `edit`, `themes`), `panes` (the code with the debugger and assistant under it), `run_bars` (the focused chart's bars, for the debugger, profiler and assistant), `open_script`, `migrate_swift`, `inputs`, `sheets`, `theme_preview/` |
 
 ## `ui/` layout
 
@@ -284,7 +286,7 @@ picture test sits beside it (`broker/panel_gallery.rs`). A helper used by severa
 | `paper/`, `broker/`, `trade/` | Paper trading screens (the panel under a chart in `panel/`), live trading screens, and what both share (the order sheet and its fields) |
 | `portfolio/`, `watchlist/`, `replay/` | The Portfolio tab (`tab/`: its bar, pages and import sheets), its Overview (`overview/`) and Statistics (`statistics/`) pages and the blocks both draw with (`blocks`), and its cards; the watchlist sidebar (`sidebar/`: `header`, `content`, `detail`, `menus`, `modals`); the replay bar, date sheet and overlay |
 | `pine/` | Pine output on a chart, report, style view, settings popover, Pine Logs (`logs_view/`), how a bar's time is written (`bar_time.rs`) and the script catalog |
-| `settings/` | The Settings window (`window`, run by `host::settings`) and one file per page, a directory for a large one (`mcp/`: `server`, `security`, `credentials`, `clients`, `permissions_sheet`, `controls`); the Pine Studio page owns the font picker and theme editor; `forms` holds the key and address forms Settings and the Setup Assistant share (`KeyForms`, `FormAction`, `FormInputs`), and the pages expose their form as `pub(in crate::ui)` pieces (`api_keys::credentials`, `api_keys::how_to`, `sec_edgar::contact_section`, `sync::setup`) |
+| `settings/` | The Settings window (`window`, run by `host::settings`) and one file per page, a directory for a large one (`mcp/`: `server`, `security`, `credentials`, `clients`, `permissions_sheet`, `controls`); the Pine Editor page owns the font picker and theme editor; `forms` holds the key and address forms Settings and the Setup Assistant share (`KeyForms`, `FormAction`, `FormInputs`), and the pages expose their form as `pub(in crate::ui)` pieces (`api_keys::credentials`, `api_keys::how_to`, `sec_edgar::contact_section`, `sync::setup`) |
 | `setup/` | The Setup Assistant's sheet, run by `host::setup`: `welcome_page`, `step_page`, `finish_page`, `progress` (the strip), `rows`, `art` and `words` (every step's copy), over Settings' own form pieces |
 | `workspace/`, `window/` | Workspace chrome (toolbar, tool rail, layouts, the new-tab page in `empty_state/`, chart linking, snapshot menu, the grid's card frame, drop cues and resize edges in `grid/`) and window chrome (tab strip in `tab_bar/`: `geometry`, `menu`, `rename`, `paint`; tab-link menu, update indicator and the sheet it opens) |
 | `snapshot_studio/` | The Screenshot Studio: `capture` (a chart or layout frozen at the moment of capture, with its base view) and `compose/` (the one paint function the preview and the export share: `background`, `surround` for the shadow and rounded corners, `styled` for the title block and mark, `layout`, `chart`), `window/` (the Studio's modal: `toolbar`, `swatches`, `preview`, `footer`; immediate mode, answers with actions) and `previews/` (the picture pipeline: generations, one raster job in flight, one reused texture) |

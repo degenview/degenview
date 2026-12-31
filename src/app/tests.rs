@@ -79,6 +79,7 @@ fn persisted_session_round_trips() {
             unsaved: None,
             shared: Vec::new(),
             pine_editor: None,
+            strategy_report: None,
             start_blank: false,
         }))],
     };

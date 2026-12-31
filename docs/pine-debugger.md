@@ -1,6 +1,6 @@
 # Pine debugger
 
-A source-level debugger for the script open in the Pine Studio: breakpoints, stepping, variables,
+A source-level debugger for the script open in the Pine editor: breakpoints, stepping, variables,
 watches, the call stack, and a pause on runtime errors, driving the real engine. TradingView offers
 nothing like it (its docs describe `log.*()` for debugging), so nothing here is checked against
 TradingView; the Pine language semantics it relies on are the engine's own.
@@ -14,20 +14,20 @@ an expression. Everything below follows from that.
    A line with no code (a blank, a comment, the rest of a multi-line statement, `indicator()`, a
    function header, a `type`) is refused with the reason.
 2. Open the debugger panel under the editor (the bug button on the editor's rail, at the right edge of the code; starting a session
-   from the keyboard opens it too). Its top row holds the controls: ▶ continue or start, ⏸ pause,
+   from the keyboard, while the editor panel has it, opens it too). Its top row holds the controls: ▶ continue or start, ⏸ pause,
    step over, into, out, step bar, restart and stop, then a separator and what the session is doing
-   ("Paused on a breakpoint at line 5"). ▶ runs the script on the preview chart's bars to the first
+   ("Paused on a breakpoint at line 5"). ▶ runs the script on the focused chart's bars to the first
    breakpoint; stepping when nothing is running starts a session stopped at the first statement.
 3. The panel shows the stop, and the editor scrolls to the stopped line when it is not already in
    view (every stop, steps included, not only breakpoints); ⏸ stops a running script at its next
    statement.
 
-A session runs on a **frozen copy of the preview chart's bars**, as the preview has them at the
-moment it starts (as many as the preview's history range holds). Later fetches and ticks do not reach it. Edit the script while
-a session exists and the panel says the session is running the old text; Restart runs the new one.
-
-The Pine Editor docked beside a chart has the same debugger, run on the focused chart's bars
-(see [Editor docked beside a chart](agent-guides/pine.md#editor-docked-beside-a-chart)).
+A session runs on a **frozen copy of the focused chart's bars** (`run_bars::RunBars`), as that chart
+has them at the moment it starts: those its scripts run over (built ones for Renko and the like, cut
+at a replay), with the inputs of the script's instance on that chart, else the declared defaults (see
+[Editor beside a chart](agent-guides/pine.md#editor-beside-a-chart)). Later fetches and ticks do not
+reach it. Edit the script while a session exists and the panel says the session is running the old
+text; Restart runs the new one.
 
 | | macOS | Windows / Linux |
 |---|---|---|
@@ -49,7 +49,7 @@ keys may need Fn.
 ```
 editor text ─▶ compile ─▶ SourceMap (statement offsets, lines, scopes)
                               │
- preview bars (frozen) ───────┼─▶ DebugSession thread ─▶ ExecutionController ─▶ Session ─▶ hooks
+ chart bars (frozen) ─────────┼─▶ DebugSession thread ─▶ ExecutionController ─▶ Session ─▶ hooks
                               │        ▲  │ events (bounded)                         │
    UI: toolbar, gutter, panel ┘  commands/requests │                         DebugRuntime
 ```
@@ -63,7 +63,7 @@ editor text ─▶ compile ─▶ SourceMap (statement offsets, lines, scopes)
   `&mut Session`: no aliasing, no `unsafe`.
 * A `DebugSession` is its own `std::thread` with its **own** `ExecutionController`, built the way the
   chart's worker builds one, so an open last bar runs as a realtime tick with rollback. It shares
-  nothing with the preview or any chart: no alert routing, no paper trading, no broker, no outputs.
+  nothing with any chart: no alert routing, no paper trading, no broker, no outputs.
   `ExecutionUpdate.alerts` and `output()` are dropped; the only things that come back are stops, log
   batches and the outcome.
 * The thread blocks, with a 40 ms poll, inside the hook while stopped. It holds no lock. UI → thread
@@ -132,7 +132,7 @@ parse or is not allowed is reported on the breakpoint, and a line with no code i
   a pause or bar break stops on the same statement.
 * **Stop at bar** stops at the first statement of one bar, once. It is not a line breakpoint. One
   line of controls chooses the bar, and each shows what the others chose: **Select bar**, which waits
-  for a click on a candle of the preview chart (the chart's "click a candle" mode, as the replay uses
+  for a click on a candle of the focused chart (the chart's "click a candle" mode, as the replay uses
   it; Esc or the button again cancels); a small field for the bar's **index** (0 to the last bar;
   Enter or leaving the field arms it, emptying it disarms); and a **date** and a **time of day**
   (UTC) picked from drop-downs that list only the days and times the chart has a bar for. A chart of
@@ -141,7 +141,7 @@ parse or is not allowed is reported on the breakpoint, and a line with no code i
   Canadian stock's day, week or month by its trading date alone, as in the lists and the bar
   context) with a button to take it back, or says why it
   cannot happen (a bar past the end, or a time after the last bar). The stop is kept as a UTC time
-  or an index; a time stops at the first bar opening at or after it. The lists are the preview's
+  or an index; a time stops at the first bar opening at or after it. The lists are the chart's
   bars, and a session runs on a copy taken when it started, so a candle newer than the copy never
   stops it.
 * Breakpoints can be added, removed and edited while the script runs.
@@ -203,9 +203,8 @@ that), and anything stateful.
   the committed state, which the next execution takes back; stepping through it works, `var` rolls back and `varip` keeps
   counting, the bar context says Realtime / Unconfirmed. A session holds a frozen snapshot, so it
   runs the last bar once as a tick, then ends; it does not follow later ticks.
-* **Synthetic chart types** (Renko, Heikin Ashi, …): the debugger is fed whatever bars it is given.
-  The Pine Studio's preview is always plain candles, so a synthetic series is exercised only by
-  the engine's tests, not through the window.
+* **Synthetic chart types** (Renko, Heikin Ashi, …): the debugger is fed the bars the chart's scripts
+  run over, so on such a chart the built ones.
 * **Strategies** run on the session's own broker; nothing reaches the paper account, the chart or
   any alert route.
 * **Runtime errors** stop *at* the failing statement with the stack and variables intact, once per
@@ -223,7 +222,7 @@ same flat field as the watchlist's); Watches (add, edit in place, remove, expand
 Call Stack (click a frame to show its variables and watches and mark its line); Breakpoints (switch,
 condition, hit rule, logpoint message, hit count, why one is unresolved or invalid, remove, enable or
 disable all, stop at a bar); Console (evaluate, history). Wide windows put the variables left and
-the lists right; narrow ones stack. Sizes and open sections persist in the Pine Studio's layout.
+the lists right; narrow ones stack. Sizes and open sections persist in the editor panel's layout.
 
 In the editor: the breakpoint column beside the line numbers (filled dot, conditional dot with `=`,
 logpoint diamond, hollow ring for disabled or unverified), an arrow and band on the stopped line
@@ -314,8 +313,8 @@ ones with `probe.py`, when the panel's layout changes.
 * The window was exercised by headless frames, rendered pictures and a pass over a release build
   (see the PR for exactly what was done); there has been no wider manual pass. The scroll to a stop
   is tested headless with the scroll animation off; the animated scroll was not watched.
-* A session is a frozen copy of the preview's bars; it cannot follow live ticks, and a chart-applied
-  instance cannot be debugged (only the Pine Studio's script).
+* A session is a frozen copy of the chart's bars; it cannot follow live ticks, and a chart-applied
+  instance cannot be debugged (only the text open in the editor).
 * Library code is stepped over; breakpoints in a library or in code reached only through one are not
   supported.
 * `ta.*`, `fixnan` and other per-call-site state cannot appear in an expression.

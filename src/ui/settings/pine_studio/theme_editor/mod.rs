@@ -1,4 +1,4 @@
-//! The theme editor of Settings ▸ Pine Studio: every colour the editor paints, in groups, with
+//! The theme editor of Settings ▸ Pine Editor: every colour the editor paints, in groups, with
 //! the real editor pinned above so each change is seen where it lands.
 //!
 //! Changes apply as they are made (the host publishes them and saves a moment later), so there is

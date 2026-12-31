@@ -1,7 +1,7 @@
 //! Following a script's file when it is edited outside the app: by a person in another editor, or by
 //! a coding agent working in the Scripts folder.
 //!
-//! The Pine Studio already rescans the folder, so the list follows the files. What this adds is the
+//! The Pine editor already rescans the folder, so the list follows the files. What this adds is the
 //! open script's *text*: a clean editor shows the file's new text, and an editor with unsaved typing
 //! is never overwritten but asks. The rules are a plain state machine here (times are passed in), so
 //! each is a test; `mod.rs` does the I/O and `disk_banner` draws the question.

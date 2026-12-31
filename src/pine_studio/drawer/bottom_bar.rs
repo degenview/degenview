@@ -1,4 +1,4 @@
-//! The bar pinned to the bottom of each Pine Studio pane (the preview's drawer tabs, the editor's
+//! The bar pinned to the bottom of each the Pine editor pane (the preview's drawer tabs, the editor's
 //! status and Save): one height, one fill, one hairline, so the two read as a single strip across
 //! the window.
 

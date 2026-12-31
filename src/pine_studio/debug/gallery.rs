@@ -8,9 +8,9 @@ use eframe::egui;
 use super::marks::GutterEvent;
 use super::studio_tests::Rig;
 use super::{BreakpointEdit, PanelAction};
-use crate::pine_studio::library::prefs;
 use crate::pine_studio::*;
 use crate::ui::render_tests::{Screen, gallery_dir};
+use crate::ui::theme;
 use crate::ui::theme::AppTheme;
 use degenview_pine::debug::{DebugCommand, HitRule};
 
@@ -25,10 +25,8 @@ impl Scene<'_> {
     fn frames(&mut self, count: usize) {
         for _ in 0..count {
             theme::sync(&self.screen.ctx);
-            let manager = &mut self.rig.manager;
-            self.last = Some(self.screen.run(Vec::new(), |ui| {
-                manager.ui(ui, None);
-            }));
+            let rig = &mut *self.rig;
+            self.last = Some(self.screen.run(Vec::new(), |ui| rig.show(ui)));
             std::thread::sleep(Duration::from_millis(15));
         }
     }
@@ -61,11 +59,8 @@ fn gallery_of_the_debugger() {
         return;
     }
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-        for (layout, width) in [("wide", 1360.0), ("full", 1360.0), ("narrow", 760.0)] {
+        for (layout, width) in [("wide", 1360.0), ("narrow", 520.0)] {
             let mut rig = Rig::new(&format!("gallery-{layout}-{theme_name}"));
-            if layout == "full" {
-                rig.manager.prefs.chart_position = prefs::ChartPosition::Bottom;
-            }
             let screen = Screen::new(egui::vec2(width, 860.0));
             theme::apply(&screen.ctx, app_theme);
             let mut scene = Scene {
@@ -181,7 +176,6 @@ fn gallery_of_series_and_select_bar() {
     }
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
         let mut rig = Rig::new(&format!("gallery-series-{theme_name}"));
-        rig.manager.prefs.chart_visible = false;
         let screen = Screen::new(egui::vec2(1100.0, 1350.0));
         theme::apply(&screen.ctx, app_theme);
         let mut scene = Scene {

@@ -257,7 +257,7 @@ pub const TOGGLE_DOJI: Shortcut = Shortcut::new(
     &[Chord::new(Key::J).primary()],
 );
 
-/// Create a script in the Pine Studio. macOS gets ⌘N from File ▸ New Script; this is for every
+/// Create a script in the Pine editor. macOS gets ⌘N from File ▸ New Script; this is for every
 /// other platform.
 pub const NEW_SCRIPT: Shortcut = Shortcut::new(
     &[Chord::new(Key::N).primary()],
@@ -282,16 +282,10 @@ pub const PREVIOUS_TAB: Shortcut = Shortcut::new(
     &[Chord::new(Key::Tab).primary().shift()],
 );
 
-/// Open the Pine Studio's script picker.
+/// Open the Pine editor's script picker.
 pub const OPEN_SCRIPT_PICKER: Shortcut = Shortcut::new(
     &[Chord::new(Key::S).control().primary()],
     &[Chord::new(Key::B).primary()],
-);
-
-/// Show or hide the Pine Studio's preview chart.
-pub const TOGGLE_PREVIEW_CHART: Shortcut = Shortcut::new(
-    &[Chord::new(Key::P).alt().primary()],
-    &[Chord::new(Key::P).primary().shift()],
 );
 
 pub const FIND: Shortcut = Shortcut::new(
@@ -418,7 +412,7 @@ pub const DEBUG_RESTART: Shortcut = Shortcut::new(
     &[Chord::new(Key::R).primary().shift()],
     &[Chord::new(Key::F5).primary().shift()],
 );
-/// Turns the Pine Studio's profiler on or off.
+/// Turns the Pine editor's profiler on or off.
 pub const PROFILER_TOGGLE: Shortcut = Shortcut::new(
     &[Chord::new(Key::R).alt().primary()],
     &[Chord::new(Key::R).alt().primary()],
@@ -603,7 +597,7 @@ pub const REDO: Shortcut = Shortcut::new(
 mod tests {
     use super::*;
 
-    const ALL: [(&str, Shortcut); 64] = [
+    const ALL: [(&str, Shortcut); 63] = [
         ("go to", GO_TO),
         ("add alert", ADD_ALERT),
         ("buy limit", BUY_LIMIT),
@@ -631,7 +625,6 @@ mod tests {
         ("next tab", NEXT_TAB),
         ("previous tab", PREVIOUS_TAB),
         ("script picker", OPEN_SCRIPT_PICKER),
-        ("preview chart", TOGGLE_PREVIEW_CHART),
         ("find", FIND),
         ("find next", FIND_NEXT),
         ("find previous", FIND_PREVIOUS),
@@ -713,8 +706,6 @@ mod tests {
         assert_eq!(SAVE.label_for(false), "Ctrl+S");
         assert_eq!(OPEN_SCRIPT_PICKER.label_for(true), "⌃⌘S");
         assert_eq!(OPEN_SCRIPT_PICKER.label_for(false), "Ctrl+B");
-        assert_eq!(TOGGLE_PREVIEW_CHART.label_for(true), "⌥⌘P");
-        assert_eq!(TOGGLE_PREVIEW_CHART.label_for(false), "Ctrl+Shift+P");
         assert_eq!(FIND_PREVIOUS.label_for(true), "⇧⌘G");
         assert_eq!(FIND_PREVIOUS.label_for(false), "Shift+F3");
         assert_eq!(DUPLICATE_LINE_DOWN.label_for(true), "⌥⇧↓");

@@ -2,7 +2,7 @@
 
 ## Create and manage a Pine alert
 
-Choose **Create Script Alert** on an applied indicator or in Pine Studio, or choose a saved
+Choose **Create Script Alert** on an applied indicator or in the Pine editor, or choose a saved
 script from the Alerts window. Select the named condition to monitor. A single compatible
 condition is selected automatically. Named indicator conditions support an editable message
 and a delivery frequency. **Any alert() function call** uses the message and frequency of each

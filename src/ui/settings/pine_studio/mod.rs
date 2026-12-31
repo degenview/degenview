@@ -1,4 +1,4 @@
-//! Settings ▸ Pine Studio: how the Pine editor looks. The theme (built-in or your own), the
+//! Settings ▸ Pine Editor: how the Pine editor looks. The theme (built-in or your own), the
 //! typography, and, from "Customize", an editor for every colour the editor paints with the real
 //! editor beside it. Everything takes effect as it is changed, in every window; see
 //! [`EditorThemeHost`] for how it is kept and saved.

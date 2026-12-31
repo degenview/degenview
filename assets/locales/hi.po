@@ -694,10 +694,6 @@ msgstr "हर स्टेटमेंट पर लगभग {statement} औ�
 msgid "Above"
 msgstr "ऊपर"
 
-#: src/pine_studio/library/prefs.rs
-msgid "Above Code"
-msgstr "कोड के ऊपर"
-
 #: src/model/paper/format.rs
 msgid "Accepted"
 msgstr "स्वीकृत"
@@ -1500,10 +1496,6 @@ msgstr "“{client}” को स्क्रिप्ट बनाने की
 msgid "Allowed"
 msgstr "अनुमति है"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Alpaca isn't set up"
-msgstr "Alpaca सेट अप नहीं है"
-
 #: src/ui/fundamentals/financials/dividends.rs
 #: src/ui/fundamentals/summary/mod.rs
 msgid "Alpaca lists no dividend for this security."
@@ -1740,18 +1732,6 @@ msgid_plural "Applied {selected} of {count} changes. Undo brings the old script 
 msgstr[0] "{count} में से {selected} बदलाव लागू किया गया। “पहले जैसा करें” से पुरानी स्क्रिप्ट वापस आ जाती है।"
 msgstr[1] "{count} में से {selected} बदलाव लागू किए गए। “पहले जैसा करें” से पुरानी स्क्रिप्ट वापस आ जाती है।"
 
-#: src/pine_studio/preview/state.rs
-msgid "Applied {title} · {count} bar"
-msgid_plural "Applied {title} · {count} bars"
-msgstr[0] "{title} लागू · {count} बार"
-msgstr[1] "{title} लागू · {count} बार"
-
-#: src/pine_studio/preview/state.rs
-msgid "Applied {title} · {count} bar · live"
-msgid_plural "Applied {title} · {count} bars · live"
-msgstr[0] "{title} लागू · {count} बार · लाइव"
-msgstr[1] "{title} लागू · {count} बार · लाइव"
-
 #: src/ui/drawing/properties/templates.rs
 msgid "Applied “{name}”"
 msgstr "“{name}” लागू किया"
@@ -1788,10 +1768,6 @@ msgstr "लागू करें"
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr "चार्ट पर स्क्रिप्ट लागू करें"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Apply a strategy to the preview chart."
-msgstr "प्रीव्यू चार्ट पर कोई स्ट्रैटेजी लागू करें।"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Apply all"
@@ -2338,10 +2314,6 @@ msgstr "0.001 से नीचे हर शून्य पूरा लिख�
 #: src/ui/chart/settings/appearance.rs
 msgid "Below 0.001 the small number counts the zeros after the point: 0.0₅278 is 0.00000278, whatever the decimal places."
 msgstr "0.001 से नीचे छोटी संख्या दशमलव बिंदु के बाद के शून्य गिनती है: 0.0₅278 का मतलब 0.00000278 है, दशमलव स्थान जो भी हों।"
-
-#: src/pine_studio/library/prefs.rs
-msgid "Below Code"
-msgstr "कोड के नीचे"
 
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
@@ -3090,10 +3062,6 @@ msgstr "बाद में सेटिंग में कुछ भी बद
 msgid "Change in ticks"
 msgstr "टिक में बदलाव"
 
-#: src/pine_studio/drawer/intro.rs
-msgid "Change it and the preview chart updates."
-msgstr "इसे बदलें और प्रीव्यू चार्ट अपडेट हो जाता है।"
-
 #: src/ui/broker/panel.rs
 msgid "Change live order?"
 msgstr "लाइव ऑर्डर बदलें?"
@@ -3161,10 +3129,6 @@ msgstr "दो Mac पर एक साथ बदला गया। दूस�
 #: src/ui/settings/sync.rs
 msgid "Changed on two Macs at once. The other version is kept as a paused copy with “conflict from” in its name. Use the … menu ▸ Delete Account on the copy you don't need."
 msgstr "दो Mac पर एक साथ बदला गया। दूसरा वर्शन एक रुकी हुई कॉपी के रूप में रखा गया है, जिसके नाम में “conflict from” है। जिस कॉपी की ज़रूरत न हो, उस पर … मेनू ▸ खाता डिलीट करें चुनें।"
-
-#: src/ui/settings/sync.rs
-msgid "Changed on two Macs at once. The other version is kept as a script with “conflict from” in its name. Delete the one you don't need in the Pine Studio."
-msgstr "दो Mac पर एक साथ बदला गया। दूसरा वर्शन एक स्क्रिप्ट के रूप में रखा गया है, जिसके नाम में “conflict from” है। जिसकी ज़रूरत न हो, उसे Pine Studio में डिलीट करें।"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "Changes"
@@ -3499,10 +3463,6 @@ msgstr "डेटाबेस फ़ाइल चुनें।"
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
 msgstr "एक कैंडल की अवधि चुनें।"
-
-#: src/pine_studio/bar.rs
-msgid "Choose the market to test on"
-msgstr "टेस्ट के लिए मार्केट चुनें"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Choose the model"
@@ -4059,14 +4019,6 @@ msgstr "तुलना वाले सिंबल"
 #: src/model/pine/bundled/mod.rs
 msgid "Compares the close with the high-low range of the last N bars, smoothed into %K and %D. Above the upper level is overbought and below the lower level is oversold."
 msgstr "क्लोज़ की तुलना पिछली N कैंडल की हाई-लो रेंज से करता है, जिसे %K और %D में स्मूद किया जाता है। ऊपरी लेवल से ऊपर ओवरबॉट और निचले लेवल से नीचे ओवरसोल्ड माना जाता है।"
-
-#: src/pine_studio/preview/state.rs
-msgid "Compile failed"
-msgstr "कंपाइल विफल"
-
-#: src/pine_studio/preview/state.rs
-msgid "Compile failed — last valid output remains active"
-msgstr "कंपाइल विफल — पिछला सही आउटपुट चालू है"
 
 #: src/pine_studio/editor/status.rs
 msgid "Compile status of the code in the editor"
@@ -5210,10 +5162,6 @@ msgstr "कर्ज़/संपत्ति अनुपात"
 msgid "Debt to equity"
 msgstr "कर्ज़/इक्विटी अनुपात"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Debugger"
-msgstr "डिबगर"
-
 #: src/ui/settings/data_sources/sheet.rs
 msgid "Decimal comma"
 msgstr "दशमलव कॉमा"
@@ -5233,10 +5181,6 @@ msgstr "अनुपात के दशमलव स्थान।"
 #: src/ui/fundamentals/event_popover.rs
 msgid "Declaration date"
 msgstr "डिक्लेरेशन तारीख"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Declare one in the script with input.int(), input.bool() and friends."
-msgstr "स्क्रिप्ट में input.int(), input.bool() जैसे फ़ंक्शन से इनपुट घोषित करें।"
 
 #: src/model/mcp/activity.rs
 msgid "Declined"
@@ -5942,10 +5886,6 @@ msgstr "बाईं ओर के टूल से ड्रॉ करें �
 #: src/pine_studio/drawer/simulation.rs
 msgid "Drawdown, worst 5%"
 msgstr "ड्रॉडाउन, सबसे खराब 5%"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Drawer Tab"
-msgstr "ड्रॉअर टैब"
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "Drawing"
@@ -7328,10 +7268,6 @@ msgstr "दूसरे मार्केट के साथ फ़िट क�
 msgid "Fitted together with {owner}, so they can be read against each other."
 msgstr "{owner} के साथ फ़िट किया गया, ताकि दोनों को एक-दूसरे के मुकाबले पढ़ा जा सके।"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Fix the errors to update the chart — showing the last working version"
-msgstr "चार्ट अपडेट करने के लिए गड़बड़ियाँ ठीक करें — पिछला चालू वर्शन दिख रहा है"
-
 #: src/ui/portfolio/import_preview.rs
 msgid "Fix the source data and import again."
 msgstr "स्रोत डेटा ठीक करें और फिर से इंपोर्ट करें।"
@@ -7906,10 +7842,6 @@ msgstr "छिपा हुआ"
 msgid "Hide"
 msgstr "छिपाएँ"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Hide Drawer"
-msgstr "ड्रॉअर छिपाएँ"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Market Flow"
 msgstr "मार्केट फ़्लो छिपाएँ"
@@ -7921,10 +7853,6 @@ msgstr "अन्य छिपाएँ"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Hide trading panel"
 msgstr "ट्रेडिंग पैनल छिपाएँ"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Hide Preview Chart"
-msgstr "प्रीव्यू चार्ट छिपाएँ"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Watchlists"
@@ -7993,10 +7921,6 @@ msgstr "Doji छिपाएँ"
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
 msgstr "डिबगर छिपाएँ"
-
-#: src/pine_studio/rail.rs
-msgid "Hide the preview chart"
-msgstr "प्रीव्यू चार्ट छिपाएँ"
 
 #: src/ui/trade/panel_header.rs
 msgid "Hide trading on charts"
@@ -8497,10 +8421,6 @@ msgstr "इंपोर्ट करें…"
 msgid "In Account Management, open Personal Access Tokens and generate a token."
 msgstr "Account Management में Personal Access Tokens खोलें और टोकन बनाएँ।"
 
-#: src/ui/tradingview/done.rs
-msgid "In Pine Studio"
-msgstr "Pine Studio में"
-
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "In profit"
 msgstr "मुनाफ़े में"
@@ -8708,10 +8628,6 @@ msgstr "अमान्य हेडर"
 #: src/ui/fundamentals/labels.rs
 msgid "Inventory"
 msgstr "इन्वेंटरी"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "It appears here as a control, grouped as you set."
-msgstr "वह यहाँ कंट्रोल के रूप में, आपके तय ग्रुप में दिखता है।"
 
 #: src/trading/broker/backend.rs
 msgid "It filled before the cancel arrived."
@@ -9238,10 +9154,6 @@ msgstr "बाएँ लेबल"
 msgid "Left neckline"
 msgstr "बाईं नेकलाइन"
 
-#: src/pine_studio/library/prefs.rs
-msgid "Left of Code"
-msgstr "कोड के बाईं ओर"
-
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Left out of the import"
 msgstr "इंपोर्ट से बाहर रखा गया"
@@ -9316,10 +9228,6 @@ msgstr "देनदारी/एसेट अनुपात"
 #: src/pine_studio/library/picker.rs
 msgid "Libraries"
 msgstr "लाइब्रेरी"
-
-#: src/pine_studio/preview/chart.rs src/pine_studio/preview/state.rs
-msgid "Libraries export functions — they don't draw on a chart."
-msgstr "लाइब्रेरी फ़ंक्शन एक्सपोर्ट करती हैं — वे चार्ट पर कुछ नहीं बनातीं।"
 
 #: src/model/pine/script.rs src/ui/chart/indicator_picker/mod.rs
 msgid "Library"
@@ -11217,17 +11125,9 @@ msgstr "कोई रिपोर्ट नहीं"
 msgid "No results"
 msgstr "कोई नतीजा नहीं"
 
-#: src/ui/chart/indicator_picker/sections.rs
-msgid "No saved scripts yet. Open Pine Studio to write one."
-msgstr "अभी कोई सहेजी हुई स्क्रिप्ट नहीं। स्क्रिप्ट लिखने के लिए Pine Studio खोलें।"
-
 #: src/ui/drawing/properties/templates.rs
 msgid "No saved templates yet"
 msgstr "अभी कोई सहेजा गया टेम्पलेट नहीं"
-
-#: src/pine_studio/preview/state.rs
-msgid "No script applied"
-msgstr "कोई स्क्रिप्ट लागू नहीं"
 
 #: src/pine_studio/workspace.rs
 msgid "No script open"
@@ -11608,10 +11508,6 @@ msgstr "इस साइज़ का अभी कुछ नहीं"
 #: src/ui/tradingview/result.rs
 msgid "Nothing to Import Yet"
 msgstr "अभी इंपोर्ट करने को कुछ नहीं"
-
-#: src/pine_studio/preview/chart.rs
-msgid "Nothing to chart"
-msgstr "चार्ट पर दिखाने को कुछ नहीं"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Nothing to count yet"
@@ -12045,10 +11941,6 @@ msgstr "इंडिकेटर जोड़ने के लिए कोई �
 #: src/ui/settings/mcp/clients.rs
 msgid "Open a client to choose what it may do, whether it can be used from other machines, or to revoke it. Revoking cuts it off at once."
 msgstr "क्लाइंट खोलकर चुनें कि वह क्या कर सकता है, क्या उसे दूसरी मशीनों से उपयोग किया जा सकता है, या उसे रिवोक करें। रिवोक करते ही उसका ऐक्सेस तुरंत बंद हो जाता है।"
-
-#: src/pine_studio/bar.rs
-msgid "Open a script"
-msgstr "स्क्रिप्ट खोलें"
 
 #: src/ui/chart/settings/style.rs
 msgid "Open and close ticks"
@@ -12762,10 +12654,6 @@ msgstr "स्क्रीन पर पिन करें"
 msgid "Pine Script documentation"
 msgstr "Pine Script दस्तावेज़"
 
-#: src/native_bridge.rs src/ui/settings/window.rs
-msgid "Pine Studio"
-msgstr "Pine Studio"
-
 #: src/model/chart/context/mod.rs src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"
 msgstr "Pine लॉग"
@@ -13131,10 +13019,6 @@ msgstr "कर-पूर्व आय"
 msgid "Preview"
 msgstr "प्रीव्यू"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Preview Chart"
-msgstr "प्रीव्यू चार्ट"
-
 #: src/ui/setup/step_page.rs src/ui/setup/words.rs
 #: src/ui/tradingview/welcome/mod.rs
 msgid "Preview first"
@@ -13425,10 +13309,6 @@ msgid "Profiled the draft · {count} bar · {time} · hottest line {line} ({shar
 msgid_plural "Profiled the draft · {count} bars · {time} · hottest line {line} ({share})"
 msgstr[0] "ड्राफ़्ट प्रोफ़ाइल किया · {count} बार · {time} · सबसे भारी लाइन {line} ({share})"
 msgstr[1] "ड्राफ़्ट प्रोफ़ाइल किया · {count} बार · {time} · सबसे भारी लाइन {line} ({share})"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Profiler"
-msgstr "प्रोफ़ाइलर"
 
 #: src/pine_studio/profiler/ui.rs
 msgid "Profiler off"
@@ -14644,10 +14524,6 @@ msgstr "रिट्रेसमेंट A"
 msgid "Retracement C"
 msgstr "रिट्रेसमेंट C"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Retry"
-msgstr "फिर कोशिश करें"
-
 #: src/ui/settings/window.rs
 msgid "Retry Registration"
 msgstr "रजिस्ट्रेशन फिर करें"
@@ -14922,14 +14798,6 @@ msgstr "{name} पर चल रहा है। यहाँ ऑर्डर �
 #: src/pine_studio/profiler/ui.rs
 msgid "Runs the script once on the chart's bars and times every line."
 msgstr "चार्ट के बार पर स्क्रिप्ट एक बार चलाता है और हर लाइन का समय मापता है।"
-
-#: src/pine_studio/preview/state.rs
-msgid "Runtime failed"
-msgstr "रनटाइम विफल"
-
-#: src/pine_studio/preview/state.rs
-msgid "Runtime failed — last valid output remains active"
-msgstr "रनटाइम विफल — पिछला सही आउटपुट चालू है"
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "SAVED"
@@ -15847,10 +15715,6 @@ msgstr "डिलीट हुई लाइनें दिखाएँ"
 msgid "Show Details"
 msgstr "विवरण दिखाएँ"
 
-#: src/pine_studio/menu_bar/view.rs
-msgid "Show Drawer"
-msgstr "ड्रॉअर दिखाएँ"
-
 #: src/ui/workspace/toolbar.rs
 msgid "Show Market Flow"
 msgstr "मार्केट फ़्लो दिखाएँ"
@@ -15866,10 +15730,6 @@ msgstr "ट्रेडिंग पैनल दिखाएँ"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Trading panel"
 msgstr "ट्रेडिंग पैनल"
-
-#: src/pine_studio/menu_bar/view.rs
-msgid "Show Preview Chart"
-msgstr "प्रीव्यू चार्ट दिखाएँ"
 
 #: src/native_bridge.rs
 msgid "Show Previous Tab"
@@ -15971,14 +15831,6 @@ msgstr "चार्ट पर दिखाएँ"
 msgid "Show only messages written on bars you drag over on the chart"
 msgstr "केवल उन बार पर लिखे संदेश दिखाएँ जिन पर आप चार्ट में खींचते हैं"
 
-#: src/pine_studio/drawer/mod.rs
-msgid "Show panel"
-msgstr "पैनल दिखाएँ"
-
-#: src/pine_studio/preview/chart.rs
-msgid "Show problems"
-msgstr "दिक़्क़तें दिखाएँ"
-
 #: src/ui/chart/settings/compare.rs
 msgid "Show settings"
 msgstr "सेटिंग दिखाएँ"
@@ -15998,10 +15850,6 @@ msgstr "डिबगर दिखाएँ: कंट्रोल, ब्रे�
 #: src/ui/chart/settings/style.rs
 msgid "Show the high and low as wicks."
 msgstr "हाई और लो को विक के रूप में दिखाएँ।"
-
-#: src/pine_studio/rail.rs
-msgid "Show the preview chart"
-msgstr "प्रीव्यू चार्ट दिखाएँ"
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Show the time range, the price range and their ratio."
@@ -16741,10 +16589,6 @@ msgstr "स्टोकेस्टिक RSI"
 msgid "Stock"
 msgstr "स्टॉक"
 
-#: src/pine_studio/preview/chart.rs
-msgid "Stock candles come from Alpaca. Add your keys in Settings to test on stocks."
-msgstr "स्टॉक की कैंडल Alpaca से आती हैं। स्टॉक पर टेस्ट करने के लिए सेटिंग में अपनी कुंजियाँ जोड़ें।"
-
 #: src/ui/fundamentals/labels.rs
 msgid "Stock dividend"
 msgstr "स्टॉक डिविडेंड"
@@ -17288,10 +17132,6 @@ msgstr[1] "{count} ड्रॉइंग का टेक्स्ट छोट�
 msgid "Text that has no color of its own, and the editor's foreground."
 msgstr "वह टेक्स्ट जिसका अपना कोई रंग नहीं, और एडिटर का फ़ोरग्राउंड।"
 
-#: src/pine_studio/drawer/logs/mod.rs
-msgid "That bar is older than the candles the preview chart has loaded."
-msgstr "वह बार प्रीव्यू चार्ट में लोड हुई कैंडल से भी पुराना है।"
-
 #: src/workspace/pine/logs/mod.rs
 msgid "That bar is older than the candles this chart holds, so it went to the oldest bar."
 msgstr "वह बार इस चार्ट में मौजूद कैंडल से पुराना है, इसलिए सबसे पुराने बार पर ले जाया गया।"
@@ -17399,10 +17239,6 @@ msgstr "वह तस्वीर 10 MB से बड़ी है। कोई 
 #: src/service/annotation/ingest.rs
 msgid "That picture is too large (over 8192 pixels a side)."
 msgstr "वह तस्वीर बहुत बड़ी है (एक भुजा 8192 पिक्सेल से ज़्यादा)।"
-
-#: src/pine_studio/open_script.rs
-msgid "That script is no longer in the Pine Studio."
-msgstr "वह स्क्रिप्ट अब Pine Studio में नहीं है।"
 
 #: src/host/snapshot/mod.rs
 msgid "That snapshot host is not available."
@@ -17974,10 +17810,6 @@ msgstr "बायाँ टिक ओपन है, दायाँ क्लो
 msgid "The library is busy."
 msgstr "लाइब्रेरी व्यस्त है।"
 
-#: src/pine_studio/open_script.rs
-msgid "The library “{name}” is not in the Pine Studio."
-msgstr "लाइब्रेरी “{name}” Pine Studio में नहीं है।"
-
 #: src/ui/chart/settings/canvas.rs
 msgid "The line between the price chart and a script's pane. It appears once a script with its own pane is on the chart."
 msgstr "कीमत चार्ट और स्क्रिप्ट के पेन के बीच की लाइन। अपने पेन वाली कोई स्क्रिप्ट चार्ट पर आते ही यह दिखती है।"
@@ -18145,10 +17977,6 @@ msgstr "पोर्ट 1 और 65535 के बीच होना चाह�
 #: src/host/portfolio/card.rs
 msgid "The portfolio database is unavailable."
 msgstr "पोर्टफ़ोलियो डेटाबेस उपलब्ध नहीं है।"
-
-#: src/pine_studio/drawer/logs/mod.rs
-msgid "The preview chart has no bars yet."
-msgstr "प्रीव्यू चार्ट में अभी कोई बार नहीं है।"
 
 #: src/pine_studio/profiler/host.rs
 msgid "The chart has no bars yet. Wait for it to load."
@@ -18902,10 +18730,6 @@ msgstr "यह स्क्रिप्ट प्रोफ़ाइल नही
 msgid "This script has no inputs or style options."
 msgstr "इस स्क्रिप्ट में कोई इनपुट या स्टाइल विकल्प नहीं है।"
 
-#: src/pine_studio/drawer/intro.rs
-msgid "This script has no inputs yet."
-msgstr "इस स्क्रिप्ट में अभी कोई इनपुट नहीं।"
-
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to Doji."
 msgstr "यह स्क्रिप्ट Doji को भेजने के लिए बहुत लंबी है।"
@@ -19427,10 +19251,6 @@ msgstr "फिर कोशिश करें…"
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Try again"
 msgstr "फिर कोशिश करें"
-
-#: src/pine_studio/drawer/intro.rs
-msgid "Tune a script without editing it"
-msgstr "संपादन किए बिना स्क्रिप्ट ट्यून करें"
 
 #: src/ui/chart/settings/scripts/rows.rs src/ui/settings/mcp/security.rs
 msgid "Turn Off"
@@ -20148,10 +19968,6 @@ msgstr "वर्टिकल लाइन"
 msgid "Vertical scales remain independent."
 msgstr "लंबवत स्केल स्वतंत्र रहते हैं।"
 
-#: src/pine_studio/menu_bar/mod.rs
-msgid "View"
-msgstr "दृश्य"
-
 #: src/ui/portfolio/overview/top_holdings.rs
 msgid "View All"
 msgstr "सभी देखें"
@@ -20620,10 +20436,6 @@ msgstr "हाल की रेंज में क्लोज़ कहाँ 
 msgid "Where the median starts and ends."
 msgstr "मीडियन कहाँ से शुरू और कहाँ खत्म होता है।"
 
-#: src/pine_studio/rail.rs
-msgid "Where the preview chart sits next to the code"
-msgstr "कोड के साथ प्रीव्यू चार्ट कहाँ रहे"
-
 #: src/pine_studio/profiler/marks.rs
 msgid "Where the time goes"
 msgstr "समय कहाँ लगता है"
@@ -20738,10 +20550,6 @@ msgstr "स्क्रिप्ट बनाएँ"
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
 msgstr "बदलाव करने के थोड़ी देर बाद उन्हें इस लेआउट में लिख दिया जाता है।"
-
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Write one in the Pine Studio and it shows up here."
-msgstr "Pine Studio में कोई स्क्रिप्ट लिखें, वह यहाँ दिखेगी।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Write one query that starts with SELECT or WITH."
@@ -22976,10 +22784,6 @@ msgstr "{name} · {kind}"
 msgid "{name} · {source}"
 msgstr "{name} · {source}"
 
-#: src/pine_studio/mod.rs
-msgid "{name} — Edited"
-msgstr "{name} — संपादित"
-
 #: src/pine_studio/profiler/marks.rs
 msgid "{name}() · {calls} calls"
 msgstr "{name}() · {calls} कॉल"
@@ -24642,21 +24446,6 @@ msgstr "वही आँकड़ा नहीं"
 msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
 msgstr "क्रिप्टो मार्केट कैप TradingView के समान 125 कॉइन गिनते हैं, डेटा CoinMarketCap से आता है। हाल के मान काफ़ी करीब हैं और पुराने मान कुछ प्रतिशत अलग हो सकते हैं, इसलिए स्तर और उन पर बनी ड्रॉइंग थोड़ी अलग जगह पर आ सकती हैं।"
 
-msgid "500 bars"
-msgstr "500 बार"
-
-msgid "5,000 bars"
-msgstr "5,000 बार"
-
-msgid "20,000 bars"
-msgstr "20,000 बार"
-
-msgid "99,000 bars"
-msgstr "99,000 बार"
-
-msgid "How much history the script runs over"
-msgstr "स्क्रिप्ट कितने इतिहास पर चलती है"
-
 msgid "loading older bars…"
 msgstr "पुराने बार लोड हो रहे हैं…"
 
@@ -25276,10 +25065,6 @@ msgstr "सिर्फ़ एक बार"
 #: src/ui/alert/script_list.rs
 msgid "Open Chart"
 msgstr "चार्ट खोलें"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Open Pine Studio to create a script first."
-msgstr "पहले स्क्रिप्ट बनाने के लिए Pine Studio खोलें।"
 
 #: src/ui/alert/pine_editor.rs
 msgid "Play sound"
@@ -28331,10 +28116,6 @@ msgid "Close the Pine Editor"
 msgstr "Pine एडिटर बंद करें"
 
 #: src/pine_studio/dock/mod.rs
-msgid "Open in New Window"
-msgstr "नई विंडो में खोलें"
-
-#: src/pine_studio/dock/mod.rs
 msgid "Editor Settings…"
 msgstr "एडिटर सेटिंग्स…"
 
@@ -28353,3 +28134,43 @@ msgstr "मध्यम महत्व की घोषणाएँ"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "एम्बर रंग में दिखती हैं; महत्वपूर्ण वाली लाल में।"
+
+#: src/ui/settings/sync.rs
+msgid "Changed on two Macs at once. The other version is kept as a script with “conflict from” in its name. Delete the one you don't need in the Pine Editor."
+msgstr "दो Mac पर एक साथ बदला गया। दूसरा वर्शन एक स्क्रिप्ट के रूप में रखा गया है, जिसके नाम में “conflict from” है। जिसकी ज़रूरत न हो, उसे Pine एडिटर में डिलीट करें।"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "Add a strategy to the chart."
+msgstr "चार्ट पर कोई स्ट्रैटेजी जोड़ें।"
+
+#: src/ui/tradingview/done.rs
+msgid "In the Pine Editor"
+msgstr "Pine एडिटर में"
+
+#: src/workspace/report_panel.rs
+msgid "Load more bars"
+msgstr "और बार लोड करें"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "No saved scripts yet. Open the Pine Editor to write one."
+msgstr "अभी कोई सहेजी हुई स्क्रिप्ट नहीं। स्क्रिप्ट लिखने के लिए Pine एडिटर खोलें।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open the Pine Editor to create a script first."
+msgstr "पहले स्क्रिप्ट बनाने के लिए Pine एडिटर खोलें।"
+
+#: src/workspace/report_panel.rs
+msgid "Strategy Report"
+msgstr "स्ट्रैटेजी रिपोर्ट"
+
+#: src/pine_studio/open_script.rs
+msgid "That script is no longer in the Pine Editor."
+msgstr "वह स्क्रिप्ट अब Pine एडिटर में नहीं है।"
+
+#: src/pine_studio/open_script.rs
+msgid "The library “{name}” is not in the Pine Editor."
+msgstr "लाइब्रेरी “{name}” Pine एडिटर में नहीं है।"
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Write one in the Pine Editor and it shows up here."
+msgstr "Pine एडिटर में कोई स्क्रिप्ट लिखें, वह यहाँ दिखेगी।"

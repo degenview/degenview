@@ -2,6 +2,7 @@
 //! The chart drawn headlessly with different canvases: what reaches the painter, where, and that
 //! the canvas never touches the data, the bars or a script's run.
 
+use super::single_script::INSTANCE;
 use super::*;
 use crate::model::chart::canvas::{
     BackgroundMode, ButtonVisibility, COLLAPSED_PANE_HEIGHT, ChartMargins, ScaleTextSize,
@@ -2224,7 +2225,7 @@ fn the_pine_studio_preview_also_waits_for_real_output() {
     assert!(harness.card.pine_visual().is_none());
     assert_eq!(harness.card.pane_count(), 0);
 
-    wait_for_run(&mut harness, PREVIEW_INSTANCE);
+    wait_for_run(&mut harness, INSTANCE);
     assert!(harness.card.pine_visual().unwrap().overlay);
     assert_eq!(harness.card.pane_count(), 0);
 }
@@ -2262,7 +2263,7 @@ fn a_reconfigured_script_keeps_its_last_valid_placement_until_the_new_run_arrive
     let mut harness = Harness::new(ChartCanvas::default());
     harness.card.set_pine_source(Some(PANE_SCRIPT.to_owned()));
     harness.frame();
-    wait_for_run(&mut harness, PREVIEW_INSTANCE);
+    wait_for_run(&mut harness, INSTANCE);
     assert_eq!(harness.card.pane_count(), 1);
 
     harness
@@ -2279,7 +2280,7 @@ fn a_reconfigured_script_keeps_its_last_valid_placement_until_the_new_run_arrive
         harness.frame();
         harness
             .card
-            .pine_status(PREVIEW_INSTANCE)
+            .pine_status(INSTANCE)
             .is_some_and(|status| status.output.overlay)
     });
     assert!(harness.card.pine_visual().unwrap().overlay);
@@ -2316,18 +2317,18 @@ fn a_restarted_run_gets_a_new_epoch_and_forgets_the_old_messages() {
     harness
         .card
         .set_pine_source(Some(LOGGING_SCRIPT.to_owned()));
-    wait_for_run(&mut harness, PREVIEW_INSTANCE);
-    let first = harness.card.pine_logs(PREVIEW_INSTANCE).unwrap().epoch;
+    wait_for_run(&mut harness, INSTANCE);
+    let first = harness.card.pine_logs(INSTANCE).unwrap().epoch;
 
     harness.card.set_pine_source(Some(
         "//@version=6\nindicator(\"Other\", overlay = true)\nlog.warning(\"other\")\n".to_owned(),
     ));
     wait_until("the second run never logged", || {
         harness.frame();
-        let logs = harness.card.pine_logs(PREVIEW_INSTANCE).unwrap();
+        let logs = harness.card.pine_logs(INSTANCE).unwrap();
         logs.epoch != first && !logs.history.is_empty()
     });
-    let logs = harness.card.pine_logs(PREVIEW_INSTANCE).unwrap();
+    let logs = harness.card.pine_logs(INSTANCE).unwrap();
     assert_ne!(logs.epoch, first);
     assert!(
         logs.history
@@ -2672,7 +2673,7 @@ fn a_pane_without_an_output_stands_on_its_remembered_scale_and_one_with_an_outpu
     let none = |id: u64| (Arc::<VisualOutput>::default(), VisualOrder::Script, id);
     let held = harness
         .card
-        .held_pane_scales(&[none(first), none(PREVIEW_INSTANCE)]);
+        .held_pane_scales(&[none(first), none(INSTANCE)]);
     assert_eq!(held.keys().copied().collect::<Vec<_>>(), vec![first]);
     assert!(
         held[&first].bar_count > 0,

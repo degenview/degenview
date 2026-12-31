@@ -1,14 +1,12 @@
 use super::DegenViewApp;
 
 use super::tabs::TabContent;
-use super::tabs::TabSlot;
 use crate::pine_studio::PineStudio;
 use degenview_market_core::lock::lock;
 use eframe::egui;
 
 impl DegenViewApp {
-    /// The focused tab's Pine editor (the Pine Studio, or a chart tab's open panel), for the
-    /// Edit menu.
+    /// The focused chart tab's open Pine editor, for the Edit menu.
     pub(super) fn with_focused_pine_studio<R>(
         &self,
         f: impl FnOnce(&mut PineStudio) -> R,
@@ -23,58 +21,31 @@ impl DegenViewApp {
             }
             return match &mut *content {
                 TabContent::Chart(workspace) => workspace.shown_code_editor_mut().map(f),
-                TabContent::Pine(pine) => Some(f(pine)),
                 TabContent::Portfolio(_) => None,
             };
         }
         None
     }
 
-    pub(super) fn open_pine(&mut self, ctx: &egui::Context) {
-        if let Some(id) = self
+    /// View ▸ Pine Editor: the editor of the focused chart tab, else of the first one, else of a
+    /// new one.
+    pub(super) fn open_pine_editor(&mut self, ctx: &egui::Context) {
+        let focused = self.tabs.focused_tab();
+        let is_chart = |content: &TabContent| matches!(content, TabContent::Chart(_));
+        let target = self
             .tabs
-            .find(|content| matches!(content, TabContent::Pine(_)))
-        {
-            self.tabs.show(ctx, id);
-            return;
-        }
-
-        let id = self.tabs.allocate_id();
-        let slot = TabSlot::new(TabContent::Pine(Box::new(PineStudio::new(
-            id,
-            self.store.clone(),
-            self.editor_themes.clone(),
-        ))));
-        self.tabs.register(slot, None);
-    }
-
-    /// Moves the editor docked in chart tab `tab` into the Pine Studio tab, unsaved typing and
-    /// undo history included.
-    pub(super) fn move_pine_editor(&mut self, ctx: &egui::Context, tab: u64, new_window: bool) {
-        let script =
-            self.tabs
-                .content(tab)
-                .and_then(|content| match &mut *content.lock().ok()? {
-                    TabContent::Chart(workspace) => workspace.move_code_editor_out(),
-                    _ => None,
-                });
-        self.open_pine(ctx);
-        let Some(studio) = self
-            .tabs
-            .find(|content| matches!(content, TabContent::Pine(_)))
-        else {
-            return;
-        };
-        if let Some(script) = script
-            && let Some(content) = self.tabs.content(studio)
-            && let Ok(mut content) = content.lock()
-            && let TabContent::Pine(pine) = &mut *content
-        {
-            pine.adopt_open(ctx, script);
-        }
-        if new_window {
-            self.tabs.windows().move_to_new_window(studio);
-        }
+            .find(|content| is_chart(content) && content.id() == focused)
+            .or_else(|| self.tabs.find(is_chart))
+            .unwrap_or_else(|| {
+                let window = self.tabs.windows().focused_window();
+                self.add_tab(window)
+            });
+        self.tabs.each_chart(|workspace| {
+            if workspace.id() == target {
+                workspace.open_code_editor();
+            }
+        });
+        self.tabs.show(ctx, target);
         self.tabs.repaint_windows(ctx);
     }
 

@@ -64,7 +64,7 @@ impl DegenViewApp {
         degenview_market_core::lock::lock(&self.paper).announce_fills(&SystemSounder);
     }
 
-    /// Quits, but first lets each Pine Studio window ask about its unsaved scripts, one window
+    /// Quits, but first lets each the Pine editor window ask about its unsaved scripts, one window
     /// at a time. Closing the hidden root window ends the app through the same exit path ⌘Q
     /// always took, so the session is saved first.
     /// Saves the editor's themes a moment after they last changed, and picks up a font that has

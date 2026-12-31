@@ -1,5 +1,5 @@
 //! The rows of a menu as plain data, and how they are drawn. Each menu builds its entries from
-//! the state of the studio (`file`, `edit`, `view`, `theme`); drawing and sizing live here, once.
+//! the state of the editor (`file`, `edit`, `themes`); drawing and sizing live here, once.
 
 use crate::pine_studio::commands::Cmd;
 use crate::ui::icons::Icon;

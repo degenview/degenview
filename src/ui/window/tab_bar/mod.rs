@@ -83,13 +83,13 @@ pub struct TabView {
     pub title: String,
     pub icon: Icon,
     /// The focused chart's market and the layout, for a chart tab that has one. Everything else
-    /// (the portfolio, Pine Studio, a blank tab) shows its glyph and `title`.
+    /// (the portfolio, the Pine editor, a blank tab) shows its glyph and `title`.
     pub chart: Option<TabChart>,
     /// The timeframe shown in the hover text.
     pub timeframe: String,
     /// The Tab Linking colour the tab is tagged with, shown as a dot on its logo.
     pub link: Option<crate::model::tab::link::LinkColor>,
-    /// A chart tab can be linked (the portfolio and Pine Studio cannot): its menu has the section.
+    /// A chart tab can be linked (the portfolio and the Pine editor cannot): its menu has the section.
     pub linkable: bool,
     /// What the tab's colour group keeps in step, for the menu's switches.
     pub link_toggles: crate::model::tab::link::LinkToggles,

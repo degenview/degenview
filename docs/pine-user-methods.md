@@ -120,7 +120,7 @@ the Methods page's `maintainQueue`/`calcBB`, `getType`, `fill`/`featureScale` an
   and `request.*` results, tuple elements) stays dynamic.
 - The editor does not offer user methods after a `.` and does not jump from `x.method()` to its
   declaration (`pine_studio::editor::symbols` does not resolve members, by design).
-- Not opened in a real window: the Pine Studio and a chart were not used to apply a method script.
+- Not opened in a real window: the Pine editor and a chart were not used to apply a method script.
 
 ## Performance
 

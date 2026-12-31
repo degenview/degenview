@@ -3,14 +3,28 @@
     "kind": "new",
     "rank": 8,
     "text": {
-      "en": "The Pine Editor opens beside your charts, from the toolbar or an indicator's source code button, and can be moved to its own tab or window. The debugger, profiler and assistant work there too, on the chart you are looking at.",
-      "de": "Der Pine Editor öffnet sich neben deinen Charts, über die Symbolleiste oder die Quellcode-Schaltfläche eines Indikators, und lässt sich in einen eigenen Tab oder ein eigenes Fenster verschieben. Debugger, Profiler und Assistent funktionieren auch dort, auf dem Chart, den du gerade ansiehst.",
-      "es": "El Editor Pine se abre junto a tus gráficos, desde la barra de herramientas o el botón de código fuente de un indicador, y se puede pasar a su propia pestaña o ventana. El depurador, el perfilador y el asistente también funcionan allí, sobre el gráfico que estás viendo.",
-      "hi": "Pine एडिटर आपके चार्ट के साथ खुलता है, टूलबार से या किसी इंडिकेटर के सोर्स कोड बटन से, और इसे अलग टैब या विंडो में ले जाया जा सकता है। डिबगर, प्रोफ़ाइलर और असिस्टेंट वहाँ भी काम करते हैं, उसी चार्ट पर जिसे आप देख रहे हैं।",
-      "pl": "Edytor Pine otwiera się obok wykresów, z paska narzędzi lub przyciskiem kodu źródłowego wskaźnika, i można go przenieść do osobnej karty lub okna. Debugger, profiler i asystent działają tam również, na wykresie, który oglądasz.",
-      "ru": "Редактор Pine открывается рядом с графиками — с панели инструментов или кнопкой исходного кода индикатора — и его можно перенести в отдельную вкладку или окно. Отладчик, профилировщик и ассистент работают и там — на графике, который вы смотрите.",
-      "zh": "Pine 编辑器可在图表旁打开（通过工具栏或指标的源代码按钮），也可以移到单独的标签页或窗口。调试器、性能分析器和助手在那里同样可用，作用于你正在查看的图表。",
-      "zh-Hant": "Pine 編輯器可在圖表旁開啟（透過工具列或指標的原始碼按鈕），也可以移到獨立的分頁或視窗。偵錯器、效能分析器和助理在那裡同樣可用，作用於你正在檢視的圖表。"
+      "en": "The Pine Editor now sits beside your charts in place of the Pine Studio tab: open it from the toolbar or an indicator's source code button. Its console, debugger, profiler and assistant work on the chart you are looking at.",
+      "de": "Der Pine Editor sitzt jetzt neben deinen Charts statt im Pine-Studio-Tab: Öffne ihn über die Symbolleiste oder die Quellcode-Schaltfläche eines Indikators. Konsole, Debugger, Profiler und Assistent arbeiten auf dem Chart, den du gerade ansiehst.",
+      "es": "El Editor Pine ahora está junto a tus gráficos en lugar de la pestaña Pine Studio: ábrelo desde la barra de herramientas o el botón de código fuente de un indicador. La consola, el depurador, el perfilador y el asistente trabajan sobre el gráfico que estás viendo.",
+      "hi": "Pine एडिटर अब Pine Studio टैब की जगह आपके चार्ट के साथ रहता है: इसे टूलबार से या किसी इंडिकेटर के सोर्स कोड बटन से खोलें। इसका कंसोल, डिबगर, प्रोफ़ाइलर और असिस्टेंट उसी चार्ट पर काम करते हैं जिसे आप देख रहे हैं।",
+      "pl": "Edytor Pine znajduje się teraz obok wykresów zamiast karty Pine Studio: otwórz go z paska narzędzi lub przyciskiem kodu źródłowego wskaźnika. Konsola, debugger, profiler i asystent działają na wykresie, który oglądasz.",
+      "ru": "Редактор Pine теперь находится рядом с графиками вместо вкладки Pine Studio: открывайте его с панели инструментов или кнопкой исходного кода индикатора. Консоль, отладчик, профилировщик и ассистент работают с графиком, который вы смотрите.",
+      "zh": "Pine 编辑器现在位于图表旁，取代了 Pine Studio 标签页：通过工具栏或指标的源代码按钮打开。它的控制台、调试器、性能分析器和助手都作用于你正在查看的图表。",
+      "zh-Hant": "Pine 編輯器現在位於圖表旁，取代了 Pine Studio 分頁：透過工具列或指標的原始碼按鈕開啟。它的主控台、偵錯器、效能分析器和助理都作用於你正在檢視的圖表。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "A strategy's report now opens under the chart when you add it, and can load more history to test on.",
+      "de": "Der Bericht einer Strategie öffnet sich jetzt unter dem Chart, wenn du sie hinzufügst, und kann mehr Kursverlauf zum Testen laden.",
+      "es": "El informe de una estrategia ahora se abre bajo el gráfico al añadirla, y puede cargar más historial para probarla.",
+      "hi": "स्ट्रैटेजी जोड़ने पर अब उसकी रिपोर्ट चार्ट के नीचे खुलती है, और टेस्ट के लिए और इतिहास लोड कर सकती है।",
+      "pl": "Raport strategii otwiera się teraz pod wykresem po jej dodaniu i może wczytać więcej historii do testu.",
+      "ru": "Отчёт стратегии теперь открывается под графиком при её добавлении и может загрузить больше истории для проверки.",
+      "zh": "添加策略时，它的报告现在会在图表下方打开，并可加载更多历史数据进行测试。",
+      "zh-Hant": "加入策略時，它的報告現在會在圖表下方開啟，並可載入更多歷史資料進行測試。"
     }
   }
 ]

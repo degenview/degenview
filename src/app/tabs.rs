@@ -9,7 +9,7 @@ use crate::model::setup::StepKey;
 use crate::model::tab::link::LinkHub;
 use crate::model::tab::windows::{LAST_WINDOW_QUITS, WindowId};
 use crate::model::watchlist::WatchlistInstrument;
-use crate::pine_studio::{ExitDecision, ExitReason, PineStudio, PineStudioAction};
+use crate::pine_studio::{ExitDecision, ExitReason, PineStudio};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::ui::icons::Icon;
 use crate::ui::portfolio::tab::PortfolioTab;
@@ -24,15 +24,13 @@ use std::sync::{Arc, Mutex};
 pub(super) enum TabContent {
     Chart(Box<ChartWorkspace>),
     Portfolio(Box<PortfolioTab>),
-    Pine(Box<PineStudio>),
 }
 
 impl TabContent {
-    /// The tab's Pine editor: the Pine Studio tab's, or the one docked in a chart tab.
+    /// The tab's Pine editor, the one docked in a chart tab, once it has been used.
     pub(super) fn pine_mut(&mut self) -> Option<&mut PineStudio> {
         match self {
             Self::Chart(workspace) => workspace.code_editor_mut(),
-            Self::Pine(pine) => Some(pine),
             Self::Portfolio(_) => None,
         }
     }
@@ -41,7 +39,6 @@ impl TabContent {
     pub(super) fn begin_exit(&mut self, reason: ExitReason) -> bool {
         match self {
             Self::Chart(workspace) => workspace.begin_editor_exit(reason),
-            Self::Pine(pine) => pine.begin_exit(reason),
             Self::Portfolio(_) => false,
         }
     }
@@ -50,7 +47,6 @@ impl TabContent {
         match self {
             Self::Chart(workspace) => workspace.id(),
             Self::Portfolio(portfolio) => portfolio.id(),
-            Self::Pine(pine) => pine.id(),
         }
     }
 
@@ -58,7 +54,6 @@ impl TabContent {
         match self {
             Self::Chart(workspace) => workspace.title(),
             Self::Portfolio(portfolio) => portfolio.title().to_owned(),
-            Self::Pine(pine) => pine.title(),
         }
     }
 
@@ -66,7 +61,6 @@ impl TabContent {
         match self {
             Self::Chart(_) => Icon::ChartLine,
             Self::Portfolio(_) => Icon::Briefcase,
-            Self::Pine(_) => Icon::AngleBrackets,
         }
     }
 }
@@ -101,7 +95,6 @@ pub(super) fn show_tab(
     env: &WindowEnv,
     id: u64,
     content: &Arc<Mutex<TabContent>>,
-    chart_info: Option<crate::pine_studio::ChartInfo>,
 ) {
     let Ok(mut content) = content.lock() else {
         return;
@@ -134,10 +127,6 @@ pub(super) fn show_tab(
             {
                 pending.extend(actions.into_iter().map(|action| match action {
                     WorkspaceAction::OpenPortfolio => AppAction::OpenPortfolio,
-                    WorkspaceAction::MovePineEditor { new_window } => AppAction::MovePineEditor {
-                        tab: id,
-                        new_window,
-                    },
                     WorkspaceAction::OpenAiSettings => AppAction::OpenAiSettings,
                     WorkspaceAction::OpenEditorThemeSettings => AppAction::OpenEditorThemeSettings,
                     WorkspaceAction::ScriptsImported => AppAction::ScriptsImported,
@@ -177,50 +166,6 @@ pub(super) fn show_tab(
         TabContent::Portfolio(portfolio) => {
             if let Ok(mut host) = env.portfolio_host.lock() {
                 portfolio.ui(ui, &mut host);
-            }
-        }
-        TabContent::Pine(pine) => {
-            let pine_actions = pine.ui(ui, chart_info);
-            if crate::store::scripts::saved::pending() {
-                // The root window carries a save to the charts; it only draws when asked.
-                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
-            }
-            if let Some(decision) = pine.take_exit_decision() {
-                apply_exit_decision(ui, env, id, decision);
-            }
-            if !pine_actions.is_empty()
-                && let Ok(mut pending) = env.app_actions.lock()
-            {
-                pending.extend(pine_actions.into_iter().filter_map(|action| {
-                    Some(match action {
-                        PineStudioAction::AddToChart {
-                            script_id,
-                            name,
-                            source,
-                        } => AppAction::AddPineScript {
-                            script_id: Some(script_id),
-                            name,
-                            source,
-                        },
-                        PineStudioAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
-                        PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
-                        PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
-                        PineStudioAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
-                        PineStudioAction::OpenTwelveDataSettings => {
-                            AppAction::OpenTwelveDataSettings
-                        }
-                        PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
-                        PineStudioAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
-                        PineStudioAction::OpenAiSettings => AppAction::OpenAiSettings,
-                        PineStudioAction::OpenEditorThemeSettings => {
-                            AppAction::OpenEditorThemeSettings
-                        }
-                        // Only the docked editor asks these, and the workspace answers it.
-                        PineStudioAction::OpenInTab { .. } | PineStudioAction::CloseDock => {
-                            return None;
-                        }
-                    })
-                }));
             }
         }
     }

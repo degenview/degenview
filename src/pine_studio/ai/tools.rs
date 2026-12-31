@@ -160,7 +160,7 @@ impl ToolBox {
         }
     }
 
-    /// Gives `profile` the preview chart's bars to run the draft on. Without them it answers that
+    /// Gives `profile` the chart's bars to run the draft on. Without them it answers that
     /// there is nothing to run on.
     pub fn with_bars(mut self, feed: Option<DebugFeed>) -> Self {
         self.profile = Arc::new(ProfileTool::new(feed));
@@ -503,7 +503,7 @@ arguments it reads from line 1 (at most 400 lines at a time).",
             json!({"type": "object", "properties": {}}),
         ),
         "profile" => (
-            "Runs the draft on the preview chart's bars (at most 500) and says where the time goes: \
+            "Runs the draft on the chart's bars (at most 500) and says where the time goes: \
 the hottest lines with their share, time and number of executions, the hottest block and function. \
 Use it to find what is slow before changing anything, and again after a change to check it. The \
 draft must compile. Takes no arguments.",

@@ -1,13 +1,13 @@
-//! The profiler through the whole Pine Studio window: turning it on, the run on the preview
-//! chart's bars, what the editor and the drawer show, staleness, failure, cancellation, and the
-//! run's end with the script, the profiler and the window.
+//! The profiler through the whole Pine editor: turning it on, the run on the chart's bars, what
+//! the editor and the console show, staleness, failure, cancellation, and the run's end with the
+//! script, the profiler and the panel.
 
 use std::time::{Duration, Instant};
 
 use super::Status;
 use super::marks::ProfileColumn;
 use crate::pine_studio::debug::studio_tests::Rig;
-use crate::pine_studio::library::prefs::DrawerTab;
+use crate::pine_studio::library::prefs::ConsoleTab;
 use crate::pine_studio::*;
 
 /// Line 3 declares `sq` (its body is line 4), 5 declares `total`, 6 is the loop, 7 its body, which
@@ -106,8 +106,8 @@ fn turning_it_on_profiles_the_open_script_and_marks_its_lines() {
     rig.manager.cmds.push(Cmd::ProfilerToggle);
     rig.frame();
     assert!(rig.manager.profiler.is_on());
-    assert_eq!(rig.manager.prefs.drawer_tab, DrawerTab::Profile);
-    assert!(rig.manager.prefs.drawer_open, "the person asked to see it");
+    assert_eq!(rig.manager.prefs.console_tab, ConsoleTab::Profile);
+    assert!(rig.manager.prefs.console_open, "the person asked to see it");
     until(&mut rig, "a profile", |s| *s == Status::Ready);
     let profile = rig.manager.profiler.profile().unwrap();
     assert!(profile.report.is_complete());
@@ -200,9 +200,9 @@ fn editing_the_script_makes_the_profile_stale_and_hides_its_marks() {
 }
 
 #[test]
-fn a_run_asked_for_while_the_preview_has_no_bars_starts_when_they_arrive() {
+fn a_run_asked_for_while_the_chart_has_no_bars_starts_when_they_arrive() {
     let mut rig = profile_on("profiler-run-waits");
-    rig.manager.preview.set_candles_for_test(Vec::new());
+    rig.chart.candles.clear();
     rig.frame();
     rig.manager.cmds.push(Cmd::ProfilerRun);
     rig.frame();
@@ -211,9 +211,7 @@ fn a_run_asked_for_while_the_preview_has_no_bars_starts_when_they_arrive() {
         Status::Stale,
         "nothing to run on yet, so the old profile stays"
     );
-    rig.manager
-        .preview
-        .set_candles_for_test(crate::pine_studio::debug::studio_tests::bars(45));
+    rig.chart.candles = crate::pine_studio::debug::studio_tests::bars(45);
     until(&mut rig, "the run that was asked for", |s| {
         *s == Status::Ready
     });
@@ -364,7 +362,7 @@ fn two_windows_profile_independently() {
 fn ready_on(tag: &str, bars: Vec<degenview_market_core::Kline>) -> Rig {
     let mut rig = Rig::new(tag);
     rig.set_source(SOURCE);
-    rig.manager.preview.set_candles_for_test(bars);
+    rig.chart.candles = bars;
     rig.manager.cmds.push(Cmd::ProfilerToggle);
     until(&mut rig, "a profile", |s| *s == Status::Ready);
     rig
@@ -380,7 +378,7 @@ fn a_changed_price_on_an_unchanged_timestamp_makes_the_profile_stale() {
     let mut data = crate::pine_studio::debug::studio_tests::bars(45);
     let mut rig = ready_on("profiler-ohlcv", data.clone());
     data[10].close += 1.0;
-    rig.manager.preview.set_candles_for_test(data);
+    rig.chart.candles = data;
     stale_after(&mut rig, "a corrected close");
 }
 
@@ -389,47 +387,45 @@ fn a_changed_close_time_or_volume_makes_the_profile_stale() {
     let mut data = crate::pine_studio::debug::studio_tests::bars(45);
     let mut rig = ready_on("profiler-close-time", data.clone());
     data[44].close_time += 1;
-    rig.manager.preview.set_candles_for_test(data.clone());
+    rig.chart.candles = data.clone();
     stale_after(&mut rig, "a later close time");
     rig.manager.cmds.push(Cmd::ProfilerRun);
     until(&mut rig, "a new profile", |s| *s == Status::Ready);
     data[44].volume += 5.0;
-    rig.manager.preview.set_candles_for_test(data);
+    rig.chart.candles = data;
     stale_after(&mut rig, "a changed volume");
 }
 
 #[test]
 fn a_forming_candle_that_closes_makes_the_profile_stale() {
     let rig = Rig::new("profiler-closes");
-    let preview = &rig.manager.preview;
+    let bars = rig.manager.run_bars().expect("the chart's bars");
     let last_close = crate::pine_studio::debug::studio_tests::bars(40)
         .last()
         .unwrap()
         .close_time;
-    let forming = preview.run_bars().identity("", last_close - 1);
-    let closed = preview.run_bars().identity("", last_close);
+    let forming = bars.identity("", last_close - 1);
+    let closed = bars.identity("", last_close);
     assert_ne!(forming, closed);
-    assert_eq!(forming, preview.run_bars().identity("", last_close - 2));
+    assert_eq!(forming, bars.identity("", last_close - 2));
 }
 
 #[test]
 fn the_theme_the_chart_is_drawn_on_is_part_of_what_a_profile_is_of() {
-    let rig = Rig::new("profiler-theme");
-    let preview = &rig.manager.preview;
-    let _restore = crate::ui::theme::RestoreDefaultTheme;
+    let mut rig = Rig::new("profiler-theme");
     let reads = "plot(color.r(chart.bg_color))";
-    let dark = preview.run_bars().identity(reads, 0);
-    let plain = preview.run_bars().identity("", 0);
-    crate::ui::theme::apply(
-        &eframe::egui::Context::default(),
-        crate::ui::theme::AppTheme::Light,
-    );
-    assert_ne!(preview.run_bars().identity(reads, 0), dark);
-    assert_eq!(
-        preview.run_bars().identity("", 0),
-        plain,
-        "a script that never asks"
-    );
+    let identity = |rig: &mut Rig, source: &str| {
+        rig.sync_chart();
+        rig.manager
+            .run_bars()
+            .expect("the chart's bars")
+            .identity(source, 0)
+    };
+    let dark = identity(&mut rig, reads);
+    let plain = identity(&mut rig, "");
+    rig.chart.theme = degenview_pine::compiler::program::ChartTheme::LIGHT;
+    assert_ne!(identity(&mut rig, reads), dark);
+    assert_eq!(identity(&mut rig, ""), plain, "a script that never asks");
 }
 
 #[test]
@@ -439,9 +435,8 @@ fn the_same_ticker_on_another_source_is_another_profile() {
         "profiler-source",
         crate::pine_studio::debug::studio_tests::bars(45),
     );
-    // The preview opens on a Binance market.
-    let other = DataSource::CoinGecko;
-    rig.manager.preview.select_source_for_test(other);
+    // The test's chart is a Binance market.
+    rig.chart.source = DataSource::CoinGecko;
     stale_after(&mut rig, "another data source");
 }
 
@@ -452,9 +447,7 @@ fn changing_an_input_makes_the_profile_stale() {
         "profiler-input",
         crate::pine_studio::debug::studio_tests::bars(45),
     );
-    rig.manager
-        .preview
-        .set_input_for_test("Length", InputValue::Int(7));
+    rig.set_input("Length", InputValue::Int(7));
     stale_after(&mut rig, "an input");
 }
 
@@ -486,20 +479,21 @@ if time >= chart.left_visible_bar_time and time <= chart.right_visible_bar_time
 plot(x)
 ";
 
+/// The open times of the first and last of the newest `count` candles, as a chart showing that
+/// many would report them.
+fn newest(candles: &[degenview_market_core::Kline], count: usize) -> Option<(i64, i64)> {
+    Some((
+        candles[candles.len() - count].open_time,
+        candles.last()?.open_time,
+    ))
+}
+
 #[test]
 fn a_script_that_reads_the_visible_range_is_profiled_over_the_range_on_screen() {
     let mut rig = Rig::new("profiler-range");
     rig.set_source(READS_RANGE);
-    rig.manager
-        .preview
-        .set_candles_for_test(crate::pine_studio::debug::studio_tests::bars(40));
-    rig.manager.preview.set_visible_candles_for_test(12);
-    let feed = rig
-        .manager
-        .preview
-        .run_bars()
-        .feed(crate::clock::now_ms())
-        .expect("a feed");
+    rig.chart.visible_range = newest(&rig.chart.candles, 12);
+    let feed = rig.feed().expect("a feed");
     let (left, right) = feed.visible_range.expect("a range");
     let inside = feed
         .bars
@@ -514,31 +508,19 @@ fn a_script_that_reads_the_visible_range_is_profiled_over_the_range_on_screen() 
 
 #[test]
 fn panning_makes_only_a_script_that_reads_the_range_stale() {
-    let rig = Rig::new("profiler-pan");
-    let mut preview_rig = rig;
-    preview_rig
-        .manager
-        .preview
-        .set_candles_for_test(crate::pine_studio::debug::studio_tests::bars(40));
-    let before_reader = preview_rig
-        .manager
-        .preview
-        .run_bars()
-        .identity(READS_RANGE, 0);
-    let before_plain = preview_rig.manager.preview.run_bars().identity(SOURCE, 0);
-    preview_rig.manager.preview.set_visible_candles_for_test(8);
-    assert_ne!(
-        before_reader,
-        preview_rig
-            .manager
-            .preview
+    let mut rig = Rig::new("profiler-pan");
+    let identity = |rig: &mut Rig, source: &str| {
+        rig.sync_chart();
+        rig.manager
             .run_bars()
-            .identity(READS_RANGE, 0)
-    );
-    assert_eq!(
-        before_plain,
-        preview_rig.manager.preview.run_bars().identity(SOURCE, 0)
-    );
+            .expect("the chart's bars")
+            .identity(source, 0)
+    };
+    let before_reader = identity(&mut rig, READS_RANGE);
+    let before_plain = identity(&mut rig, SOURCE);
+    rig.chart.visible_range = newest(&rig.chart.candles, 8);
+    assert_ne!(before_reader, identity(&mut rig, READS_RANGE));
+    assert_eq!(before_plain, identity(&mut rig, SOURCE));
 }
 
 // MARK: Failures and the data they happened on
@@ -567,9 +549,7 @@ fn a_failure_is_not_a_problem_once_an_input_or_the_data_has_changed() {
             .is_some()
     };
     assert!(listed(&rig), "the failure of this run is a problem");
-    rig.manager
-        .preview
-        .set_input_for_test("Length", InputValue::Int(0));
+    rig.set_input("Length", InputValue::Int(0));
     rig.frame();
     assert!(!listed(&rig), "the input is not the one that failed");
     assert!(!matches!(status(&rig), Status::Failed(_)));
@@ -581,11 +561,7 @@ fn a_new_candle_neither_cures_nor_repeats_a_refusal_but_a_new_text_does() {
     rig.set_source("//@version=6\nindicator(\"Bad\")\nx = nope(\nplot(x)\n");
     rig.manager.cmds.push(Cmd::ProfilerToggle);
     until(&mut rig, "a refusal", |s| matches!(s, Status::Failed(_)));
-    rig.manager.preview.set_candles_for_test({
-        let mut data = crate::pine_studio::debug::studio_tests::bars(40);
-        data[39].close += 3.0;
-        data
-    });
+    rig.chart.candles[39].close += 3.0;
     rig.frame();
     assert!(
         matches!(status(&rig), Status::Failed(_)),

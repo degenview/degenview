@@ -11,7 +11,7 @@ use degenview_pine::syntax::token::DiagnosticSeverity;
 
 fn changed_on_disk() -> McpError {
     McpError::Conflict(
-        "The script's file was changed outside DegenView after it was opened, so nothing was saved. Resolve it in Pine Studio (keep the file's text or your editor's), then read the script again and retry".into(),
+        "The script's file was changed outside DegenView after it was opened, so nothing was saved. Resolve it in Pine Editor (keep the file's text or your editor's), then read the script again and retry".into(),
     )
 }
 
@@ -148,7 +148,7 @@ pub fn create_script(
 
 /// Writes `source` as the script's draft. The saved source, chart-applied scripts and alert
 /// subscriptions are untouched; nothing is compiled into a record or run. `live` is the text of
-/// the script's open Pine Studio editor, if it is open: the revision is checked against that,
+/// the script's open Pine Editor, if it is open: the revision is checked against that,
 /// never against a stale file.
 pub fn update_draft(
     store: &mut ScriptStore,

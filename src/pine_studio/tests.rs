@@ -1,12 +1,11 @@
-use super::migrate_swift::parse_swift_index;
 use super::*;
 use crate::clock::now_ms;
 use crate::model::pine::script::ScriptDraft;
 use crate::store::Store;
 use crate::store::indicator_picker::PickerPlace;
-use crate::ui::render_tests::{Screen, gallery_dir};
+use crate::ui::render_tests::{Clicker, Screen, gallery_dir};
 use eframe::egui::{Event, pos2, vec2};
-use library::prefs::{ChartPosition, DrawerTab};
+use library::prefs::ConsoleTab;
 use std::sync::{Arc, Mutex};
 
 fn manager(tag: &str) -> (PineStudio, PathBuf) {
@@ -28,7 +27,7 @@ fn edited(tag: &str) -> (PineStudio, PathBuf, ScriptId) {
     (manager, root, id)
 }
 
-/// Frames of the whole window with the script picker up.
+/// Frames of the editor with the script picker up.
 fn picker_frames(
     manager: &mut PineStudio,
     screen: &mut Screen,
@@ -38,7 +37,7 @@ fn picker_frames(
     for _ in 0..4 {
         crate::ui::theme::sync(&screen.ctx);
         last = Some(screen.run(events.clone(), |ui| {
-            manager.ui(ui, None);
+            manager.dock_ui(ui, None, None);
         }));
     }
     last.expect("a frame")
@@ -90,7 +89,7 @@ fn the_picker_gallery() {
         screen.run(
             vec![press(at, egui::PointerButton::Secondary, true)],
             |ui| {
-                manager.ui(ui, None);
+                manager.dock_ui(ui, None, None);
             },
         );
         let output = picker_frames(
@@ -114,7 +113,7 @@ fn the_picker_gallery() {
         picker_frames(&mut manager, &mut screen, Vec::new());
         let typed = Event::Text("zzzz".to_owned());
         screen.run(vec![typed], |ui| {
-            manager.ui(ui, None);
+            manager.dock_ui(ui, None, None);
         });
         let output = picker_frames(&mut manager, &mut screen, Vec::new());
         screen.save(&format!("script-picker-{tag}-no-matches"), output);
@@ -211,11 +210,11 @@ fn return_in_the_picker_opens_the_script_it_searched_for() {
     manager.picker.open(None);
     picker_frames(&mut manager, &mut screen, Vec::new());
     screen.run(vec![Event::Text("rsi".to_owned())], |ui| {
-        manager.ui(ui, None);
+        manager.dock_ui(ui, None, None);
     });
     picker_frames(&mut manager, &mut screen, Vec::new());
     screen.run(vec![key_event(egui::Key::Enter, false)], |ui| {
-        manager.ui(ui, None);
+        manager.dock_ui(ui, None, None);
     });
     picker_frames(&mut manager, &mut screen, Vec::new());
     assert!(!manager.picker.is_open());
@@ -432,16 +431,6 @@ fn a_script_edited_earlier_is_asked_about_through_its_draft() {
 }
 
 #[test]
-fn the_swift_index_reads_both_dictionary_encodings() {
-    let flat = parse_swift_index(br#"["A-1","Delta Tether.pine","B-2","RSI Zones.pine","odd"]"#);
-    assert_eq!(flat["A-1"], "Delta Tether");
-    assert_eq!(flat.len(), 2);
-    let object = parse_swift_index(br#"{"A-1":"Delta Tether.pine"}"#);
-    assert_eq!(object["A-1"], "Delta Tether");
-    assert!(parse_swift_index(b"nope").is_empty());
-}
-
-#[test]
 fn first_load_seeds_examples_once_and_never_for_existing_libraries() {
     let (mut manager, root) = manager("seed");
     manager.first_load();
@@ -467,7 +456,7 @@ fn create_select_rename_delete_flow() {
         manager.run(cmd, &egui::Context::default());
     }
     assert_eq!(manager.open.as_ref().unwrap().name, "Mine");
-    assert_eq!(manager.title(), "Mine");
+    assert!(!manager.open.as_ref().unwrap().editor.is_dirty());
     manager
         .open
         .as_mut()
@@ -475,9 +464,9 @@ fn create_select_rename_delete_flow() {
         .editor
         .source
         .push_str("\n// edit");
-    assert_eq!(manager.title(), "Mine — Edited");
+    assert!(manager.open.as_ref().unwrap().editor.is_dirty());
     manager.save_open();
-    assert_eq!(manager.title(), "Mine");
+    assert!(!manager.open.as_ref().unwrap().editor.is_dirty());
 
     assert!(
         manager.create_script("mine").is_err(),
@@ -515,11 +504,10 @@ fn with_two_named(tag: &str) -> (PineStudio, PathBuf, ScriptId) {
 }
 
 #[test]
-fn renaming_a_script_changes_its_name_and_its_title() {
+fn renaming_a_script_changes_its_name() {
     let (mut manager, root, id) = with_two_named("rename-valid");
     manager.rename_script(&id, "Renamed").unwrap();
     assert_eq!(manager.open.as_ref().unwrap().name, "Renamed");
-    assert_eq!(manager.title(), "Renamed");
     assert!(
         manager
             .script_named(&id)
@@ -568,7 +556,7 @@ fn the_rename_sheet_starts_on_the_current_name_and_enter_takes_the_new_one() {
                 ..Default::default()
             },
             |ui| {
-                manager.ui(ui, None);
+                manager.dock_ui(ui, None, None);
             },
         );
         output.textures_delta.clear();
@@ -607,48 +595,47 @@ fn the_rename_sheet_starts_on_the_current_name_and_enter_takes_the_new_one() {
 }
 
 #[test]
-fn the_window_draws_headlessly_through_selection_and_layout_changes() {
+fn the_editor_draws_headlessly_through_selection_and_console_changes() {
     let (mut manager, root) = manager("draw");
     let ctx = egui::Context::default();
     let frame = |manager: &mut PineStudio| {
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            manager.ui(ui, None);
+            manager.dock_ui(ui, None, None);
         });
         output.textures_delta.clear();
     };
-    // Empty library and first load (seeds examples), then a selected script.
+    // Empty library and first load (seeds examples), then the untitled script a panel with nothing
+    // open starts, then a selected one.
     frame(&mut manager);
     frame(&mut manager);
-    assert_eq!(manager.scripts.len(), 9);
-    let first = manager.scripts[0].clone();
-    manager.cmds.push(Cmd::Select(first.id));
-    frame(&mut manager);
-    frame(&mut manager);
+    assert_eq!(manager.scripts.len(), 10);
     assert!(manager.open.is_some());
-    for position in ChartPosition::ALL {
-        manager.prefs.chart_position = position;
+    let first = manager.scripts[1].clone();
+    manager.cmds.push(Cmd::Select(first.id.clone()));
+    frame(&mut manager);
+    frame(&mut manager);
+    assert_eq!(manager.open_script_id(), Some(first.id.as_str()));
+    for tab in [ConsoleTab::Problems, ConsoleTab::Logs, ConsoleTab::Profile] {
+        manager.cmds.push(Cmd::SetConsoleTab(tab));
         frame(&mut manager);
-    }
-    for tab in DrawerTab::ALL {
-        manager.cmds.push(Cmd::SetDrawerTab(tab));
-        frame(&mut manager);
+        assert!(manager.prefs.console_open);
     }
     manager.cmds.push(Cmd::OpenScriptPicker);
     frame(&mut manager);
     frame(&mut manager);
     assert!(manager.picker.is_open());
-    manager.cmds.push(Cmd::ToggleChart);
-    manager.cmds.push(Cmd::ToggleDrawer);
+    manager.cmds.push(Cmd::ToggleConsole);
     manager.cmds.push(Cmd::NewScript);
     frame(&mut manager);
     frame(&mut manager);
+    assert!(!manager.prefs.console_open);
     manager.sheet = None;
     manager.error = Some("boom".into());
     frame(&mut manager);
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// One click at `at` in the whole window: the pointer arrives, goes down and comes up.
+/// One click at `at` in the panel: the pointer arrives, goes down and comes up.
 fn click_window(manager: &mut PineStudio, screen: &mut Screen, at: egui::Pos2) {
     let press = |pressed| Event::PointerButton {
         pos: at,
@@ -665,36 +652,23 @@ fn click_window(manager: &mut PineStudio, screen: &mut Screen, at: egui::Pos2) {
     ] {
         crate::ui::theme::sync(&screen.ctx);
         screen.run(events, |ui| {
-            manager.ui(ui, None);
+            manager.dock_ui(ui, None, None);
         });
     }
 }
 
 #[test]
-fn the_rail_moves_and_hides_the_preview_chart_and_opens_the_panels_in_the_whole_window() {
+fn the_rail_opens_the_assistant_and_the_debugger_beside_the_code() {
     let (mut manager, root, _) = edited("rail-window");
-    let mut screen = Screen::new(vec2(1360.0, 860.0));
+    let mut screen = Screen::new(vec2(700.0, 860.0));
     click_window(&mut manager, &mut screen, pos2(0.0, 0.0));
-    let button = |n| rail::button_centre(1360.0, crate::ui::kit::bar::HEIGHT, n);
+    let button = |n| rail::button_centre(700.0, crate::ui::kit::bar::HEIGHT, n);
 
     // Assistant, profiler and debugger are the first three buttons.
     click_window(&mut manager, &mut screen, button(0));
     assert!(manager.prefs.ai_open);
     click_window(&mut manager, &mut screen, button(2));
     assert!(manager.prefs.debug_open);
-
-    // The position menu hangs left of the rail; its third row is "Below Code".
-    assert_eq!(manager.prefs.chart_position, ChartPosition::Left);
-    click_window(&mut manager, &mut screen, button(3));
-    let row = pos2(1360.0 - rail::WIDTH - 30.0, button(3).y - 15.0 + 75.0);
-    click_window(&mut manager, &mut screen, row);
-    assert_eq!(manager.prefs.chart_position, ChartPosition::Bottom);
-
-    assert!(manager.prefs.chart_visible);
-    click_window(&mut manager, &mut screen, button(4));
-    assert!(!manager.prefs.chart_visible);
-    click_window(&mut manager, &mut screen, button(4));
-    assert!(manager.prefs.chart_visible);
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -725,140 +699,6 @@ fn configure_themes_asks_the_app_for_the_editor_theme_page_of_settings() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// With `DEGENVIEW_GALLERY_DIR` set, the whole window is written as pictures in both themes at the
-/// default and the narrowest size, with the preview chart at each place, with the assistant and
-/// debugger panels open under the code, and with the position menu open.
-#[test]
-#[ignore = "writes images for a person to look at"]
-fn gallery_of_the_rail() {
-    use crate::ui::theme::{self, AppTheme};
-    use debug::studio_tests::Rig;
-    if gallery_dir().is_none() {
-        return;
-    }
-    let _theme = theme::RestoreDefaultTheme;
-    let shoot = |rig: &mut Rig, screen: &mut Screen, name: &str| {
-        let mut last = None;
-        for _ in 0..4 {
-            theme::sync(&screen.ctx);
-            last = Some(screen.run(Vec::new(), |ui| {
-                rig.manager.ui(ui, None);
-            }));
-        }
-        screen.save(name, last.expect("a frame"));
-    };
-    for (theme_name, appearance) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-        for (size_name, size) in [
-            ("wide", vec2(1360.0, 860.0)),
-            ("narrow", vec2(960.0, 640.0)),
-        ] {
-            let mut rig = Rig::new(&format!("rail-{size_name}-{theme_name}"));
-            let mut screen = Screen::new(size);
-            theme::apply(&screen.ctx, appearance);
-            for position in ChartPosition::ALL {
-                rig.manager.prefs.chart_position = position;
-                shoot(
-                    &mut rig,
-                    &mut screen,
-                    &format!(
-                        "rail-{size_name}-{theme_name}-{}",
-                        position.title().replace(' ', "-")
-                    ),
-                );
-            }
-            rig.manager.prefs.chart_position = ChartPosition::Left;
-            rig.manager.prefs.ai_open = true;
-            rig.manager.prefs.debug_open = true;
-            shoot(
-                &mut rig,
-                &mut screen,
-                &format!("rail-{size_name}-{theme_name}-panels"),
-            );
-            rig.manager.prefs.chart_position = ChartPosition::Bottom;
-            shoot(
-                &mut rig,
-                &mut screen,
-                &format!("rail-{size_name}-{theme_name}-panels-below"),
-            );
-            rig.manager.prefs.ai_open = false;
-            rig.manager.prefs.debug_open = false;
-            let button = rail::button_centre(size.x, crate::ui::kit::bar::HEIGHT, 3);
-            click_window(&mut rig.manager, &mut screen, button);
-            shoot(
-                &mut rig,
-                &mut screen,
-                &format!("rail-{size_name}-{theme_name}-menu"),
-            );
-        }
-    }
-}
-
-/// Where the menu strip starts in the window: under the bar, at the editor's left edge, which is
-/// half way across with the preview chart at its left.
-fn strip_corner(size: egui::Vec2, position: ChartPosition) -> egui::Pos2 {
-    let left = if position == ChartPosition::Left {
-        size.x / 2.0
-    } else {
-        0.0
-    };
-    pos2(left, crate::ui::kit::bar::HEIGHT)
-}
-
-/// Frames of the whole window, the pointer left where it is.
-fn settle(manager: &mut PineStudio, screen: &mut Screen) -> egui::FullOutput {
-    let mut last = None;
-    for _ in 0..4 {
-        crate::ui::theme::sync(&screen.ctx);
-        last = Some(screen.run(Vec::new(), |ui| {
-            manager.ui(ui, None);
-        }));
-    }
-    last.expect("a frame")
-}
-
-fn hover_window(manager: &mut PineStudio, screen: &mut Screen, at: egui::Pos2) {
-    for _ in 0..2 {
-        crate::ui::theme::sync(&screen.ctx);
-        screen.run(vec![Event::PointerMoved(at)], |ui| {
-            manager.ui(ui, None);
-        });
-    }
-}
-
-#[test]
-fn opening_a_menu_keeps_the_editors_selection_so_cut_and_copy_stay_on() {
-    use menu_bar::Menu;
-    let (mut manager, root, _) = edited("menu-keeps-selection");
-    manager.prefs.chart_visible = false;
-    let size = vec2(1360.0, 860.0);
-    let mut screen = Screen::new(size);
-    settle(&mut manager, &mut screen);
-    manager.edit_command(editor::EditAction::SelectAll);
-    settle(&mut manager, &mut screen);
-    let ctx = screen.ctx.clone();
-    let selected = |manager: &mut PineStudio| {
-        manager
-            .open
-            .as_mut()
-            .map(|open| open.editor.menu_state(&ctx).selection)
-    };
-    assert_eq!(selected(&mut manager), Some(true));
-
-    let corner = strip_corner(size, ChartPosition::Bottom);
-    click_window(
-        &mut manager,
-        &mut screen,
-        menu_bar::title_centre(Menu::Edit, corner),
-    );
-    settle(&mut manager, &mut screen);
-    assert_eq!(
-        selected(&mut manager),
-        Some(true),
-        "the click on the strip must not collapse the selection"
-    );
-    let _ = std::fs::remove_dir_all(root);
-}
-
 fn key_event(key: egui::Key, command: bool) -> Event {
     Event::Key {
         key,
@@ -874,60 +714,61 @@ fn key_event(key: egui::Key, command: bool) -> Event {
     }
 }
 
-/// A window with the editor alone under the bar (no preview chart), its text all selected so it
-/// has the keyboard, and the click and frame helpers for it.
+/// The editor beside a chart, its text all selected so it has the keyboard, and the click and
+/// frame helpers for it.
 struct EditorWindow {
     manager: PineStudio,
-    screen: Screen,
-    corner: egui::Pos2,
+    clicker: Clicker,
     root: PathBuf,
 }
 
 impl EditorWindow {
     fn new(tag: &str) -> Self {
-        let (mut manager, root, _) = edited(tag);
-        manager.prefs.chart_visible = false;
-        let size = vec2(1360.0, 860.0);
-        let mut screen = Screen::new(size);
-        settle(&mut manager, &mut screen);
-        manager.edit_command(editor::EditAction::SelectAll);
-        settle(&mut manager, &mut screen);
-        Self {
+        let (manager, root, _) = edited(tag);
+        let mut window = Self {
             manager,
-            screen,
-            corner: strip_corner(size, ChartPosition::Bottom),
+            clicker: Clicker::new(vec2(700.0, 760.0)),
             root,
-        }
+        };
+        window.frames(Vec::new());
+        window.manager.edit_command(editor::EditAction::SelectAll);
+        window.frames(Vec::new());
+        window
     }
 
-    fn click_title(&mut self, menu: menu_bar::Menu) -> egui::Pos2 {
-        let at = menu_bar::title_centre(menu, self.corner);
-        click_window(&mut self.manager, &mut self.screen, at);
-        at
+    /// Clicks the widget a screen reader calls `name`.
+    fn click(&mut self, name: &str) {
+        let manager = &mut self.manager;
+        self.clicker.click(name, &mut |ui: &mut egui::Ui| {
+            manager.dock_ui(ui, None, None);
+        });
     }
 
-    /// Clicks the `row`th row (rows only) of the menu opened from the title at `title`.
-    fn click_row(&mut self, menu: menu_bar::Menu, title: egui::Pos2, row: usize) {
-        let at = pos2(title.x + 20.0, menu_row_y(self.corner, menu, row));
-        click_window(&mut self.manager, &mut self.screen, at);
+    /// Clicks the row reading `shown` in the menu that is up.
+    fn click_row(&mut self, shown: &str) {
+        let manager = &mut self.manager;
+        self.clicker.click_text(shown, &mut |ui: &mut egui::Ui| {
+            manager.dock_ui(ui, None, None);
+        });
     }
 
     fn frames(&mut self, events: Vec<Event>) {
-        for (index, _) in (0..3).enumerate() {
-            crate::ui::theme::sync(&self.screen.ctx);
-            let events = if index == 0 {
-                events.clone()
-            } else {
-                Vec::new()
-            };
-            self.screen.run(events, |ui| {
-                self.manager.ui(ui, None);
-            });
+        let manager = &mut self.manager;
+        let mut body = |ui: &mut egui::Ui| {
+            manager.dock_ui(ui, None, None);
+        };
+        self.clicker.frame(events, &mut body);
+        for _ in 0..2 {
+            self.clicker.frame(Vec::new(), &mut body);
         }
     }
 
+    fn popup_up(&self) -> bool {
+        self.clicker.popup_open()
+    }
+
     fn focused(&self) -> Option<egui::Id> {
-        self.screen.ctx.memory(|memory| memory.focused())
+        self.clicker.context().memory(|memory| memory.focused())
     }
 
     fn editor_id(&self) -> egui::Id {
@@ -954,12 +795,33 @@ impl Drop for EditorWindow {
 }
 
 #[test]
-fn open_script_from_the_file_menu_leaves_the_keyboard_in_the_pickers_search() {
-    use menu_bar::Menu;
+fn opening_a_menu_keeps_the_editors_selection_so_cut_and_copy_stay_on() {
+    let mut window = EditorWindow::new("menu-keeps-selection");
+    let ctx = window.clicker.context();
+    let selected = |window: &mut EditorWindow| {
+        window
+            .manager
+            .open
+            .as_mut()
+            .map(|open| open.editor.menu_state(&ctx).selection)
+    };
+    assert_eq!(selected(&mut window), Some(true));
+    window.click("More");
+    window.frames(Vec::new());
+    assert!(window.popup_up());
+    assert_eq!(
+        selected(&mut window),
+        Some(true),
+        "the click on the header must not collapse the selection"
+    );
+}
+
+#[test]
+fn open_script_from_the_script_menu_leaves_the_keyboard_in_the_pickers_search() {
     let mut window = EditorWindow::new("menu-open-script");
     let before = window.manager.open.as_ref().unwrap().editor.source.clone();
-    let title = window.click_title(Menu::File);
-    window.click_row(Menu::File, title, 1);
+    window.click("Script menu");
+    window.click_row("Open Script…");
     window.frames(Vec::new());
     assert!(window.manager.picker.is_open());
     let focused = window.focused();
@@ -973,10 +835,9 @@ fn open_script_from_the_file_menu_leaves_the_keyboard_in_the_pickers_search() {
 }
 
 #[test]
-fn find_with_the_edit_menu_up_leaves_the_keyboard_in_the_find_field() {
-    use menu_bar::Menu;
+fn find_with_the_more_menu_up_leaves_the_keyboard_in_the_find_field() {
     let mut window = EditorWindow::new("menu-find");
-    window.click_title(Menu::Edit);
+    window.click("More");
     assert_eq!(
         window.focused(),
         Some(window.editor_id()),
@@ -993,19 +854,15 @@ fn find_with_the_edit_menu_up_leaves_the_keyboard_in_the_find_field() {
 
 #[test]
 fn escape_that_closes_a_menu_or_the_picker_leaves_the_find_bar_open() {
-    use menu_bar::Menu;
     let mut window = EditorWindow::new("menu-escape");
     window.manager.edit_command(editor::EditAction::Find);
     window.frames(Vec::new());
     assert!(window.find_open());
 
-    window.click_title(Menu::Edit);
-    assert!(egui::Popup::is_any_open(&window.screen.ctx));
+    window.click("More");
+    assert!(window.popup_up());
     window.frames(vec![key_event(egui::Key::Escape, false)]);
-    assert!(
-        !egui::Popup::is_any_open(&window.screen.ctx),
-        "the menu closed"
-    );
+    assert!(!window.popup_up(), "the menu closed");
     assert!(window.find_open(), "and the find bar stayed");
 
     window.manager.picker.open(None);
@@ -1018,7 +875,7 @@ fn escape_that_closes_a_menu_or_the_picker_leaves_the_find_bar_open() {
 #[test]
 fn escape_with_a_cards_menu_up_closes_only_the_menu() {
     let mut window = EditorWindow::new("card-menu-escape");
-    window.screen = Screen::new(vec2(1100.0, 760.0));
+    window.clicker = Clicker::new(vec2(1100.0, 760.0));
     window.manager.edit_command(editor::EditAction::Find);
     window.frames(Vec::new());
     window.manager.picker.open(None);
@@ -1028,135 +885,58 @@ fn escape_with_a_cards_menu_up_closes_only_the_menu() {
     window.frames(vec![Event::PointerMoved(at)]);
     window.frames(vec![press(at, egui::PointerButton::Secondary, true)]);
     window.frames(vec![press(at, egui::PointerButton::Secondary, false)]);
-    assert!(
-        egui::Popup::is_any_open(&window.screen.ctx),
-        "the menu is up"
-    );
+    assert!(window.popup_up(), "the menu is up");
 
     window.frames(vec![key_event(egui::Key::Escape, false)]);
-    assert!(
-        !egui::Popup::is_any_open(&window.screen.ctx),
-        "the menu closed"
-    );
+    assert!(!window.popup_up(), "the menu closed");
     assert!(window.manager.picker.is_open(), "the picker stayed");
     window.frames(vec![key_event(egui::Key::Escape, false)]);
     assert!(!window.manager.picker.is_open(), "then it closed");
     assert!(window.find_open(), "and the find bar stayed");
 }
 
-/// With `DEGENVIEW_GALLERY_DIR` set, the whole window is written as pictures in both themes at the
-/// default and the narrowest size with each of the strip's menus open, the Edit menu with a
-/// selection and with the caret in a change, a submenu of View and one of Edit open, and the Theme
-/// menu with a saved theme of the person's own.
+/// With `DEGENVIEW_GALLERY_DIR` set, the header's menus are written as pictures in both themes:
+/// the script's, the `…` menu, and its Edit and Theme submenus with a theme of the person's own.
 #[test]
 #[ignore = "writes images for a person to look at"]
-fn gallery_of_the_menu_bar() {
+fn gallery_of_the_header_menus() {
     use crate::model::editor_theme::{BuiltInTheme, ThemeSelection, ThemeSource};
     use crate::ui::theme::{self, AppTheme};
     use debug::studio_tests::Rig;
-    use menu_bar::Menu;
     if gallery_dir().is_none() {
         return;
     }
     let _theme = theme::RestoreDefaultTheme;
     let _published = crate::ui::editor_appearance::RestorePublished;
     for (theme_name, appearance) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-        for (size_name, size) in [
-            ("wide", vec2(1360.0, 860.0)),
-            ("narrow", vec2(960.0, 640.0)),
+        for (name, button, row) in [
+            ("script", "Script menu", None),
+            ("more", "More", None),
+            ("edit", "More", Some("Edit")),
+            ("theme", "More", Some("Theme")),
         ] {
-            // (picture, menu, a row to point at, whether to select everything first)
-            let shots: [(&str, Menu, Option<usize>, bool); 7] = [
-                ("file", Menu::File, None, false),
-                ("edit-selection", Menu::Edit, None, true),
-                ("edit-change", Menu::Edit, Some(EDIT_CHANGE_ROW), false),
-                (
-                    "edit-breakpoint",
-                    Menu::Edit,
-                    Some(EDIT_CHANGE_ROW - 1),
-                    false,
-                ),
-                ("view", Menu::View, None, false),
-                ("view-position", Menu::View, Some(VIEW_POSITION_ROW), false),
-                ("theme", Menu::Theme, None, false),
-            ];
-            for (name, menu, pointed, select) in shots {
-                let tag = format!("menu-bar-{size_name}-{theme_name}-{name}");
-                let mut rig = Rig::new(&tag);
-                let mut screen = Screen::new(size);
-                theme::apply(&screen.ctx, appearance);
-                let manager = &mut rig.manager;
-                manager.prefs.drawer_open = true;
-                if menu == Menu::Theme {
-                    // One theme worn and one with a name as long as a name may be.
-                    let source = ThemeSource::BuiltIn(BuiltInTheme::Dracula);
-                    let long = "A custom theme named as long as a name may be";
-                    manager.themes.create(long, source).expect("a theme");
-                    let worn = manager.themes.create("My Dracula", source);
-                    manager
-                        .themes
-                        .select(ThemeSelection::Custom(worn.expect("a theme")));
-                }
-                if let Some(open) = manager.open.as_mut() {
-                    // A saved script with one line changed, the caret on it.
-                    let source = open.editor.source.clone();
-                    open.editor.replace_source(&source, true);
-                    open.editor.source =
-                        source.replace("value = calculate(close)", "value = calculate(open)");
-                }
-                settle(manager, &mut screen);
-                if select {
-                    manager.edit_command(editor::EditAction::SelectAll);
-                } else if let Some(open) = manager.open.as_mut() {
-                    let at = open
-                        .editor
-                        .source
-                        .find("value = calculate(open)")
-                        .unwrap_or(0);
-                    open.editor.place_caret(&screen.ctx, at);
-                    // Hands the keyboard to the editor, as a click in the text would.
-                    manager.edit_command(editor::EditAction::FindNext);
-                }
-                settle(manager, &mut screen);
-                let corner = strip_corner(size, ChartPosition::Left);
-                let title = menu_bar::title_centre(menu, corner);
-                click_window(manager, &mut screen, title);
-                if let Some(row) = pointed {
-                    let x = title.x + 20.0;
-                    hover_window(manager, &mut screen, pos2(x, menu_row_y(corner, menu, row)));
-                }
-                let output = settle(manager, &mut screen);
-                screen.save(&tag, output);
+            let tag = format!("header-menu-{name}-{theme_name}");
+            let mut rig = Rig::new(&tag);
+            let source = ThemeSource::BuiltIn(BuiltInTheme::Dracula);
+            let long = "A custom theme named as long as a name may be";
+            rig.manager.themes.create(long, source).expect("a theme");
+            let worn = rig.manager.themes.create("My Dracula", source);
+            rig.manager
+                .themes
+                .select(ThemeSelection::Custom(worn.expect("a theme")));
+            let mut clicker = Clicker::new(vec2(640.0, 760.0));
+            theme::apply(&clicker.context(), appearance);
+            let mut body = |ui: &mut egui::Ui| rig.show(ui);
+            for _ in 0..3 {
+                clicker.frame(Vec::new(), &mut body);
             }
+            clicker.click(button, &mut body);
+            if let Some(row) = row {
+                clicker.click_text(row, &mut body);
+            }
+            clicker.save(&tag, &mut body);
         }
     }
-}
-
-/// The Edit menu's row that opens the change submenu, and the one above it (Breakpoint), counted
-/// as rows without the separators.
-const EDIT_CHANGE_ROW: usize = 18;
-/// The View menu's Preview Chart row.
-const VIEW_POSITION_ROW: usize = 3;
-
-/// The middle of the `row`th row of `menu` (counting rows, not separators), for a menu opened from
-/// the strip at `corner`: a gap under the strip, the menu's margin, 24 points a row and 9 a
-/// separator.
-fn menu_row_y(corner: egui::Pos2, menu: menu_bar::Menu, row: usize) -> f32 {
-    use menu_bar::Menu;
-    // How many separators come before each row, by menu.
-    let separators = match menu {
-        Menu::File => |row: usize| [3, 6, 8, 9].iter().filter(|at| row >= **at).count(),
-        Menu::Edit => |row: usize| [2, 6, 9, 14, 17].iter().filter(|at| row >= **at).count(),
-        Menu::View => |row: usize| [3, 5].iter().filter(|at| row >= **at).count(),
-        Menu::Theme => |row: usize| [4, 5].iter().filter(|at| row >= **at).count(),
-    };
-    corner.y
-        + menu_bar::HEIGHT
-        + 4.0
-        + 5.0
-        + row as f32 * 24.0
-        + separators(row) as f32 * 9.0
-        + 12.0
 }
 
 fn target(
@@ -1219,8 +999,8 @@ fn a_logged_call_opens_its_script_with_the_caret_on_it() {
 
 #[test]
 fn a_fresh_manager_survives_its_first_load_with_the_script_open_and_selected() {
-    // The scripts are on disk from an earlier session; the Pine Studio tab does not exist
-    // yet when "Source code" is chosen, so the app opens it and asks before its first frame.
+    // The scripts are on disk from an earlier session; the editor is not up yet when "Source
+    // code" is chosen, so the tab opens it and asks before its first frame.
     let (mut seeded, root) = manager("reveal-fresh");
     seeded.first_load();
     let script = seeded.scripts[1].clone();
@@ -1233,7 +1013,7 @@ fn a_fresh_manager_survives_its_first_load_with_the_script_open_and_selected() {
     crate::ui::theme::install_offscreen(&ctx);
     for _ in 0..2 {
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            fresh.ui(ui, None);
+            fresh.dock_ui(ui, None, None);
         });
         output.textures_delta.clear();
     }
@@ -1339,7 +1119,7 @@ fn create_alert_opens_for_a_library_script_without_an_applied_chart() {
     for _ in 0..2 {
         let chart = manager.chart.clone();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            manager.ui(ui, chart.clone());
+            manager.dock_ui(ui, chart.clone(), None);
         });
         output.textures_delta.clear();
     }
@@ -1385,7 +1165,7 @@ fn an_outside_edit_reaches_the_open_editor_without_losing_or_duplicating_a_draft
     assert!(manager.adopt_external_text(&id, draft, true));
     let open = manager.open.as_ref().unwrap();
     assert!(!open.editor.is_dirty());
-    assert_eq!(manager.title(), "Ext");
+    assert_eq!(open.name, "Ext");
 
     // A script that is not open is left alone.
     assert!(!manager.adopt_external_text("not-open", draft, true));
@@ -1409,46 +1189,54 @@ fn drawn_texts(output: &egui::FullOutput) -> Vec<String> {
     found
 }
 
-/// The Studio's own words in the pseudo-locale, at the narrowest window, in both themes: the menu
-/// strip, every drawer tab, and the assistant and debugger panels. Each word of the interface is
-/// put through `tr!`, so none shows without accents and brackets, and the longer text fits (the
-/// frames are also written as pictures when `DEGENVIEW_GALLERY_DIR` is set).
+/// Frames of the rig's editor beside its chart, the pointer left where it is.
+fn settle(rig: &mut debug::studio_tests::Rig, screen: &mut Screen) -> egui::FullOutput {
+    let mut last = None;
+    for _ in 0..4 {
+        crate::ui::theme::sync(&screen.ctx);
+        last = Some(screen.run(Vec::new(), |ui| rig.show(ui)));
+    }
+    last.expect("a frame")
+}
+
+/// The editor's own words in the pseudo-locale, at its usual and a narrow width, in both themes:
+/// the header, every console tab, and the assistant and debugger panels. Each word of the
+/// interface is put through `tr!`, so none shows without accents and brackets, and the longer text
+/// fits (the frames are also written as pictures when `DEGENVIEW_GALLERY_DIR` is set).
 #[test]
-fn the_studio_draws_in_the_pseudo_locale() {
+fn the_editor_draws_in_the_pseudo_locale() {
     use crate::i18n::{Locale, with_locale};
     use crate::ui::theme::{self, AppTheme};
     use debug::studio_tests::Rig;
     let _theme = theme::RestoreDefaultTheme;
-    let size = vec2(960.0, 640.0);
-    // The English words that must never be drawn as they are: the strip's titles, the drawer's
+    // The English words that must never be drawn as they are: the header's buttons, the console's
     // tab names and the panels' headings.
-    let bare = [
-        "File", "Edit", "View", "Theme", "Inputs", "Report", "Problems", "Logs", "Profile",
-    ];
+    let bare = ["Save", "Add to chart", "Problems", "Logs", "Profile"];
     with_locale(Locale::PSEUDO, || {
         for (theme_name, appearance) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-            // (picture, drawer tab, whether the panels are open, the window's width)
-            let shots: [(&str, Option<DrawerTab>, bool, f32); 8] = [
-                ("inputs", Some(DrawerTab::Inputs), false, 960.0),
-                ("report", Some(DrawerTab::Report), false, 960.0),
-                ("problems", Some(DrawerTab::Problems), false, 960.0),
-                ("logs", Some(DrawerTab::Logs), false, 960.0),
-                ("profile", Some(DrawerTab::Profile), false, 960.0),
-                ("panels", Some(DrawerTab::Inputs), true, 960.0),
-                ("panels-narrow", Some(DrawerTab::Inputs), true, 760.0),
-                ("no-drawer", None, false, 960.0),
+            // (picture, console tab, whether the panels are open, the panel's width)
+            let shots: [(&str, Option<ConsoleTab>, bool, f32); 6] = [
+                ("problems", Some(ConsoleTab::Problems), false, 640.0),
+                ("logs", Some(ConsoleTab::Logs), false, 640.0),
+                ("profile", Some(ConsoleTab::Profile), false, 640.0),
+                ("panels", Some(ConsoleTab::Problems), true, 640.0),
+                ("panels-narrow", Some(ConsoleTab::Problems), true, 420.0),
+                ("no-console", None, false, 640.0),
             ];
             for (name, tab, panels, width) in shots {
                 let mut rig = Rig::new(&format!("pseudo-{theme_name}-{name}"));
-                let mut screen = Screen::new(vec2(width, size.y));
+                let mut screen = Screen::new(vec2(width, 760.0));
                 theme::apply(&screen.ctx, appearance);
-                rig.manager.prefs.drawer_open = tab.is_some();
+                rig.manager.prefs.console_open = tab.is_some();
                 if let Some(tab) = tab {
-                    rig.manager.prefs.drawer_tab = tab;
+                    rig.manager.prefs.console_tab = tab;
+                }
+                if tab == Some(ConsoleTab::Profile) {
+                    rig.manager.cmds.push(Cmd::ProfilerToggle);
                 }
                 rig.manager.prefs.ai_open = panels;
                 rig.manager.prefs.debug_open = panels;
-                let output = settle(&mut rig.manager, &mut screen);
+                let output = settle(&mut rig, &mut screen);
                 let texts = drawn_texts(&output);
                 for word in bare {
                     assert!(
@@ -1468,17 +1256,11 @@ fn the_studio_draws_in_the_pseudo_locale() {
     });
 }
 
-/// The strip's menus in the pseudo-locale: each is as wide as its longest row in the longer
-/// text, and none of its rows is drawn in English (the pictures are written when
-/// `DEGENVIEW_GALLERY_DIR` is set).
+/// The header's menus in the pseudo-locale: none of their rows is drawn in English.
 #[test]
-fn the_studio_menus_draw_in_the_pseudo_locale() {
-    use crate::i18n::{Locale, with_locale};
-    use crate::ui::theme::{self, AppTheme};
+fn the_editor_menus_draw_in_the_pseudo_locale() {
+    use crate::i18n::{Locale, tr, tr_c, with_locale};
     use debug::studio_tests::Rig;
-    use menu_bar::Menu;
-    let _theme = theme::RestoreDefaultTheme;
-    let size = vec2(960.0, 640.0);
     let bare = [
         "Undo",
         "Redo",
@@ -1486,83 +1268,56 @@ fn the_studio_menus_draw_in_the_pseudo_locale() {
         "Copy",
         "Paste",
         "Select All",
-        "Find",
-        "Rename",
-        "New Script",
-        "Preview Chart",
+        "Find…",
+        "Rename Symbol…",
+        "New Script…",
+        "Editor Settings…",
+        "Strategy Report",
     ];
     with_locale(Locale::PSEUDO, || {
-        for (theme_name, appearance) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-            for (name, menu) in [
-                ("file", Menu::File),
-                ("edit", Menu::Edit),
-                ("view", Menu::View),
-                ("theme", Menu::Theme),
-            ] {
-                let mut rig = Rig::new(&format!("pseudo-menu-{theme_name}-{name}"));
-                let mut screen = Screen::new(size);
-                theme::apply(&screen.ctx, appearance);
-                rig.manager.prefs.chart_visible = false;
-                settle(&mut rig.manager, &mut screen);
-                let corner = strip_corner(size, ChartPosition::Bottom);
-                click_window(
-                    &mut rig.manager,
-                    &mut screen,
-                    menu_bar::title_centre(menu, corner),
+        for (name, button, row) in [
+            ("script", tr!("Script menu"), None),
+            ("more", tr!("More"), None),
+            ("edit", tr!("More"), Some(tr_c!("menu bar", "Edit"))),
+            ("theme", tr!("More"), Some(tr!("Theme"))),
+        ] {
+            let mut rig = Rig::new(&format!("pseudo-menu-{name}"));
+            let mut clicker = Clicker::new(vec2(640.0, 760.0));
+            let mut body = |ui: &mut egui::Ui| rig.show(ui);
+            for _ in 0..3 {
+                clicker.frame(Vec::new(), &mut body);
+            }
+            clicker.click(button, &mut body);
+            if let Some(row) = row {
+                clicker.click_text(row, &mut body);
+            }
+            assert!(clicker.popup_open(), "{name}");
+            let texts = clicker.words();
+            for word in bare {
+                assert!(
+                    !texts.iter().any(|text| text == word),
+                    "{word:?} was drawn in English ({name} menu)"
                 );
-                let output = settle(&mut rig.manager, &mut screen);
-                let texts = drawn_texts(&output);
-                for word in bare {
-                    assert!(
-                        !texts.iter().any(|text| text == word),
-                        "{word:?} was drawn in English ({theme_name}, {name} menu)"
-                    );
-                }
-                if gallery_dir().is_some() {
-                    screen.save(&format!("pseudo-menu-{name}-{theme_name}"), output);
-                }
             }
         }
     });
 }
 
-/// The script picker and the Inputs tab of a script that has inputs, in the pseudo-locale: the
-/// panel's own words are put through `tr!`, the inputs the script declared stay as written (the
-/// pictures are written when `DEGENVIEW_GALLERY_DIR` is set).
+/// The script picker in the pseudo-locale: its own words are put through `tr!` (the picture is
+/// written when `DEGENVIEW_GALLERY_DIR` is set).
 #[test]
-fn the_picker_and_the_inputs_tab_draw_in_the_pseudo_locale() {
+fn the_picker_draws_in_the_pseudo_locale() {
     use crate::i18n::{Locale, with_locale};
     use crate::ui::theme::{self, AppTheme};
     use debug::studio_tests::Rig;
     let _theme = theme::RestoreDefaultTheme;
-    let size = vec2(960.0, 640.0);
-    let source = "//@version=6
-indicator(\"Inputs demo\")
-length = input.int(14, \"Length\", minval = 1)
-src = input.source(close, \"Source\")
-frame = input.timeframe(\"D\", \"Timeframe\")
-show = input.bool(true, \"Show the line\")
-plot(show ? ta.sma(src, length) : na)
-";
     with_locale(Locale::PSEUDO, || {
         for (theme_name, appearance) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-            let mut rig = Rig::new(&format!("pseudo-inputs-{theme_name}"));
-            let mut screen = Screen::new(size);
+            let mut rig = Rig::new(&format!("pseudo-picker-{theme_name}"));
+            let mut screen = Screen::new(vec2(960.0, 640.0));
             theme::apply(&screen.ctx, appearance);
-            rig.set_source(source);
-            rig.manager.prefs.drawer_open = true;
-            rig.manager.prefs.drawer_tab = DrawerTab::Inputs;
-            let output = settle(&mut rig.manager, &mut screen);
-            let texts = drawn_texts(&output);
-            assert!(
-                !texts.iter().any(|text| text == "Inputs"),
-                "the tab was drawn in English ({theme_name})"
-            );
-            if gallery_dir().is_some() {
-                screen.save(&format!("pseudo-inputs-tab-{theme_name}"), output);
-            }
             rig.manager.picker.open(None);
-            let output = picker_frames(&mut rig.manager, &mut screen, Vec::new());
+            let output = settle(&mut rig, &mut screen);
             let texts = drawn_texts(&output);
             assert!(
                 !texts

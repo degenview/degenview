@@ -111,7 +111,7 @@ pub struct SettingsHost {
     snapshots: crate::host::snapshot::SnapshotHost,
     /// The app's themes and appearance, which the Appearance page edits.
     app_themes: crate::host::app_theme::AppThemeHost,
-    /// The editor's themes and typography, which the Pine Studio page edits.
+    /// The editor's themes and typography, which the Pine editor page edits.
     editor_themes: crate::host::editor_theme::EditorThemeHost,
     /// How chart tabs name themselves, which the Appearance page edits.
     tab_titles: crate::host::tab::title::TabTitleHost,
@@ -193,7 +193,7 @@ impl SettingsHost {
         self.open = true;
     }
 
-    /// Opens Settings on the Alpaca card (the Pine Studio's "Open Settings").
+    /// Opens Settings on the Alpaca card (the Pine editor's "Open Settings").
     pub fn open_alpaca(&mut self) {
         self.open_service(Service::Alpaca);
     }
@@ -247,7 +247,7 @@ impl SettingsHost {
         self.open = true;
     }
 
-    /// Opens Settings on the Pine Studio page, where the editor's themes are (the Pine Studio's
+    /// Opens Settings on the Pine editor page, where the editor's themes are (the Pine editor's
     /// Theme menu, "Configure Themes…").
     pub fn open_editor_themes(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::PineStudio;

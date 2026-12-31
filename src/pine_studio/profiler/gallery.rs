@@ -1,4 +1,4 @@
-//! Pictures of the profiler in the whole window, in both themes, for a person to look at. Run by
+//! Pictures of the profiler in the whole editor, in both themes, for a person to look at. Run by
 //! hand: `DEGENVIEW_GALLERY_DIR=… cargo test --lib pine_studio::profiler_gallery -- --ignored`.
 
 use std::time::Duration;
@@ -7,9 +7,10 @@ use eframe::egui;
 
 use super::Status;
 use crate::pine_studio::debug::studio_tests::Rig;
-use crate::pine_studio::library::prefs;
+use crate::pine_studio::library::prefs::ConsoleTab;
 use crate::pine_studio::*;
 use crate::ui::render_tests::{Screen, gallery_dir};
+use crate::ui::theme;
 use crate::ui::theme::AppTheme;
 
 const SOURCE: &str = "//@version=6
@@ -53,10 +54,9 @@ impl Scene<'_> {
     fn frames_with(&mut self, count: usize, mut events: Vec<egui::Event>) {
         for _ in 0..count {
             theme::sync(&self.screen.ctx);
-            let manager = &mut self.rig.manager;
-            self.last = Some(self.screen.run(std::mem::take(&mut events), |ui| {
-                manager.ui(ui, None);
-            }));
+            let rig = &mut *self.rig;
+            let events = std::mem::take(&mut events);
+            self.last = Some(self.screen.run(events, |ui| rig.show(ui)));
             std::thread::sleep(Duration::from_millis(15));
         }
     }
@@ -90,11 +90,9 @@ fn gallery_of_the_profiler() {
         return;
     }
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-        for (layout, width) in [("wide", 1400.0), ("narrow", 820.0)] {
+        for (layout, width) in [("wide", 900.0), ("narrow", 520.0)] {
             let mut rig = Rig::new(&format!("profiler-gallery-{layout}-{theme_name}"));
-            rig.manager
-                .preview
-                .set_candles_for_test(crate::pine_studio::debug::studio_tests::bars(400));
+            rig.chart.candles = crate::pine_studio::debug::studio_tests::bars(400);
             let screen = Screen::new(egui::vec2(width, 860.0));
             theme::apply(&screen.ctx, app_theme);
             let mut scene = Scene {
@@ -105,34 +103,34 @@ fn gallery_of_the_profiler() {
             };
             scene.rig.set_source(SOURCE);
             scene.frames(3);
-            scene.rig.manager.prefs.drawer_tab = prefs::DrawerTab::Profile;
-            scene.rig.manager.prefs.drawer_open = true;
+            scene.rig.manager.prefs.console_tab = ConsoleTab::Profile;
+            scene.rig.manager.prefs.console_open = true;
             scene.frames(2);
             scene.save("off");
             // The Logs tab beside it, for the two to be compared.
-            scene.rig.manager.prefs.drawer_tab = prefs::DrawerTab::Logs;
+            scene.rig.manager.prefs.console_tab = ConsoleTab::Logs;
             scene.frames(3);
             scene.save("logs");
-            scene.rig.manager.prefs.drawer_tab = prefs::DrawerTab::Profile;
+            scene.rig.manager.prefs.console_tab = ConsoleTab::Profile;
             scene.frames(2);
 
             scene.rig.manager.cmds.push(Cmd::ProfilerToggle);
             scene.until(|status| *status == Status::Ready);
             scene.frames(4);
             scene.save("ready");
-            // A tall drawer, to see the whole result.
-            scene.rig.manager.prefs.drawer_height = 760.0;
+            // A tall console, to see the whole result.
+            scene.rig.manager.prefs.console_height = 760.0;
             scene.frames(4);
             scene.save("details");
-            scene.rig.manager.prefs.drawer_height = 0.0;
+            scene.rig.manager.prefs.console_height = 0.0;
             scene.frames(2);
 
             // The pointer over line 13's bar in the profile column: its figures, and the block
             // it sits in washed in the code.
             let (x, y) = if layout == "wide" {
-                (850.0, 232.0)
+                (800.0, 232.0)
             } else {
-                (520.0, 233.0)
+                (420.0, 233.0)
             };
             scene.frames_with(16, vec![egui::Event::PointerMoved(egui::pos2(x, y))]);
             scene.save("hover");

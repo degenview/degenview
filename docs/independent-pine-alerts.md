@@ -2,7 +2,7 @@
 
 ## User journey
 
-An alert is an automation with its own immutable execution configuration. The indicator menu, Pine Studio (including unsaved compiled source), and Alerts window library picker open the same editor. Prefill exchange, symbol, timeframe, session, construction and inputs from context. A single compatible condition is selected automatically. Users should be able to create a chart alert in two or three clicks.
+An alert is an automation with its own immutable execution configuration. The indicator menu, the Pine editor (including unsaved compiled source), and Alerts window library picker open the same editor. Prefill exchange, symbol, timeframe, session, construction and inputs from context. A single compatible condition is selected automatically. Users should be able to create a chart alert in two or three clicks.
 
 - Each indicator alertcondition() is individually selectable by title. Disambiguate duplicates by location. Default to once per confirmed bar close. Offer only once, once per bar, bar close, and every matching update. Support editable messages with placeholders and a preview.
 - All alert() sites provide one “Any alert() function call” option. The script controls its message and frequency. Hide irrelevant controls. Mixed scripts expose both types.

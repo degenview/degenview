@@ -22,7 +22,7 @@ pub struct AiPrefs {
     /// with the rest of `ai.prefs`.
     pub auto_apply: bool,
     /// Doji answers through the user's Claude Code, not through `provider`, in its window and in
-    /// Pine Studio alike.
+    /// the Pine editor alike.
     pub claude_code: bool,
     /// The model picked for that: a Claude Code alias, or empty for its own choice.
     pub claude_model: String,
@@ -113,7 +113,7 @@ impl AiPrefs {
 
     /// Why a request cannot be made yet, or `None` when the assistant is ready. `key_available`
     /// says whether a provider has a key (saved or from the environment); it is asked only for a
-    /// provider that needs one. The one rule for "AI is set up" that Pine Studio's panel is built on.
+    /// provider that needs one. The one rule for "AI is set up" that the Pine editor's panel is built on.
     pub fn problem(&self, key_available: &dyn Fn(ProviderKind) -> bool) -> Option<AiMissing> {
         let kind = self.provider;
         if kind.needs_key() && !key_available(kind) {

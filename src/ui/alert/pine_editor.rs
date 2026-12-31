@@ -1,4 +1,4 @@
-//! The shared Pine alert editor for charts, Pine Studio and the Alerts window.
+//! The shared Pine alert editor for charts, the Pine editor and the Alerts window.
 
 use crate::clock::now_ms;
 use crate::i18n::{tr, tr_n};
@@ -593,7 +593,7 @@ pub fn window_size(state: &PineAlertEditorState) -> [f32; 2] {
 /// The smallest the window may be made: the market picker is a sheet over it and needs its room.
 pub const MIN_WINDOW: [f32; 2] = symbol_picker::MIN_HOST_SIZE;
 
-/// The editor as a sheet over the window it is drawn in (Pine Studio).
+/// The editor as a sheet over the window it is drawn in (the Pine editor).
 pub fn show_sheet(
     ctx: &egui::Context,
     state: &mut PineAlertEditorState,
@@ -896,7 +896,7 @@ fn script_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
     title(ui, tr!("Script"));
     let picked = match &state.library {
         Some(scripts) if scripts.is_empty() => {
-            label(ui, tr!("Open Pine Studio to create a script first."));
+            label(ui, tr!("Open the Pine Editor to create a script first."));
             None
         }
         Some(scripts) => {

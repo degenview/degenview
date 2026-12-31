@@ -1,6 +1,5 @@
-//! The preview pane's drawer: the always-visible tab bar (Inputs / Report / Problems / Logs) and the
-//! tab content. Ported from `ScriptPreviewDrawer`, `ScriptPreviewDrawerBar` and
-//! `PineDiagnosticsListView`.
+//! The console under the editor's code (Problems / Logs / Profile, TradingView's console), and the
+//! parts the strategy report is drawn from, which the chart shows under its charts.
 
 pub(in crate::pine_studio) mod bottom_bar;
 mod figures;
@@ -11,15 +10,13 @@ pub(in crate::pine_studio) mod problems;
 mod simulation;
 pub(in crate::pine_studio) mod tab_chrome;
 #[cfg(test)]
-pub(in crate::pine_studio) mod tabs_tests;
+mod tabs_tests;
 mod trades;
 
-use super::library::prefs::DrawerTab;
-use super::preview::Coverage;
+use super::library::prefs::ConsoleTab;
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::frequency_name;
 use crate::ui::icons::{self, Icon};
-use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::pine::bar_time::{self, BarDates};
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
@@ -34,19 +31,9 @@ use eframe::egui::{
 use std::time::{Duration, Instant};
 use tab_chrome::{self as chrome, BUTTON, card, hairline};
 
-impl DrawerTab {
-    pub const ALL: [Self; 5] = [
-        Self::Inputs,
-        Self::Report,
-        Self::Problems,
-        Self::Logs,
-        Self::Profile,
-    ];
-
+impl ConsoleTab {
     pub fn title(self) -> &'static str {
         match self {
-            Self::Inputs => tr!("Inputs"),
-            Self::Report => tr!("Report"),
             Self::Problems => tr!("Problems"),
             Self::Logs => tr!("Logs"),
             Self::Profile => tr!("Profile"),
@@ -55,92 +42,60 @@ impl DrawerTab {
 
     pub fn icon(self) -> Icon {
         match self {
-            Self::Inputs => Icon::Sliders,
-            Self::Report => Icon::ChartUptrend,
             Self::Problems => Icon::Triangle,
-            Self::Logs => Icon::DocText,
+            Self::Logs => Icon::Terminal,
             Self::Profile => Icon::Gauge,
         }
     }
 }
 
-/// What the bar changed.
+/// What the console's header was asked.
 #[derive(Default)]
-pub struct BarOutput {
-    pub tab: Option<DrawerTab>,
-    pub toggle: bool,
+pub struct HeaderOutput {
+    pub tab: Option<ConsoleTab>,
+    pub close: bool,
 }
 
-/// The side of the busy indicator before the status, and the gap after it.
-const STATUS_INDICATOR: f32 = 10.0;
-const STATUS_INDICATOR_GAP: f32 = 5.0;
-
-/// The bottom bar under the drawer: tabs, the status string (with the candle indicator before it
-/// while `busy`), the open/close chevron.
-pub fn bar(
+/// The console's header: its tabs, and the button that closes it.
+pub fn header(
     ui: &mut Ui,
     rect: Rect,
-    tab: DrawerTab,
-    open: bool,
+    tabs: &[ConsoleTab],
+    tab: ConsoleTab,
     problems: &[Diagnostic],
-    status: &str,
-    busy: bool,
-) -> BarOutput {
-    let mut output = BarOutput::default();
+) -> HeaderOutput {
+    let mut output = HeaderOutput::default();
     bottom_bar::paint(ui, rect);
     let mut x = rect.min.x + 8.0;
     let font = FontId::proportional(10.0);
-    let badge_of = |candidate: DrawerTab| {
-        (candidate == DrawerTab::Problems && !problems.is_empty()).then(|| {
+    let badge_of = |candidate: ConsoleTab| {
+        (candidate == ConsoleTab::Problems && !problems.is_empty()).then(|| {
             let errors = problems
                 .iter()
                 .any(|d| d.severity == DiagnosticSeverity::Error);
             (problems.len().to_string(), errors)
         })
     };
-    let galleys: Vec<_> = DrawerTab::ALL
-        .iter()
-        .map(|candidate| {
-            ui.painter().layout_no_wrap(
-                candidate.title().to_owned(),
-                font.clone(),
-                Color32::PLACEHOLDER,
-            )
-        })
-        .collect();
-    let badge_width_of = |candidate: DrawerTab| {
-        badge_of(candidate).map_or(0.0, |(text, _)| text.len() as f32 * 6.0 + 15.0)
-    };
-    // The room for the tabs: up to the chevron. When their names do not all fit (a narrow window
-    // or a longer language), only the open tab keeps its name and the others are their icons.
-    let room = rect.max.x - 8.0 - 22.0 - 8.0 - x;
-    let named: f32 = DrawerTab::ALL
-        .iter()
-        .zip(&galleys)
-        .map(|(candidate, galley)| {
-            8.0 + 12.0 + 5.0 + galley.size().x + badge_width_of(*candidate) + 8.0 + 2.0
-        })
-        .sum();
-    let compact = named > room;
-    for (candidate, galley) in DrawerTab::ALL.into_iter().zip(galleys) {
-        let selected = open && candidate == tab;
-        let named = !compact || selected;
-        let label_width = if named { 5.0 + galley.size().x } else { 0.0 };
+    for &candidate in tabs {
+        let galley = ui.painter().layout_no_wrap(
+            candidate.title().to_owned(),
+            font.clone(),
+            Color32::PLACEHOLDER,
+        );
+        let selected = candidate == tab;
+        let label_width = 5.0 + galley.size().x;
         let badge = badge_of(candidate);
-        let badge_width = badge_width_of(candidate);
+        let badge_width = badge
+            .as_ref()
+            .map_or(0.0, |(text, _)| text.len() as f32 * 6.0 + 15.0);
         let width = 8.0 + 12.0 + label_width + badge_width + 8.0;
         let tab_rect = Rect::from_min_size(pos2(x, rect.center().y - 11.0), vec2(width, 22.0));
         let response = ui.interact(
             tab_rect,
-            Id::unique(("drawer-tab", candidate as u8)),
+            Id::unique(("console-tab", candidate as u8)),
             Sense::click(),
         );
-        // Without its name the tab says it on pointing, and to a screen reader.
-        let response = if named {
-            response
-        } else {
-            response.on_hover_text(candidate.title())
-        };
+        let response = crate::ui::accessibility::label(response, candidate.title());
         if response.hovered() {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
         }
@@ -164,16 +119,14 @@ pub fn bar(
             candidate.icon(),
             color,
         );
-        if named {
-            painter.galley(
-                pos2(
-                    tab_rect.min.x + 8.0 + 12.0 + 5.0,
-                    tab_rect.center().y - galley.size().y / 2.0,
-                ),
-                galley.clone(),
-                color,
-            );
-        }
+        painter.galley(
+            pos2(
+                tab_rect.min.x + 8.0 + 12.0 + 5.0,
+                tab_rect.center().y - galley.size().y / 2.0,
+            ),
+            galley,
+            color,
+        );
         if let Some((text, errors)) = badge {
             let badge_rect = Rect::from_min_size(
                 pos2(
@@ -197,76 +150,30 @@ pub fn bar(
             );
         }
         if response.clicked() {
-            if selected {
-                output.toggle = true;
-            } else {
-                output.tab = Some(candidate);
-            }
+            output.tab = Some(candidate);
         }
         x += width + 2.0;
     }
 
-    // The chevron, then the status string filling what is left.
-    let chevron = Rect::from_center_size(
+    let close = Rect::from_center_size(
         pos2(rect.max.x - 8.0 - 11.0, rect.center().y),
         Vec2::splat(22.0),
     );
     let response = ui
-        .interact(chevron, Id::unique("drawer-chevron"), Sense::click())
-        .on_hover_text(if open {
-            tr!("Hide panel")
-        } else {
-            tr!("Show panel")
-        });
+        .interact(close, Id::unique("console-close"), Sense::click())
+        .on_hover_text(tr!("Hide panel"));
+    let response = crate::ui::accessibility::label(response, tr!("Hide panel"));
     if response.hovered() {
-        ui.painter().rect_filled(chevron, 5.0, theme::ink(14));
+        ui.painter().rect_filled(close, 5.0, theme::ink(14));
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     icons::paint(
         ui.painter(),
-        Rect::from_center_size(chevron.center(), Vec2::splat(10.0)),
-        if open {
-            Icon::ChevronDown
-        } else {
-            Icon::ChevronUp
-        },
+        Rect::from_center_size(close.center(), Vec2::splat(10.0)),
+        Icon::ChevronDown,
         theme::text_secondary(),
     );
-    if response.clicked() {
-        output.toggle = true;
-    }
-    let status_rect = Rect::from_min_max(
-        pos2(x + 8.0, rect.min.y),
-        pos2(chevron.min.x - 8.0, rect.max.y),
-    );
-    if status_rect.width() > 20.0 {
-        let painter = ui.painter().with_clip_rect(status_rect);
-        let galley = painter.layout_no_wrap(
-            status.to_owned(),
-            FontId::proportional(10.0),
-            theme::text_secondary(),
-        );
-        // Tail truncation: the string is clipped at the left edge of the chevron.
-        let text_left = status_rect.max.x - galley.size().x.min(status_rect.width());
-        let indicator_left = text_left - STATUS_INDICATOR_GAP - STATUS_INDICATOR;
-        if busy && indicator_left >= status_rect.min.x {
-            LoadingIndicator::new().size(STATUS_INDICATOR).paint_at(
-                ui,
-                Rect::from_center_size(
-                    pos2(
-                        indicator_left + STATUS_INDICATOR / 2.0,
-                        status_rect.center().y,
-                    ),
-                    Vec2::splat(STATUS_INDICATOR),
-                ),
-            );
-        }
-        painter.galley(
-            pos2(text_left, status_rect.center().y - galley.size().y / 2.0),
-            galley,
-            theme::text_secondary(),
-        );
-    }
+    output.close = response.clicked();
     output
 }
 
@@ -617,6 +524,18 @@ pub fn report_summary(strategy: Option<&StrategyReport>, alerts: usize) -> Strin
     }
 }
 
+/// The bars a strategy's figures are of: the report says it, since a source may hold less than was
+/// asked for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Coverage {
+    pub bars: usize,
+    /// When the first and the last bar opened.
+    pub from_ms: i64,
+    pub to_ms: i64,
+    /// Older bars are on their way.
+    pub loading: bool,
+}
+
 /// "Jan 3, 2024 – Dec 8, 2026 · 5000 bars", the bars a strategy's figures are of.
 fn coverage_text(coverage: Coverage, dates: BarDates) -> String {
     let mut parts = vec![
@@ -633,15 +552,34 @@ fn coverage_text(coverage: Coverage, dates: BarDates) -> String {
     parts.join(" \u{b7} ")
 }
 
-/// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,
+/// The run a report is of.
+pub struct ReportRun<'a> {
+    /// What the script reported; none before its first run.
+    pub visual: Option<&'a VisualOutput>,
+    pub coverage: Option<Coverage>,
+    /// The session its market's daily bars follow.
+    pub daily: Option<Grid>,
+    /// The strategy is on the chart, so there is no "add a strategy" to say.
+    pub applied: bool,
+}
+
+/// The strategy report: a toolbar with `name` (where no control of the caller's says it) and what
+/// the script reported, and the caller's `controls`, `taken` wide, at its end; and under it the strategy's figures,
 /// equity curve, simulation and trades, and the alerts the script raised, as cards. Where the width
 /// allows, the trades stand beside the figures.
-pub(super) fn report(
+pub fn report(
     ui: &mut Ui,
-    visual: Option<&VisualOutput>,
-    coverage: Option<Coverage>,
-    daily: Option<Grid>,
+    run: ReportRun<'_>,
+    name: &str,
+    taken: f32,
+    controls: impl FnOnce(&mut Ui),
 ) {
+    let ReportRun {
+        visual,
+        coverage,
+        daily,
+        applied,
+    } = run;
     let strategy = visual.and_then(|v| v.strategy.as_ref());
     let alerts: &[AlertEvent] = visual.map_or(&[], |v| v.alerts.as_slice());
     let dates = BarDates {
@@ -664,16 +602,28 @@ pub(super) fn report(
             None if !alerts.is_empty() => (kit::ACCENT, None),
             None => (neutral, None),
         };
+        let summary = report_summary(strategy, alerts.len());
+        let label = if name.is_empty() {
+            summary
+        } else {
+            format!("{name} \u{b7} {summary}")
+        };
         chrome::state_field(
             ui,
-            chrome::field_width(width, 0),
+            (chrome::field_width(width, 0) - taken - 8.0).max(60.0),
             dot,
-            &report_summary(strategy, alerts.len()),
+            &label,
             trailing.as_ref().map(|(text, tint)| (text.as_str(), *tint)),
         );
+        ui.add_space(8.0);
+        controls(ui);
     });
     if strategy.is_none() && alerts.is_empty() {
-        intro::report(ui);
+        // A strategy that is on the chart but has no output yet, or is hidden or failed, is not
+        // asked to be added.
+        if !applied {
+            intro::report(ui);
+        }
         return;
     }
     chrome::scroll(ui, "script-report-scroll", |ui| {

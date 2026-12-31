@@ -1,4 +1,4 @@
-//! What the Pine Studio says while the library has no scripts: the detail area, laid out like the
+//! What the Pine editor says while the library has no scripts: the detail area, laid out like the
 //! Logs and Profile tabs' introductions (a picture, what the manager is for, three numbered steps,
 //! an example, and the two ways to begin), and the script picker's short form of the same.
 
@@ -233,7 +233,7 @@ mod tests {
         for _ in 0..count {
             theme::sync(&screen.ctx);
             last = Some(screen.run(Vec::new(), |ui| {
-                manager.ui(ui, None);
+                manager.dock_ui(ui, None, None);
             }));
         }
         last.expect("a frame")
