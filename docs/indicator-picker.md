@@ -42,7 +42,12 @@ a portfolio card is not a target) through `apply_indicator_action`, so undo is o
 - **Availability** (`availability`): no focused market chart, or a chart that takes no indicators (a
   prediction market or a CoinMarketCap gauge, `DataSource::takes_indicators`), is blocked with the
   reason shown; blocked entries are dimmed and Return does nothing. The toolbar's Indicators button
-  is disabled on such a chart too.
+  is disabled on such a chart too, and its settings have no Indicators or Scripts page.
+- **A chart keeps its indicators across such a market.** Built-ins and scripts are the chart's, not
+  the market's: while it shows a market that takes none they wait (`workspace::chart::studies`),
+  neither drawn, run nor listed, and are back with their settings on the next market that takes them.
+  Sessions, saved layouts and iCloud Sync hold them meanwhile, and a script saved in Pine Studio
+  reaches them. "Remove indicators" on such a chart removes only what shows.
 - **A bundled indicator's source is the app's.** A chart stores a copy with its inputs and style, and
   takes the shipped source again each time it is loaded (`PineInstance::take_bundled`), as it does
   for a saved script, so a change to a bundled script reaches the charts that have it. Neither counts
@@ -109,11 +114,10 @@ native built-ins not yet applied, the bundled indicators and the saved scripts; 
 none (prediction market, gauge) lists the saved scripts' place empty and blocks every row. A bundled row's tooltip is its family and summary, and it shows "On chart"
 when the chart already has an instance (a bundled indicator can be added again). A pick is an
 `Action` (`Add`, `AddScript`, `AddBundled`) that `ChartWorkspace::apply_indicator_action` applies as
-one undo step; it refuses every add on a chart that takes no indicators (taking one off is still
-allowed), so any surface can call it, as the MCP tools and Pine Studio's "Add to Chart" do through
+one undo step; it refuses every add on a chart that takes no indicators (which has none on it to
+take off), so any surface can call it, as the MCP tools and Pine Studio's "Add to Chart" do through
 `apply_indicator`, `insert_script` and `add_script_on_focused`. Replacing a chart's market with one
-that takes none removes its indicators and scripts in the same undo step as the replacement, and a layout
-saved before this rule drops them when it opens.
+that takes none puts its indicators and scripts aside (above); it removes nothing.
 
 Families (`Family`: Trend, Momentum, Volatility, Volume & Flow, Structure) are what an indicator
 measures. Every family must have at least one entry (a test checks it). Natives get their family,

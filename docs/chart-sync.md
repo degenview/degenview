@@ -41,7 +41,7 @@ delivery arriving while one is focused moves the linked charts instead (`linked_
 own row is opened as without the link.
 
 A follower takes the market as a replaced chart does: its drawings are the new market's, indicators
-and scripts stay unless the market takes none, and prediction choices come along. The focus does not
+and scripts stay (waiting while the market takes none), and prediction choices come along. The focus does not
 move. One change is **one Undo** for every chart it touched (`UndoEntry::parts`); removing a chart
 leaves the others their part. A watchlist row moves the whole tab even when one chart already shows
 it, where without the link that chart is only focused.

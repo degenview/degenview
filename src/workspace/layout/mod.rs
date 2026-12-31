@@ -114,21 +114,21 @@ impl ChartWorkspace {
             configs: self
                 .charts
                 .iter()
-                .map(|chart| ChartConfig {
-                    id: chart.id,
-                    symbol: chart.symbol.clone(),
-                    source: chart.source,
-                    timeframe: chart.own_timeframe,
-                    scale_mode: chart.scale_mode,
-                    scale_inverted: chart.scale_inverted,
-                    session: chart.session,
-                    appearance: chart.chart.appearance(),
-                    card: chart.card,
-                    overlays: chart.overlays.clone(),
-                    studies: Some(ChartStudies::new(
-                        chart.indicators,
-                        chart.chart.pine_instances(),
-                    )),
+                .map(|chart| {
+                    let (indicators, scripts) = chart.studies();
+                    ChartConfig {
+                        id: chart.id,
+                        symbol: chart.symbol.clone(),
+                        source: chart.source,
+                        timeframe: chart.own_timeframe,
+                        scale_mode: chart.scale_mode,
+                        scale_inverted: chart.scale_inverted,
+                        session: chart.session,
+                        appearance: chart.chart.appearance(),
+                        card: chart.card,
+                        overlays: chart.overlays.clone(),
+                        studies: Some(ChartStudies::new(indicators, scripts)),
+                    }
                 })
                 .collect(),
             columns: self
@@ -1656,6 +1656,39 @@ mod tests {
         assert_eq!(fresh.charts[0].symbol, "SOLUSDT");
         assert_eq!(fresh.charts[1].symbol, "SOLUSDT");
         assert!(!fresh.is_dirty());
+    }
+
+    #[test]
+    fn a_layout_saved_on_a_gauge_opens_with_the_indicators_that_wait() {
+        use crate::model::watchlist::WatchlistInstrument;
+        let ctx = egui::Context::default();
+        let mut tab = empty_workspace(1);
+        let chart = chart_with_drawings(&mut tab, "BTCUSDT", &[]);
+        tab.charts[0].indicators.show_ema = true;
+        tab.charts[0]
+            .chart
+            .add_pine_instance(None, "Mine", "plot(close)");
+        let had = tab.charts[0].indicators;
+        let gauge = WatchlistInstrument::from_market(
+            DataSource::CoinMarketCap,
+            "fear-greed",
+            "Fear & Greed",
+        );
+        assert!(tab.switch_chart(chart, &gauge, &ctx));
+        assert!(tab.save_named("Gauges".to_owned(), None));
+        let view = tab.load_saved_views().remove(0);
+
+        // Another tab of the same store, as a later launch is.
+        let mut opened = empty_workspace(2);
+        opened.store = tab.store.clone();
+        opened.apply_saved_view(&view, &ctx);
+        assert_eq!(opened.charts[0].source, DataSource::CoinMarketCap);
+        assert!(opened.charts[0].chart.pine_instances().is_empty());
+        assert!(!opened.is_dirty());
+        let bitcoin = WatchlistInstrument::from_market(DataSource::Binance, "BTCUSDT", "BTCUSDT");
+        assert!(opened.switch_chart(chart, &bitcoin, &ctx));
+        assert_eq!(opened.charts[0].indicators, had);
+        assert_eq!(opened.charts[0].chart.pine_instances().len(), 1);
     }
 
     #[test]
