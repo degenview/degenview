@@ -143,9 +143,10 @@ touches the mode. A colour dragged in the picker reports every
 frame and is one step (`UndoHistory::continues_overlay_style`, the 800 ms window drawings use).
 
 The Object tree lists the compared markets too, in a "Compared symbols" section under the symbol, in the
-list's order: an eye (hide or show the line), a trash (remove), and a double-click or Settings… that
-opens the Compare page. No lock and no reordering there (use the page or the card's menu). The tree runs the
-same `OverlayCommand`s through `apply_overlay_command`, so each is one undo step.
+list's order: an eye (hide or show the line), a trash (remove), and a settings button, double-click or
+Settings… that open the market's popover, as the card's do. No lock there. Dragging a row changes the
+order. The tree runs the same `OverlayCommand`s through `apply_overlay_command`, so each is one undo
+step.
 
 ## Data
 

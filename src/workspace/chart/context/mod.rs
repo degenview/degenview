@@ -792,15 +792,7 @@ impl ChartWorkspace {
                 };
                 self.apply_indicator_action(chart_id, &action);
             }
-            Command::IndicatorSettings(IndicatorKey::Script(instance)) => {
-                // The popover stands beside the menu row that asked for it.
-                let at = ctx.pointer_latest_pos().unwrap_or_default();
-                let anchor = Rect::from_min_size(at, Vec2::ZERO);
-                self.apply_indicator_action(chart_id, &Action::ConfigureScript(instance, anchor));
-            }
-            Command::IndicatorSettings(IndicatorKey::BuiltIn(_)) => {
-                self.apply_indicator_action(chart_id, &Action::OpenIndicatorSettings);
-            }
+            Command::IndicatorSettings(key) => self.open_indicator_settings(ctx, chart_id, key),
             Command::IndicatorSource(instance) => {
                 self.apply_indicator_action(chart_id, &Action::OpenSource(instance));
             }
@@ -1449,19 +1441,13 @@ impl ChartWorkspace {
             TreeAction::Settings(TreeKey::Drawing(id)) => {
                 self.open_drawing_properties(chart_id, id);
             }
+            // An indicator's and a compared market's are what their legend rows open.
             TreeAction::Settings(TreeKey::Indicator(key)) => {
-                self.settings_state = ChartSettingsState::default();
-                self.settings_state.tab = match key {
-                    IndicatorKey::BuiltIn(_) => chart_settings::Tab::Indicators,
-                    IndicatorKey::Script(_) => chart_settings::Tab::Scripts,
-                };
-                self.settings_chart = Some(chart_id);
+                self.open_indicator_settings(ctx, chart_id, key);
             }
-            TreeAction::Settings(TreeKey::Overlay(_)) => {
-                // The Compare page, as from the legend's pill.
-                self.settings_state = ChartSettingsState::default();
-                self.settings_state.tab = chart_settings::Tab::Overlays;
-                self.settings_chart = Some(chart_id);
+            TreeAction::Settings(TreeKey::Overlay(id)) => {
+                let action = Action::ConfigureOverlay(id, pointer_anchor(ctx));
+                self.apply_indicator_action(chart_id, &action);
             }
             TreeAction::Settings(_) => {}
             TreeAction::ToggleShown(TreeKey::Indicator(IndicatorKey::BuiltIn(indicator))) => {
@@ -1576,6 +1562,16 @@ impl ChartWorkspace {
             }
             TreeAction::Drop { .. } => {}
         }
+    }
+
+    /// Opens an indicator's settings as its legend row does: a script's own popover, beside what
+    /// asked for it, or the chart settings' Indicators page.
+    fn open_indicator_settings(&mut self, ctx: &Context, chart_id: u64, key: IndicatorKey) {
+        let action = match key {
+            IndicatorKey::Script(id) => Action::ConfigureScript(id, pointer_anchor(ctx)),
+            IndicatorKey::BuiltIn(_) => Action::OpenIndicatorSettings,
+        };
+        self.apply_indicator_action(chart_id, &action);
     }
 
     /// Changes each of the drawings `ids` as one undo step.
@@ -1710,6 +1706,11 @@ impl ChartWorkspace {
             None => {}
         }
     }
+}
+
+/// An anchor where the pointer is, for a popover asked for by a menu row or a button elsewhere.
+fn pointer_anchor(ctx: &Context) -> Rect {
+    Rect::from_min_size(ctx.pointer_latest_pos().unwrap_or_default(), Vec2::ZERO)
 }
 
 /// `current` with `id` toggled in or out.
