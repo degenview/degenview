@@ -12016,11 +12016,6 @@ msgstr "ओपन P&L"
 msgid "Open P&L: {amount}"
 msgstr "ओपन P&L: {amount}"
 
-#: src/model/chart/context/mod.rs src/ui/alert/script_list.rs
-#: src/ui/chart/indicator_picker/mod.rs src/ui/chart/settings/scripts/mod.rs
-msgid "Open Pine Studio"
-msgstr "Pine Studio खोलें"
-
 #: src/ui/fundamentals/event_popover.rs
 msgid "Open SEC filing ({form})"
 msgstr "SEC फ़ाइलिंग खोलें ({form})"

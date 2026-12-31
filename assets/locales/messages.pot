@@ -1313,6 +1313,10 @@ msgstr ""
 msgid "Add the indicator to the chart."
 msgstr ""
 
+#: src/pine_studio/dock.rs
+msgid "Add the script to the focused chart"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Add the secret value that {token} stands for."
 msgstr ""
@@ -1342,6 +1346,7 @@ msgstr ""
 msgid "Add to Watchlist"
 msgstr ""
 
+#: src/pine_studio/dock.rs
 #: src/ui/chart/indicator_host.rs
 msgid "Add to chart"
 msgstr ""
@@ -4865,6 +4870,10 @@ msgstr ""
 msgid "Close table view"
 msgstr ""
 
+#: src/pine_studio/dock.rs
+msgid "Close the Pine Editor"
+msgstr ""
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Close the debugger panel"
 msgstr ""
@@ -8180,6 +8189,10 @@ msgstr ""
 #: src/model/editor_theme/roles.rs
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Editor"
+msgstr ""
+
+#: src/pine_studio/dock.rs
+msgid "Editor Settings…"
 msgstr ""
 
 #: src/ui/settings/pine_studio/mod.rs
@@ -12638,6 +12651,7 @@ msgstr ""
 msgid "Main"
 msgstr ""
 
+#: src/pine_studio/dock.rs
 #: src/ui/watchlist/sidebar/mod.rs
 #: src/ui/workspace/layout_prompts.rs
 msgid "Make a Copy"
@@ -13163,6 +13177,7 @@ msgstr ""
 msgid "Months go from 1 to {max}"
 msgstr ""
 
+#: src/pine_studio/dock.rs
 #: src/ui/chart/legend/mod.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/settings/data_sources/mod.rs
@@ -13581,6 +13596,7 @@ msgstr ""
 msgid "New Script"
 msgstr ""
 
+#: src/pine_studio/dock.rs
 #: src/pine_studio/menu_bar/file.rs
 msgid "New Script…"
 msgstr ""
@@ -15215,7 +15231,7 @@ msgstr ""
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/chart/settings/scripts/mod.rs
-msgid "Open Pine Studio"
+msgid "Open Pine Editor"
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -15226,6 +15242,7 @@ msgstr ""
 msgid "Open SEC filing ({form})"
 msgstr ""
 
+#: src/pine_studio/dock.rs
 #: src/pine_studio/menu_bar/file.rs
 msgid "Open Script…"
 msgstr ""
@@ -15275,8 +15292,13 @@ msgstr ""
 msgid "Open in Focused Chart"
 msgstr ""
 
+#: src/pine_studio/dock.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in New Tab"
+msgstr ""
+
+#: src/pine_studio/dock.rs
+msgid "Open in New Window"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
@@ -16119,6 +16141,11 @@ msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
 msgid "Pin to screen"
+msgstr ""
+
+#: src/ui/chart/settings/scripts/mod.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Pine Editor"
 msgstr ""
 
 #: src/pine_studio/library/empty_library.rs
@@ -17937,6 +17964,7 @@ msgstr ""
 msgid "Renamed to “{name}”"
 msgstr ""
 
+#: src/pine_studio/dock.rs
 #: src/pine_studio/library/script_actions.rs
 #: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
@@ -18759,6 +18787,7 @@ msgid "Saudi exchange days"
 msgstr ""
 
 #: src/native_bridge.rs
+#: src/pine_studio/dock.rs
 #: src/pine_studio/library/unsaved.rs
 #: src/pine_studio/menu_bar/file.rs
 #: src/ui/alert/pine_editor.rs
@@ -18862,6 +18891,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Save the layout first, then Autosave can keep it up to date."
+msgstr ""
+
+#: src/pine_studio/dock.rs
+msgid "Save the script and update it on the chart"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -19047,6 +19080,10 @@ msgstr ""
 msgid "Script inputs"
 msgstr ""
 
+#: src/pine_studio/dock.rs
+msgid "Script menu"
+msgstr ""
+
 #: src/pine_studio/sheets.rs
 msgid "Script name"
 msgstr ""
@@ -19056,6 +19093,7 @@ msgid "Script stopped with an error"
 msgstr ""
 
 #: src/pine_studio/bar.rs
+#: src/pine_studio/dock.rs
 #: src/pine_studio/library/picker.rs
 #: src/ui/alert/center.rs
 #: src/ui/chart/settings/mod.rs
@@ -24749,6 +24787,10 @@ msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Update from this chart"
+msgstr ""
+
+#: src/pine_studio/dock.rs
+msgid "Update on chart"
 msgstr ""
 
 #: src/ui/window/update_sheet/mod.rs

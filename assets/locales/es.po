@@ -11263,11 +11263,6 @@ msgstr "P&G abierto"
 msgid "Open P&L: {amount}"
 msgstr "P&G abierto: {amount}"
 
-#: src/model/chart/context/mod.rs src/ui/alert/script_list.rs
-#: src/ui/chart/indicator_picker/mod.rs src/ui/chart/settings/scripts/mod.rs
-msgid "Open Pine Studio"
-msgstr "Abrir Pine Studio"
-
 #: src/pine_studio/menu_bar/file.rs
 msgid "Open Script…"
 msgstr "Abrir script…"

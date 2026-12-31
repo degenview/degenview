@@ -12634,11 +12634,6 @@ msgstr "未平倉損益"
 msgid "Open P&L: {amount}"
 msgstr "未平倉損益：{amount}"
 
-#: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Open Pine Studio"
-msgstr "開啟 Pine Studio"
-
 #: src/ui/alert/pine_editor.rs
 msgid "Open Pine Studio to create a script first."
 msgstr "請先開啟 Pine Studio 建立腳本。"
