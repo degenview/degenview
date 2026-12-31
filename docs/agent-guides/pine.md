@@ -127,9 +127,11 @@ workers that fetch candles.
   (`canvas::dashed_from`), counted back from
   its newest drawn point, which closes a whole dash (TradingView sets `lineDashOffset` so). A `simple` or `series` value is a compile error (see the next point).
 - The arguments of the output functions (`plot`, `hline`, the `plot*` marks, `fill`, `bgcolor`,
-  `barcolor`, `alertcondition`) each take a highest qualifier; above it is a compile error
-  (`PINE3067`). The table is `check::output_qualifiers`, measured parameter by parameter on
-  TradingView (2026-12-28): add a parameter there, never as a branch in the checker. Builtin
+  `barcolor`, `alertcondition`) each take one type (`PINE3066` otherwise) and a highest
+  qualifier (`PINE3067` above it). Both tables are `check::output_parameters`, measured parameter
+  by parameter on TradingView (types 2026-12-31, qualifiers 2026-12-28). `na` and a value of
+  unknown type pass. The named choices are strings and ints to the checker, so `style = "a"` or
+  `display = 1` passes here and not on TradingView. To change what one takes: add a parameter there, never as a branch in the checker. Builtin
   variables and functions carry TradingView's qualifier (`builtin_types::identifier` and
   `rule`, measured 2026-12-28; `series_result` for what is `series` whatever it is given): a new builtin needs its row there, or it passes anything. The named
   choices (`plot.style_*`, `shape.*`, `location.*`, `size.*`) are `const` in `builtin_types`, so a
