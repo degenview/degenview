@@ -389,6 +389,10 @@ impl PaperAccount {
     /// Refuses a market this account cannot book: see [`PaperCurrency::books`].
     pub fn check_currency(&self, instrument: &PaperInstrument) -> Result<(), PaperTradingError> {
         let quote = instrument.money_currency();
+        // What it is priced in is not known (a listing on an exchange the app does not know).
+        if quote.is_empty() {
+            return Err(PaperTradingError::UnsupportedSymbol);
+        }
         if self.base_currency.books(&quote) {
             Ok(())
         } else {

@@ -502,6 +502,8 @@ mod tests {
         assert!(!holdable(DataSource::Yahoo, "2222.SR"));
         // Nor are rupees.
         assert!(!holdable(DataSource::Yahoo, "RELIANCE.NS"));
+        // Nor is what an unknown exchange prices in: Toyota's yen were taken for dollars.
+        assert!(!holdable(DataSource::Yahoo, "7203.T"));
     }
 
     /// Colombian pesos are no `PortfolioCurrency` yet either: a BVC share would be valued as

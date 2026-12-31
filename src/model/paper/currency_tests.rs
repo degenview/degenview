@@ -228,6 +228,12 @@ fn a_market_with_no_tradable_price_takes_no_order_and_records_nothing() {
         engine.submit(request),
         Err(PaperTradingError::UnsupportedSymbol)
     );
+    // Nor one of a listing whose currency is not known: yen are no dollars.
+    let tokyo = instrument(DataSource::Yahoo, "7203.T");
+    assert_eq!(
+        engine.submit(buy(account_id, tokyo, PaperOrderType::Market)),
+        Err(PaperTradingError::UnsupportedSymbol)
+    );
     assert!(engine.snapshot().orders.is_empty());
 }
 

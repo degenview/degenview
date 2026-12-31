@@ -116,6 +116,9 @@ mod tests {
         // A fund on a European exchange has no SEC or Alpaca data behind it.
         let european = InstrumentId::new(DataSource::Yahoo, "DCAM.PA");
         assert_eq!(security(&european), None);
+        // Nor has a share on an exchange the app does not know: `SHEL.L` is not New York's `SHEL`.
+        let london = InstrumentId::new(DataSource::Yahoo, "SHEL.L");
+        assert_eq!(security(&london), None);
     }
 
     #[test]

@@ -176,6 +176,38 @@ pub fn find(symbol: &str) -> Option<Listing> {
     Some(listing)
 }
 
+/// Yahoo's exchange suffixes of one letter: Frankfurt, London, Tokyo and TSX Venture. Any other
+/// letter after a dot is a US share class (`BRK.B`).
+const LETTER_EXCHANGES: [&str; 4] = ["F", "L", "T", "V"];
+
+/// Whether `symbol` names a listing on an exchange that is none of [`LISTINGS`]: `SHEL.L`,
+/// `7203.T`, `0700.HK`. What Yahoo writes after a dot is an exchange, whose hours and currency are
+/// then not known here: Yahoo says them in its answer, but no market of such an exchange is charted
+/// or priced, so none is kept.
+///
+/// Yahoo writes a US class, warrant, unit or preferred share with a hyphen (`BRK-B`, `ACHR-WT`,
+/// `BAC-PK`) and answers none written with a dot (404 for `BRK.B`, `BF.B`, `RDS.A`, `ACHR.WS` and
+/// `BAC.PRK`, measured 2026-12-31). Those are still read as the US issues they name.
+pub fn is_on_unknown_exchange(symbol: &str) -> bool {
+    if symbol.starts_with('^') || symbol.contains('=') {
+        return false;
+    }
+    symbol
+        .rsplit_once('.')
+        .is_some_and(|(ticker, suffix)| !ticker.is_empty() && !is_us_issue(suffix))
+        && find(symbol).is_none()
+}
+
+/// Whether `suffix` marks a US share class, warrant, unit, right or preferred share, as the US
+/// exchanges write them after a dot (`B`, `WS`, `PRK`).
+fn is_us_issue(suffix: &str) -> bool {
+    let suffix = suffix.to_ascii_uppercase();
+    let is_letter = |text: &str| text.len() == 1 && text.as_bytes()[0].is_ascii_uppercase();
+    (is_letter(&suffix) && !LETTER_EXCHANGES.contains(&suffix.as_str()))
+        || matches!(suffix.as_str(), "WS" | "WT" | "UN" | "RT")
+        || suffix.strip_prefix("PR").is_some_and(is_letter)
+}
+
 /// Whether `text` is shaped like a ticker of these exchanges: letters and digits (`3USL`), with a
 /// hyphen before a class, unit or series (`AP-UN`, `ENB-PF-A`).
 fn is_ticker(text: &str) -> bool {
@@ -306,6 +338,61 @@ mod tests {
         }
         for symbol in [".TO", "-.TO", "RY-.TO", "A B.TO", "RY.TO.TO", "TO"] {
             assert_eq!(find(symbol), None, "{symbol}");
+        }
+    }
+
+    /// Each as Yahoo answered it on 2026-12-31: `LSE` in pence, `JPX`, `HKG`, `ASX`, `FRA`, `SAO`,
+    /// `KSC`, `MEX`, `NEO`, `PRA` and `BUE`, none in US dollars, none with a pre or post market.
+    #[test]
+    fn a_suffix_that_is_no_us_issue_names_an_exchange() {
+        use super::is_on_unknown_exchange;
+        for symbol in [
+            "SHEL.L",
+            "7203.T",
+            "0700.HK",
+            "BHP.AX",
+            "SAP.F",
+            "PETR4.SA",
+            "005930.KS",
+            "AAPL.MX",
+            "MSFT.NE",
+            "CEZ.PR",
+            "AAPL.BA",
+            "shel.l",
+        ] {
+            assert!(is_on_unknown_exchange(symbol), "{symbol}");
+        }
+        for symbol in [
+            // US issues, as Yahoo writes them and as the exchanges do.
+            "AAPL",
+            "BRK-B",
+            "BAC-PK",
+            "ACHR-WT",
+            "BRK.B",
+            "brk.b",
+            "BF.B",
+            "RDS.A",
+            "ABC.U",
+            "ACHR.WS",
+            "ACHR.WS.A",
+            "BAC.PRK",
+            "BAC.PR.K",
+            // Listings whose exchange is known, and what is no listing.
+            "RY.TO",
+            "DEF.V",
+            "DCAM.PA",
+            "2222.SR",
+            "ECOPETROL.CL",
+            "M&M.NS",
+            "^GSPC",
+            "^N225",
+            "GC=F",
+            "EURUSD=X",
+            "BTC-USD",
+            ".L",
+            "",
+        ] {
+            assert!(!is_on_unknown_exchange(symbol), "{symbol}");
         }
     }
 

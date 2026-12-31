@@ -416,6 +416,9 @@ impl MarketHours {
                 SessionDays::Bogota => Self::ColombianDays,
                 SessionDays::Kolkata => Self::IndianDays,
             }
+        } else if source.is_on_unknown_exchange(symbol) {
+            // Its own days, not New York's. It has no candles to count, so nothing says its hours.
+            Self::ExchangeDays
         } else if source
             .index(symbol)
             .is_some_and(|index| index.hours == IndexHours::Nse)

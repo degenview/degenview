@@ -231,6 +231,62 @@ fn a_market_that_is_not_a_us_stock_in_dollars_is_never_charted_or_priced() {
     assert!(fetched.outcome.rejected.contains("VOD.L"));
 }
 
+/// `range=5d&interval=1d` as Yahoo answered it on 2026-12-31, shortened to its last days.
+const UNKNOWN_EXCHANGES: [(&str, &str); 3] = [
+    (
+        "SHEL.L",
+        r#"{"chart":{"result":[{"meta":{"currency":"GBp","symbol":"SHEL.L","exchangeName":"LSE",
+        "fullExchangeName":"LSE","instrumentType":"EQUITY","hasPrePostMarketData":false,"gmtoffset":0,
+        "timezone":"GMT","exchangeTimezoneName":"Europe/London","regularMarketPrice":3924.0},
+        "timestamp":[1798617600,1798704000],"indicators":{"quote":[{"open":[3887.5,3919.0],
+        "high":[3910.5,3944.0],"low":[3874.0,3915.5],"close":[3886.5,3924.0],
+        "volume":[7438639,4077813]}]}}],"error":null}}"#,
+    ),
+    (
+        "7203.T",
+        r#"{"chart":{"result":[{"meta":{"currency":"JPY","symbol":"7203.T","exchangeName":"JPX",
+        "fullExchangeName":"Tokyo","instrumentType":"EQUITY","hasPrePostMarketData":false,
+        "gmtoffset":32400,"timezone":"JST","exchangeTimezoneName":"Asia/Tokyo",
+        "regularMarketPrice":3627.0},"timestamp":[1798502400,1798588800],"indicators":{"quote":[{
+        "open":[3545.0,3599.0],"high":[3572.0,3634.0],"low":[3537.0,3584.0],
+        "close":[3554.0,3627.0],"volume":[11459000,15560600]}]}}],"error":null}}"#,
+    ),
+    (
+        "0700.HK",
+        r#"{"chart":{"result":[{"meta":{"currency":"HKD","symbol":"0700.HK","exchangeName":"HKG",
+        "fullExchangeName":"HKSE","instrumentType":"EQUITY","hasPrePostMarketData":false,
+        "gmtoffset":28800,"timezone":"HKT","exchangeTimezoneName":"Asia/Hong_Kong",
+        "regularMarketPrice":350.6},"timestamp":[1798594200,1798680600],"indicators":{"quote":[{
+        "open":[347.0,350.0],"high":[357.3999938964844,354.3999938964844],
+        "low":[345.79998779296875,346.3999938964844],"close":[352.79998779296875,null],
+        "volume":[17828244,11395868]}]}}],"error":null}}"#,
+    ),
+];
+
+/// What the core crate says of such a listing (no known hours, no known currency) holds because
+/// none is ever charted: a suffix that is charted needs its row in `yahoo_listing::LISTINGS`.
+#[test]
+fn a_listing_on_an_unknown_exchange_is_refused_and_never_a_us_share() {
+    use crate::venue::candles::{CandleRequest, CandleSource};
+    use degenview_market_core::{Timeframe, VenueSymbol};
+    for (symbol, body) in UNKNOWN_EXCHANGES {
+        assert!(DataSource::Yahoo.is_on_unknown_exchange(symbol), "{symbol}");
+        assert!(!DataSource::Yahoo.is_us_stock(symbol), "{symbol}");
+        for timeframe in [Timeframe::DAY_1, Timeframe::HOUR_1] {
+            let rig = Rig::new();
+            rig.http.on(&format!("/v8/finance/chart/{symbol}?"), body);
+            let error = venue(&rig)
+                .fetch_candles(&CandleRequest::latest(
+                    &VenueSymbol::new(DataSource::Yahoo, symbol),
+                    timeframe,
+                    3,
+                ))
+                .unwrap_err();
+            assert_eq!(error.kind, ErrorKind::UnknownSymbol, "{symbol} {timeframe}");
+        }
+    }
+}
+
 #[test]
 fn a_window_before_the_listing_is_an_empty_range_and_not_a_failure() {
     use crate::venue::candles::{CandleRequest, CandleSource};

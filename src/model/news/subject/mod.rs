@@ -97,9 +97,7 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
     {
         return coin(base);
     }
-    // Yahoo writes a US share class with a dash (`BRK-B`): what follows a dot is an exchange
-    // (`SHEL.L`), one whose hours the app may not know.
-    if source.is_us_stock(symbol) && !(source == DataSource::Yahoo && symbol.contains('.')) {
+    if source.is_us_stock(symbol) {
         let ticker = source.base_asset(symbol).to_uppercase().replace('-', ".");
         return (!ticker.is_empty()).then_some(Subject::Share { ticker });
     }

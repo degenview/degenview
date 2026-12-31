@@ -77,7 +77,8 @@ condition about the gap or the previous day leaves out a day that has no previou
   so the weekday toggles of a Friday or Saturday never match a day.
 - **A European ETF** (Yahoo Finance, `MarketHours::ExchangeDays`): the UTC date, which holds its
   exchange's whole session (09:00–17:30 Central European time). Its hourly bars are cut on UTC, not
-  on the session, so a day's first bar can hold only the open.
+  on the session, so a day's first bar can hold only the open. A Yahoo listing on an exchange the app
+  does not know (`SHEL.L`) counts as one too, never as a US stock; it has no candles to count.
 - **Everything else**: the UTC date.
 - A previous day more than five calendar days earlier is a hole in the data, so nothing is compared
   with it.
