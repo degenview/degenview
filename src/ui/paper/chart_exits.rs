@@ -226,39 +226,31 @@ pub(super) fn keep_drag(ui: &Ui, id: Id, drag: &Drag) -> Option<f32> {
 /// Follows a drag that changes the draft as it moves. `price` is what stands now: where Escape puts
 /// it back is what stood when the drag began.
 fn draft_drag(ui: &Ui, id: Id, drag: &Drag, price: Option<f64>) -> Option<Moved> {
-    let (start, let_go) = (id.with("start"), id.with("let-go"));
+    let start = id.with("start");
     let began = ui.ctx().data(|data| data.get_temp::<Option<f64>>(start));
     if let Some(before) = began
         && ui.input(|input| input.key_pressed(egui::Key::Escape))
     {
+        // egui ends the drag as well, with no more to come of it until the next press.
         crate::ui::kit::focus::take_escape(ui.ctx());
-        ui.ctx().data_mut(|data| {
-            data.remove::<Option<f64>>(start);
-            data.insert_temp(let_go, true);
-        });
+        ui.ctx().data_mut(|data| data.remove::<Option<f64>>(start));
         return Some(Moved::Back(before));
     }
-    ui.ctx().data_mut(|data| {
-        let was_let_go = data.get_temp::<bool>(let_go).unwrap_or(false);
-        let y = match drag {
-            Drag::None => {
-                data.remove::<Option<f64>>(start);
-                data.remove::<bool>(let_go);
-                return None;
+    ui.ctx().data_mut(|data| match drag {
+        Drag::Moving(y) => {
+            if began.is_none() {
+                data.insert_temp(start, price);
             }
-            Drag::Moving(y) => {
-                if began.is_none() && !was_let_go {
-                    data.insert_temp(start, price);
-                }
-                y
-            }
-            Drag::Dropped(y) => {
-                data.remove::<Option<f64>>(start);
-                data.remove::<bool>(let_go);
-                y
-            }
-        };
-        (!was_let_go).then_some(Moved::To(*y))
+            Some(Moved::To(*y))
+        }
+        Drag::Dropped(y) => {
+            data.remove::<Option<f64>>(start);
+            Some(Moved::To(*y))
+        }
+        Drag::None => {
+            data.remove::<Option<f64>>(start);
+            None
+        }
     })
 }
 
