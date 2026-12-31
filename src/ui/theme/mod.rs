@@ -496,14 +496,13 @@ pub fn install_offscreen(ctx: &egui::Context) {
     });
 }
 
-/// Takes the colours worn in a dark and in a light appearance, and repaints every window of
-/// `ctx` with them.
+/// Takes the colours worn in a dark and in a light appearance, and gives them to `ctx`. Asking
+/// the windows for a frame is the caller's ([`crate::host::wake_all`]).
 pub fn wear(ctx: Option<&egui::Context>, dark: &AppPalette, light: &AppPalette) {
     state::set_colors(false, resolve(dark));
     state::set_colors(true, resolve(light));
     if let Some(ctx) = ctx {
         set_visuals(ctx);
-        ctx.request_repaint();
     }
 }
 
