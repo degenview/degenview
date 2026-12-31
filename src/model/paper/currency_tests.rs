@@ -189,6 +189,38 @@ fn stored_rows_in_another_currency_are_retired_without_profit_or_loss() {
     assert_eq!(after.journal.iter().filter(|e| retired(&e.note)).count(), 4);
 }
 
+/// An earlier build took a Tokyo share's yen for dollars. What it is priced in is not known, and
+/// the journal says that rather than naming an empty currency.
+#[test]
+fn stored_rows_in_an_unknown_currency_are_retired_with_a_note_that_says_so() {
+    let (mut snapshot, id) = stored_by_an_earlier_build();
+    let tokyo = instrument(DataSource::Yahoo, "7203.T");
+    for order in &mut snapshot.orders {
+        order.instrument = tokyo.clone();
+    }
+    for position in &mut snapshot.positions {
+        position.instrument = tokyo.clone();
+    }
+    let written = snapshot.journal.len();
+    let mut engine = PaperTradingEngine::new(snapshot);
+
+    engine.retire_unbookable(id);
+
+    assert!(!engine.has_unbookable(id));
+    let retired: Vec<_> = engine
+        .snapshot()
+        .journal
+        .iter()
+        .filter(|entry| entry.message.contains("7203.T"))
+        .collect();
+    assert_eq!(engine.snapshot().journal.len(), written + 4);
+    assert_eq!(retired.len(), 4);
+    for entry in retired {
+        assert!(entry.message.ends_with("is not known"), "{}", entry.message);
+        assert_eq!(entry.text(), entry.message);
+    }
+}
+
 #[test]
 fn a_stored_order_in_another_currency_never_fills() {
     let (snapshot, _) = stored_by_an_earlier_build();
@@ -226,6 +258,12 @@ fn a_market_with_no_tradable_price_takes_no_order_and_records_nothing() {
     let request = buy(account_id, gauge, PaperOrderType::Market);
     assert_eq!(
         engine.submit(request),
+        Err(PaperTradingError::UnsupportedSymbol)
+    );
+    // Nor one of a listing whose currency is not known: yen are no dollars.
+    let tokyo = instrument(DataSource::Yahoo, "7203.T");
+    assert_eq!(
+        engine.submit(buy(account_id, tokyo, PaperOrderType::Market)),
         Err(PaperTradingError::UnsupportedSymbol)
     );
     assert!(engine.snapshot().orders.is_empty());

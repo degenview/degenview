@@ -681,7 +681,8 @@ workers that fetch candles.
   is a whole session (`ismarket` true, pre/post false). First/last bar from the neighbouring bar's
   open time (`histories["time"]`), stateless. Known gap: `hour`, `dayofweek`, `time(..., session)` and
   other calendar parts default to UTC, not the exchange zone, so stocks differ from TradingView;
-  `syminfo.timezone` and `session.*` use the exchange zone.
+  `syminfo.timezone` and `session.*` use the exchange zone. A market on `Grid::WeekdayUtc` (a European
+  ETF, a Yahoo listing on an unknown exchange) reads `Etc/UTC` with no session of its own, not New York's.
 - Time zone names are TradingView's (`time::timezone::resolve`, probed 2026-12-04): IANA ids in
   their own letter case without `EST`, `MST`, `HST`, `ROC`, `Factory` and `Etc/Unknown`; `Z`; `UTC`,
   `GMT` or `UT` with `+h`, `+hh`, `+hmm`, `+hhmm`, `+hhmmss`, `+h:mm`, `+hh:mm` or `+hh:mm:ss` up

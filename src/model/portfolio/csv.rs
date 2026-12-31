@@ -8,7 +8,7 @@
 //! non-empty records, header = line 1, as before.
 
 use crate::i18n::{tr, tr_n};
-use crate::model::portfolio::holdable;
+use crate::model::portfolio::holdable_as_stated;
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioHolding, PortfolioSnapshot,
     PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
@@ -343,7 +343,7 @@ pub fn preview(csv: &str, portfolios: &[Portfolio], mint: &mut Mint) -> CsvPrevi
             quote_currency: currency,
             metadata: HashMap::new(),
         };
-        if !holdable(source, asset.market_symbol()) {
+        if !holdable_as_stated(source, asset.market_symbol()) {
             result.errors.push(tr!(
                 "Line {line}: this market can't be held in a portfolio.",
                 line = line
@@ -783,6 +783,44 @@ mod tests {
             ..original
         };
         assert_eq!(*imported, expected);
+    }
+
+    /// A listing on an exchange the app does not know is priced in what the file says, so a
+    /// portfolio that has one comes back whole, into an empty ledger too.
+    #[test]
+    fn an_exported_listing_on_an_unknown_exchange_imports_back() {
+        use crate::model::portfolio::ledger::PortfolioLedger;
+        use crate::model::portfolio::{PortfolioError, PortfolioLedgerSnapshot};
+        let mut shell = sample();
+        shell.kind = PortfolioTransactionType::Buy;
+        shell.asset.key = "Yahoo Finance:SHEL.L".into();
+        shell.asset.symbol = "SHEL.L".into();
+        shell.asset.source = DataSource::Yahoo;
+        shell.asset.quote_currency = PortfolioCurrency::Gbp;
+        shell.price_currency = PortfolioCurrency::Gbp;
+        shell.fee_currency = PortfolioCurrency::Gbp;
+        let csv = export_transactions(std::slice::from_ref(&shell), &portfolios());
+        let preview = run(|mint| preview(&csv, &portfolios(), mint));
+        assert!(preview.is_valid(), "{:?}", preview.errors);
+        assert_eq!(preview.transactions[0].asset, shell.asset);
+
+        let mut ledger = PortfolioLedger::new(PortfolioLedgerSnapshot {
+            portfolios: portfolios(),
+            ..PortfolioLedgerSnapshot::default()
+        });
+        // Picked by hand it is no new holding.
+        assert_eq!(
+            ledger.add_transaction(shell.clone()),
+            Err(PortfolioError::NotHoldable)
+        );
+        ledger.import_transactions(preview.transactions).unwrap();
+        // Once held, a sell is entered by hand like any other.
+        shell.id = 2;
+        shell.kind = PortfolioTransactionType::Sell;
+        shell.timestamp += 1;
+        shell.external_transaction_id = None;
+        ledger.add_transaction(shell).unwrap();
+        assert_eq!(ledger.snapshot().transactions.len(), 2);
     }
 
     #[test]

@@ -222,7 +222,9 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
 `PortfolioCurrency` is what a portfolio reports in, a transaction is priced in and a holding's
 market is quoted in; `format::PORTFOLIO_CURRENCIES` is the list the pickers and CSV import read.
 A market quoted in a currency outside it is counted as dollars (`from_quote_symbol`), so
-`holdable` refuses a listing outside the US priced in one.
+`holdable` refuses a listing outside the US priced in one. A listing on an exchange the app does not
+know (`SHEL.L`) is refused as a new holding too, its currency being unknown; a CSV row is believed
+(`holdable_as_stated`). A market the portfolio already has can always be sold and edited.
 
 A new fiat currency also goes in `service/fx/frankfurter.rs` (`QUOTES`; a test compares the two).
 Rate files written before it lack it: kept current rates that miss a currency asked for are

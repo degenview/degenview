@@ -208,6 +208,12 @@ pub fn holdable(source: DataSource, symbol: &str) -> bool {
         && source.option(symbol).is_none()
 }
 
+/// [`holdable`] for a row of a file that names its own currency: what a listing on an unknown
+/// exchange is priced in is not known here, so the file is believed.
+pub fn holdable_as_stated(source: DataSource, symbol: &str) -> bool {
+    source.is_on_unknown_exchange(symbol) || holdable(source, symbol)
+}
+
 /// How a portfolio sorts its holdings table.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -502,6 +508,8 @@ mod tests {
         assert!(!holdable(DataSource::Yahoo, "2222.SR"));
         // Nor are rupees.
         assert!(!holdable(DataSource::Yahoo, "RELIANCE.NS"));
+        // Nor is what an unknown exchange prices in: Toyota's yen were taken for dollars.
+        assert!(!holdable(DataSource::Yahoo, "7203.T"));
     }
 
     /// Colombian pesos are no `PortfolioCurrency` yet either: a BVC share would be valued as

@@ -2,7 +2,7 @@
 //! Static accounting changes only with ledger edits; live valuation is applied
 //! separately so quote ticks never replay transactions.
 
-use crate::model::portfolio::holdable;
+use crate::model::portfolio::{holdable, holdable_as_stated};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
@@ -140,6 +140,9 @@ pub fn unique_assets(transactions: &[PortfolioTransaction]) -> Vec<PortfolioAsse
 
 /// Validate a transaction against the ledger it will join. `replacing_id` is the id of
 /// the transaction being replaced (None when adding a new one).
+///
+/// A market that is refused as a new holding ([`holdable`]) is still taken where the ledger
+/// already has it: what an earlier build let in can be sold and corrected.
 pub fn validate(
     transaction: &PortfolioTransaction,
     replacing_id: Option<u64>,
@@ -148,7 +151,22 @@ pub fn validate(
     if transaction.asset.key.trim().is_empty() {
         return Err(PortfolioError::InvalidAsset);
     }
-    if !holdable(transaction.asset.source, transaction.asset.market_symbol()) {
+    let market = |tx: &PortfolioTransaction| {
+        let asset = &tx.asset;
+        (asset.source, asset.market_symbol().to_owned())
+    };
+    let (source, symbol) = market(transaction);
+    let is_taken = if transaction.source == PortfolioSource::Csv {
+        holdable_as_stated(source, &symbol)
+    } else {
+        holdable(source, &symbol)
+    };
+    if !is_taken
+        && !transactions.iter().any(|tx| {
+            (tx.portfolio_id == transaction.portfolio_id || replacing_id == Some(tx.id))
+                && market(tx) == (source, symbol.clone())
+        })
+    {
         return Err(PortfolioError::NotHoldable);
     }
     if !transaction.quantity.is_finite() || transaction.quantity <= 0.0 {

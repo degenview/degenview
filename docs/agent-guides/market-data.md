@@ -1227,6 +1227,13 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   30 October, 09:30 on 3 November). Holidays are not modelled; 2h, 3h and 4h candles are cut from Bogotá midnight. **Not done**: a
   portfolio cannot hold them (Colombian pesos are no `PortfolioCurrency`, as for Riyadh and Moscow).
   Live check: `cargo test -p degenview --lib service::wiring::live_tests::live_yahoo_serves_colombian_listings -- --ignored --nocapture`.
+- **Yahoo listings on other exchanges** (`SHEL.L`, `7203.T`, `0700.HK`: a suffix that is no row of
+  `yahoo_listing::LISTINGS`) are neither charted nor priced (`wire::is_charted`), but a typed symbol,
+  a script or an import can name one. `DataSource::is_on_unknown_exchange` says so, and such a market is a
+  stock without a known session or currency: `Grid::WeekdayUtc`, no extended hours or countdown, no
+  US company data, no currency (empty), so no portfolio or paper account takes it. Yahoo writes US
+  classes, warrants and preferred shares with a hyphen and answers 404 for a dotted one (`BRK.B`,
+  `RDS.A`, `ACHR.WS`, `BAC.PRK`, measured 2026-12-31); those are still read as US shares.
 - Prediction-market lines: `degenview_market_core::market::line::window(timeframe)` (span and point spacing), read by
   `polymarket::pm_window` and `kalshi::kalshi_window`; the table above has the rules.
 

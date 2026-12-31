@@ -736,6 +736,12 @@ impl DataSource {
         self.is_stock(symbol) && self.market_grid(symbol) == Grid::UsEquities
     }
 
+    /// Whether `symbol` is a Yahoo listing on an exchange this build knows nothing of (`SHEL.L`),
+    /// neither its hours nor what its prices are in.
+    pub fn is_on_unknown_exchange(self, symbol: &str) -> bool {
+        self == Self::Yahoo && crate::market::yahoo_listing::is_on_unknown_exchange(symbol)
+    }
+
     /// Whether an order for `symbol` is of whole units: the markets of a stock source, and the
     /// shares biquote lists among its other markets.
     pub fn trades_whole_units(self, symbol: &str) -> bool {
@@ -959,7 +965,8 @@ impl DataSource {
     }
 
     /// What a market's prices are in: the quote its pair spells out, else US dollars, which is
-    /// what stocks, aggregators' coins, DEX pools and prediction markets are priced in.
+    /// what stocks, aggregators' coins, DEX pools and prediction markets are priced in. Empty where
+    /// it is not known: a user's series that names none, a listing on an unknown exchange.
     pub fn price_currency(self, symbol: &str) -> String {
         // Open interest is counted in the asset (in dollars for Bybit's inverse contracts, which
         // are each a dollar of it).
@@ -988,6 +995,9 @@ impl DataSource {
             && let Some(currency) = crate::market::yahoo_listing::currency(symbol)
         {
             return currency.to_owned();
+        }
+        if self.is_on_unknown_exchange(symbol) {
+            return String::new();
         }
         if self == Self::Vci {
             return "VND".to_owned();
@@ -1090,8 +1100,9 @@ impl DataSource {
             && self != Self::Formula
             && self.market_class(symbol) != Some(biquote::Class::Index)
             && !(self == Self::MetaTrader && self.is_index(symbol))
-            && !percent)
-            .then(|| self.price_currency(symbol))
+            && !percent
+            && !self.is_on_unknown_exchange(symbol))
+        .then(|| self.price_currency(symbol))
     }
 }
 
@@ -1411,6 +1422,24 @@ mod tests {
         assert!(
             !yahoo.has_extended_hours("ECOPETROL.CL") && yahoo.sessions("ECOPETROL.CL").is_empty()
         );
+        // A share on an exchange nothing is known of keeps no session, in no known currency, and
+        // its bars do not count down.
+        for symbol in ["SHEL.L", "7203.T", "0700.HK"] {
+            assert!(
+                yahoo.is_stock(symbol) && !yahoo.is_us_stock(symbol),
+                "{symbol}"
+            );
+            assert_eq!(yahoo.market_grid(symbol), Grid::WeekdayUtc, "{symbol}");
+            assert!(yahoo.session_choices(symbol).is_empty(), "{symbol}");
+            assert!(!yahoo.counts_down_bars_of(symbol), "{symbol}");
+            assert_eq!(yahoo.price_currency(symbol), "", "{symbol}");
+            assert_eq!(yahoo.written_currency(symbol), None, "{symbol}");
+        }
+        // A US share class is one however it is written.
+        for symbol in ["BRK-B", "BRK.B", "RDS.A", "ACHR-WT", "BAC-PK"] {
+            assert!(yahoo.is_us_stock(symbol), "{symbol}");
+            assert_eq!(yahoo.price_currency(symbol), "USD", "{symbol}");
+        }
         // Which exchange's hours a market keeps: its own where no session grid says them.
         use crate::market::schedule;
         for (source, symbol, hours) in [

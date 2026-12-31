@@ -771,6 +771,10 @@ impl DataSource {
         if let Some(contract) = self.contract(symbol) {
             return contract.grid;
         }
+        // Not New York's hours, and which ones is not known.
+        if self.is_on_unknown_exchange(symbol) {
+            return Grid::WeekdayUtc;
+        }
         // Its shares follow the New York session; its pairs and coins the UTC clock.
         if self.is_twelvedata_share(symbol) {
             return Grid::UsEquities;

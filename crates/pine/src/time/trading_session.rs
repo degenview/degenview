@@ -141,6 +141,8 @@ impl MarketSessions {
                 ..Self::for_kind("")
             },
             Grid::Toronto => Self::toronto(),
+            // An exchange whose hours are not known: its bars are cut on UTC, on no session.
+            Grid::WeekdayUtc => Self::for_kind(""),
             _ if symbol.hours_follow_grid => Self::for_kind(""),
             _ => Self::for_kind(&symbol.kind),
         }
@@ -485,6 +487,21 @@ mod tests {
         let zoned = of(Grid::Zoned(&BERLIN), "custom");
         assert_eq!(zoned.zone(), "Europe/Berlin");
         assert_eq!(zoned.regular, continuous.regular);
+    }
+
+    #[test]
+    fn a_listing_whose_exchange_hours_are_unknown_keeps_no_new_york_session() {
+        use degenview_market_core::{DataSource, market::session::SessionMode};
+        for symbol in ["DCAM.PA", "7203.T"] {
+            let info = SymbolInfo::of_market(DataSource::Yahoo, symbol, SessionMode::Regular);
+            assert_eq!(info.kind, "stock", "{symbol}");
+            let sessions = MarketSessions::of(&info);
+            assert_eq!(sessions.zone(), "Etc/UTC", "{symbol}");
+            assert!(sessions.premarket.is_none() && sessions.postmarket.is_none());
+            // 08:00 UTC, four in the morning in New York, when both exchanges have traded.
+            let morning = crate::time::calendar::make(2026, 7, 6, 8, 0, 0, 0).expect("a time");
+            assert!(sessions.is_regular(morning), "{symbol}");
+        }
     }
 
     #[test]

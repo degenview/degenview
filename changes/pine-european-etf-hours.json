@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Pine scripts on European ETFs from Yahoo Finance, such as DCAM.PA, no longer follow New York's trading hours and time zone. For now they use UTC and count the whole day as trading hours.",
+      "de": "Pine-Skripte auf europäischen ETFs von Yahoo Finance, etwa DCAM.PA, richten sich nicht mehr nach den Handelszeiten und der Zeitzone von New York. Vorerst verwenden sie UTC und zählen den ganzen Tag als Handelszeit.",
+      "es": "Los scripts de Pine en ETF europeos de Yahoo Finance, como DCAM.PA, ya no siguen el horario de negociación ni la zona horaria de Nueva York. Por ahora usan UTC y cuentan todo el día como horario de negociación.",
+      "hi": "Yahoo Finance के यूरोपीय ETF, जैसे DCAM.PA, पर Pine स्क्रिप्ट अब न्यूयॉर्क के ट्रेडिंग समय और टाइम ज़ोन पर नहीं चलतीं। फ़िलहाल वे UTC का इस्तेमाल करती हैं और पूरे दिन को ट्रेडिंग समय मानती हैं।",
+      "pl": "Skrypty Pine na europejskich ETF-ach z Yahoo Finance, takich jak DCAM.PA, nie stosują już godzin handlu ani strefy czasowej Nowego Jorku. Na razie używają UTC i traktują cały dzień jako godziny handlu.",
+      "ru": "Скрипты Pine на европейских ETF из Yahoo Finance, например DCAM.PA, больше не используют торговые часы и часовой пояс Нью-Йорка. Пока они работают по UTC и считают торговым временем весь день.",
+      "zh": "在 Yahoo Finance 的欧洲 ETF（如 DCAM.PA）上，Pine 脚本不再采用纽约的交易时间和时区。目前脚本使用 UTC，并将全天视为交易时间。",
+      "zh-Hant": "在 Yahoo Finance 的歐洲 ETF（如 DCAM.PA）上，Pine 腳本不再採用紐約的交易時間和時區。目前腳本使用 UTC，並將全天視為交易時間。"
+    }
+  }
+]
