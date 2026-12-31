@@ -503,6 +503,39 @@ impl PineStudio {
         }
     }
 
+    /// The Logs tab's range of bars: waits for a drag over them.
+    fn begin_range_pick(&mut self) {
+        match self.dock.as_mut() {
+            Some(dock) => dock.begin_range_pick(),
+            None => {
+                // The chart has to be there to be dragged on.
+                self.prefs.chart_visible = true;
+                self.preview.begin_range_pick();
+            }
+        }
+    }
+
+    pub fn cancel_range_pick(&mut self) {
+        match self.dock.as_mut() {
+            Some(dock) => dock.cancel_range_pick(),
+            None => self.preview.cancel_range_pick(),
+        }
+    }
+
+    pub fn is_picking_range(&self) -> bool {
+        match &self.dock {
+            Some(dock) => dock.is_picking_range(),
+            None => self.preview.is_picking_range(),
+        }
+    }
+
+    fn take_picked_range(&mut self) -> Option<(i64, i64)> {
+        match self.dock.as_mut() {
+            Some(dock) => dock.take_picked_range(),
+            None => self.preview.take_picked_range(),
+        }
+    }
+
     /// The inputs `id` runs with: those of the one instance of it among `instances`, else the
     /// stored ones.
     fn inputs_for(

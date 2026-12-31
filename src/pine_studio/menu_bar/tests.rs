@@ -6,7 +6,7 @@ use crate::model::pine::script::ScriptType;
 use crate::pine_studio::debug::PanelAction;
 use crate::pine_studio::debug::marks::{BreakpointMark, GutterEvent, MarkKind};
 use crate::pine_studio::editor::diff::ChangeKind;
-use crate::pine_studio::editor::status::ProblemsChip;
+use crate::pine_studio::editor::status::Chip;
 use crate::pine_studio::editor::{EditAction, breakpoint_rows, change_rows};
 use crate::pine_studio::library::prefs::{ChartPosition, DrawerTab};
 use crate::pine_studio::profiler::Status;
@@ -715,7 +715,7 @@ impl Strip {
                 file: file_state(),
                 view: view_state(),
                 themes: EditorThemeHost::default(),
-                problems: ProblemsChip::of(&crate::pine_studio::editor::EditorState::new(
+                problems: Chip::problems(&crate::pine_studio::editor::EditorState::new(
                     "s", "", "",
                 )),
             },

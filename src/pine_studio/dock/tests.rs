@@ -1,15 +1,19 @@
 use super::*;
 use crate::model::ChartType;
 use crate::pine_studio::ExitReason;
+use crate::pine_studio::debug::StartMode;
 use crate::pine_studio::library::prefs::DrawerTab;
 use crate::pine_studio::run_bars::ChartBars;
 use crate::store::Store;
+use crate::ui::PickKind;
+use crate::ui::pine::logs_view::LogsAction;
 use crate::ui::render_tests::{Clicker, Screen};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use eframe::egui::vec2;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 struct Rig {
     shared: SharedStore,
@@ -283,4 +287,69 @@ fn the_debugger_and_the_profiler_run_over_the_charts_bars() {
     docked.pick_bar(120_000);
     assert!(!docked.is_picking_bar());
     assert_eq!(docked.take_picked_bar(), Some(120_000));
+}
+
+#[test]
+fn a_debugging_sessions_messages_are_read_in_the_panel() {
+    let rig = Rig::new("debug-logs");
+    let mut docked = rig.docked(1);
+    docked.fill_empty_panel();
+    let open = docked.open.as_mut().unwrap();
+    open.editor.replace_source(
+        "//@version=6\nindicator(\"L\")\nlog.info(\"bar {0}\", bar_index)\n",
+        true,
+    );
+    docked.prefs.debug_open = true;
+    let candles = [bar(60_000), bar(120_000)];
+    let theme = docked.preview.run_bars().theme;
+    let bars = ChartBars {
+        ticker: "BTCUSDT",
+        source: DataSource::Binance,
+        timeframe: Timeframe::MINUTE_1,
+        chart_type: ChartType::Candles,
+        session: SessionMode::Regular,
+        candles: &candles,
+        visible_range: None,
+        theme,
+    };
+    docked.set_chart_bars(Some(bars), &[]);
+
+    let mut clicker = Clicker::new(vec2(600.0, 700.0));
+    let body = |docked: &mut PineStudio, clicker: &mut Clicker| {
+        clicker.frame(Vec::new(), &mut |ui: &mut egui::Ui| {
+            docked.dock_ui(ui, None);
+        });
+    };
+    body(&mut docked, &mut clicker);
+    body(&mut docked, &mut clicker);
+    assert!(clicker.rects_of("Logs").is_empty(), "no session, no logs");
+
+    docked.debug_start(StartMode::Run, &clicker.context());
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while docked.debug.logs.buffer().is_empty() {
+        assert!(Instant::now() < deadline, "the script wrote nothing");
+        std::thread::sleep(Duration::from_millis(5));
+        body(&mut docked, &mut clicker);
+    }
+    clicker.click_text("Logs", &mut |ui: &mut egui::Ui| {
+        docked.dock_ui(ui, None);
+    });
+    assert_eq!(docked.dock_drawer(), Some(DrawerTab::Logs));
+
+    // "Scroll to bar" is for the chart beside the panel, once.
+    let written = docked.debug.logs.buffer().iter().next().unwrap();
+    let (sequence, bar_time) = (written.sequence, written.bar_time_ms);
+    docked.apply_logs_action(LogsAction::ScrollToBar(sequence));
+    assert_eq!(docked.take_chart_scroll(), Some(bar_time));
+    assert_eq!(docked.take_chart_scroll(), None);
+
+    // So is the range of bars: picked there, marked there while the list is open.
+    docked.apply_logs_action(LogsAction::PickRange);
+    assert_eq!(docked.chart_pick(), Some(PickKind::LogsRange));
+    docked.pick_range((60_000, 120_000));
+    body(&mut docked, &mut clicker);
+    assert_eq!(docked.chart_pick(), None);
+    assert_eq!(docked.logs_band(), Some((60_000, 120_000)));
+    docked.prefs.drawer_open = false;
+    assert_eq!(docked.logs_band(), None);
 }

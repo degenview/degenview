@@ -4,7 +4,7 @@
 //! Studio tab, which the `…` menu moves the editor to.
 
 use super::commands::Cmd;
-use super::editor::{self, status::ProblemsChip};
+use super::editor::{self, status::Chip};
 use super::library::prefs::{DrawerTab, LayoutPrefs};
 use super::profiler::ui::TabView;
 use super::rail::{self, RailState};
@@ -17,6 +17,7 @@ use crate::model::pine::instance::PineInstance;
 use crate::model::pine::script::{CompileStatus, ScriptId, ScriptType};
 use crate::store::SharedStore;
 use crate::store::scripts::ScriptStore;
+use crate::ui::PickKind;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::kit::bar::{self, Button, Item};
@@ -47,9 +48,12 @@ pub(super) struct Dock {
     opening: bool,
     /// The focused chart's bars, kept while something here runs the script.
     bars: Option<HeldBars>,
-    /// "Stop at bar" waits for a candle of the chart.
-    picking_bar: bool,
+    /// What the chart is waiting to have picked on it: the bar to stop at, or a range of bars.
+    picking: Option<PickKind>,
     picked_bar: Option<i64>,
+    picked_range: Option<(i64, i64)>,
+    /// The bar "Scroll to bar" asked the chart to show.
+    scroll_to: Option<i64>,
 }
 
 impl Dock {
@@ -68,20 +72,41 @@ impl Dock {
     }
 
     pub(super) fn begin_bar_pick(&mut self) {
-        self.picking_bar = true;
+        self.picking = Some(PickKind::StopAtBar);
         self.picked_bar = None;
     }
 
     pub(super) fn cancel_bar_pick(&mut self) {
-        self.picking_bar = false;
+        self.picking.take_if(|kind| *kind == PickKind::StopAtBar);
     }
 
     pub(super) fn is_picking_bar(&self) -> bool {
-        self.picking_bar
+        self.picking == Some(PickKind::StopAtBar)
     }
 
     pub(super) fn take_picked_bar(&mut self) -> Option<i64> {
         self.picked_bar.take()
+    }
+
+    pub(super) fn begin_range_pick(&mut self) {
+        self.picking = Some(PickKind::LogsRange);
+        self.picked_range = None;
+    }
+
+    pub(super) fn cancel_range_pick(&mut self) {
+        self.picking.take_if(|kind| *kind == PickKind::LogsRange);
+    }
+
+    pub(super) fn is_picking_range(&self) -> bool {
+        self.picking == Some(PickKind::LogsRange)
+    }
+
+    pub(super) fn take_picked_range(&mut self) -> Option<(i64, i64)> {
+        self.picked_range.take()
+    }
+
+    pub(super) fn scroll_chart_to(&mut self, time_ms: i64) {
+        self.scroll_to = Some(time_ms);
     }
 }
 
@@ -271,8 +296,10 @@ impl PineStudio {
             keyboard: false,
             opening: true,
             bars: None,
-            picking_bar: false,
+            picking: None,
             picked_bar: None,
+            picked_range: None,
+            scroll_to: None,
         });
         studio
     }
@@ -306,15 +333,57 @@ impl PineStudio {
     pub fn pick_bar(&mut self, open_time_ms: i64) {
         if let Some(dock) = self.dock.as_mut() {
             dock.picked_bar = Some(open_time_ms);
-            dock.picking_bar = false;
+            dock.picking = None;
         }
+    }
+
+    /// The range of bars dragged over on the chart for the Logs tab, as open times.
+    pub fn pick_range(&mut self, range: (i64, i64)) {
+        if let Some(dock) = self.dock.as_mut() {
+            dock.picked_range = Some(range);
+            dock.picking = None;
+        }
+    }
+
+    /// What the chart is waiting to have picked on it for the panel.
+    pub fn chart_pick(&self) -> Option<PickKind> {
+        self.dock.as_ref()?.picking
+    }
+
+    pub fn cancel_chart_pick(&mut self) {
+        if let Some(dock) = self.dock.as_mut() {
+            dock.picking = None;
+        }
+    }
+
+    /// The bars the chart marks: those the Logs tab is showing the messages of.
+    pub fn logs_band(&self) -> Option<(i64, i64)> {
+        (self.dock_drawer() == Some(DrawerTab::Logs))
+            .then(|| self.filtered_range())
+            .flatten()
+    }
+
+    /// The bar "Scroll to bar" asked for, once.
+    pub fn take_chart_scroll(&mut self) -> Option<i64> {
+        self.dock.as_mut()?.scroll_to.take()
+    }
+
+    /// The tab open under the docked editor, if it has what it shows.
+    fn dock_drawer(&self) -> Option<DrawerTab> {
+        let open = self.prefs.drawer_open.then_some(self.prefs.drawer_tab);
+        open.filter(|tab| match tab {
+            DrawerTab::Problems => true,
+            DrawerTab::Profile => self.profiler.is_on(),
+            DrawerTab::Logs => self.debug.has_logs(),
+            DrawerTab::Inputs | DrawerTab::Report => false,
+        })
     }
 
     /// The panel was closed, so the next frame is it coming up again.
     pub fn panel_closed(&mut self) {
         if let Some(dock) = self.dock.as_mut() {
             dock.opening = true;
-            dock.picking_bar = false;
+            dock.picking = None;
         }
     }
 
@@ -402,6 +471,7 @@ impl PineStudio {
         self.debug_frame(&ctx);
         self.profiler_frame(&ctx);
         self.picker_ui(&ctx);
+        self.sync_logs_range();
 
         egui::Panel::top(Id::unique(("pine-dock-bar", self.id)))
             .exact_size(bar::HEIGHT)
@@ -414,6 +484,7 @@ impl PineStudio {
 
         self.sheets_ui(&ctx);
         self.apply_cmds(&ctx);
+        self.save_logs_prefs();
         self.end_frame(&ctx);
 
         let layer = ui.layer_id();
@@ -523,15 +594,11 @@ impl PineStudio {
                 (open.script_type != ScriptType::Library).then(|| open.id.clone()),
             )
         };
-        let drawer = self.prefs.drawer_open.then_some(self.prefs.drawer_tab);
-        let drawer = drawer.filter(|tab| match tab {
-            DrawerTab::Problems => true,
-            DrawerTab::Profile => self.profiler.is_on(),
-            _ => false,
-        });
+        let drawer = self.dock_drawer();
+        let has_logs = self.debug.has_logs();
         let cmds = RefCell::new(Vec::new());
         let changed = Cell::new(false);
-        let mut chip_clicked = false;
+        let mut chip_clicked = None;
         let id = self.id;
         let assistant = RefCell::new(&mut self.ai);
         let ai_pane = AiPane {
@@ -540,12 +607,18 @@ impl PineStudio {
             script_name: &script_name,
         };
         let shared = RefCell::new((&mut self.prefs, &mut self.debug));
+        let logs_state = &mut self.logs.view;
         let profiler = &self.profiler;
         let copied_at = &mut self.problems_copied;
         let script = &mut self.open;
         rail::show(ui, &rail, &cmds, |ui| {
             if let Some(open) = script.as_mut() {
-                let chip = ProblemsChip::of(&open.editor);
+                // The chips open their lists here; Pine Studio's preview has tabs for them. The
+                // logs are a debugging session's, so theirs comes and goes with it.
+                let mut chips = vec![(DrawerTab::Problems, Chip::problems(&open.editor))];
+                if has_logs {
+                    chips.push((DrawerTab::Logs, Chip::logs()));
+                }
                 let changes = open.editor.changes();
                 egui::Panel::bottom(Id::unique(("pine-dock-status", id)))
                     .exact_size(drawer::bottom_bar::HEIGHT)
@@ -554,15 +627,16 @@ impl PineStudio {
                     .frame(egui::Frame::NONE)
                     .show(ui, |ui| {
                         let bar = ui.max_rect();
-                        // The chip opens the list here; Pine Studio's preview has a tab for it.
-                        chip_clicked =
-                            editor::status_bar(ui, bar, &open.editor, &changes, Some(&chip))
-                                .is_some_and(|response| {
-                                    response
-                                        .interact(egui::Sense::click())
-                                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                        .clicked()
-                                });
+                        let shown: Vec<&Chip> = chips.iter().map(|(_, chip)| chip).collect();
+                        let responses = editor::status_bar(ui, bar, &open.editor, &changes, &shown);
+                        for ((tab, _), response) in chips.iter().zip(responses) {
+                            let response = response
+                                .interact(egui::Sense::click())
+                                .on_hover_cursor(egui::CursorIcon::PointingHand);
+                            if response.clicked() {
+                                chip_clicked = Some(*tab);
+                            }
+                        }
                     });
             }
             if let Some(tab) = drawer {
@@ -574,7 +648,10 @@ impl PineStudio {
                     .frame(egui::Frame::new().fill(theme::background()))
                     .show(ui, |ui| {
                         ui.take_available_space();
-                        if tab == DrawerTab::Profile {
+                        if tab == DrawerTab::Logs {
+                            let guard = shared.borrow();
+                            drawer::logs::tab(ui, None, guard.1, logs_state, &script_name, &cmds);
+                        } else if tab == DrawerTab::Profile {
                             let view = TabView {
                                 status: &profile_status,
                                 profile: profiler.profile(),
@@ -601,10 +678,9 @@ impl PineStudio {
                     workspace::editor_pane(ui, script, &shared, &code, &ai_pane);
                 });
         });
-        if chip_clicked {
-            let listed = drawer == Some(DrawerTab::Problems);
-            self.prefs.drawer_tab = DrawerTab::Problems;
-            self.prefs.drawer_open = !listed;
+        if let Some(tab) = chip_clicked {
+            self.prefs.drawer_open = drawer != Some(tab);
+            self.prefs.drawer_tab = tab;
         }
         self.cmds.extend(cmds.into_inner());
         if changed.get()

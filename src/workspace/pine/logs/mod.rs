@@ -134,12 +134,12 @@ impl ChartWorkspace {
             Some(logs) => Feed {
                 epoch: logs.epoch,
                 history: logs.history,
-                logging: card.pine_logging(id),
+                logging: Some(card.pine_logging(id)),
             },
             None => Feed {
                 epoch: 0,
                 history: &nothing,
-                logging: card.pine_logging(id),
+                logging: Some(card.pine_logging(id)),
             },
         });
         self.context.logs.view.picking = self.context.logs.picking;
@@ -219,7 +219,7 @@ impl ChartWorkspace {
 
     /// Takes the chart to the bar holding `time_ms`. A bar older than the candles held is not
     /// fetched for: paging older history starts the script over and clears its messages.
-    fn scroll_chart_to(&mut self, chart_id: u64, time_ms: i64) {
+    pub(in crate::workspace) fn scroll_chart_to(&mut self, chart_id: u64, time_ms: i64) {
         let Some(index) = self.chart_index(chart_id) else {
             return;
         };

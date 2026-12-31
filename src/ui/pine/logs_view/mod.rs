@@ -50,8 +50,9 @@ pub struct ScriptEntry {
 pub struct Feed<'a> {
     pub epoch: u64,
     pub history: &'a LogHistory,
-    /// Whether the script keeps the messages it writes in realtime.
-    pub logging: bool,
+    /// Whether the script keeps the messages it writes in realtime; `None` where there is no
+    /// such thing to switch, as in a debugging session.
+    pub logging: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -253,7 +254,8 @@ fn toolbar(ui: &mut Ui, state: &mut LogsState, feed: Option<&Feed>, actions: &mu
                 }
                 levels_menu(&more, state);
 
-                let logging = feed.is_none_or(|feed| feed.logging);
+                let switchable = feed.and_then(|feed| feed.logging);
+                let logging = switchable.unwrap_or(true);
                 let (icon, tip) = if logging {
                     (Icon::PauseCircle, tr!("Disable logging"))
                 } else {
@@ -264,7 +266,7 @@ fn toolbar(ui: &mut Ui, state: &mut LogsState, feed: Option<&Feed>, actions: &mu
                 } else {
                     kit::ACCENT
                 };
-                let switch = ui.add_enabled_ui(feed.is_some(), |ui| {
+                let switch = ui.add_enabled_ui(switchable.is_some(), |ui| {
                     icons::button(ui, icon, BUTTON, tint, tip)
                 });
                 if switch.inner.clicked()
@@ -603,7 +605,7 @@ fn body(
     let buffer = feed.history.buffer();
     state.filtered.refresh(feed.epoch, buffer, &state.filter);
     if buffer.is_empty() {
-        return if !feed.logging {
+        return if feed.logging == Some(false) {
             logging_off(ui, script, actions)
         } else if feed.history.cleared {
             logs_cleared(ui)

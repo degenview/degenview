@@ -5,6 +5,7 @@ use super::EditorState;
 use super::diff::DiffSnapshot;
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::CompileStatus;
+use crate::pine_studio::library::prefs::DrawerTab;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, size};
 use crate::ui::theme;
@@ -59,8 +60,11 @@ pub fn status_chip_with_runtime(
     status_chip(status, diagnostics)
 }
 
-/// "No problems", "1 warning", "2 errors" for the editor's text, with what hovering it says.
-pub struct ProblemsChip {
+/// A count or a name at the end of a strip that opens what it stands for, with what hovering it
+/// says.
+pub struct Chip {
+    /// Tells the chips of one strip apart.
+    key: &'static str,
     icon: Icon,
     color: Color32,
     text: String,
@@ -71,8 +75,9 @@ pub struct ProblemsChip {
 const CHIP_GAP: f32 = 5.0;
 const CHIP_ICON: f32 = 12.0;
 
-impl ProblemsChip {
-    pub fn of(state: &EditorState) -> Self {
+impl Chip {
+    /// "No problems", "1 warning", "2 errors" for the editor's text.
+    pub fn problems(state: &EditorState) -> Self {
         let (icon, color, text) =
             status_chip_with_runtime(state.status, &state.diagnostics, &state.runtime_problems);
         let hover = match state.runtime_problems.first() {
@@ -83,10 +88,23 @@ impl ProblemsChip {
             None => tr!("Compile status of the code in the editor").to_owned(),
         };
         Self {
+            key: "problems-chip",
             icon,
             color,
             text,
             hover,
+        }
+    }
+
+    /// The messages of a debugging session.
+    pub fn logs() -> Self {
+        let tab = DrawerTab::Logs;
+        Self {
+            key: "logs-chip",
+            icon: tab.icon(),
+            color: theme::text_secondary(),
+            text: tab.title().to_owned(),
+            hover: tr!("Logs").to_owned(),
         }
     }
 
@@ -113,25 +131,27 @@ impl ProblemsChip {
         icons::paint(ui.painter(), icon, self.icon, self.color);
         let at = pos2(icon.right() + CHIP_GAP, centre_y - text.size().y / 2.0);
         ui.painter().galley(at, text, self.color);
-        ui.interact(rect, ui.scope_id().with("problems-chip"), Sense::hover())
+        ui.interact(rect, ui.scope_id().with(self.key), Sense::hover())
             .on_hover_text(self.hover.as_str())
     }
 }
 
-/// The changed-line counts and the latest notice, with `problems` at the right end where the
-/// editor has no menu strip to carry it. Returns the chip's response.
+/// The changed-line counts and the latest notice, with `chips` from the right end where the
+/// editor has no menu strip to carry them. Returns a response for each.
 pub(in crate::pine_studio) fn status_bar(
     ui: &mut Ui,
     bar: Rect,
     state: &EditorState,
     changes: &DiffSnapshot,
-    problems: Option<&ProblemsChip>,
-) -> Option<Response> {
+    chips: &[&Chip],
+) -> Vec<Response> {
     crate::pine_studio::drawer::bottom_bar::paint(ui, bar);
     let mut room = bar.shrink2(Vec2::new(12.0, 0.0));
-    let chip = problems.map(|chip| chip.show(ui, room.min.x, room.max.x, room.center().y));
-    if let Some(chip) = &chip {
-        room.max.x = chip.rect.min.x - 12.0;
+    let mut responses = Vec::with_capacity(chips.len());
+    for chip in chips {
+        let response = chip.show(ui, room.min.x, room.max.x, room.center().y);
+        room.max.x = response.rect.min.x - 12.0;
+        responses.push(response);
     }
     let mut inner = ui.new_child(
         UiBuilder::new()
@@ -179,5 +199,5 @@ pub(in crate::pine_studio) fn status_bar(
         );
         inner.ctx().request_repaint_after(left);
     }
-    chip
+    responses
 }

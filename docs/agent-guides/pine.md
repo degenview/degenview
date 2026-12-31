@@ -35,6 +35,10 @@ the Pine Studio tab's.
   opened last, what is open under the code). It never writes the tab's `pineStudio.layout`. An open panel is restored with
   its tab (`PersistedWorkspace::pine_editor`).
 
+A debugging session's messages (`log.*()` and logpoints) are read there too: a Logs chip in the
+status bar opens Pine Studio's Logs pane, and its "Scroll to bar" and range of bars act on the
+focused chart (`Dock::picking`, `take_chart_scroll`, `logs_band`).
+
 ## Pine Studio preview chart
 
 The preview is a `ChartCard` with `set_preview`: a workspace chart's header (no drag handle or

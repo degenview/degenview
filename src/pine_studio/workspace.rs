@@ -9,7 +9,7 @@ use super::debug::DebugPanel;
 use super::debug::panel as debug_panel;
 use super::drawer;
 use super::editor;
-use super::editor::status::ProblemsChip;
+use super::editor::status::Chip;
 use super::library::prefs::{ChartPosition, DrawerTab, LayoutPrefs};
 use super::menu_bar::{self, FileState, MenuBarState, ViewState};
 use super::profiler::marks::ProfileColumn;
@@ -103,7 +103,7 @@ impl PineStudio {
                 drawer_tab: self.prefs.drawer_tab,
             },
             themes: self.themes.clone(),
-            problems: ProblemsChip::of(&open.editor),
+            problems: Chip::problems(&open.editor),
         })
     }
 
@@ -475,7 +475,7 @@ fn preview_pane(
                 DrawerTab::Logs => {
                     let preview = preview.borrow();
                     let guard = shared.borrow();
-                    super::drawer::logs::tab(ui, &preview, guard.1, logs, &input.name, cmds);
+                    super::drawer::logs::tab(ui, Some(&preview), guard.1, logs, &input.name, cmds);
                 }
                 DrawerTab::Profile => {
                     let view = TabView {

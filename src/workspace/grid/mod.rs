@@ -115,19 +115,19 @@ impl ChartWorkspace {
         if replay_selecting {
             self.context.logs.picking = false;
         }
-        // "Stop at bar" in the docked editor: the next click on the focused chart's candles. It
-        // takes the pointer from the logs pane's drag, as a replay's start takes it from both.
+        // The docked editor's picks on the focused chart ("Stop at bar", its logs' range of bars)
+        // take the pointer from the logs pane's drag, as a replay's start takes it from both.
         if replay_selecting {
             self.cancel_code_editor_pick();
         }
-        let debug_chart = self
-            .code_editor_picking_bar()
-            .then(|| self.resolved_focused_id())
-            .flatten();
-        if debug_chart.is_some() {
+        let editor_pick = self.code_editor_pick();
+        let editor_chart = self.resolved_focused_id();
+        let editor_band = self.code_editor_logs_band();
+        if editor_pick.is_some() {
             self.context.logs.picking = false;
         }
-        let mut debug_picked: Option<i64> = None;
+        let mut editor_picked_bar: Option<i64> = None;
+        let mut editor_picked_range: Option<(i64, i64)> = None;
         let logs_chart = self.context.logs.chart;
         let logs_picking = self.context.logs.picking;
         let logs_range = self
@@ -487,20 +487,23 @@ impl ChartWorkspace {
                         chart.chart.set_values_tooltip(values_tooltip);
                         chart.chart.set_snapshot_select(selecting_portion);
                         let for_logs = logs_chart == Some(chart_id);
-                        chart.chart.set_logs_range(logs_range.filter(|_| for_logs));
-                        let for_debug = debug_chart == Some(chart_id);
-                        chart.chart.set_pick_kind(if for_debug {
-                            PickKind::StopAtBar
-                        } else if for_logs && logs_picking {
-                            PickKind::LogsRange
-                        } else {
-                            PickKind::Replay
+                        let for_editor = editor_chart == Some(chart_id);
+                        let editor_pick = editor_pick.filter(|_| for_editor);
+                        chart.chart.set_logs_range(
+                            editor_band
+                                .filter(|_| for_editor)
+                                .or(logs_range.filter(|_| for_logs)),
+                        );
+                        chart.chart.set_pick_kind(match editor_pick {
+                            Some(kind) => kind,
+                            None if for_logs && logs_picking => PickKind::LogsRange,
+                            None => PickKind::Replay,
                         });
                         let mut replay_frame = ReplayChartFrame {
                             // Select portion has the pointer: nothing is
                             // picked meanwhile, and the pick waits.
                             selecting: (replay_selecting
-                                || for_debug
+                                || editor_pick.is_some()
                                 || (for_logs && logs_picking))
                                 && !selecting_portion,
                             active: replay_active,
@@ -536,11 +539,15 @@ impl ChartWorkspace {
                             chart_id,
                         );
                         if let Some(range) = replay_frame.picked_range {
-                            logs_picked = Some(range);
+                            if editor_pick.is_some() {
+                                editor_picked_range = Some(range);
+                            } else {
+                                logs_picked = Some(range);
+                            }
                         }
                         if let Some(picked_ms) = replay_frame.picked_ms {
-                            if for_debug {
-                                debug_picked = Some(picked_ms);
+                            if editor_pick.is_some() {
+                                editor_picked_bar = Some(picked_ms);
                             } else {
                                 replay_picked = Some((chart_id, picked_ms));
                             }
@@ -667,7 +674,7 @@ impl ChartWorkspace {
         }
         ui.advance_cursor_after_rect(grid_rect);
         // After the cards, so an edge wins over the plot under it.
-        let picking = replay_selecting || logs_picking || debug_chart.is_some();
+        let picking = replay_selecting || logs_picking || editor_pick.is_some();
         let resizable = dragged.is_none() && !selecting_portion && !picking;
         if let Some(resize) = splitter::show(
             ui,
@@ -763,10 +770,15 @@ impl ChartWorkspace {
             self.open_context_menu(chart_id, request);
         }
 
-        if let Some(picked_ms) = debug_picked
+        if (editor_picked_bar.is_some() || editor_picked_range.is_some())
             && let Some(studio) = self.code_editor_mut()
         {
-            studio.pick_bar(picked_ms);
+            if let Some(picked_ms) = editor_picked_bar {
+                studio.pick_bar(picked_ms);
+            }
+            if let Some(range) = editor_picked_range {
+                studio.pick_range(range);
+            }
             ctx.request_repaint();
         }
 
@@ -958,7 +970,7 @@ impl ChartWorkspace {
             self.replay.cancel_selection();
         } else if self.context.logs.picking {
             self.context.logs.picking = false;
-        } else if self.code_editor_picking_bar() {
+        } else if self.code_editor_pick().is_some() {
             self.cancel_code_editor_pick();
         } else if !self.tools.put_down() {
             // A setup is given up for good, so an Esc meant for something on top of the chart

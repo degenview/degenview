@@ -4,6 +4,9 @@
 //! It is the chart workspace's pane (`ui::pine::logs_view`, without its title) over the preview's
 //! run, so its filters and rows are the same. "Source code" lands in the editor, and "Scroll to
 //! bar" moves the preview chart, which only holds the candles it fetched.
+//!
+//! The editor docked beside a chart has the tab too, for a debugging session's messages; "Scroll
+//! to bar" and the range of bars are the chart's next to it.
 
 use crate::i18n::tr;
 use crate::model::pine::logs_view::{LogsPrefs, SourceTarget};
@@ -45,7 +48,7 @@ impl LogsPane {
 /// The tab's content: the pane over the preview's run of the script being edited.
 pub(in crate::pine_studio) fn tab(
     ui: &mut Ui,
-    preview: &crate::pine_studio::workspace::PreviewState,
+    preview: Option<&crate::pine_studio::workspace::PreviewState>,
     debug: &crate::pine_studio::debug::DebugPanel,
     state: &mut LogsState,
     name: &str,
@@ -68,19 +71,20 @@ pub(in crate::pine_studio) fn tab(
         Feed {
             epoch: debug.log_epoch,
             history: &debug.logs,
-            logging: true,
+            logging: None,
         }
     } else {
-        match preview.logs() {
+        let logging = preview.map(crate::pine_studio::workspace::PreviewState::logging);
+        match preview.and_then(|preview| preview.logs()) {
             Some(logs) => Feed {
                 epoch: logs.epoch,
                 history: logs.history,
-                logging: preview.logging(),
+                logging,
             },
             None => Feed {
                 epoch: 0,
                 history: &nothing,
-                logging: preview.logging(),
+                logging,
             },
         }
     };
@@ -103,29 +107,30 @@ impl PineStudio {
     /// Once a frame, before the panes draw: tells the tab whether the chart waits for a drag, takes
     /// the bars the drag marked, and hands the chart the band to show.
     pub(in crate::pine_studio) fn sync_logs_range(&mut self) {
-        self.logs.view.picking = self.preview.is_picking_range();
-        self.logs.view.calendar = Some(self.preview.run_bars().calendar());
-        if let Some((from_ms, to_ms)) = self.preview.take_picked_range() {
+        self.logs.view.picking = self.is_picking_range();
+        let calendar = self.run_bars().map(|bars| bars.calendar());
+        self.logs.view.calendar = calendar;
+        if let Some((from_ms, to_ms)) = self.take_picked_range() {
             self.logs.view.set_range(from_ms, to_ms);
         }
-        self.preview.set_logs_range(
-            self.logs
-                .view
-                .filter
-                .range
-                .map(|range| (range.from_ms, range.to_ms)),
-        );
+        if self.dock.is_none() {
+            // The tab asks the docked editor for its band (`logs_band`).
+            let band = self.filtered_range();
+            self.preview.set_logs_range(band);
+        }
+    }
+
+    /// The bars the Logs tab is filtered to, as the chart marks them.
+    pub(in crate::pine_studio) fn filtered_range(&self) -> Option<(i64, i64)> {
+        let range = self.logs.view.filter.range?;
+        Some((range.from_ms, range.to_ms))
     }
 
     pub(in crate::pine_studio) fn apply_logs_action(&mut self, action: LogsAction) {
         match action {
             LogsAction::Close | LogsAction::Select(_) => {}
-            LogsAction::PickRange => {
-                // The chart has to be there to be dragged on.
-                self.prefs.chart_visible = true;
-                self.preview.begin_range_pick();
-            }
-            LogsAction::CancelPick => self.preview.cancel_range_pick(),
+            LogsAction::PickRange => self.begin_range_pick(),
+            LogsAction::CancelPick => self.cancel_range_pick(),
             LogsAction::Clear if self.debug.has_logs() => self.debug.logs.clear(),
             LogsAction::Clear => self.preview.clear_logs(),
             LogsAction::SetLogging(_, enabled) => self.preview.set_logging(enabled),
@@ -154,6 +159,10 @@ impl PineStudio {
                 let Some(event) = self.logged(sequence) else {
                     return;
                 };
+                if let Some(dock) = self.dock.as_mut() {
+                    dock.scroll_chart_to(event.bar_time_ms);
+                    return;
+                }
                 match self.preview.scroll_to_time(event.bar_time_ms) {
                     Scrolled::Done => {}
                     Scrolled::BeforeHistory => {

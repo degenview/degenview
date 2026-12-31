@@ -8,7 +8,7 @@ use crate::model::pine::command::NewScript;
 use crate::model::pine::logs_view::SourceTarget;
 use crate::pine_studio::run_bars::ChartBars;
 use crate::pine_studio::{ExitDecision, ExitReason, OpenScript, PineStudio, PineStudioAction};
-use crate::ui;
+use crate::ui::{self, PickKind};
 use eframe::egui;
 use serde::{Deserialize, Serialize};
 
@@ -193,6 +193,10 @@ impl ChartWorkspace {
             });
         studio.set_dock_width(response.response.rect.width().round());
         let studio_actions = response.inner;
+        let scroll_to = studio.take_chart_scroll();
+        if let (Some(time_ms), Some(chart_id)) = (scroll_to, self.resolved_focused_id()) {
+            self.scroll_chart_to(chart_id, time_ms);
+        }
         let mut actions = Vec::new();
         for action in studio_actions {
             self.apply_editor_action(action, &mut actions);
@@ -246,19 +250,26 @@ impl ChartWorkspace {
         );
     }
 
-    /// Whether the debugger waits for a candle of the focused chart to be clicked.
-    pub(super) fn code_editor_picking_bar(&self) -> bool {
-        self.code_editor.shown
-            && self
-                .code_editor
-                .studio
-                .as_ref()
-                .is_some_and(|studio| studio.is_picking_bar())
+    /// The panel, while it is on screen.
+    fn shown_editor(&self) -> Option<&PineStudio> {
+        let studio = self.code_editor.studio.as_deref();
+        studio.filter(|_| self.code_editor.shown)
+    }
+
+    /// What the panel waits to have picked on the focused chart: a bar to stop at, or the bars
+    /// whose log messages to list.
+    pub(super) fn code_editor_pick(&self) -> Option<PickKind> {
+        self.shown_editor()?.chart_pick()
+    }
+
+    /// The bars the panel's Logs tab has the focused chart mark.
+    pub(super) fn code_editor_logs_band(&self) -> Option<(i64, i64)> {
+        self.shown_editor()?.logs_band()
     }
 
     pub(super) fn cancel_code_editor_pick(&mut self) {
         if let Some(studio) = self.code_editor_mut() {
-            studio.cancel_bar_pick();
+            studio.cancel_chart_pick();
         }
     }
 

@@ -23,7 +23,7 @@ mod tests;
 
 use super::commands::Cmd;
 use super::editor::EditorMenuState;
-use super::editor::status::ProblemsChip;
+use super::editor::status::Chip;
 use crate::host::editor_theme::EditorThemeHost;
 use crate::i18n::{tr, tr_c};
 use crate::ui::kit::{self, size};
@@ -72,7 +72,7 @@ pub(super) struct MenuBarState {
     /// The editor's themes, read for the Theme menu only while it is up.
     pub themes: EditorThemeHost,
     /// The editor's problems, at the strip's right end.
-    pub problems: ProblemsChip,
+    pub problems: Chip,
 }
 
 /// What the strip remembers between frames about the editor's keyboard.

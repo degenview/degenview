@@ -229,7 +229,7 @@ pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
         })
         .inner;
     let changes = state.changes();
-    status_bar(ui, bar, state, &changes, None);
+    status_bar(ui, bar, state, &changes, &[]);
     output
 }
 
