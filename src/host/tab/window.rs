@@ -225,6 +225,8 @@ struct Opening {
 /// whether it is maximized outside full screen. winit's Windows backend sizes a window that is
 /// maximized and full screen at once to the work area, and leaves it at the screen's size
 /// afterwards. So on `windows` it is never both: unmaximized going in, maximized again coming out.
+/// And its undecorated windows carry a shadow that leaves a black line along the top of a full
+/// screen one; only `Decorations` makes egui look at that again.
 fn full_screen_commands(on: bool, maximized: bool, windows: bool) -> Vec<ViewportCommand> {
     let restore = maximized && windows;
     let mut commands = Vec::new();
@@ -232,6 +234,9 @@ fn full_screen_commands(on: bool, maximized: bool, windows: bool) -> Vec<Viewpor
         commands.push(ViewportCommand::Maximized(false));
     }
     commands.push(ViewportCommand::Fullscreen(on));
+    if windows {
+        commands.push(ViewportCommand::Decorations(false));
+    }
     if restore && !on {
         commands.push(ViewportCommand::Maximized(true));
     }
@@ -698,12 +703,14 @@ impl TabWindowHost {
         {
             host.opening = None;
         }
+        let beneath = host.views.get(&window).is_some_and(|view| view.maximized);
         let maximized = match state {
             WindowState::Maximized => true,
-            WindowState::Normal => false,
-            WindowState::Fullscreen | WindowState::Minimized => {
-                host.views.get(&window).is_some_and(|view| view.maximized)
+            // Still on its way into its mode (a compositor answers late), not the user's choice.
+            WindowState::Normal => {
+                beneath && host.opening.is_some_and(|opening| opening.window == window)
             }
+            WindowState::Fullscreen | WindowState::Minimized => beneath,
         };
         host.views.insert(
             window,
@@ -1040,11 +1047,20 @@ impl TabWindowHost {
         };
         if count > 1 {
             let position = cursor - float_offset(drag.grab, geometry.titlebar());
-            let size = geometry.inner.size();
+            // A screen-filling window's size is the screen's, not one to open a window at.
+            let size = if geometry.state == WindowState::Normal {
+                geometry.inner.size()
+            } else {
+                state
+                    .ordinary
+                    .get(&window)
+                    .map_or_else(|| state.size_of(window), |saved| saved.size.into())
+            };
             if let Some(new) = Self::detach_with(state, drag.tab, Some(position), size) {
                 drag.floating = Some(new);
             }
-        } else {
+        } else if geometry.state != WindowState::Fullscreen {
+            // A full screen window stays on its screen.
             drag.floating = Some(window);
         }
     }
@@ -1305,8 +1321,11 @@ mod tests {
 
     /// One egui frame with the primary button down and the pointer at `x` on the strip.
     fn drag_frame(host: &TabWindowHost, window: WindowId, x: f32) {
+        drag_to(host, window, pos2(x, 17.0));
+    }
+
+    fn drag_to(host: &TabWindowHost, window: WindowId, pos: Pos2) {
         let ctx = egui::Context::default();
-        let pos = pos2(x, 17.0);
         let input = egui::RawInput {
             events: vec![
                 egui::Event::PointerMoved(pos),
@@ -1414,6 +1433,35 @@ mod tests {
         host.close_tab(2);
         host.close_tab(1);
         assert_eq!(host.drag_view(window), HostDragView::default());
+    }
+
+    /// Drags `tab` far below the strip of an 800 × 600 window shown in `state`.
+    fn drag_out(host: &TabWindowHost, tab: TabId, state: WindowState) {
+        let window = host.focused_window().unwrap();
+        show(host, window, 0.0, state);
+        host.apply(
+            window,
+            vec![TabBarEvent::DragStarted {
+                tab,
+                grab: vec2(10.0, 5.0),
+            }],
+        );
+        drag_to(host, window, pos2(300.0, 400.0));
+    }
+
+    #[test]
+    fn a_full_screen_window_is_not_carried_off_by_its_only_tab() {
+        let host = TabWindowHost::restore([1], Placement::default());
+        drag_out(&host, 1, WindowState::Fullscreen);
+        assert_eq!(host.lock().drag.and_then(|drag| drag.floating), None);
+    }
+
+    #[test]
+    fn a_tab_torn_out_of_full_screen_opens_at_an_ordinary_size() {
+        let host = TabWindowHost::restore([1, 2], Placement::default());
+        drag_out(&host, 2, WindowState::Fullscreen);
+        let detached = host.window_of(2).unwrap();
+        assert_eq!(host.lock().size_of(detached), Placement::DEFAULT_SIZE);
     }
 
     #[test]
@@ -1669,20 +1717,28 @@ mod tests {
 
     #[test]
     fn on_windows_a_window_is_never_maximized_and_full_screen_at_once() {
-        use ViewportCommand::{Fullscreen, Maximized};
+        use ViewportCommand::{Decorations, Fullscreen, Maximized};
         assert_eq!(
             full_screen_commands(true, true, true),
-            [Maximized(false), Fullscreen(true)]
+            [Maximized(false), Fullscreen(true), Decorations(false)]
         );
         assert_eq!(
             full_screen_commands(false, true, true),
-            [Fullscreen(false), Maximized(true)]
+            [Fullscreen(false), Decorations(false), Maximized(true)]
         );
-        assert_eq!(full_screen_commands(true, false, true), [Fullscreen(true)]);
+        assert_eq!(
+            full_screen_commands(true, false, true),
+            [Fullscreen(true), Decorations(false)]
+        );
         assert_eq!(full_screen_commands(true, true, false), [Fullscreen(true)]);
         assert_eq!(
             opening_commands(WindowMode::FullscreenOverMaximized, true),
-            [Maximized(true), Maximized(false), Fullscreen(true)]
+            [
+                Maximized(true),
+                Maximized(false),
+                Fullscreen(true),
+                Decorations(false)
+            ]
         );
         assert_eq!(
             opening_commands(WindowMode::FullscreenOverMaximized, false),
@@ -1698,6 +1754,12 @@ mod tests {
             host.lock().entering(1_000),
             Some((window, WindowMode::FullscreenOverMaximized))
         );
+        // Drawn ordinary before the system answers: what it goes back to is still known.
+        show(&host, window, 0.0, WindowState::Normal);
+        show(&host, window, 0.0, WindowState::Fullscreen);
+        tick(&host, 1_250);
+        let saved = host.unsaved_frame(1_250, 0).expect("noted");
+        assert_eq!(saved.mode, WindowMode::FullscreenOverMaximized);
     }
 
     #[test]

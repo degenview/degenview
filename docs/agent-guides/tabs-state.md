@@ -132,7 +132,10 @@
   Studio tab keeps F11 for Step Into. In full screen the title bar moves nothing and the maximize
   button leaves full screen. On Windows a window is never maximized and full screen at once
   (`full_screen_commands`): winit 0.30 sizes such a window to the work area and leaves it screen
-  sized afterwards, so it is unmaximized going in and maximized again coming out.
+  sized afterwards, so it is unmaximized going in and maximized again coming out. Each switch also
+  sends `Decorations(false)`: the undecorated window's shadow otherwise stays in full screen and
+  leaves a black line along the top. A lone tab of a full screen window cannot be dragged out of
+  its strip, and a tab torn out of a screen-filling window opens at an ordinary size.
 - GitHub/Buy Me a Coffee (`tab_bar::GITHUB_URL`/`COFFEE_URL`): gray icons at the strip's far right,
   left of the window buttons, every platform; also in macOS's Help menu. User guide
   (`tab_bar::DOCS_URL`): first Help item on macOS, Documentation row in Settings ▸ About everywhere.
@@ -148,8 +151,9 @@
   ordinary at its saved place (fullscreen from creation opens on the main display on macOS,
   whatever the position), then switched into the mode after its first frame (`Opening`); so is a
   maximized one the window manager showed ordinary. Full screen entered from a maximized window is
-  its own mode (`fullscreen_over_maximized`): built maximized, then switched, so leaving it goes back
-  to maximized. The mode is read from `publish_view`, which
+  its own mode (`FullscreenOverMaximized`, stored as `fullscreen` with `over_maximized`, which an
+  older version ignores): built maximized, then switched, so leaving it goes back to maximized.
+  The mode is read from `publish_view`, which
   Wayland reports too. No frame is sent when the user leaves
   the mode: the OS keeps the one to go back to, and a snap or a drag stays. Each window keeps its own last ordinary frame; Quit samples the windows again
   (`note_views`). Restore keeps the size on unchanged displays and leaves the tab's minimum to

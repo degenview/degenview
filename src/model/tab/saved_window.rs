@@ -75,6 +75,7 @@ const SANE_SIDE: f32 = 200.0;
 /// A window's last ordinary frame and mode. `position` and `size` are those of the window when it
 /// was neither maximized, fullscreen nor minimized: the frame it returns to when the mode is left.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(from = "Stored", into = "Stored")]
 pub struct SavedWindow {
     /// The outer rect's top-left, in points. Missing where the platform hides it (Wayland).
     pub position: Option<[f32; 2]>,
@@ -83,6 +84,50 @@ pub struct SavedWindow {
     pub mode: WindowMode,
     /// The displays the position belongs to. Empty where the platform cannot say.
     pub screens: Layout,
+}
+
+/// [`SavedWindow`] as written. What is beneath full screen is a field of its own: an older
+/// version drops a field it does not know, but the whole frame over a mode it does not know.
+#[derive(Serialize, Deserialize)]
+struct Stored {
+    position: Option<[f32; 2]>,
+    size: [f32; 2],
+    mode: WindowMode,
+    #[serde(default)]
+    over_maximized: bool,
+    screens: Layout,
+}
+
+impl From<Stored> for SavedWindow {
+    fn from(stored: Stored) -> Self {
+        Self {
+            position: stored.position,
+            size: stored.size,
+            mode: if stored.over_maximized {
+                stored.mode.over_maximized()
+            } else {
+                stored.mode
+            },
+            screens: stored.screens,
+        }
+    }
+}
+
+impl From<SavedWindow> for Stored {
+    fn from(saved: SavedWindow) -> Self {
+        let over_maximized = saved.mode == WindowMode::FullscreenOverMaximized;
+        Self {
+            position: saved.position,
+            size: saved.size,
+            mode: if over_maximized {
+                WindowMode::Fullscreen
+            } else {
+                saved.mode
+            },
+            over_maximized,
+            screens: saved.screens,
+        }
+    }
 }
 
 /// Where and how a launch opens its first window.
@@ -347,6 +392,17 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<SavedWindow>(&json).expect("decode"),
             saved()
+        );
+        // Full screen is written as a mode every version reads.
+        let over = SavedWindow {
+            mode: WindowMode::FullscreenOverMaximized,
+            ..saved()
+        };
+        let json = serde_json::to_value(&over).expect("encode");
+        assert_eq!(json["mode"], "fullscreen");
+        assert_eq!(
+            serde_json::from_value::<SavedWindow>(json).expect("decode"),
+            over
         );
     }
 }
