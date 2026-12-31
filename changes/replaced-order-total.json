@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine strategies: when a script places an order twice under the same id on one bar and then an entry the other way, that entry now has the size TradingView gives it.",
+      "de": "Pine-Strategien: Platziert ein Skript auf einer Kerze zweimal eine Order mit derselben ID und danach einen Einstieg in die Gegenrichtung, hat dieser Einstieg jetzt dieselbe Größe wie in TradingView.",
+      "es": "Estrategias de Pine: cuando un script coloca dos veces una orden con el mismo id en una vela y después una entrada en sentido contrario, esa entrada tiene ahora el tamaño que le da TradingView.",
+      "hi": "Pine रणनीतियाँ: जब कोई स्क्रिप्ट एक ही कैंडल पर एक ही id से दो बार ऑर्डर देती है और फिर उलटी दिशा में एंट्री करती है, तो उस एंट्री का साइज़ अब वही होता है जो TradingView देता है।",
+      "pl": "Strategie Pine: gdy skrypt składa na jednej świecy dwa razy zlecenie o tym samym id, a potem wejście w przeciwną stronę, to wejście ma teraz taki rozmiar jak w TradingView.",
+      "ru": "Стратегии Pine: если скрипт на одной свече дважды ставит ордер с одним id, а затем вход в обратную сторону, этот вход теперь получает тот же размер, что и в TradingView.",
+      "zh": "Pine 策略：脚本在同一根 K 线上用相同 id 下两次订单，随后再反向入场时，该入场的数量现在与 TradingView 一致。",
+      "zh-Hant": "Pine 策略：腳本在同一根 K 線上用相同 id 下兩次訂單，隨後再反向進場時，該進場的數量現在與 TradingView 一致。"
+    }
+  }
+]
