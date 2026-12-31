@@ -40,7 +40,7 @@ const MIN_TAB_WIDTH: f32 = 52.0;
 /// the edge) when there are few tabs; the strip narrows them all together when there are many.
 const MAX_TAB_WIDTH: f32 = 300.0;
 const NEW_BUTTON_WIDTH: f32 = 34.0;
-const SETTINGS_BUTTON_WIDTH: f32 = 34.0;
+const STRIP_BUTTON_WIDTH: f32 = 34.0;
 const LINK_BUTTON_WIDTH: f32 = 30.0;
 /// The user guide. Linked from Settings ▸ About on every platform and, on macOS, from the Help
 /// menu.
@@ -132,6 +132,8 @@ pub struct TabBar<'a> {
     pub style: TabTitleStyle,
     /// The app's update state; a mark shows at the strip's right end while there is news.
     pub update: Option<&'a UpdateView>,
+    /// Whether F11 fills the screen with the tab in front, so the button can say so.
+    pub full_screen_key: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -176,11 +178,11 @@ pub enum TabBarEvent {
     },
 }
 
-/// Room the settings button takes left of the window buttons: only where the strip draws those
-/// buttons, because macOS reaches Settings from its menu.
-fn settings_button_width() -> f32 {
+/// Room the full screen and settings buttons take left of the window buttons: only where the strip
+/// draws those buttons, because macOS reaches both from its menus.
+fn menu_buttons_width() -> f32 {
     if chrome::trailing_inset() > 0.0 {
-        SETTINGS_BUTTON_WIDTH
+        STRIP_BUTTON_WIDTH * 2.0
     } else {
         0.0
     }
@@ -226,16 +228,16 @@ impl TabBar<'_> {
                 viewport.fullscreen == Some(true),
             )
         });
-        // The settings button and the update mark sit left of the window buttons, and the tabs
+        // The full screen and settings buttons and the update mark sit left of the window buttons, and the tabs
         // end before them.
         let update = update_indicator::layout(ui, self.update);
         let controls_left = full.right() - chrome::trailing_inset();
         let links_left = controls_left - LINKS_WIDTH;
-        let settings_left = links_left - settings_button_width();
+        let buttons_left = links_left - menu_buttons_width();
         let strip = Rect::from_min_max(
             pos2(full.left() + chrome::leading_inset(fullscreen), full.top()),
             pos2(
-                settings_left
+                buttons_left
                     - update
                         .as_ref()
                         .map_or(0.0, update_indicator::Layout::reserved),
@@ -372,24 +374,34 @@ impl TabBar<'_> {
             );
         }
 
-        if settings_button_width() > 0.0 {
-            let rect = Rect::from_min_size(
-                pos2(settings_left + 2.0, full.top() + 5.0),
-                vec2(SETTINGS_BUTTON_WIDTH - 4.0, full.height() - 8.0),
-            );
-            let label = shortcut::OPEN_SETTINGS.hint(tr!("Settings"));
-            let button = ui.interact(rect, self.id("settings"), chrome::title_bar_button());
-            let button = crate::ui::accessibility::label(button, &label).on_hover_text(&label);
-            if button.hovered() {
-                painter.rect_filled(rect, 6.0, theme::ink(18));
+        if menu_buttons_width() > 0.0 {
+            let full_screen_label = if fullscreen {
+                tr!("Exit Full Screen")
+            } else {
+                tr!("Enter Full Screen")
+            };
+            let full_screen_label = if self.full_screen_key {
+                shortcut::TOGGLE_FULL_SCREEN.hint(full_screen_label)
+            } else {
+                full_screen_label.to_string()
+            };
+            let full_screen_icon = if fullscreen {
+                Icon::Restore
+            } else {
+                Icon::Maximize
+            };
+            if self.menu_button(
+                ui,
+                (buttons_left, full),
+                "full-screen",
+                &full_screen_label,
+                full_screen_icon,
+            ) {
+                chrome::toggle_full_screen(&ctx);
             }
-            icons::paint(
-                &painter,
-                Rect::from_center_size(rect.center(), Vec2::splat(13.0)),
-                Icon::Sliders,
-                theme::text_secondary(),
-            );
-            if button.clicked() {
+            let label = shortcut::OPEN_SETTINGS.hint(tr!("Settings"));
+            let at = (buttons_left + STRIP_BUTTON_WIDTH, full);
+            if self.menu_button(ui, at, "settings", &label, Icon::Sliders) {
                 events.push(TabBarEvent::OpenSettings);
             }
         }
@@ -437,15 +449,17 @@ impl TabBar<'_> {
         }
 
         if let Some(update) = &update
-            && update_indicator::show(ui, update, settings_left, full.top(), full.height())
+            && update_indicator::show(ui, update, buttons_left, full.top(), full.height())
         {
             events.push(TabBarEvent::UpdateClicked);
         }
 
-        match chrome::window_controls(ui, full, maximized) {
+        // In full screen the middle button leaves it, for the window as it was before.
+        match chrome::window_controls(ui, full, maximized || fullscreen) {
             Some(Control::Minimize) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
             }
+            Some(Control::ToggleMaximize) if fullscreen => chrome::toggle_full_screen(&ctx),
             Some(Control::ToggleMaximize) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
             }
@@ -459,6 +473,33 @@ impl TabBar<'_> {
             strip,
             scroll,
         }
+    }
+
+    /// One bare icon button of the strip's right end, its left edge at `left`; true once clicked.
+    fn menu_button(
+        &self,
+        ui: &mut Ui,
+        (left, strip): (f32, Rect),
+        key: &str,
+        label: &str,
+        icon: Icon,
+    ) -> bool {
+        let rect = Rect::from_min_size(
+            pos2(left + 2.0, strip.top() + 5.0),
+            vec2(STRIP_BUTTON_WIDTH - 4.0, strip.height() - 8.0),
+        );
+        let button = ui.interact(rect, self.id(key), chrome::title_bar_button());
+        let button = crate::ui::accessibility::label(button, label).on_hover_text(label);
+        if button.hovered() {
+            ui.painter().rect_filled(rect, 6.0, theme::ink(18));
+        }
+        icons::paint(
+            ui.painter(),
+            Rect::from_center_size(rect.center(), Vec2::splat(13.0)),
+            icon,
+            theme::text_secondary(),
+        );
+        button.clicked()
     }
 
     fn id(&self, name: &str) -> Id {
