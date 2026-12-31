@@ -126,6 +126,7 @@ fn a_new_profile_has_no_venue_enabled_and_lists_every_one_to_choose_from() {
             VenueKind::Live,
             VenueKind::Test,
             VenueKind::Live,
+            VenueKind::Live,
             VenueKind::Test
         ],
         "the sandbox, the demo and the paper account are not real money"
