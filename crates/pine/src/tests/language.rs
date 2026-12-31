@@ -5884,6 +5884,10 @@ fn builtin_values_have_the_qualifier_tradingview_gives_them() {
         "s = syminfo.mintick > 0 ? 1 : 2\nfill(plot(1), plot(2), fillgaps = bool(s))".to_owned(),
         linewidth("request.security(syminfo.tickerid, \"D\", 2)"),
         "enum E\n    a\nplot(close, title = str.tostring(E.a))".to_owned(),
+        // Held in a variable, a member stays `const`.
+        "enum E\n    a\nk = E.a\nplot(close, title = str.tostring(k))".to_owned(),
+        "enum E\n    a\nvar E k = E.a\nplot(close, title = str.tostring(k) + \" x\")".to_owned(),
+        "enum E\n    a\n    b\nk = E.a\nplot(close, linewidth = k == E.b ? 1 : 2)".to_owned(),
     ];
     for source in accepted {
         let codes = diagnostic_codes(&source);

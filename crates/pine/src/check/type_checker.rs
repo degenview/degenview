@@ -623,6 +623,22 @@ impl TypeChecker {
         self.check_statements(statements, &mut inner);
     }
 
+    /// What a variable holding a typed value is qualified as: an object or a collection is
+    /// `series`, an enum's member keeps what it was given unless it is reassigned.
+    fn held_qualifier(
+        &self,
+        ty: TyId,
+        given: Option<Qualifier>,
+        annotation: TypeAnnotation,
+        reassigned: bool,
+    ) -> Option<Qualifier> {
+        if reassigned || !matches!(self.types.get(ty), Ty::Enum(_)) {
+            Some(Qualifier::Series)
+        } else {
+            annotation.qualifier.or(given)
+        }
+    }
+
     fn declare(
         &mut self,
         name: &str,
@@ -674,21 +690,31 @@ impl TypeChecker {
             // Whether a value fits the annotated type is not judged, but a value whose type is
             // known keeps it.
             let kept = match value {
-                Inferred::Typed { ty, kind, .. } => Inferred::Typed {
+                Inferred::Typed {
                     ty,
                     kind,
-                    qualifier: Some(Qualifier::Series),
+                    qualifier,
+                } => Inferred::Typed {
+                    ty,
+                    kind,
+                    qualifier: self.held_qualifier(ty, qualifier, annotation, series),
                 },
                 _ => Inferred::Unknown,
             };
             scope.insert(name.to_owned(), kept);
-        } else if let Inferred::Typed { ty, kind, .. } = value {
+        } else if let Inferred::Typed {
+            ty,
+            kind,
+            qualifier,
+        } = value
+        {
+            let qualifier = self.held_qualifier(ty, qualifier, annotation, series);
             scope.insert(
                 name.to_owned(),
                 Inferred::Typed {
                     ty,
                     kind,
-                    qualifier: Some(Qualifier::Series),
+                    qualifier,
                 },
             );
         } else if let Some(declared) = annotation.kind {
