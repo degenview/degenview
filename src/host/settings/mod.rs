@@ -319,6 +319,14 @@ impl SettingsHost {
         let metatrader = self.metatrader_input(ctx);
         let proxy_status = crate::service::net::proxy_status();
         self.collect_network();
+        // What these two pages show moves without the user: the assistant's requests run, and the
+        // alert service reports, on the main window's frames, which wake no other window.
+        if matches!(
+            self.state.section,
+            SettingsSection::Notifications | SettingsSection::Mcp
+        ) {
+            ctx.request_repaint_after(Duration::from_millis(500));
+        }
         // Reading what the sources hold is work only the pages that list them need.
         let data_sources = if matches!(
             self.state.section,
