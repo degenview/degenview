@@ -1,6 +1,7 @@
 //! What the slicer knows about names: the request functions, the collection members that read or
 //! change, and the predicates over them.
 
+use crate::check::builtin_overloads;
 use crate::syntax::ast::{Argument, Expression};
 
 /// The request functions whose third argument is the expression.
@@ -125,8 +126,11 @@ pub(super) fn makes_request(name: &str) -> bool {
 }
 
 /// Whether the callee returns a collection or an object of its own: `array.new_float()`,
-/// `Point.new()`, `array.copy(samples)`.
+/// `Point.new()`, `Point.copy(point)`, `array.copy(samples)`.
 pub(super) fn returns_reference(callee: &str) -> bool {
+    if builtin_overloads::is_type_call(callee) {
+        return true;
+    }
     let (namespace, member) = callee.rsplit_once('.').unwrap_or(("", callee));
     member.starts_with("new")
         || (COLLECTION_NAMESPACES.contains(&namespace)

@@ -1256,11 +1256,24 @@ impl TypeChecker {
             // be declared by the script.
             let builtin = registry::is_function(name) && self.callables.declared(member).is_empty();
             // `T.new` is the type's constructor even where a variable is called `T` too.
-            let constructs = matches!(member, "new" | "copy") && self.is_type(path, range);
-            if !builtin
-                && !constructs
-                && let Some(receiver) = self.receiver_value(path, member, scope)
+            if let Some((of, made)) = builtin_overloads::type_call(name)
+                && self.is_type(of, range)
             {
+                if made == "new" {
+                    self.check_constructor(of, arguments, range);
+                }
+                let ty = Ty::Udt(of.to_owned());
+                if made == "copy" {
+                    let fits =
+                        matches!(values[..], [value] if ty.accepts(&self.ty_of(value)).is_some());
+                    if !fits {
+                        let message = format!("'{of}.copy' takes one object of type '{of}'.");
+                        self.error("PINE3066", message, range);
+                    }
+                }
+                return self.inferred_of(&ty, Some(Qualifier::Series));
+            }
+            if !builtin && let Some(receiver) = self.receiver_value(path, member, scope) {
                 let parameter = self.untyped_parameters.contains(path);
                 return self
                     .method_call(receiver, parameter, member, arguments, &values, site, range);
@@ -1278,13 +1291,6 @@ impl TypeChecker {
             {
                 return result;
             }
-        }
-        if let Some(object) = name.strip_suffix(".new")
-            && self.is_type(object, range)
-        {
-            self.check_constructor(object, arguments, range);
-            let ty = Ty::Udt(object.to_owned());
-            return self.inferred_of(&ty, Some(Qualifier::Series));
         }
         if let Some(kind) = builtin_types::input_result(name) {
             if name != "input.source" {
@@ -1592,6 +1598,13 @@ impl TypeChecker {
         }
         let element = if let Some(element) = name.strip_prefix("array.new_") {
             Some(match element {
+                // `array.new<box>` and `array.new_box` read alike, and only the first holds the
+                // script's own `box`.
+                "line" | "label" | "box" | "table" | "linefill" | "polyline"
+                    if self.udts.contains_key(element) =>
+                {
+                    Ty::Any
+                }
                 "int" => Ty::Scalar(ValueType::Int),
                 "float" => Ty::Scalar(ValueType::Float),
                 "bool" => Ty::Scalar(ValueType::Bool),

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Pine scripts that give a type of their own the name of a built-in one, such as box or line, now run.",
+      "de": "Pine-Skripte, die einem eigenen Typ den Namen eines eingebauten geben, etwa box oder line, laufen jetzt.",
+      "es": "Los scripts de Pine que dan a un tipo propio el nombre de uno integrado, como box o line, ahora funcionan.",
+      "hi": "जो Pine स्क्रिप्ट अपने टाइप को box या line जैसे किसी बिल्ट-इन टाइप का नाम देती हैं, वे अब चलती हैं।",
+      "pl": "Skrypty Pine, które nadają własnemu typowi nazwę typu wbudowanego, np. box lub line, teraz działają.",
+      "ru": "Скрипты Pine, в которых собственный тип назван как встроенный, например box или line, теперь работают.",
+      "zh": "Pine 脚本中自定义类型与内置类型（如 box 或 line）同名时，现在可以正常运行。",
+      "zh-Hant": "Pine 腳本中自訂類型與內建類型（如 box 或 line）同名時，現在可以正常執行。"
+    }
+  }
+]

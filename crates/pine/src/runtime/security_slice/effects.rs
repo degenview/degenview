@@ -468,6 +468,10 @@ impl<'w, 'a> Walker<'w, 'a> {
         arguments: &'a [Argument],
         target: &'a Option<usize>,
     ) {
+        // A type's `T.new(…)` and `T.copy(object)` change nothing they are given.
+        if builtin_overloads::is_type_call(name) {
+            return;
+        }
         let functions = self.functions;
         let (receiver, member) = match name.rsplit_once('.') {
             Some((receiver, member)) => (Some(receiver), member),

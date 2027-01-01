@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 
 use crate::ValueType;
+use crate::check::builtin_overloads;
 use crate::check::type_checker::Checked;
 use crate::compiler::{registry, symbol_catalog};
 use crate::runtime::call_binding::route_of;
@@ -285,7 +286,8 @@ fn builtin_call_varies(name: &str) -> bool {
     builtin_keeps_state(name)
         || SERIES.iter().any(|prefix| name.starts_with(prefix))
         // The constructors of collections, drawings and the script's or a library's types.
-        || (name.ends_with(".new") && !matches!(name, "color.new" | "ticker.new"))
+        || (builtin_overloads::split(name).0.ends_with(".new")
+            && !matches!(name, "color.new" | "ticker.new"))
         || matches!(
             name,
             "array.from"

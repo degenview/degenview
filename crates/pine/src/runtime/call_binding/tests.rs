@@ -349,8 +349,21 @@ type line
 l = line.new(width = 5.0)
 plot(l.width)
 ";
-    assert_eq!(route_in(source, "line.new"), None);
+    assert_eq!(route_in(source, "line.new#own"), None);
     assert!(same_both_ways(source).contains('5'));
+}
+
+#[test]
+fn a_builtin_called_above_a_type_of_its_name_runs_alike_both_ways() {
+    let source = "//@version=6
+indicator(\"T\")
+label.new(bar_index, close, \"above\")
+type label
+    float x = 0
+l = label.new(x = 5.0)
+plot(l.x)
+";
+    assert!(same_both_ways(source).contains("above"));
 }
 
 #[test]

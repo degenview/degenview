@@ -308,6 +308,14 @@ fn a_user_method_has_its_own_effects_not_the_builtin_ones_of_its_name() {
 }
 
 #[test]
+fn a_method_called_new_is_a_write_of_the_object_it_fills() {
+    let sizes = slice_sizes(
+        "//@version=6\nindicator(\"T\")\ntype Acc\n    array<float> a\nmethod new(Acc this, float v) =>\n    this.a.push(v)\n    v\nvar acc = Acc.new(array.new<float>())\nacc.new(close)\nplot(request.security(syminfo.tickerid, \"D\", acc.a.size()))",
+    );
+    assert_eq!(sizes, [2], "the declaration and `acc.new(close)`");
+}
+
+#[test]
 fn a_matrix_predicate_is_not_a_write_of_the_matrix() {
     for query in [
         "matrix.is_zero(m)",

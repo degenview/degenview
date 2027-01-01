@@ -24,6 +24,7 @@ pub(crate) mod total;
 
 use std::collections::HashSet;
 
+use crate::check::builtin_overloads;
 use crate::compiler::program::CompiledProgram;
 use crate::syntax::ast::{Expression, Route, Statement};
 
@@ -136,9 +137,9 @@ pub(crate) fn is_declared_call(program: &CompiledProgram, name: &str) -> bool {
         })
 }
 
-/// Whether `name` is `Type.new` for a type `statements` declare.
+/// Whether `name` is `Type.new` or `Type.copy` for a type `statements` declare.
 fn constructs(statements: &[Statement], name: &str) -> bool {
-    name.strip_suffix(".new").is_some_and(|written| {
+    builtin_overloads::type_call(name).is_some_and(|(written, _)| {
         statements.iter().any(|statement| {
             matches!(statement, Statement::TypeDeclaration { name, .. } if name == written)
         })
