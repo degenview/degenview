@@ -109,7 +109,7 @@ impl Ibkr {
         now: i64,
         pending: &mut Vec<Claim>,
     ) -> Option<ExtendedQuote> {
-        let trade = ExtendedTrade::pre_or_post(price, at, now)?;
+        let trade = ExtendedTrade::outside_regular(price, at, now)?;
         let key = (
             ticker.to_owned(),
             session::local_day(trade.regular_close_ms),

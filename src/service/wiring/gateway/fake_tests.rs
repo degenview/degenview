@@ -708,3 +708,42 @@ fn extended_and_regular_bars_keep_separate_streams_and_history() {
         (AFTER_CLOSE - 300) * 1000
     );
 }
+
+#[test]
+fn overnight_history_joins_early_and_smart_without_leaking_into_extended() {
+    let (fake, gateway) = rig();
+    let evening = AFTER_CLOSE + 210 * 60; // Wednesday 20:00 New York
+    fake.set_now(evening + 30 * 60 + 10);
+    let request = |session, count, before_ms| BarsRequest {
+        session,
+        before_ms,
+        ..newest("AAPL", Timeframe::MINUTE_5, count)
+    };
+    let all = gateway
+        .bars(&request(SessionMode::Hours24, 12, None))
+        .unwrap();
+    assert_eq!(start_ms(all.last().unwrap()), (evening + 1800) * 1000);
+    let smart = gateway
+        .bars(&request(SessionMode::Hours23, 12, None))
+        .unwrap();
+    assert_eq!(start_ms(smart.last().unwrap()), (evening - 300) * 1000);
+    assert_eq!(fake.requests_of("historical").len(), 2);
+    let end = (evening + 7 * 3600) * 1000;
+    fake.set_now(end / 1000);
+    let history = gateway
+        .bars(&request(SessionMode::Hours24, 288, Some(end)))
+        .unwrap();
+    let night: Vec<_> = history
+        .iter()
+        .filter(|b| start_ms(b) >= evening * 1000)
+        .collect();
+    assert_eq!(night.len(), 84);
+    for (i, bar) in night.iter().enumerate() {
+        assert_eq!(start_ms(bar), (evening + i as i64 * 300) * 1000);
+        assert!(bar.volume.unwrap() > 0.0);
+    }
+    let extended = gateway
+        .bars(&request(SessionMode::Extended, 6, Some(end)))
+        .unwrap();
+    assert_eq!(start_ms(extended.last().unwrap()), (evening - 300) * 1000);
+}

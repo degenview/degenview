@@ -34,13 +34,15 @@ pub struct ExtendedTrade {
 }
 
 impl ExtendedTrade {
-    /// A timestamped trade during US extended hours, valid until the next open.
-    pub fn pre_or_post(price: f64, at: i64, now: i64) -> Option<Self> {
+    /// A timestamped pre-market, post-market or overnight trade, valid until the next open.
+    pub fn outside_regular(price: f64, at: i64, now: i64) -> Option<Self> {
         if at > now {
             return None;
         }
         let session = session::extended_session(at)?;
-        let mut day = session::local_day(at);
+        // A night belongs to the trading date it leads into, including
+        // Sunday evening and the hours on either side of midnight.
+        let mut day = session::trade_date(at);
         match session {
             // The trade calendar admits the final print at 20:00 and late
             // Friday reports. A half day has its own earlier post-market end.
@@ -51,13 +53,12 @@ impl ExtendedTrade {
                 return None;
             }
             ExtendedSession::Post => {}
-            ExtendedSession::Pre => {
+            ExtendedSession::Pre | ExtendedSession::Overnight => {
                 day -= 1;
                 while !session::is_trading_day(day) {
                     day -= 1;
                 }
             }
-            ExtendedSession::Overnight => return None,
         }
         let regular_close_ms = session::close_ms(day);
         let trade = Self {

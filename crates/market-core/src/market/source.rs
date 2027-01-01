@@ -1695,7 +1695,12 @@ mod tests {
         );
         assert_eq!(
             DataSource::Ibkr.sessions("AAPL"),
-            &[SessionMode::Regular, SessionMode::Extended]
+            &[
+                SessionMode::Regular,
+                SessionMode::Extended,
+                SessionMode::Hours24,
+                SessionMode::Hours23
+            ]
         );
         assert!(DataSource::Ibkr.sessions("AAPL261218C00200000").is_empty());
         assert!(DataSource::Ibkr.trades_at("AAPL", SessionMode::Extended, 1_797_940_800_000));

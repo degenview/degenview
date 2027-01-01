@@ -183,7 +183,7 @@ impl WatchlistQuote {
             return quote.holds_at(now_ms).then(|| quote.into());
         }
         if source == DataSource::Ibkr && self.freshness == Freshness::MarketClosed {
-            return ExtendedTrade::pre_or_post(self.last?, self.timestamp_ms?, now_ms);
+            return ExtendedTrade::outside_regular(self.last?, self.timestamp_ms?, now_ms);
         }
         None
     }
@@ -1404,6 +1404,16 @@ mod tests {
         source.trade_time_unknown = false;
         source.timestamp_ms = Some(close - 1);
         assert!(row(&source).extended_trade(DataSource::Ibkr, at).is_none());
+        // Wednesday at 20:01 and Thursday at 03:59 both use Wednesday's close.
+        let wednesday = session::close_ms(20_768);
+        for minutes in [241, 719] {
+            let night = wednesday + minutes * 60_000;
+            source.timestamp_ms = Some(night);
+            let quote = WatchlistQuote::from_source(("NVDA", DataSource::Ibkr), &source, night);
+            let tag = quote.extended_trade(DataSource::Ibkr, night).unwrap();
+            assert_eq!(tag.session, ExtendedSession::Overnight);
+            assert_eq!(tag.regular_close_ms, wednesday);
+        }
     }
 
     #[test]

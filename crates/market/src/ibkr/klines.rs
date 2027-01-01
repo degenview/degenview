@@ -9,7 +9,7 @@
 use super::Ibkr;
 use super::wire::{self, provider_error};
 use crate::candles::normalize;
-use crate::error::{ErrorKind, ProviderError};
+use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::ports::gateway::{Bar, BarsRequest, Stamp};
@@ -55,7 +55,7 @@ impl KlineEndpoint for Klines<'_> {
         let bars = match self.venue.gateway.bars(&request) {
             Ok(bars) => bars,
             // Nothing before what was held: the start of the history, not a failure.
-            Err(error) if before.is_some() && is_no_data(&error) => return Ok(Vec::new()),
+            Err(error) if before.is_some() && error.is_no_data() => return Ok(Vec::new()),
             Err(error) => return Err(provider_error(error)),
         };
         let mut candles = normalize(
@@ -69,10 +69,6 @@ impl KlineEndpoint for Klines<'_> {
         candles.drain(..candles.len().saturating_sub(limit));
         Ok(candles)
     }
-}
-
-fn is_no_data(error: &crate::ports::gateway::Error) -> bool {
-    provider_error(error.clone()).kind == ErrorKind::NoData
 }
 
 /// A bar as a candle of `length`, or `None` for one with a price that is no number.

@@ -24,7 +24,11 @@ names `ibapi`.
 
 - **US stocks and ETFs on SMART, in USD.** Intraday charts default to Regular. Extended asks
   for trades with `useRTH=0` and keeps 04:00–20:00 New York (17:00 on half days), including
-  volume. Options and daily or longer charts stay regular. Overnight choices switch to Alpaca.
+  volume. Options and daily or longer charts stay regular. The **23 hours** session
+  uses SMART from 21:00 the previous evening. **24 hours** adds EARLY from 20:00 to 21:00.
+  On API 228 the Gateway rejects the old OVERNIGHT exchange with error 10375 and names
+  EARLY as its replacement. Each feed contributes only its own interval, before folding.
+  A period with no EARLY data keeps the available SMART bars. Other errors are reported.
 - **Natives** 1m, 5m, 15m, 30m, 1D. Hours, weeks and months fold from half hours and days on the
   session grid. IBKR's own `1 hour`, `1 week` and `1 month` bars are **not** used: how they align with
   `Grid::UsEquities` was not measured.
@@ -38,7 +42,7 @@ names `ibapi`.
 - **Prices.** One short market data stream per share (not a snapshot: snapshots can be charged), the
   last trade and the close tick. Each group of up to 16 streams shares a three-second deadline
   so a slow symbol does not add a separate timeout to every row. The watchlist asks every 15 s.
-  A live or delayed last-trade timestamp identifies pre- and post-market trades. The close
+  A live or delayed last-trade timestamp identifies pre-market, post-market and overnight trades. The close
   tick has no date, so the venue reads the two regular daily closes in the background once
   per share and break. A regular chart can show the timestamped trade on the first poll.
   The watchlist shows the comparison once a poll has the matching dated close.
@@ -92,14 +96,14 @@ to the program that is its local symbol with the root padded to six (`bars::cont
 
 - History requests are spaced 450 ms apart (the program refuses identical requests inside 15 s, more
   than 6 per contract in 2 s, and 60 small-bar requests in 10 minutes).
-- The newest bars of a chart come from **one `keepUpToDate` request per symbol, session and bar size**
+- The newest bars of a chart come from **one `keepUpToDate` request per symbol, feed and bar size**
   (`bars::Live`): the first ask sends it and waits for the bars; later asks (the chart refreshes every
   5 s) are served from what it streamed since. At most 6 are kept, each dropped after 150 s unasked;
   asking for more bars than it holds replaces it.
 - TWS updates a kept request every 5 s while its market trades. Without real-time permission it
   sends the first bars and then nothing, with no error, so a request that has been silent for 60 s
-  while the selected session is open is replaced (`bars::Patience`).
-- Older pages are one request each, `ending` where the chart's oldest bar begins.
+  while that feed is open is replaced (`bars::Patience`).
+- Older pages are one request per feed, `ending` where the chart's oldest bar begins.
 - Duration is asked as whole days with two to spare for holidays (`bars::duration`); the venue keeps
   the newest `count`.
 
@@ -144,6 +148,12 @@ With a second login on the same Gateway, all three symbols reported `Realtime`
 both for an explicit live request and for the app's `DelayedFrozen` request. The
 watchlist received post-market prices and dated closes. NVDA's forming five-minute
 bar gained volume at each of three five-second checks.
+
+On December 30 the NVDA 24-hour session held 1,440 minutes with 127,451,607 shares.
+Five-minute, half-hour, hourly and four-hour bars covered the same span with the same total
+volume. The 23-hour, extended and regular sessions had 276, 192 and 78 five-minute bars.
+During the following night EARLY updated the newest bar while SMART stopped at the post-market
+close. NVDA, AAPL and SPY overnight quotes referenced December 30's regular close.
 
 Still to verify: pre-market quote ticks,
 volume units against TradingView, depth of 1m and 5m history, whether 1h/1W/1M could

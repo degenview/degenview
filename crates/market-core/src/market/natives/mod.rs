@@ -975,8 +975,8 @@ impl DataSource {
             return &[];
         }
         match self {
-            Self::Alpaca => &[Regular, Extended, Hours24, Hours23],
-            Self::Yahoo | Self::Ibkr => &[Regular, Extended],
+            Self::Alpaca | Self::Ibkr => &[Regular, Extended, Hours24, Hours23],
+            Self::Yahoo => &[Regular, Extended],
             _ => &[],
         }
     }

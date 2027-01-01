@@ -3,14 +3,14 @@
     "kind": "new",
     "rank": 5,
     "text": {
-      "en": "Interactive Brokers charts for US stocks and ETFs can now show pre-market and after-hours candles with volume. Watchlists show those prices alongside the regular close.",
-      "de": "Charts für US-Aktien und ETFs von Interactive Brokers können jetzt vor- und nachbörsliche Kerzen mit Volumen anzeigen. In der Watchlist stehen diese Kurse neben dem regulären Schlusskurs.",
-      "es": "Los gráficos de acciones y ETF de EE. UU. de Interactive Brokers ya muestran velas con volumen antes y después de la sesión regular. Las listas de seguimiento muestran esos precios junto al cierre de la sesión regular.",
-      "hi": "Interactive Brokers के अमेरिकी शेयरों और ETF के चार्ट पर अब नियमित सत्र से पहले और बाद की कैंडल वॉल्यूम के साथ देख सकते हैं। वॉचलिस्ट में ये भाव नियमित सत्र के बंद भाव के साथ दिखते हैं।",
-      "pl": "Na wykresach amerykańskich akcji i funduszy ETF z Interactive Brokers można teraz wyświetlać świece z wolumenem przed sesją i po niej. Na listach obserwowanych te ceny widać obok ceny zamknięcia sesji regularnej.",
-      "ru": "На графиках акций и ETF США от Interactive Brokers теперь можно видеть свечи премаркета и постмаркета с объёмом. В списках наблюдения эти цены показаны рядом с ценой закрытия основной сессии.",
-      "zh": "Interactive Brokers 的美股和美国 ETF 图表现在可显示带成交量的盘前和盘后 K 线。自选列表会同时显示这些价格和常规时段收盘价。",
-      "zh-Hant": "Interactive Brokers 的美股和美國 ETF 圖表現在可顯示含成交量的盤前和盤後 K 線。自選清單會同時顯示這些價格與一般交易時段收盤價。"
+      "en": "Interactive Brokers charts for US stocks and ETFs can now show pre-market, after-hours and overnight candles with volume. Watchlists show these prices alongside the regular close.",
+      "de": "Charts für US-Aktien und ETFs von Interactive Brokers zeigen auf Wunsch auch vor- und nachbörsliche Kerzen und den Nachthandel mit Volumen. In der Watchlist stehen diese Kurse neben dem regulären Schlusskurs.",
+      "es": "Los gráficos de acciones y ETF de EE. UU. de Interactive Brokers permiten ver velas con volumen antes y después de la sesión regular y durante la noche. Las listas de seguimiento muestran esos precios junto al cierre de la sesión regular.",
+      "hi": "Interactive Brokers के अमेरिकी शेयरों और ETF के चार्ट पर अब नियमित सत्र से पहले, उसके बाद और रात के कारोबार की कैंडल वॉल्यूम के साथ देख सकते हैं। वॉचलिस्ट में ये भाव नियमित सत्र के बंद भाव के साथ दिखते हैं।",
+      "pl": "Na wykresach amerykańskich akcji i funduszy ETF z Interactive Brokers można teraz wyświetlać świece z wolumenem przed sesją, po niej i w nocy. Na listach obserwowanych te ceny widać obok ceny zamknięcia sesji regularnej.",
+      "ru": "На графиках акций и ETF США от Interactive Brokers теперь можно видеть свечи премаркета, постмаркета и ночной сессии с объёмом. В списках наблюдения эти цены показаны рядом с ценой закрытия основной сессии.",
+      "zh": "Interactive Brokers 的美股和美国 ETF 图表现在可显示带成交量的盘前、盘后和夜盘 K 线。自选列表会同时显示这些价格和常规时段收盘价。",
+      "zh-Hant": "Interactive Brokers 的美股和美國 ETF 圖表現在可顯示含成交量的盤前、盤後和夜盤 K 線。自選清單會同時顯示這些價格與一般交易時段收盤價。"
     }
   }
 ]

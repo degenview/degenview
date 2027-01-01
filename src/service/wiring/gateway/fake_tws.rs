@@ -4,8 +4,8 @@
 //!
 //! It serves a few US shares (and some listings the gateway must leave out) with prices that are
 //! a pure function of time, so every bar size agrees with the others: a 5 minute bar is exactly
-//! the five 1 minute bars it holds, in shares of volume. Regular hours are 09:30 to 16:00 and extended
-//! hours 04:00 to 20:00 New York. Weekends and full holidays are shut. Half days are not modelled.
+//! the five 1 minute bars it holds, in shares of volume. Regular hours are 09:30 to 16:00, SMART
+//! 21:00 to 20:00 and EARLY 20:00 to 21:00 New York. Weekends and full holidays are shut. Half days are not modelled.
 //!
 //! What it is not: a model of the program's real behaviour. Everything it does is what the
 //! protocol says or what `docs/interactive-brokers.md` assumed, so a green run against it proves
@@ -438,11 +438,26 @@ fn close_of(days: i64) -> i64 {
     open_of(days) + SESSION_MINUTES * MINUTE
 }
 
-fn hours(days: i64, extended: bool) -> (i64, i64) {
-    if extended {
-        (open_of(days) - 330 * MINUTE, close_of(days) + 240 * MINUTE)
-    } else {
-        (open_of(days), close_of(days))
+#[derive(Clone, Copy)]
+enum Hours {
+    Regular,
+    Smart,
+    Early,
+}
+
+impl Hours {
+    fn day(self, at: i64) -> i64 {
+        let day = local_days(at);
+        day + i64::from(!matches!(self, Self::Regular) && at >= close_of(day) + 240 * MINUTE)
+    }
+
+    fn bounds(self, day: i64) -> (i64, i64) {
+        let evening = close_of(day - 1) + 240 * MINUTE;
+        match self {
+            Self::Regular => (open_of(day), close_of(day)),
+            Self::Smart => (evening + 3600, close_of(day) + 240 * MINUTE),
+            Self::Early => (evening, evening + 3600),
+        }
     }
 }
 
@@ -718,16 +733,16 @@ fn history(
     end: i64,
     window: Window,
     now: i64,
-    extended: bool,
+    hours: Hours,
 ) -> Vec<(bool, Candle)> {
     let mut days = Vec::new();
-    let mut day = local_days(end);
+    let mut day = hours.day(end);
     let floor = day - 4000;
     while day > floor {
-        if is_session_day(day) && hours(day, extended).0 < end {
+        if is_session_day(day) && hours.bounds(day).0 < end {
             let wanted = match window {
                 Window::Days(n) => (days.len() as i64) < n,
-                Window::Seconds(n) => hours(day, extended).1 > end - n,
+                Window::Seconds(n) => hours.bounds(day).1 > end - n,
             };
             if !wanted {
                 break;
@@ -739,7 +754,7 @@ fn history(
     days.reverse();
     let mut bars = Vec::new();
     for day in days {
-        let (open, close) = hours(day, extended);
+        let (open, close) = hours.bounds(day);
         if size == 0 {
             if let Some(candle) = bar_of(stock, open, SESSION_MINUTES * MINUTE, close, end.min(now))
             {
@@ -1030,7 +1045,7 @@ enum Sub {
         stock: Stock,
         size: i64,
         sent: i64,
-        extended: bool,
+        hours: Hours,
     },
     Ticks {
         stock: Stock,
@@ -1394,8 +1409,14 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                     .and_then(parse_end)
                     .unwrap_or(now);
                 // ibapi omits a false protobuf flag.
-                let extended = size != 0 && !request.use_rth.unwrap_or_default();
-                let bars = history(stock, size, end, window, now, extended);
+                let hours = if size == 0 || request.use_rth.unwrap_or_default() {
+                    Hours::Regular
+                } else if contract.exchange.as_deref() == Some("EARLY") {
+                    Hours::Early
+                } else {
+                    Hours::Smart
+                };
+                let bars = history(stock, size, end, window, now, hours);
                 let start = bars.first().map_or(end, |(_, candle)| candle.start);
                 send(
                     &writer,
@@ -1435,7 +1456,7 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                         Sub::Bars {
                             stock: stock.clone(),
                             size,
-                            extended,
+                            hours,
                             sent,
                         },
                     );
@@ -1537,8 +1558,9 @@ fn send_ticks(
     delayed: bool,
     now: i64,
 ) -> std::io::Result<()> {
-    let date = local_days(now);
-    let (start, end) = hours(date, true);
+    let date = Hours::Smart.day(now);
+    let (start, _) = Hours::Early.bounds(date);
+    let (_, end) = Hours::Smart.bounds(date);
     let seen = if is_session_day(date) && (start..end).contains(&now) {
         now
     } else {
@@ -1674,10 +1696,10 @@ fn ticker(
                     stock,
                     size,
                     sent,
-                    extended,
+                    hours,
                 } => {
-                    let days = local_days(now);
-                    let (open, close) = hours(days, *extended);
+                    let days = hours.day(now);
+                    let (open, close) = hours.bounds(days);
                     if silent || !is_session_day(days) || !(open..close).contains(&now) {
                         continue;
                     }
@@ -1737,8 +1759,8 @@ mod tests {
         let stock = &STOCKS[0];
         let day = days_from_civil(2026, 12, 16);
         let end = close_of(day);
-        let ones = history(stock, 60, end, Window::Days(1), end + 3600, false);
-        let fives = history(stock, 300, end, Window::Days(1), end + 3600, false);
+        let ones = history(stock, 60, end, Window::Days(1), end + 3600, Hours::Regular);
+        let fives = history(stock, 300, end, Window::Days(1), end + 3600, Hours::Regular);
         assert_eq!(ones.len() as i64, SESSION_MINUTES);
         assert_eq!(fives.len() as i64, SESSION_MINUTES / 5);
         for (index, (_, five)) in fives.iter().enumerate() {

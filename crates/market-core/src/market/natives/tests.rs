@@ -386,7 +386,7 @@ fn a_session_a_stocks_provider_lacks_is_alpacas() {
     );
     assert_eq!(
         DataSource::Ibkr.session_market("BRK.B", SessionMode::Hours24),
-        night
+        Some((DataSource::Ibkr, "BRK.B".to_owned()))
     );
     assert!(DataSource::Binance.session_choices("BTCUSDT").is_empty());
     // A preferred share has no known name at Alpaca, so no night.

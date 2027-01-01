@@ -1,6 +1,6 @@
 //! History and the newest bars.
 //!
-//! A chart's newest bars come from one `keepUpToDate` request per chart and bar size, kept while
+//! A chart's newest bars come from one `keepUpToDate` request per feed and bar size, kept while
 //! the chart asks for them: the first ask sends it and waits for the bars, later asks (every few
 //! seconds) are answered from what it has streamed since. Older pages are one request each, ending
 //! where the chart's oldest bar begins.
@@ -63,20 +63,53 @@ impl Default for Patience {
 }
 
 impl Patience {
-    fn lost(self, heard: Instant, session: SessionMode) -> bool {
-        heard.elapsed() >= self.quiet && session.grid().is_trading((self.now_ms)())
+    fn lost(self, heard: Instant, feed: Feed) -> bool {
+        heard.elapsed() >= self.quiet && feed.trading((self.now_ms)())
     }
 }
 
-pub(super) type LiveKey = (String, Timeframe, SessionMode);
+/// SMART serves 21:00–20:00 with useRTH off. EARLY supplies the first
+/// hour of the next trading date. Share subscriptions by wire request.
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+pub(super) enum Feed {
+    Regular,
+    Smart,
+    Early,
+}
 
-fn trading_hours(session: SessionMode) -> TradingHours {
-    if session == SessionMode::Extended {
-        TradingHours::Extended
-    } else {
-        TradingHours::Regular
+impl Feed {
+    fn trading(self, at: i64) -> bool {
+        match self {
+            Self::Regular => SessionMode::Regular.grid().is_trading(at),
+            Self::Smart => SessionMode::Hours23.grid().is_trading(at),
+            Self::Early => {
+                SessionMode::Hours24.grid().is_trading(at)
+                    && !SessionMode::Hours23.grid().is_trading(at)
+            }
+        }
+    }
+
+    fn hours(self) -> TradingHours {
+        if self == Self::Regular {
+            TradingHours::Regular
+        } else {
+            TradingHours::Extended
+        }
+    }
+
+    fn includes(self, stamp: Stamp, session: SessionMode) -> bool {
+        let Stamp::Instant(at) = stamp else {
+            return self == Self::Regular;
+        };
+        match self {
+            Self::Regular => true,
+            Self::Smart if session == SessionMode::Extended => session.grid().is_trading(at),
+            _ => self.trading(at),
+        }
     }
 }
+
+pub(super) type LiveKey = (String, Timeframe, Feed);
 
 /// The newest bars of one chart, current while a thread reads the program's updates into them.
 pub(super) struct Live {
@@ -98,10 +131,18 @@ impl Live {
         !self.stopped.load(Ordering::Relaxed) && self.held.load(Ordering::Relaxed) >= count
     }
 
-    fn newest(&self, count: usize) -> Vec<Bar> {
-        let bars = lock(&self.bars);
-        let skip = bars.len().saturating_sub(count);
-        bars.values().skip(skip).cloned().collect()
+    fn newest(&self, request: &BarsRequest<'_>, feed: Feed) -> Vec<Bar> {
+        // Filter before taking the tail: at 03:59 a whole short ETH
+        // refresh can otherwise consist exclusively of overnight prints.
+        let mut rows: Vec<_> = lock(&self.bars)
+            .values()
+            .rev()
+            .filter(|bar| feed.includes(bar.stamp, request.session))
+            .take(request.count)
+            .copied()
+            .collect();
+        rows.reverse();
+        rows
     }
 
     fn put(&self, bar: Bar) {
@@ -119,11 +160,33 @@ fn key(stamp: Stamp) -> i64 {
 
 pub(super) fn bars(gateway: &TwsGateway, request: &BarsRequest<'_>) -> Result<Vec<Bar>, Error> {
     let size = bar_size(request.length)?;
-    let contract = contract(request.ticker);
-    match request.before_ms {
-        None => newest(gateway, request, size, &contract),
-        Some(before_ms) => older(gateway, request, size, &contract, before_ms),
+    let fetch = |feed: Feed| {
+        let mut contract = contract(request.ticker);
+        if feed == Feed::Early {
+            contract.exchange = "EARLY".into();
+        }
+        match request.before_ms {
+            None => newest(gateway, request, size, &contract, feed),
+            Some(before_ms) => older(gateway, request, size, &contract, before_ms, feed),
+        }
+    };
+    if request.session.is_regular() {
+        return fetch(Feed::Regular);
     }
+    let mut bars = fetch(Feed::Smart)?;
+    if request.session == SessionMode::Hours24 {
+        match fetch(Feed::Early) {
+            Ok(early) => {
+                bars.extend(early);
+                bars.sort_unstable_by_key(|bar| key(bar.stamp));
+            }
+            // Earlier dates can predate EARLY. A refusal or a transport
+            // failure must still reach the chart instead of making a gap.
+            Err(error) if error.is_no_data() => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(bars)
 }
 
 /// What `ticker` names to the program: an option contract by its OCC symbol, which is the
@@ -195,8 +258,9 @@ fn newest(
     request: &BarsRequest<'_>,
     size: BarSize,
     contract: &Contract,
+    feed: Feed,
 ) -> Result<Vec<Bar>, Error> {
-    let live_key = (request.ticker.to_owned(), request.length, request.session);
+    let live_key = (request.ticker.to_owned(), request.length, feed);
     let held = lock(&gateway.live)
         .get(&live_key)
         .cloned()
@@ -205,15 +269,15 @@ fn newest(
         return ask(gateway, request, size, contract, live_key);
     };
     live.touch();
-    if !gateway.patience.lost(*lock(&live.heard), request.session) {
-        return Ok(live.newest(request.count));
+    if !gateway.patience.lost(*lock(&live.heard), feed) {
+        return Ok(live.newest(request, feed));
     }
     match ask(gateway, request, size, contract, live_key) {
         // A program that will not answer just now leaves the chart the bars it has, and is asked
         // again after as long a silence.
         Err(Error::Refused { .. } | Error::TimedOut) => {
             *lock(&live.heard) = Instant::now();
-            Ok(live.newest(request.count))
+            Ok(live.newest(request, feed))
         }
         answer => answer,
     }
@@ -229,13 +293,14 @@ fn ask(
     live_key: LiveKey,
 ) -> Result<Vec<Bar>, Error> {
     gateway.wait_for_history_turn();
+    let feed = live_key.2;
     let wanted = request.count.max(1);
     let subscription = gateway.call(|client| {
         client
             .historical_data(contract, size)
             .duration(duration(request.length, reach(request.ticker, wanted)))
             .what_to_show(WhatToShow::Trades)
-            .trading_hours(trading_hours(request.session))
+            .trading_hours(feed.hours())
             .subscribe_with_updates()
     })?;
     let address = gateway.address();
@@ -267,7 +332,7 @@ fn ask(
     for bar in first.iter().filter_map(bar) {
         live.put(bar);
     }
-    let answer = live.newest(request.count);
+    let answer = live.newest(request, feed);
     keep(gateway, live_key, live, subscription);
     Ok(answer)
 }
@@ -329,6 +394,7 @@ fn older(
     size: BarSize,
     contract: &Contract,
     before_ms: i64,
+    feed: Feed,
 ) -> Result<Vec<Bar>, Error> {
     let end = OffsetDateTime::from_unix_timestamp_nanos(i128::from(before_ms) * 1_000_000)
         .map_err(|error| Error::Malformed(error.to_string()))?;
@@ -342,10 +408,15 @@ fn older(
             ))
             .ending(end)
             .what_to_show(WhatToShow::Trades)
-            .trading_hours(trading_hours(request.session))
+            .trading_hours(feed.hours())
             .fetch()
     })?;
-    Ok(data.bars.iter().filter_map(bar).collect())
+    Ok(data
+        .bars
+        .iter()
+        .filter_map(bar)
+        .filter(|bar| feed.includes(bar.stamp, request.session))
+        .collect())
 }
 
 /// A bar of the program as the port has it.

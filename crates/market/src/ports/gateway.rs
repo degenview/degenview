@@ -38,7 +38,7 @@ pub struct BarsRequest<'a> {
     pub ticker: &'a str,
     /// A length the program serves itself (`DataSource::natives`).
     pub length: Timeframe,
-    /// Regular or extended for intraday shares, regular for days and options.
+    /// The selected intraday session for shares, regular for days and options.
     pub session: degenview_market_core::market::session::SessionMode,
     /// Only the bars that opened before this moment (milliseconds), or the newest, which the app
     /// keeps current while a chart asks for them.
@@ -111,6 +111,13 @@ pub enum Error {
     /// An answer that is not what the protocol says.
     #[error("{0}")]
     Malformed(String),
+}
+
+impl Error {
+    /// The history farm has no rows for the requested period on this exchange.
+    pub fn is_no_data(&self) -> bool {
+        matches!(self, Self::Refused {code: 162, message} if message.to_ascii_lowercase().contains("no data"))
+    }
 }
 
 pub trait Gateway: Send + Sync {

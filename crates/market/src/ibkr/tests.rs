@@ -551,12 +551,8 @@ fn pre_and_post_prices_share_the_dated_close_until_the_next_open() {
     let pre = Some(Rig::NOON);
     assert!(fetch(None).background.is_none());
     assert!(fetch(Some(OPEN)).background.is_none());
-    assert!(
-        fetch(Some(Rig::NOON - 4 * 60 * MINUTE))
-            .background
-            .is_none(),
-        "03:00 is overnight"
-    );
+    let overnight = Some(Rig::NOON - 4 * 60 * MINUTE);
+    let sunday = Some(Rig::NOON - 10 * 60 * MINUTE);
     assert!(
         fetch(Some(Rig::NOON + MINUTE)).background.is_none(),
         "a future timestamp is not a trade"
@@ -582,7 +578,12 @@ fn pre_and_post_prices_share_the_dated_close_until_the_next_open() {
         bar(Stamp::Day(FRIDAY), 199.0),
     ]);
     fetch(post).background.unwrap().run();
-    for (at, expected) in [(post, ExtendedSession::Post), (pre, ExtendedSession::Pre)] {
+    for (at, expected) in [
+        (post, ExtendedSession::Post),
+        (sunday, ExtendedSession::Overnight),
+        (overnight, ExtendedSession::Overnight),
+        (pre, ExtendedSession::Pre),
+    ] {
         let result = fetch(at);
         assert!(result.background.is_none());
         let ext = result.outcome.quotes["AAPL"].extended.unwrap();

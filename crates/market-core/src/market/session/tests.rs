@@ -272,11 +272,11 @@ fn a_night_trade_belongs_to_the_day_it_leads_into() {
     let session = |text: &str| extended_session(at(text));
     let tag = |text: &str| {
         let time = at(text);
-        crate::market::quote::ExtendedTrade::pre_or_post(100.0, time, time)
+        crate::market::quote::ExtendedTrade::outside_regular(100.0, time, time)
             .map(|trade| trade.session)
     };
     assert_eq!(tag("2026-12-08T01:00:00Z"), Some(Post));
-    assert_eq!(tag("2026-12-08T01:00:01Z"), None);
+    assert_eq!(tag("2026-12-08T01:00:01Z"), Some(Overnight));
     assert_eq!(tag("2026-12-12T01:00:01Z"), Some(Post));
     assert_eq!(tag("2026-12-12T01:01:01Z"), None);
     assert_eq!(tag("2026-11-27T22:00:00Z"), Some(Post));
