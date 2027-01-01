@@ -7,7 +7,9 @@ use super::shape::{Screen, Tag, TextPlace};
 use super::*;
 use crate::model::chart::kind::PriceSource;
 use crate::model::drawings::style::{HorizontalAlign, TextOrientation};
-use crate::model::{DrawingStyle, PitchforkVariant};
+use crate::model::{DrawingStyle, PitchforkVariant, PriceFormat};
+use crate::ui::chart::card::PriceScale;
+use crate::ui::drawing::render::TimeIndex;
 use degenview_market_core::Kline;
 use eframe::egui::{Rect, Vec2, pos2};
 

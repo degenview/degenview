@@ -1,7 +1,8 @@
 //! Ctrl/⌘-drag on empty chart: a box that selects the drawings it touches, as TradingView's does
 //! (measured on its charting library demo, 2026-12-31).
 
-use super::{DrawingFrame, DrawingLayer, Projection, hit_legacy, ruler_rect};
+use super::pick::{hit_legacy, ruler_rect};
+use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::model::Drawing;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::render;

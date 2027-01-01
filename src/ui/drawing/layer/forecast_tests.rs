@@ -10,8 +10,9 @@ use crate::model::DrawingStyle;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::forecast::style::ProfileVolume;
 use crate::model::pattern::bars::{BarsMode, BarsPattern};
+use crate::ui::chart::card::PriceScale;
 use degenview_market_core::calendar::days_from_civil;
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::{Kline, Timeframe};
 use eframe::egui::{Vec2, pos2};
 
