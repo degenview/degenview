@@ -72,6 +72,24 @@ fn brush_style() -> DrawingStyle {
     Tool::Brush.default_style()
 }
 
+/// What a drawing carries beside its points, whether it is a stroke of the brush or a shape.
+struct Common<'a> {
+    style: &'a DrawingStyle,
+    locked: bool,
+    hidden: bool,
+    visibility: Visibility,
+    filing: &'a Filing,
+}
+
+/// [`Common`] to change.
+struct CommonMut<'a> {
+    style: &'a mut DrawingStyle,
+    locked: &'a mut bool,
+    hidden: &'a mut bool,
+    visibility: &'a mut Visibility,
+    filing: &'a mut Filing,
+}
+
 impl Drawing {
     pub fn id(&self) -> u64 {
         match self {
@@ -137,6 +155,20 @@ impl Drawing {
         }
     }
 
+    /// A new shape with nothing but its look set, which is brought in range.
+    fn shape(id: u64, geometry: Geometry, style: DrawingStyle) -> Self {
+        Self::Shape {
+            id,
+            geometry,
+            style: style.sanitized(),
+            text: String::new(),
+            locked: false,
+            hidden: false,
+            visibility: Visibility::ALL,
+            filing: Filing::default(),
+        }
+    }
+
     /// A new drawing of what was chosen (a picture) through `anchors`. `None` when they do not
     /// make it.
     pub fn build_with(
@@ -158,37 +190,20 @@ impl Drawing {
             }
             _ => return None,
         };
-        Some(Self::Shape {
-            id,
-            geometry,
-            style: style.sanitized(),
-            text: String::new(),
-            locked: false,
-            hidden: false,
-            visibility: Visibility::ALL,
-            filing: Filing::default(),
-        })
+        Some(Self::shape(id, geometry, style))
     }
 
     /// A new drawing of a geometry made by something other than its anchors alone (a bars
     /// pattern, which copies the chart's bars), in `style`. `None` when the geometry is not valid.
     pub fn from_geometry(id: u64, geometry: Geometry, style: DrawingStyle) -> Option<Self> {
-        geometry.is_valid().then(|| Self::Shape {
-            id,
-            geometry,
-            style: style.sanitized(),
-            text: String::new(),
-            locked: false,
-            hidden: false,
-            visibility: Visibility::ALL,
-            filing: Filing::default(),
-        })
+        geometry
+            .is_valid()
+            .then(|| Self::shape(id, geometry, style))
     }
 
     /// A new drawing by `tool` through `anchors`, in `style`. `None` when the anchors do not
     /// make that shape; the caller commits nothing then.
     pub fn build(tool: Tool, id: u64, anchors: &[Anchor], style: DrawingStyle) -> Option<Self> {
-        let style = style.sanitized();
         let at = |index: usize| anchors.get(index).copied();
         Some(match tool {
             Tool::Cursor => return None,
@@ -205,6 +220,7 @@ impl Drawing {
                 {
                     return None;
                 }
+                let style = style.sanitized();
                 Self::Brush {
                     id,
                     points: anchors.to_vec(),
@@ -217,16 +233,7 @@ impl Drawing {
                     smooth: false,
                 }
             }
-            tool => Self::Shape {
-                id,
-                geometry: Geometry::from_anchors(tool, anchors)?,
-                style,
-                text: String::new(),
-                locked: false,
-                hidden: false,
-                visibility: Visibility::ALL,
-                filing: Filing::default(),
-            },
+            tool => Self::shape(id, Geometry::from_anchors(tool, anchors)?, style),
         })
     }
 
@@ -265,25 +272,74 @@ impl Drawing {
         }
     }
 
-    pub fn locked(&self) -> bool {
+    /// What the brush and every shape carry; the ruler and an unreadable row have none of it.
+    fn common(&self) -> Option<Common<'_>> {
         match self {
-            Self::Brush { locked, .. } | Self::Shape { locked, .. } => *locked,
-            Self::Ruler { .. } | Self::Unreadable(_) => false,
+            Self::Brush {
+                style,
+                locked,
+                hidden,
+                visibility,
+                filing,
+                ..
+            }
+            | Self::Shape {
+                style,
+                locked,
+                hidden,
+                visibility,
+                filing,
+                ..
+            } => Some(Common {
+                style,
+                locked: *locked,
+                hidden: *hidden,
+                visibility: *visibility,
+                filing,
+            }),
+            Self::Ruler { .. } | Self::Unreadable(_) => None,
         }
+    }
+
+    fn common_mut(&mut self) -> Option<CommonMut<'_>> {
+        match self {
+            Self::Brush {
+                style,
+                locked,
+                hidden,
+                visibility,
+                filing,
+                ..
+            }
+            | Self::Shape {
+                style,
+                locked,
+                hidden,
+                visibility,
+                filing,
+                ..
+            } => Some(CommonMut {
+                style,
+                locked,
+                hidden,
+                visibility,
+                filing,
+            }),
+            Self::Ruler { .. } | Self::Unreadable(_) => None,
+        }
+    }
+
+    pub fn locked(&self) -> bool {
+        self.common().is_some_and(|common| common.locked)
     }
 
     pub fn hidden(&self) -> bool {
-        match self {
-            Self::Brush { hidden, .. } | Self::Shape { hidden, .. } => *hidden,
-            Self::Ruler { .. } | Self::Unreadable(_) => false,
-        }
+        self.common().is_some_and(|common| common.hidden)
     }
 
     pub fn visibility(&self) -> Visibility {
-        match self {
-            Self::Brush { visibility, .. } | Self::Shape { visibility, .. } => *visibility,
-            Self::Ruler { .. } | Self::Unreadable(_) => Visibility::ALL,
-        }
+        self.common()
+            .map_or(Visibility::ALL, |common| common.visibility)
     }
 
     /// Whether the drawing is drawn and can be picked: not hidden, shown on `timeframe`, and
@@ -293,78 +349,63 @@ impl Drawing {
     }
 
     pub fn set_locked(&mut self, value: bool) {
-        match self {
-            Self::Brush { locked, .. } | Self::Shape { locked, .. } => *locked = value,
-            Self::Ruler { .. } | Self::Unreadable(_) => {}
+        if let Some(common) = self.common_mut() {
+            *common.locked = value;
         }
     }
 
     pub fn set_hidden(&mut self, value: bool) {
-        match self {
-            Self::Brush { hidden, .. } | Self::Shape { hidden, .. } => *hidden = value,
-            Self::Ruler { .. } | Self::Unreadable(_) => {}
+        if let Some(common) = self.common_mut() {
+            *common.hidden = value;
         }
     }
 
     pub fn set_visibility(&mut self, value: Visibility) {
-        match self {
-            Self::Brush { visibility, .. } | Self::Shape { visibility, .. } => *visibility = value,
-            Self::Ruler { .. } | Self::Unreadable(_) => {}
+        if let Some(common) = self.common_mut() {
+            *common.visibility = value;
         }
     }
 
     /// The name and groups, for the drawings that can be filed (the brush and every shape).
     pub fn filing(&self) -> Option<&Filing> {
-        match self {
-            Self::Brush { filing, .. } | Self::Shape { filing, .. } => Some(filing),
-            Self::Ruler { .. } | Self::Unreadable(_) => None,
-        }
+        self.common().map(|common| common.filing)
     }
 
     pub fn filing_mut(&mut self) -> Option<&mut Filing> {
-        match self {
-            Self::Brush { filing, .. } | Self::Shape { filing, .. } => Some(filing),
-            Self::Ruler { .. } | Self::Unreadable(_) => None,
-        }
+        self.common_mut().map(|common| common.filing)
     }
 
     /// The script pane the drawing is on, `None` on the price plot (and for a row this build
     /// cannot read, which is never drawn).
     pub fn pane(&self) -> Option<u64> {
         match self {
-            Self::Brush { filing, .. } | Self::Shape { filing, .. } => filing.pane,
             Self::Ruler { pane, .. } => *pane,
-            Self::Unreadable(_) => None,
+            _ => self.filing().and_then(|filing| filing.pane),
         }
     }
 
     /// Puts the drawing on script pane `pane`, or back on the price plot.
     pub fn set_pane(&mut self, value: Option<u64>) {
-        match self {
-            Self::Brush { filing, .. } | Self::Shape { filing, .. } => filing.pane = value,
-            Self::Ruler { pane, .. } => *pane = value,
-            Self::Unreadable(_) => {}
+        if let Self::Ruler { pane, .. } = self {
+            *pane = value;
+        } else if let Some(filing) = self.filing_mut() {
+            filing.pane = value;
         }
     }
 
     /// The style, for the drawings that carry one (the brush and every shape).
     pub fn style(&self) -> Option<&DrawingStyle> {
-        match self {
-            Self::Brush { style, .. } | Self::Shape { style, .. } => Some(style),
-            _ => None,
-        }
+        self.common().map(|common| common.style)
     }
 
     /// Replaces the style (sanitized). The brush's own `width` follows its stroke width.
     pub fn set_style(&mut self, value: DrawingStyle) {
         let value = value.sanitized();
-        match self {
-            Self::Brush { style, width, .. } => {
-                *width = value.stroke.width;
-                *style = value;
-            }
-            Self::Shape { style, .. } => *style = value,
-            _ => {}
+        if let Self::Brush { width, .. } = self {
+            *width = value.stroke.width;
+        }
+        if let Some(common) = self.common_mut() {
+            *common.style = value;
         }
     }
 

@@ -62,6 +62,44 @@ pub enum DrawingCommand {
     },
 }
 
+impl DrawingCommand {
+    /// Applies this command alone; whether it changed anything but the transient ruler.
+    fn apply(self, drawings: &mut Vec<Drawing>) -> bool {
+        match self {
+            Self::Add(drawing) => add(drawings, drawing),
+            Self::ReplaceUnchanged(moved) => replace_unchanged(drawings, moved),
+            Self::Replace { id, drawing } | Self::Style { id, drawing, .. } => {
+                replace(drawings, id, drawing)
+            }
+            Self::Remove(id) => remove(drawings, id),
+            Self::Reorder { ids, step } => reorder(drawings, ids, step),
+            Self::Group { items, id, name } => {
+                let grouped = groups::create(drawings, &items, id, &name);
+                take_list(drawings, grouped)
+            }
+            Self::Move { items, place } => {
+                let moved = groups::move_to(drawings, &items, place);
+                take_list(drawings, moved)
+            }
+            Self::RenameGroup { id, name } => {
+                let renamed = groups::rename(drawings, id, &name);
+                take_list(drawings, Some(renamed))
+            }
+            Self::Share { id, new_id, reach } => share(drawings, id, new_id, reach),
+            Self::RenameDrawing { id, name } => rename(drawings, id, &name),
+        }
+    }
+
+    /// What it moves in the stack or the tree.
+    fn moves(&self) -> Vec<groups::Item> {
+        match self {
+            Self::Reorder { ids, .. } => ids.iter().copied().map(groups::Item::Drawing).collect(),
+            Self::Group { items, .. } | Self::Move { items, .. } => items.clone(),
+            _ => Vec::new(),
+        }
+    }
+}
+
 /// Applies a batch of commands to a chart's drawings. Returns whether anything other than the
 /// transient ruler changed, which is what makes the batch one undo step: a batch that only
 /// adds a ruler, replaces a drawing with itself or names one that is gone is no edit at all.
@@ -70,104 +108,7 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
     // What the groups were, so what this edit makes of them counts as newer.
     let was = groups::claims(drawings);
     for command in commands {
-        match command {
-            DrawingCommand::Add(drawing) => {
-                changed |= !drawing.is_ruler();
-                // A copy of a grouped drawing joins its group at the top, not the stack's.
-                let group = drawing
-                    .filing()
-                    .and_then(|filing| filing.groups.last())
-                    .map(|group| group.id);
-                let top_of_group = group.and_then(|group| {
-                    drawings
-                        .iter()
-                        .rposition(|d| d.filing().is_some_and(|filing| filing.is_in(group)))
-                });
-                match top_of_group {
-                    Some(index) => drawings.insert(index + 1, drawing),
-                    None => drawings.push(drawing),
-                }
-            }
-            DrawingCommand::ReplaceUnchanged(moved) => {
-                if !moved.iter().all(|(from, _)| drawings.contains(from)) {
-                    continue;
-                }
-                for (from, to) in moved {
-                    if let Some(slot) = drawings.iter_mut().find(|d| **d == from) {
-                        changed |= *slot != to && !slot.is_ruler();
-                        *slot = to;
-                    }
-                }
-            }
-            DrawingCommand::Replace { id, mut drawing }
-            | DrawingCommand::Style {
-                id, mut drawing, ..
-            } => {
-                let Some(slot) = drawings.iter_mut().find(|d| d.id() == id) else {
-                    continue;
-                };
-                // Filing is the tree's to change: an edit made from an older copy (an open
-                // dialog, an agent's plan) must not move the drawing back.
-                if let (Some(kept), Some(filing)) = (slot.filing(), drawing.filing_mut()) {
-                    filing.clone_from(kept);
-                }
-                if *slot != drawing {
-                    changed |= !slot.is_ruler();
-                    *slot = drawing;
-                }
-            }
-            DrawingCommand::Remove(id) => {
-                let before = drawings.len();
-                let ruler = drawings.iter().any(|d| d.id() == id && d.is_ruler());
-                // By the id a row was saved with, so one this version cannot read can be deleted.
-                drawings.retain(|d| d.stored_id() != id);
-                changed |= drawings.len() != before && !ruler;
-            }
-            DrawingCommand::Share { id, new_id, reach } => {
-                let Some(slot) = drawings
-                    .iter_mut()
-                    .find(|d| d.id() == id && d.filing().is_some())
-                else {
-                    continue;
-                };
-                let mut shared = slot.clone().with_id(new_id);
-                if let Some(filing) = shared.filing_mut() {
-                    filing.reach = reach;
-                }
-                changed |= *slot != shared;
-                *slot = shared;
-            }
-            DrawingCommand::Reorder { ids, step } => {
-                let ids: Vec<u64> = ids
-                    .into_iter()
-                    .filter(|id| drawings.iter().any(|d| d.id() == *id && !d.is_ruler()))
-                    .collect();
-                changed |= groups::restack(drawings, &ids, step);
-            }
-            DrawingCommand::Group { items, id, name } => {
-                let grouped = groups::create(drawings, &items, id, &name);
-                changed |= replace_list(drawings, grouped);
-            }
-            DrawingCommand::Move { items, place } => {
-                let moved = groups::move_to(drawings, &items, place);
-                changed |= replace_list(drawings, moved);
-            }
-            DrawingCommand::RenameGroup { id, name } => {
-                let renamed = groups::rename(drawings, id, &name);
-                changed |= replace_list(drawings, Some(renamed));
-            }
-            DrawingCommand::RenameDrawing { id, name } => {
-                let filing = drawings
-                    .iter_mut()
-                    .find(|d| d.stored_id() == id)
-                    .and_then(Drawing::filing_mut);
-                let name = filing::clean_name(&name);
-                if let Some(filing) = filing.filter(|filing| filing.name != name) {
-                    filing.name = name;
-                    changed = true;
-                }
-            }
-        }
+        changed |= command.apply(drawings);
     }
     if changed {
         groups::normalize(drawings);
@@ -179,43 +120,122 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
 /// The drawings `commands` move among `drawings`, as opposed to those they only pass.
 pub fn moved_by(commands: &[DrawingCommand], drawings: &[Drawing]) -> HashSet<u64> {
     let mut moved = HashSet::new();
-    let mut take = |items: &[groups::Item]| {
-        for item in items {
-            match item {
-                groups::Item::Drawing(id) => {
-                    moved.insert(*id);
-                }
-                groups::Item::Group(group) => moved.extend(
-                    drawings
-                        .iter()
-                        .filter(|d| {
-                            d.filing()
-                                .is_some_and(|f| f.groups.iter().any(|claim| claim.id == *group))
-                        })
-                        .map(Drawing::stored_id),
-                ),
+    for item in commands.iter().flat_map(DrawingCommand::moves) {
+        match item {
+            groups::Item::Drawing(id) => {
+                moved.insert(id);
             }
-        }
-    };
-    for command in commands {
-        match command {
-            DrawingCommand::Reorder { ids, .. } => {
-                take(
-                    &ids.iter()
-                        .copied()
-                        .map(groups::Item::Drawing)
-                        .collect::<Vec<_>>(),
-                );
-            }
-            DrawingCommand::Group { items, .. } | DrawingCommand::Move { items, .. } => take(items),
-            _ => {}
+            groups::Item::Group(group) => moved.extend(
+                drawings
+                    .iter()
+                    .filter(|d| d.filing().is_some_and(|filing| filing.is_in(group)))
+                    .map(Drawing::stored_id),
+            ),
         }
     }
     moved
 }
 
-/// Takes the list a group operation made; `None` is a refusal. Returns whether it differs.
-fn replace_list(drawings: &mut Vec<Drawing>, next: Option<Vec<Drawing>>) -> bool {
+// Each command on its own. They return whether it was an edit, as `DrawingCommand::apply` does.
+
+fn add(drawings: &mut Vec<Drawing>, drawing: Drawing) -> bool {
+    let edit = !drawing.is_ruler();
+    // A copy of a grouped drawing joins its group at the top, not the stack's.
+    let group = drawing
+        .filing()
+        .and_then(|filing| filing.groups.last())
+        .map(|group| group.id);
+    let top_of_group = group.and_then(|group| {
+        drawings
+            .iter()
+            .rposition(|d| d.filing().is_some_and(|filing| filing.is_in(group)))
+    });
+    match top_of_group {
+        Some(index) => drawings.insert(index + 1, drawing),
+        None => drawings.push(drawing),
+    }
+    edit
+}
+
+fn replace_unchanged(drawings: &mut [Drawing], moved: Vec<(Drawing, Drawing)>) -> bool {
+    if !moved.iter().all(|(from, _)| drawings.contains(from)) {
+        return false;
+    }
+    let mut changed = false;
+    for (from, to) in moved {
+        if let Some(slot) = drawings.iter_mut().find(|d| **d == from) {
+            changed |= *slot != to && !slot.is_ruler();
+            *slot = to;
+        }
+    }
+    changed
+}
+
+fn replace(drawings: &mut [Drawing], id: u64, mut drawing: Drawing) -> bool {
+    let Some(slot) = drawings.iter_mut().find(|d| d.id() == id) else {
+        return false;
+    };
+    // Filing is the tree's to change: an edit made from an older copy (an open
+    // dialog, an agent's plan) must not move the drawing back.
+    if let (Some(kept), Some(filing)) = (slot.filing(), drawing.filing_mut()) {
+        filing.clone_from(kept);
+    }
+    if *slot == drawing {
+        return false;
+    }
+    let edit = !slot.is_ruler();
+    *slot = drawing;
+    edit
+}
+
+fn remove(drawings: &mut Vec<Drawing>, id: u64) -> bool {
+    let before = drawings.len();
+    let ruler = drawings.iter().any(|d| d.id() == id && d.is_ruler());
+    // By the id a row was saved with, so one this version cannot read can be deleted.
+    drawings.retain(|d| d.stored_id() != id);
+    drawings.len() != before && !ruler
+}
+
+fn reorder(drawings: &mut Vec<Drawing>, ids: Vec<u64>, step: i32) -> bool {
+    let ids: Vec<u64> = ids
+        .into_iter()
+        .filter(|id| drawings.iter().any(|d| d.id() == *id && !d.is_ruler()))
+        .collect();
+    groups::restack(drawings, &ids, step)
+}
+
+fn share(drawings: &mut [Drawing], id: u64, new_id: u64, reach: Option<synced::Reach>) -> bool {
+    let Some(slot) = drawings
+        .iter_mut()
+        .find(|d| d.id() == id && d.filing().is_some())
+    else {
+        return false;
+    };
+    let mut shared = slot.clone().with_id(new_id);
+    if let Some(filing) = shared.filing_mut() {
+        filing.reach = reach;
+    }
+    let edit = *slot != shared;
+    *slot = shared;
+    edit
+}
+
+fn rename(drawings: &mut [Drawing], id: u64, name: &str) -> bool {
+    let name = filing::clean_name(name);
+    let filing = drawings
+        .iter_mut()
+        .find(|d| d.stored_id() == id)
+        .and_then(Drawing::filing_mut)
+        .filter(|filing| filing.name != name);
+    let edit = filing.is_some();
+    if let Some(filing) = filing {
+        filing.name = name;
+    }
+    edit
+}
+
+/// Takes the list a group operation made; `None` is a refusal.
+fn take_list(drawings: &mut Vec<Drawing>, next: Option<Vec<Drawing>>) -> bool {
     match next {
         Some(next) if next != *drawings => {
             *drawings = next;
