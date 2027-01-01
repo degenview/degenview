@@ -99,7 +99,7 @@ impl ChartCard {
             .filter(|level| {
                 matches!(level, HoverLevel::Price(_)) || crosshair.owner_id == chart_id
             })
-            .and_then(|level| self.level_on_screen(scene, level, scene.shown))
+            .and_then(|level| self.level_on_screen(scene, level))
             .filter(|(area, ..)| {
                 !matches!(answering, Some((on, axes)) if on == *area && axes.price().is_none())
             });
@@ -163,12 +163,11 @@ impl ChartCard {
     }
 
     /// Where `level` lies on this chart, with the text its tag carries; `None` when it is out of
-    /// sight. A pane's scale is fitted over `bars`.
+    /// sight.
     pub(super) fn level_on_screen(
         &self,
         scene: &Scene,
         level: HoverLevel,
-        bars: &[Kline],
     ) -> Option<(Area, f32, String)> {
         let layout = scene.layout;
         match level {
@@ -185,19 +184,11 @@ impl ChartCard {
                     .pane_outputs
                     .iter()
                     .position(|(pane, _)| *pane == id)?;
-                let (pane, pine) = (layout.pane_rects[index], layout.pane_outputs[index].1);
-                let scale = readable_pane_scale(
-                    pine,
-                    scene.view.visible,
-                    bars,
-                    layout.plot,
-                    pane,
-                    scene.view.slot_width,
-                    layout.pane_specs[index].zoom,
-                )?;
-                let y = scale.y(value);
-                pane.y_range().contains(y).then(|| {
-                    let label = pane_tag_label(pine, &scale, value);
+                let pane = scene.readable_pane(index)?;
+                let y = pane.scale.y(value);
+                pane.rect.y_range().contains(y).then(|| {
+                    let pine = layout.pane_outputs[index].1;
+                    let label = pane_tag_label(pine, &pane.scale, value);
                     (Area::Pane(index), y, label)
                 })
             }

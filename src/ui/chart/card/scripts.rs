@@ -611,25 +611,6 @@ pub(super) fn pane_scale(
     PriceScale::linear(low, high, plot.top(), plot.height())
 }
 
-/// The scale a value can be read on in the script pane at `pane`. A folded pane, and one with
-/// nothing to scale (a script still waiting for its inputs), has none.
-pub(super) fn readable_pane_scale(
-    pine: &VisualOutput,
-    visible: VisibleBars,
-    shown: &[Kline],
-    price_plot: Rect,
-    pane: Rect,
-    slot: f32,
-    zoom: f64,
-) -> Option<PriceScale> {
-    (shows_values(pane) && crate::ui::pine::geometry::pane_has_scale(pine, visible, shown)).then(
-        || {
-            let plot = pane_plot(price_plot, pane);
-            pane_scale(pine, visible, shown, plot, slot, zoom)
-        },
-    )
-}
-
 /// A script pane a drawing can be made on or picked in: where its values are drawn and the scale
 /// they are read on.
 pub(super) struct PaneInput {

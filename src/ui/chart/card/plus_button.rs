@@ -91,7 +91,7 @@ impl ChartCard {
             .filter(|crosshair| !crosshair.frozen && crosshair.owner_id == chart_id)
             .and_then(|crosshair| {
                 let level = crosshair.level?;
-                let (area, y, label) = self.level_on_screen(scene, level, scene.data.candles)?;
+                let (area, y, label) = self.level_on_screen(scene, level)?;
                 let x = plot.left() + plot.width() * crosshair.x_fraction as f32;
                 let time_ms = scene.projection().bar_time(x);
                 let (value, pane) = match (level, area) {
@@ -128,8 +128,7 @@ impl ChartCard {
                     },
                     None => HoverLevel::Price(spot.value),
                 };
-                let Some((_, y, label)) = self.level_on_screen(scene, level, scene.data.candles)
-                else {
+                let Some((_, y, label)) = self.level_on_screen(scene, level) else {
                     return;
                 };
                 canvas::horizontal(painter, (plot.left(), plot.right()), y, style.crosshair);

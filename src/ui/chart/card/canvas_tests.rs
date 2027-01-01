@@ -3678,6 +3678,27 @@ fn frame_with_crosshair(harness: &mut Harness, at: Pos2) {
     }
 }
 
+/// A mark hung off the bars stretches its pane to their prices: of the bars in view alone.
+#[test]
+fn the_plus_button_is_level_with_the_pointer_in_a_pane_scaled_to_the_bars_in_view() {
+    let mut harness = zoomed(40, 0.0);
+    let id = harness.card.add_pine_instance(
+        None,
+        "Marks",
+        "//@version=6\nindicator(\"Marks\")\nplotshape(true, location = location.abovebar)\n",
+    );
+    wait_for_run(&mut harness, id);
+    harness.draw();
+    let plot = harness.card.probe.as_ref().expect("plot").plot;
+    let at = Pos2::new(plot.center().x, plot.bottom() + 60.0);
+    frame_with_crosshair(&mut harness, at);
+    let button = harness.card.plus.shown.as_ref().expect("a button").rect;
+    assert!(
+        (button.center().y - at.y).abs() <= 1.0,
+        "{button:?} at {at:?}"
+    );
+}
+
 #[test]
 fn a_gesture_crossing_the_plus_button_is_not_dropped() {
     let mut harness = Harness::new(ChartCanvas::default());
