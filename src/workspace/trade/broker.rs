@@ -274,18 +274,20 @@ impl ChartWorkspace {
     }
 
     /// Draws the ticket, the edit sheet and the cancel question when the panel (which normally does)
-    /// is closed, and passes on what it has to say.
+    /// is closed, and passes on what it has to say. The answer to a cancel comes after its question
+    /// is gone, and maybe after the tab went to another venue.
     pub(in crate::workspace) fn show_broker_dialogs(&mut self, ctx: &egui::Context) {
-        let Some((backend, _)) = self.active_broker() else {
+        panel::poll_flights(ctx, &mut self.trade.broker_panel);
+        if self.trade.panel_visible {
             return;
-        };
-        if !self.trade.panel_visible && self.trade.broker_panel.has_dialog() {
+        }
+        if self.trade.broker_panel.has_dialog()
+            && let Some((backend, _)) = self.active_broker()
+        {
             panel::dialogs_only(ctx, &mut self.trade.broker_panel, &*backend);
         }
         // The panel shows its own message; with it closed the tab's notice does.
-        if !self.trade.panel_visible
-            && let Some((text, error)) = self.trade.broker_panel.take_notice()
-        {
+        if let Some((text, error)) = self.trade.broker_panel.take_notice() {
             self.say(text, error);
         }
     }
@@ -605,7 +607,9 @@ mod tests {
             let cross_of = |row: &str| {
                 let y = screen.rects_of(row).first()?.center().y;
                 let crosses = screen.buttons("Cancel this order");
-                let cross = crosses.iter().find(|(at, _)| at.y_range().contains(y));
+                let cross = crosses
+                    .iter()
+                    .find(|(at, on)| *on && at.y_range().contains(y));
                 cross.map(|(at, _)| at.center())
             };
             let crosses = ["0.001 @ 81,234", "0.001 @ 81,235"].map(cross_of);
@@ -616,27 +620,54 @@ mod tests {
             (crosses, answers, screen.words())
         };
 
+        let refuse = |reason: Option<&str>| {
+            let reason = reason.map(str::to_owned);
+            exchange.rest.with_state(|s| s.cancel_failure = reason);
+        };
+
         ask(true);
         let before = cancels();
         let order = place("81234.00");
-        for accepts in [false, true] {
-            let (crosses, _, words) = draw(&mut workspace, None);
-            let cross = crosses[0].unwrap_or_else(|| panic!("no cross among {words:?}"));
-            let (_, answers, words) = draw(&mut workspace, Some(cross));
+        for (answer, refusal, sent, told) in [
+            (0, None, 0, None),
+            (
+                1,
+                Some("NOT_ALLOWED_TO_CANCEL"),
+                1,
+                Some("cannot be cancelled"),
+            ),
+            (1, None, 2, Some("Cancel requested")),
+        ] {
+            refuse(refusal);
+            let sent_before = cancels();
+            let mut crosses = [None; 2];
+            wait("the cross", || {
+                crosses = draw(&mut workspace, None).0;
+                crosses[0].is_some()
+            });
+            let (_, answers, words) = draw(&mut workspace, crosses[0]);
             assert!(!workspace.trade.panel_visible);
             assert!(
                 words.iter().any(|word| word == "Buy 0.001 BTC-USD"),
                 "the question names the order: {words:?}"
             );
-            assert_eq!(cancels(), before, "nothing is cancelled before the answer");
-            let answer = answers[usize::from(accepts)];
-            draw(&mut workspace, Some(answer.expect("a button")));
+            assert_eq!(cancels(), sent_before, "nothing is sent before the answer");
+            workspace.context.notice = None;
+            draw(&mut workspace, Some(answers[answer].expect("a button")));
             assert!(!workspace.trade.broker_panel.cancel_ask_open());
-            if !accepts {
+            wait("the cancel request", || cancels() == before + sent);
+            // What came of it is told with the panel closed and the question gone.
+            if let Some(told) = told {
+                wait("the broker's answer", || {
+                    draw(&mut workspace, None);
+                    let notice = workspace.context.notice.as_ref();
+                    notice.is_some_and(|n| n.text.contains(told) && n.error == refusal.is_some())
+                });
+            }
+            if sent < 2 {
                 assert!(has_status(&order, OrderStatus::Open), "the order is kept");
             }
         }
-        wait("the cancel request", || cancels() == before + 1);
         wait("the order to change", || {
             !has_status(&order, OrderStatus::Open)
         });
@@ -647,7 +678,7 @@ mod tests {
         let cross = crosses[1].unwrap_or_else(|| panic!("no cross among {words:?}"));
         draw(&mut workspace, Some(cross));
         assert!(!workspace.trade.broker_panel.cancel_ask_open());
-        wait("the cancel without a question", || cancels() == before + 2);
+        wait("the cancel without a question", || cancels() == before + 3);
         wait("the order to change", || {
             !has_status(&order, OrderStatus::Open)
         });
