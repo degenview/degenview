@@ -64,7 +64,14 @@ pub enum Class {
     /// Coins against a currency, and the USDT markets (coins, and tokens of shares and
     /// commodities).
     Crypto,
+    /// Shares with a company behind them.
     Stock,
+    /// Exchange-traded funds, listed open-ended funds and over-the-counter funds.
+    Fund,
+    /// Commodity and financial futures.
+    Future,
+    /// Equity and index options.
+    Option,
 }
 
 /// The kind of market the id `symbol` names.

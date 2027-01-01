@@ -44,7 +44,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 30] = [
+pub const PROVIDERS: [DataSource; 31] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -77,6 +77,8 @@ pub const PROVIDERS: [DataSource; 30] = [
     DataSource::Oanda,
     // One key for the US markets, pairs and coins, which only exists once it is saved.
     DataSource::TwelveData,
+    // One key for A-shares and indices, which only exists once it is saved.
+    DataSource::Tonghuashun,
     // The public demo or the person's own account, listed while turned on.
     DataSource::DxFeed,
     // Indicative prices from third parties: listed after the venues markets trade on.
@@ -191,6 +193,14 @@ impl Scope {
                     | Self::Dashboards
             );
         }
+        // Tonghuashun lists A-shares, A-share indices, funds, futures and options: every tab but forex,
+        // options and predictions.
+        if source == DataSource::Tonghuashun {
+            return !matches!(
+                self,
+                Self::Forex | Self::Options | Self::Predictions | Self::Dashboards
+            );
+        }
         match self {
             Self::All | Self::Watchlists => opens_as_market(source),
             Self::Stocks => source.lists_stocks(),
@@ -229,11 +239,13 @@ impl Scope {
             return match self {
                 Self::All | Self::Watchlists => true,
                 Self::Stocks => class == Class::Stock && !result.etf,
-                Self::Etfs => class == Class::Stock && result.etf,
+                Self::Etfs => (class == Class::Stock && result.etf) || class == Class::Fund,
                 Self::Indices => class == Class::Index,
                 Self::Crypto => class == Class::Crypto,
                 Self::Forex => class == Class::Forex,
-                Self::Futures | Self::Options | Self::Predictions | Self::Dashboards => false,
+                Self::Futures => class == Class::Future,
+                Self::Options => class == Class::Option,
+                Self::Predictions | Self::Dashboards => false,
             };
         }
         if let Some(kind) = result.source.terminal_kind(&result.full_symbol) {
@@ -563,6 +575,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::TwelveData
+        | DataSource::Tonghuashun
         | DataSource::DxFeed
         | DataSource::Biquote
         | DataSource::MetaTrader => {
@@ -1149,6 +1162,7 @@ mod tests {
                 DataSource::Vci,
                 DataSource::Moex,
                 DataSource::TwelveData,
+                DataSource::Tonghuashun,
                 DataSource::Biquote
             ]
         );
@@ -1178,6 +1192,7 @@ mod tests {
                 DataSource::Vci,
                 DataSource::Tiingo,
                 DataSource::Oanda,
+                DataSource::Tonghuashun,
                 DataSource::Biquote,
                 DataSource::Deriv,
             ]
@@ -1282,6 +1297,7 @@ mod tests {
             DataSource::Oanda,
             DataSource::Tiingo,
             DataSource::TwelveData,
+            DataSource::Tonghuashun,
             DataSource::Biquote,
             DataSource::CryptoCap,
             DataSource::Deriv,
@@ -1443,5 +1459,26 @@ mod tests {
         assert!(related(
             SearchResult::new(DataSource::Binance, "TRUMPUSDT", "TRUMPUSDT").pair("TRUMP", "USDT")
         ));
+    }
+
+    /// Every market source the app can chart is offered in the symbol picker: a new source must be
+    /// added to `PROVIDERS` or it will not show under "All venues".
+    #[test]
+    fn every_market_source_is_in_symbol_picker_providers() {
+        let excluded = [
+            DataSource::Polymarket,
+            DataSource::Kalshi,
+            DataSource::CoinMarketCap,
+            DataSource::Formula,
+            DataSource::Custom,
+        ];
+        for source in DataSource::ALL {
+            if !excluded.contains(&source) {
+                assert!(
+                    PROVIDERS.contains(&source),
+                    "{source:?} missing from symbol_picker PROVIDERS"
+                );
+            }
+        }
     }
 }

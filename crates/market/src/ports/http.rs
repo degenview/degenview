@@ -77,6 +77,10 @@ pub enum Pace {
     TwelveData {
         per_minute: u16,
     },
+    /// Tonghuashun's requests a minute: the key's plan sets the allowance.
+    Tonghuashun {
+        per_minute: u16,
+    },
 }
 
 impl Pace {

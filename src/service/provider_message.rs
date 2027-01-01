@@ -128,11 +128,29 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
             "{provider} sent an answer DegenView could not read",
             provider = provider
         ),
-        ErrorKind::Refused(Some(refusal)) => tr!(
-            "{provider} error: {message}",
-            provider = provider,
-            message = refusal
-        ),
+        ErrorKind::Refused(Some(refusal)) => match refusal.as_str() {
+            "tonghuashun:missing_required_parameter" => tr!(
+                "{provider} 缺少必填参数 (code 1001)",
+                provider = provider
+            ),
+            "tonghuashun:invalid_parameter_format" => tr!(
+                "{provider} 参数格式无效 (code 1002)",
+                provider = provider
+            ),
+            "tonghuashun:parameter_out_of_range" => tr!(
+                "{provider} 参数超出范围 (code 1003)",
+                provider = provider
+            ),
+            "tonghuashun:parameter_conflict" => tr!(
+                "{provider} 参数冲突 (code 1004)",
+                provider = provider
+            ),
+            _ => tr!(
+                "{provider} error: {message}",
+                provider = provider,
+                message = refusal
+            ),
+        },
         ErrorKind::Refused(None) => {
             tr!("{provider} refused the request", provider = provider)
         }

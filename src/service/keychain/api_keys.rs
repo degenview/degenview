@@ -26,6 +26,7 @@ const CMC_SERVICE: &str = "es.nico.degenview.coinmarketcap";
 const TIINGO_SERVICE: &str = "es.nico.degenview.tiingo";
 const BITPANDA_SERVICE: &str = "es.nico.degenview.bitpanda-data";
 const TWELVEDATA_SERVICE: &str = "es.nico.degenview.twelvedata";
+const TONGHUASHUN_SERVICE: &str = "es.nico.degenview.tonghuashun";
 /// The account every single-key item is saved under.
 const API_KEY_ACCOUNT: &str = "api-key-v1";
 
@@ -463,6 +464,12 @@ pub const TWELVEDATA_KEY: ApiKeyItem = ApiKeyItem(Scope {
     shared_group: false,
 });
 
+/// Tonghuashun's API key.
+pub const TONGHUASHUN_KEY: ApiKeyItem = ApiKeyItem(Scope {
+    service: TONGHUASHUN_SERVICE,
+    shared_group: false,
+});
+
 /// Tiingo's API token.
 pub const TIINGO_KEY: ApiKeyItem = ApiKeyItem(Scope {
     service: TIINGO_SERVICE,
@@ -517,6 +524,12 @@ impl ApiKeyStore {
     pub fn twelvedata() -> &'static Self {
         static STORE: OnceLock<ApiKeyStore> = OnceLock::new();
         STORE.get_or_init(|| Self::with_backend(TWELVEDATA_KEY, default_backend()))
+    }
+
+    /// Tonghuashun's key, as the app saves it.
+    pub fn tonghuashun() -> &'static Self {
+        static STORE: OnceLock<ApiKeyStore> = OnceLock::new();
+        STORE.get_or_init(|| Self::with_backend(TONGHUASHUN_KEY, default_backend()))
     }
 
     /// Tiingo's token, as the app saves it.
@@ -601,6 +614,7 @@ pub const CMC_API_KEY_ENV: &str = "DEGENVIEW_CMC_API_KEY";
 pub const TIINGO_API_KEY_ENV: &str = "DEGENVIEW_TIINGO_API_KEY";
 pub const BITPANDA_API_KEY_ENV: &str = "DEGENVIEW_BITPANDA_API_KEY";
 pub const TWELVEDATA_API_KEY_ENV: &str = "DEGENVIEW_TWELVEDATA_API_KEY";
+pub const TONGHUASHUN_API_KEY_ENV: &str = "DEGENVIEW_TONGHUASHUN_API_KEY";
 
 fn non_empty(value: Option<String>) -> Option<String> {
     value
@@ -869,6 +883,14 @@ pub fn twelvedata_api_key() -> Option<String> {
     twelvedata_api_key_with(ApiKeyStore::twelvedata(), &|name| std::env::var(name).ok())
 }
 
+/// The Tonghuashun key to send: the saved one, else the environment.
+pub fn tonghuashun_api_key_with(
+    store: &ApiKeyStore,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    saved_or_env(store, env, TONGHUASHUN_API_KEY_ENV)
+}
+
 /// The Tiingo token to send: the saved one, else the environment.
 pub fn tiingo_api_key_with(
     store: &ApiKeyStore,
@@ -896,6 +918,7 @@ fn from_environment_with(source: DataSource, env: &dyn Fn(&str) -> Option<String
         DataSource::Tiingo => non_empty(env(TIINGO_API_KEY_ENV)).is_some(),
         DataSource::Bitpanda => non_empty(env(BITPANDA_API_KEY_ENV)).is_some(),
         DataSource::TwelveData => non_empty(env(TWELVEDATA_API_KEY_ENV)).is_some(),
+        DataSource::Tonghuashun => non_empty(env(TONGHUASHUN_API_KEY_ENV)).is_some(),
         _ => false,
     }
 }

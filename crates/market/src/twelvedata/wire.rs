@@ -157,7 +157,7 @@ pub(super) fn symbol(id: &str) -> Result<String, ProviderError> {
             ErrorKind::UnknownSymbol,
         ));
     }
-    Ok(id.replace('/', "%2F"))
+    Ok(id.to_owned())
 }
 
 #[cfg(test)]
@@ -182,7 +182,7 @@ mod tests {
 
     #[test]
     fn a_market_goes_into_an_address_or_is_none() {
-        assert_eq!(symbol("EUR/USD").unwrap(), "EUR%2FUSD");
+        assert_eq!(symbol("EUR/USD").unwrap(), "EUR/USD");
         assert_eq!(symbol("BRK.B").unwrap(), "BRK.B");
         assert!(symbol("A&B").is_err());
         assert!(symbol("").is_err());

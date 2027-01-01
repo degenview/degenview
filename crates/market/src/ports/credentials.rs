@@ -86,6 +86,9 @@ pub trait Credentials: Send + Sync {
     /// Twelve Data's API key.
     fn twelvedata(&self) -> Option<String>;
 
+    /// Tonghuashun's API key.
+    fn tonghuashun(&self) -> Option<String>;
+
     /// Bitpanda Fusion's API key.
     fn bitpanda(&self) -> Option<String>;
 }

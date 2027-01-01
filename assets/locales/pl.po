@@ -763,6 +763,10 @@ msgstr ""
 "Adres URL, który odpowiada JSON, JSON Lines lub CSV. Jest on ponownie i "
 "ponownie zapytany."
 
+#: src/ui/settings/market_data.rs
+msgid "A-shares, funds (adjusted NAV), indices, futures and options"
+msgstr "Akcje, fundusze (skorygowana WAN), indeksy, futures i opcje chińskie"
+
 #: src/model/drawings/tool.rs
 msgid "ABCD pattern"
 msgstr "Wzorzec ABCD"
@@ -30000,6 +30004,11 @@ msgstr "Brak dostępnych danych"
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Rynki Twelve Data zapisuje się jak AAPL, EUR/USD lub BTC/USD"
 
+msgid ""
+"Connect a Tonghuashun API key to chart A-share, fund (adjusted NAV), index, futures and options daily bars, see "
+"snapshots and search symbols."
+msgstr "Podłącz klucz API Tonghuashun, aby wyświetlać dzienne świece akcji, funduszy (skorygowana WAN), indeksów, futures i opcji chińskich, zobaczyć migawki i wyszukiwać symbole."
+
 msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
 msgstr "Połącz klucz API Twelve Data, aby wyszukiwać i wyświetlać wykresy akcji i ETF-ów z USA, par walutowych, metali i kryptowalut. Wystarczy darmowy plan."
 
@@ -30011,6 +30020,24 @@ msgstr "Otwórz w panelu stronę kluczy API i skopiuj swój klucz."
 
 msgid "Open Twelve Data’s API keys page"
 msgstr "Otwórz stronę kluczy API Twelve Data"
+
+msgid "Create a Tonghuashun account."
+msgstr "Utwórz konto Tonghuashun"
+
+msgid "Open Tonghuashun’s API keys page"
+msgstr "Otwórz stronę kluczy API Tonghuashun"
+
+msgid "{provider} 缺少必填参数 (code 1001)"
+msgstr "{provider} brakuje wymaganego parametru (kod 1001)"
+
+msgid "{provider} 参数格式无效 (code 1002)"
+msgstr "{provider} nieprawidłowy format parametru (kod 1002)"
+
+msgid "{provider} 参数超出范围 (code 1003)"
+msgstr "{provider} parametr poza zakresem (kod 1003)"
+
+msgid "{provider} 参数冲突 (code 1004)"
+msgstr "{provider} konflikt parametrów (kod 1004)"
 
 msgid "Set up Twelve Data to search its markets"
 msgstr "Skonfiguruj Twelve Data, aby wyszukiwać jego rynki"

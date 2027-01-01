@@ -8,6 +8,7 @@ use crate::market::grammar;
 use crate::market::grammar::biquote;
 use crate::market::grammar::dxfeed;
 use crate::market::grammar::perpetual;
+use crate::market::grammar::tonghuashun;
 use crate::market::grammar::twelvedata;
 use crate::market::index::{self, StockIndex};
 use crate::market::metatrader;
@@ -61,6 +62,10 @@ pub enum DataSource {
     /// Twelve Data (Settings ▸ Market Data ▸ Twelve Data): US shares and funds, currency pairs, metals and
     /// coins, and listings of other exchanges on a plan that has them, from one key.
     TwelveData,
+    /// Tonghuashun (Settings ▸ Market Data ▸ Tonghuashun): A-share, fund, index and futures daily
+    /// bars, snapshots and symbol search on `https://fuyao.aicubes.cn`, signed with `X-api-key`.
+    #[serde(rename = "tonghuashun")]
+    Tonghuashun,
     /// dxFeed (Settings ▸ Market Data ▸ dxFeed): the public demo or the user's own account, over
     /// dxLink ([`crate::market::grammar::dxfeed`]).
     #[serde(rename = "dxfeed")]
@@ -115,6 +120,7 @@ impl DataSource {
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
             Self::TwelveData => "Twelve Data",
+            Self::Tonghuashun => "同花顺",
             Self::DxFeed => "dxFeed",
             Self::Biquote => "biquote",
             Self::MetaTrader => "MetaTrader 5",
@@ -156,6 +162,7 @@ impl DataSource {
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
             Self::TwelveData => "TWELVEDATA",
+            Self::Tonghuashun => "TONGHUASHUN",
             Self::DxFeed => "DXFEED",
             Self::Biquote => "BIQUOTE",
             Self::MetaTrader => "MT5",
@@ -172,7 +179,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 35] = [
+    pub const ALL: [DataSource; 36] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -196,6 +203,7 @@ impl DataSource {
         DataSource::Oanda,
         DataSource::Tiingo,
         DataSource::TwelveData,
+        DataSource::Tonghuashun,
         DataSource::DxFeed,
         DataSource::Biquote,
         DataSource::MetaTrader,
@@ -255,6 +263,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::Tonghuashun
             | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
@@ -508,6 +517,7 @@ impl DataSource {
         match self {
             Self::Biquote => Some(biquote::class(symbol.trim())),
             Self::TwelveData => Some(twelvedata::class(symbol.trim())),
+            Self::Tonghuashun => Some(tonghuashun::class(symbol.trim())),
             Self::DxFeed => Some(dxfeed::class(symbol.trim())),
             _ => None,
         }
@@ -697,6 +707,7 @@ impl DataSource {
                 | Self::Yahoo
                 | Self::Ibkr
                 | Self::TwelveData
+                | Self::Tonghuashun
                 | Self::DxFeed
                 | Self::Vci
                 | Self::Moex
@@ -877,6 +888,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::Tonghuashun
             | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
@@ -1036,8 +1048,10 @@ impl DataSource {
         }
         match self.market_class(symbol) {
             Some(biquote::Class::Forex) => Some(if currency_pair() { WHOLE } else { CFD }),
-            Some(biquote::Class::Index) => Some(CFD),
-            Some(biquote::Class::Stock) => Some(WHOLE),
+            Some(biquote::Class::Index)
+            | Some(biquote::Class::Future)
+            | Some(biquote::Class::Option) => Some(CFD),
+            Some(biquote::Class::Stock) | Some(biquote::Class::Fund) => Some(WHOLE),
             Some(biquote::Class::Crypto) => None,
             None if self == Self::Deriv => Some(CFD),
             None if self.index(symbol).is_some() || self.is_vci_index(symbol) => Some(WHOLE),
@@ -1682,6 +1696,7 @@ mod tests {
                 DataSource::Yahoo,
                 DataSource::Ibkr,
                 DataSource::TwelveData,
+                DataSource::Tonghuashun,
                 DataSource::DxFeed,
                 DataSource::Vci,
                 DataSource::Moex

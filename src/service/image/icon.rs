@@ -340,9 +340,11 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> Chain {
         return stock_icon(&company_ticker(source, ticker)).into();
     }
     match source.market_class(ticker) {
-        Some(Class::Stock) => return stock_icon(ticker).into(),
-        // No coin and no company stands behind a currency pair or an index.
-        Some(Class::Forex | Class::Index) => return (None, false).into(),
+        Some(Class::Stock | Class::Fund) => return stock_icon(ticker).into(),
+        // No coin and no company stands behind a currency pair, an index, a future or an option.
+        Some(Class::Forex | Class::Index | Class::Future | Class::Option) => {
+            return (None, false).into();
+        }
         Some(Class::Crypto) | None => {}
     }
     // A share or a commodity under a coin's ticker would take that coin's artwork.

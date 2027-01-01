@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Tonghuashun is now a market data source: add its key in Settings to chart A-share, fund (adjusted NAV), index, futures and options daily bars, see snapshots and search symbols.",
+      "de": "Tonghuashun ist nun eine Marktdatenquelle: Füge seinen Schlüssel in den Einstellungen hinzu, um A-Aktien-, Fonds- (bereinigter NAV), Index-, Futures- und Optionen-Tageskurse zu charten, Snapshots zu sehen und Symbole zu suchen.",
+      "es": "Tonghuashun ahora es una fuente de datos de mercado: agregue su clave en Configuración para graficar barras diarias de acciones, fondos (NAV ajustado), índices, futuros y opciones chinos, ver capturas y buscar símbolos.",
+      "ru": "Tonghuashun теперь является источником рыночных данных: добавьте его ключ в настройках, чтобы строить графики дневных баров A-акций, фондов (скорректированная чистая стоимость), индексов, фьючерсов и опционов, видеть снимки и искать символы.",
+      "zh": "同花顺现已成为市场数据源：在设置中添加其密钥，即可查看A股、基金（复权净值）、指数、期货和期权日线K线、快照行情及搜索标的。",
+      "pl": "Tonghuashun jest teraz źródłem danych rynkowych: dodaj jego klucz w Ustawieniach, aby wyświetlać dzienne świece akcji, funduszy (skorygowana WAN), indeksów, futures i opcji chińskich, zobaczyć migawki i wyszukiwać symbole.",
+      "zh-Hant": "同花順現已成為市場數據源：在設定中新增其密鑰，即可查看A股、基金（複權淨值）、指數、期貨和期權日線K線、快照行情及搜尋標的。",
+      "hi": "Tonghuashun अब एक बाजार डेटा स्रोत है: अपनी कुंजी सेटिंग्स में जोड़कर ए-शेयर, फंड (समायोजित एनएवी), सूचकांक, वायदा और विकल्प के दैनिक बार चार्ट देखें, स्नैपशॉट देखें और प्रतीक खोजें।"
+    }
+  }
+]

@@ -185,6 +185,8 @@ impl Directory {
                 }),
                 quote: own.quote.or_else(|| self.quote_name(quote.as_deref()?)),
             },
+            // The search endpoint's own name describes the whole instrument ("贵州茅台", "深证成指").
+            DataSource::Tonghuashun => own,
             DataSource::Deriv => AssetNames {
                 base: result
                     .source

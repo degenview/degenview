@@ -387,6 +387,7 @@ impl Chart {
             | DataSource::Oanda
             | DataSource::Tiingo
             | DataSource::TwelveData
+            | DataSource::Tonghuashun
             | DataSource::DxFeed
             | DataSource::Biquote
             | DataSource::MetaTrader

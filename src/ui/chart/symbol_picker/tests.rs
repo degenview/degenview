@@ -992,7 +992,7 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Twelve Data, biquote, and Deriv."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Twelve Data, 同花顺, biquote, and Deriv."),
         "{shown:?}"
     );
     assert!(
@@ -1981,7 +1981,7 @@ fn a_venue_nothing_serves_is_named_and_the_symbol_searched_everywhere() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Twelve Data, biquote, and Deriv."),
+            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Twelve Data, 同花顺, biquote, and Deriv."),
         "{shown:?}"
     );
     assert!(
@@ -2000,7 +2000,7 @@ fn a_plain_miss_lists_the_venues_that_were_searched() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Twelve Data, biquote, and Deriv."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Twelve Data, 同花顺, biquote, and Deriv."),
         "{shown:?}"
     );
     rig.picker.set_venue(Some(DataSource::Coinbase));
@@ -2455,12 +2455,12 @@ fn listed_futures_are_under_futures_and_yahoos_pairs_under_forex() {
         assert!(!tab.shows(&stock) && !tab.shows(&index));
     }
     assert!(Scope::Stocks.shows(&stock) && Scope::Indices.shows(&index));
-    // Only Yahoo and Vietcap have futures here: a forex source's markets are never listed there.
+    // Only Yahoo, Vietcap and Tonghuashun have futures here: a forex source's markets are never listed there.
     let oanda = SearchResult::new(DataSource::Oanda, "XAU_USD", "XAU_USD");
     assert!(!Scope::Futures.shows(&oanda));
     assert_eq!(
         Scope::Futures.venues(),
-        [DataSource::Yahoo, DataSource::Vci]
+        [DataSource::Yahoo, DataSource::Vci, DataSource::Tonghuashun]
     );
     assert_eq!(search::hit_kind(&vn30), "Futures");
     assert_eq!(search::hit_kind(&gold), "Futures");

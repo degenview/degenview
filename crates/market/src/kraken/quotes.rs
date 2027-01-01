@@ -4,6 +4,7 @@ use super::wire::result_of;
 use super::{BASE_URL, Kraken};
 use crate::error::{Asked, ProviderError};
 use crate::ports::http::{Request, Retry};
+use crate::url::encode_component;
 use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{DOLLAR_QUOTES, number};
 use degenview_market_core::DataSource;
@@ -18,9 +19,9 @@ impl QuoteSource for Kraken {
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         // One unknown pair refuses the whole call: the engine bisects for it.
-        let pairs: Vec<&str> = requests
+        let pairs: Vec<String> = requests
             .iter()
-            .map(|request| request.symbol.as_str())
+            .map(|request| encode_component(request.symbol.as_str()))
             .collect();
         // No wait for Kraken's one-a-second slot here: a round joins every source's request before
         // anything is applied, so a sleeping Kraken call (up to `ISOLATION_BUDGET` of them while a
@@ -163,7 +164,7 @@ mod tests {
         assert_eq!(
             rig.http.sent(),
             [Sent {
-                url: "https://api.kraken.com/0/public/Ticker?pair=BTC/USD,ETH/USD".to_owned(),
+                url: "https://api.kraken.com/0/public/Ticker?pair=BTC%2FUSD,ETH%2FUSD".to_owned(),
                 headers: Vec::new(),
                 retry: Retry::Never,
                 max_body_bytes: None,
@@ -191,5 +192,29 @@ mod tests {
         };
         assert_eq!(kind(400), ErrorKind::Transport(Error::Status(400)));
         assert_eq!(kind(429), ErrorKind::RateLimited);
+    }
+
+    #[test]
+    fn pairs_are_percent_encoded_in_the_url() {
+        let rig = Rig::new();
+        rig.http.on("/Ticker", TICKER);
+        Kraken::new(&rig.context())
+            .fetch_quotes(
+                Market::Spot,
+                &[
+                    QuoteRequest::plain(degenview_market_core::DataSource::Kraken, "BTC/USD"),
+                    QuoteRequest::plain(degenview_market_core::DataSource::Kraken, "X#Y/Z"),
+                ],
+            )
+            .expect("priced");
+        let asked = rig.http.urls().into_iter().next().expect("a quote request");
+        assert!(
+            asked.contains("pair=BTC%2FUSD,X%23Y%2FZ"),
+            "pairs must be encoded: {asked}"
+        );
+        assert!(
+            !asked.contains("X#Y/Z"),
+            "raw # must not start a fragment: {asked}"
+        );
     }
 }

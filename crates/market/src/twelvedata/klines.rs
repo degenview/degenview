@@ -14,6 +14,7 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::ports::http::Retry;
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::calendar::{civil_from_days, days_from_civil};
@@ -105,7 +106,7 @@ impl KlineEndpoint for Klines<'_> {
             .ok_or_else(|| ProviderError::unsupported(DataSource::TwelveData, base))?;
         let mut path = format!(
             "/time_series?symbol={}&interval={length}&outputsize={}&timezone=UTC&order=asc",
-            symbol(id)?,
+            encode_component(&symbol(id)?),
             limit.clamp(1, MAX_PER_REQUEST),
         );
         let statuses = match before {

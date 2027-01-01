@@ -600,6 +600,7 @@ mod tests {
             (DataSource::Oanda, None),
             (DataSource::Tiingo, Some(1)),
             (DataSource::TwelveData, Some(30)),
+            (DataSource::Tonghuashun, Some(24 * 3_600)),
             (DataSource::DxFeed, Some(0)),
             (DataSource::Biquote, None),
             (DataSource::MetaTrader, Some(0)),

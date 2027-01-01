@@ -673,6 +673,10 @@ msgstr "成交量加權的 RSI，範圍 0 到 100。"
 msgid "A web address that answers with JSON, JSON Lines or CSV. It is asked again and again."
 msgstr "回傳 JSON、JSON Lines 或 CSV 的網址，會反覆請求。"
 
+#: src/ui/settings/market_data.rs
+msgid "A-shares, funds (adjusted NAV), indices, futures and options"
+msgstr "A股、基金（複權淨值）、指數、期貨和期權"
+
 #: src/model/drawings/tool.rs
 msgid "ABCD pattern"
 msgstr "ABCD 型態"
@@ -27370,6 +27374,11 @@ msgstr "沒有可用資料"
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Twelve Data 市場寫作 AAPL、EUR/USD 或 BTC/USD"
 
+msgid ""
+"Connect a Tonghuashun API key to chart A-share, fund (adjusted NAV), index, futures and options daily bars, see "
+"snapshots and search symbols."
+msgstr "連接同花順 API 金鑰，查看 A 股、基金（複權淨值）、指數、期貨和期權日線 K 線、快照行情及搜尋標的。"
+
 msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
 msgstr "連接 Twelve Data 的 API 金鑰，即可搜尋美股和 ETF、外匯貨幣對、金屬與加密幣並檢視圖表。免費方案就夠用。"
 
@@ -27381,6 +27390,24 @@ msgstr "在控制台中開啟 API 金鑰頁面，複製你的金鑰。"
 
 msgid "Open Twelve Data’s API keys page"
 msgstr "開啟 Twelve Data 的 API 金鑰頁面"
+
+msgid "Create a Tonghuashun account."
+msgstr "創建同花順帳戶"
+
+msgid "Open Tonghuashun’s API keys page"
+msgstr "開啟同花順 API 金鑰頁面"
+
+msgid "{provider} 缺少必填参数 (code 1001)"
+msgstr "{provider} 缺少必填參數 (代碼 1001)"
+
+msgid "{provider} 参数格式无效 (code 1002)"
+msgstr "{provider} 參數格式無效 (代碼 1002)"
+
+msgid "{provider} 参数超出范围 (code 1003)"
+msgstr "{provider} 參數超出範圍 (代碼 1003)"
+
+msgid "{provider} 参数冲突 (code 1004)"
+msgstr "{provider} 參數衝突 (代碼 1004)"
 
 msgid "Set up Twelve Data to search its markets"
 msgstr "設定 Twelve Data 以搜尋其市場"

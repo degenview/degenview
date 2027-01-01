@@ -519,6 +519,9 @@ const OANDA: [Timeframe; 19] = [
 /// 17:00 New York.
 const TIINGO: [Timeframe; 1] = [minutes(30)];
 
+/// Tonghuashun serves only daily bars (`1d`).
+const TONGHUASHUN: [Timeframe; 1] = [Timeframe::DAY_1];
+
 /// Twelve Data's `interval`s for a currency pair, a metal and a coin: 1, 5, 15 and 30 minutes,
 /// 1 and 4 hours, `1day`, `1week` and `1month`, all cut on the UTC clock (read 2026-12-22 on
 /// `EUR/USD`, `XAU/USD` and `BTC/USD`: hours on the hour, `4h` at 00, 04, 08…, days at midnight,
@@ -596,6 +599,7 @@ impl DataSource {
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
             Self::TwelveData => &TWELVE_DATA,
+            Self::Tonghuashun => &TONGHUASHUN,
             Self::DxFeed => &DXFEED,
             Self::Biquote => &BIQUOTE,
             Self::MetaTrader => &METATRADER,
@@ -924,6 +928,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::Tonghuashun
             | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader
@@ -962,7 +967,12 @@ impl DataSource {
         // post market to show; Twelve Data serves the regular session only too.
         !matches!(
             self,
-            Self::Formula | Self::Custom | Self::Ibkr | Self::TwelveData | Self::DxFeed
+            Self::Formula
+                | Self::Custom
+                | Self::Ibkr
+                | Self::TwelveData
+                | Self::Tonghuashun
+                | Self::DxFeed
         ) && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
@@ -1210,6 +1220,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::TwelveData
+            | Self::Tonghuashun
             | Self::DxFeed
             | Self::Biquote
             | Self::MetaTrader

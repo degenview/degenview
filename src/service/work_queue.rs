@@ -518,6 +518,9 @@ struct Lanes {
     /// Twelve Data's: a few credits a minute, so a request waits its turn on the plan's budget
     /// here and holds no worker anything else needs.
     twelvedata: WorkQueue,
+    /// Tonghuashun's: a few requests a minute, so a request waits its turn on the plan's budget
+    /// here and holds no worker anything else needs.
+    tonghuashun: WorkQueue,
     /// A formula's candles wait on whatever its markets' venues keep to, so they take none of the
     /// workers above and may wait for a budget.
     formula: WorkQueue,
@@ -544,6 +547,7 @@ impl Lanes {
             binance: WorkQueue::set_aside(4),
             binance_futures: WorkQueue::set_aside(4),
             twelvedata: WorkQueue::set_aside(2),
+            tonghuashun: WorkQueue::set_aside(2),
             formula: WorkQueue::set_aside(4),
             paced_formula: WorkQueue::set_aside(2),
         }
@@ -574,6 +578,7 @@ impl Lanes {
             }
             Some(Pace::Binance { .. }) => &self.binance,
             Some(Pace::TwelveData { .. }) => &self.twelvedata,
+            Some(Pace::Tonghuashun { .. }) => &self.tonghuashun,
             None => &self.general,
         }
     }
@@ -991,6 +996,7 @@ mod tests {
             DataSource::Kraken,
             DataSource::Tiingo,
             DataSource::CryptoCap,
+            DataSource::Tonghuashun,
         ]
         .map(|source| (lanes.of(source), lanes.of_search(source)));
         for (index, (queue, search)) in limited.iter().enumerate() {
@@ -1057,6 +1063,7 @@ mod tests {
                 DataSource::Kraken,
                 DataSource::Tiingo,
                 DataSource::TwelveData,
+                DataSource::Tonghuashun,
                 DataSource::CryptoCap,
                 DataSource::Deriv,
                 // The terminal answers one question at a time.

@@ -52,6 +52,7 @@ impl ChangeBasis {
             | DataSource::Yahoo
             | DataSource::Ibkr
             | DataSource::TwelveData
+            | DataSource::Tonghuashun
             | DataSource::DxFeed
             | DataSource::Vci
             | DataSource::Moex
@@ -374,6 +375,7 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         DataSource::Deriv => 30,
         // Every market is a credit, out of the plan's 8 a minute and 800 a day: a minute apart.
         DataSource::TwelveData => 60,
+        DataSource::Tonghuashun => 60,
         // Its readings come every five minutes and are kept for one.
         DataSource::CryptoCap => 60,
         DataSource::CoinMarketCap => 0,
@@ -441,6 +443,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::DxFeed => 60,
         // Three rounds, which a plan's budget may spread over more than one minute.
         DataSource::TwelveData => 180,
+        DataSource::Tonghuashun => 180,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet, and
         // Deriv is polled that often.
         DataSource::Coinbase | DataSource::Deriv => 90,

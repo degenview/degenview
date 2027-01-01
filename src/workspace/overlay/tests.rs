@@ -402,6 +402,7 @@ fn the_sources_an_overlay_asks_less_often_are_the_ones_whose_host_keeps_a_schedu
         DataSource::Tiingo,
         DataSource::CryptoCap,
         DataSource::Deriv,
+        DataSource::Tonghuashun,
     ];
     for source in DataSource::ALL {
         let is_slow = slow.contains(&source);
