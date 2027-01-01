@@ -360,7 +360,7 @@ impl TradingViewImport {
         if let Stage::Review(review) = &mut self.stage
             && let Some((symbol, picker)) = &mut review.picking
         {
-            match asset_picker::show(ctx, picker, &self.targets.store) {
+            match asset_picker::show(ctx, picker, &*self.targets.store) {
                 Some(AssetPickerOutcome::Choose(result)) => {
                     review.mappings.choose(symbol, matcher::market_of(&result));
                     review.picking = None;

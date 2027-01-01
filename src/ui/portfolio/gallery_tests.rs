@@ -658,6 +658,7 @@ fn portfolio_gallery_editor() {
 #[test]
 #[ignore = "writes PNGs for a person to look at"]
 fn portfolio_gallery_asset_picker() {
+    use crate::model::picker::market::MarketPickerPrefs;
     use crate::ui::portfolio::asset_picker::{AssetPickerState, PickerTab, show};
     if crate::ui::render_tests::gallery_dir().is_none() {
         return;
@@ -698,10 +699,10 @@ fn portfolio_gallery_asset_picker() {
                     },
                 );
             }
-            crate::ui::chart::picker_kit::recents::store_recents(&store.lock().unwrap(), &recents);
+            store.set_recent_markets(&recents);
         }
         both_themes(name, vec2(1000.0, 720.0), |ui| {
-            show(ui.ctx(), &mut state.borrow_mut(), &store);
+            show(ui.ctx(), &mut state.borrow_mut(), &*store);
         });
     }
 }

@@ -28,13 +28,13 @@ pub mod search;
 mod tabs;
 pub mod watchlists;
 
-use super::picker_kit::recents::{self, RecentMarket};
+use super::picker_kit::recents;
 use crate::i18n::{tr, tr_n};
+use crate::model::picker::market::{MarketPickerPrefs, RecentMarket};
 use crate::model::portfolio::Portfolio;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::quote::WatchlistQuote;
 use crate::service::{self};
-use crate::store::SharedStore;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::theme;
@@ -60,6 +60,7 @@ use options::{Options, StrikeRow};
 use predictions::EventHead;
 use results::Rows;
 use search::{Backend, Listing, Scope, SymbolSearch};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tabs::{Filter, FilterMenu};
 use watchlists::WatchlistGroup;
@@ -229,7 +230,7 @@ fn next_script_quote_owner() -> u64 {
 }
 
 pub struct SymbolPicker {
-    store: SharedStore,
+    prefs: Arc<dyn MarketPickerPrefs>,
     script_quote_owner: u64,
     backend: Backend,
     open: bool,
@@ -306,18 +307,18 @@ impl Caches {
 }
 
 impl SymbolPicker {
-    pub fn new(store: SharedStore) -> Self {
-        Self::with_backend(store, Backend::LIVE)
+    pub fn new(prefs: Arc<dyn MarketPickerPrefs>) -> Self {
+        Self::with_backend(prefs, Backend::LIVE)
     }
 
-    fn with_backend(store: SharedStore, backend: Backend) -> Self {
-        Self::fresh(store, backend, Caches::new(backend))
+    fn with_backend(prefs: Arc<dyn MarketPickerPrefs>, backend: Backend) -> Self {
+        Self::fresh(prefs, backend, Caches::new(backend))
     }
 
     /// A closed picker with nothing typed, over `caches`.
-    fn fresh(store: SharedStore, backend: Backend, caches: Caches) -> Self {
+    fn fresh(prefs: Arc<dyn MarketPickerPrefs>, backend: Backend, caches: Caches) -> Self {
         Self {
-            store,
+            prefs,
             script_quote_owner: next_script_quote_owner(),
             backend,
             open: false,
@@ -393,11 +394,9 @@ impl SymbolPicker {
     }
 
     fn open_for(&mut self, current: &str, current_source: Option<DataSource>, mode: PickMode) {
-        *self = Self::fresh(self.store.clone(), self.backend, self.caches.reopened());
-        if let Ok(store) = self.store.lock() {
-            self.recents = recents::load_recents(&store);
-            self.offer_dismissed = notice::offer_dismissed(&store);
-        }
+        *self = Self::fresh(self.prefs.clone(), self.backend, self.caches.reopened());
+        self.recents = self.prefs.recent_markets();
+        self.offer_dismissed = self.prefs.offer_dismissed();
         // A chart of an option opens its chain, at its own strike.
         let opened = current_source.is_some_and(|source| self.options.open_at(source, current));
         if opened {
@@ -1124,9 +1123,8 @@ impl SymbolPicker {
                 }
                 if self.mode != PickMode::Watchlist
                     && recents::record_recent(&mut self.recents, &result)
-                    && let Ok(store) = self.store.lock()
                 {
-                    recents::store_recents(&store, &self.recents);
+                    self.prefs.set_recent_markets(&self.recents);
                 }
                 match kind {
                     PickKind::Add => Output::Add(result),
@@ -1336,9 +1334,7 @@ impl SymbolPicker {
     /// Puts the advertising card away, in this picker and every one opened later.
     fn dismiss_offer(&mut self, ctx: &egui::Context) {
         self.offer_dismissed = true;
-        if let Ok(store) = self.store.lock() {
-            notice::dismiss_offer(&store);
-        }
+        self.prefs.dismiss_offer();
         ctx.request_repaint();
     }
 

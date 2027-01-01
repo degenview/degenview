@@ -773,7 +773,7 @@ impl PortfolioTab {
         }
 
         if let Some(picker) = &mut self.picker {
-            match asset_picker::show(ctx, picker, host.store()) {
+            match asset_picker::show(ctx, picker, host.market_prefs()) {
                 Some(AssetPickerOutcome::Choose(result)) => {
                     self.new_asset = Some(asset_from_search_result(&result));
                     self.picker = None;
@@ -784,7 +784,7 @@ impl PortfolioTab {
         }
 
         if let Some((key, picker)) = &mut self.remap {
-            match asset_picker::show(ctx, picker, host.store()) {
+            match asset_picker::show(ctx, picker, host.market_prefs()) {
                 Some(AssetPickerOutcome::Choose(result)) => {
                     let scope = portfolio_scope(host.snapshot());
                     let destination = asset_from_search_result(&result);

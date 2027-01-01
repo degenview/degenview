@@ -29,6 +29,7 @@ pub mod frame_cache;
 pub mod identity;
 pub mod indicator_picker;
 pub mod language;
+mod market_picker;
 pub mod mcp;
 pub mod metatrader;
 pub mod moment_format;

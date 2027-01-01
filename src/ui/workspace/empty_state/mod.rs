@@ -10,8 +10,8 @@ mod tiles;
 pub use tabs::Tab;
 
 use crate::i18n::tr;
+use crate::model::picker::market::RecentMarket;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::ui::chart::picker_kit::recents::RecentMarket;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;

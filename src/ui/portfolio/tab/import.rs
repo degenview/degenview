@@ -34,7 +34,7 @@ fn show_cmc(ctx: &egui::Context, import: &mut PortfolioImportFlow, host: &Portfo
     };
     // The "Match…" picker sits on top of the sheet.
     if let Some((symbol, picker)) = &mut flow.picking {
-        match asset_picker::show(ctx, picker, host.store()) {
+        match asset_picker::show(ctx, picker, host.market_prefs()) {
             Some(AssetPickerOutcome::Choose(result)) => {
                 let symbol = symbol.clone();
                 flow.state
