@@ -1,6 +1,5 @@
 //! Painting a pane's drawings, what is being worked on, and the marks they put on the axes.
 
-use super::content::{placed_card_rect, placed_rect};
 use super::edit::Part;
 use super::pick::ruler_rect;
 use super::{
@@ -36,22 +35,24 @@ struct Marks {
     draft: bool,
 }
 
-impl Marks {
-    fn new(emphasized: bool, with_handles: bool, draft: bool) -> Self {
-        Self {
-            emphasized,
-            with_handles,
-            draft,
-        }
-    }
+/// The pane being painted and the pass over it.
+#[derive(Clone, Copy)]
+struct Stage<'a> {
+    /// Clipped to the plot.
+    painter: &'a Painter,
+    proj: &'a Projection<'a>,
+    pass: Pass,
+    backdrop: Backdrop,
 }
 
-/// What a selected or hovered drawing is held by: its handles, or a frame when it is locked.
-fn paint_grips(painter: &Painter, screen: &shape::Screen, locked: bool, backdrop: Backdrop) {
-    if locked {
-        draw::paint_locked_frame(painter, screen.bounds, backdrop);
-    } else {
-        draw::paint_handles(painter, screen, backdrop);
+impl Stage<'_> {
+    /// What a selected or hovered drawing is held by: its handles, or a frame when it is locked.
+    fn grips(&self, screen: &shape::Screen, locked: bool) {
+        if locked {
+            draw::paint_locked_frame(self.painter, screen.bounds, self.backdrop);
+        } else {
+            draw::paint_handles(self.painter, screen, self.backdrop);
+        }
     }
 }
 
@@ -176,9 +177,44 @@ impl DrawingLayer {
     ) {
         debug_assert_eq!(frame.pane, proj.pane, "the frame works on the pane painted");
         let clipped = painter.with_clip_rect(proj.plot);
+        let stage = Stage {
+            painter: &clipped,
+            proj,
+            pass,
+            backdrop: frame.backdrop,
+        };
         // The gesture is borrowed while painting, so it is lifted out and put back.
         let gesture = self.gesture.take();
-        let moving: &[Drawing] = match &gesture {
+        self.paint_stored(stage, frame, gesture.as_ref());
+        // The copies being dragged are not among the drawings until they are let go.
+        if let Some(Gesture::Edit(edit)) = &gesture
+            && edit.copies
+            && edit.currents.iter().all(|copy| copy.pane() == proj.pane)
+        {
+            let marks = Marks {
+                emphasized: true,
+                with_handles: false,
+                draft: false,
+            };
+            for copy in &edit.currents {
+                self.paint_drawing(stage, copy, marks);
+            }
+        }
+        // What is being made goes over the script's plots, never under them.
+        if pass != Pass::Under {
+            let stage = Stage {
+                pass: Pass::All,
+                ..stage
+            };
+            self.paint_in_progress(stage, frame, gesture.as_ref());
+        }
+        self.gesture = gesture;
+    }
+
+    /// The chart's drawings, those a gesture is moving where it has them now.
+    fn paint_stored(&mut self, stage: Stage, frame: &DrawingFrame, gesture: Option<&Gesture>) {
+        let Stage { proj, pass, .. } = stage;
+        let moving: &[Drawing] = match gesture {
             Some(Gesture::Edit(edit)) => &edit.currents,
             Some(Gesture::Nudge(nudge)) => &nudge.currents,
             _ => &[],
@@ -189,6 +225,9 @@ impl DrawingLayer {
             .collect();
         let hovered = self.hover.map(|hit| hit.id);
         let single = frame.selected.len() == 1;
+        // What a sweep has passed over is about to go: drawn faint.
+        let mut faint = stage.painter.clone();
+        faint.set_opacity(0.3);
         // Input queues commands before painting; the workspace persists them after the frame.
         // Paint that same resulting state so completing an edit is visually continuous.
         let drawings = if frame.commands.is_empty() {
@@ -210,105 +249,60 @@ impl DrawingLayer {
             };
             let id = drawing.id();
             let selected = frame.is_selected(id);
-            let emphasized = selected || hovered == Some(id);
-            // What a sweep has passed over is about to go: drawn faint.
-            let marked = self.is_marked_for_erasing(id);
-            let faint;
-            let painter = if marked {
-                let mut dimmed = clipped.clone();
-                dimmed.set_opacity(0.3);
-                faint = dimmed;
-                &faint
+            let stage = if self.is_marked_for_erasing(id) {
+                Stage {
+                    painter: &faint,
+                    ..stage
+                }
             } else {
-                &clipped
+                stage
             };
-            self.paint_drawing(
-                painter,
-                proj,
-                drawing,
-                Marks::new(emphasized, selected && single, false),
-                pass,
-                frame.backdrop,
-            );
+            let marks = Marks {
+                emphasized: selected || hovered == Some(id),
+                with_handles: selected && single,
+                draft: false,
+            };
+            self.paint_drawing(stage, drawing, marks);
             // After the drawing, whose own tag wins at a price both name.
             if selected && single && pass != Pass::Over && drawing.pane() == proj.pane {
                 self.mark_axes(proj, drawing);
             }
         }
-        // The copies being dragged are not among the drawings until they are let go.
-        if let Some(Gesture::Edit(edit)) = &gesture
-            && edit.copies
-            && edit.currents.iter().all(|copy| copy.pane() == proj.pane)
-        {
-            for copy in &edit.currents {
-                let marks = Marks::new(true, false, false);
-                self.paint_drawing(&clipped, proj, copy, marks, pass, frame.backdrop);
-            }
-        }
+    }
 
-        // What is being made goes over the script's plots, never under them.
-        if pass != Pass::Under {
-            if let Some(Gesture::Draft(draft)) = &gesture {
-                self.paint_draft(&clipped, proj, frame, draft);
-            }
-            if let Some(Gesture::Marquee(marquee)) = &gesture {
-                marquee.paint(&clipped, proj, frame);
-            }
-            if let Some(measure) = self.measure_drawing()
-                && measure.pane() == proj.pane
-            {
-                let draft = self.is_measuring();
-                self.paint_drawing(
-                    &clipped,
-                    proj,
-                    &measure,
-                    Marks::new(false, false, draft),
-                    Pass::All,
-                    frame.backdrop,
-                );
-            }
-            // The picture waiting to be placed follows the pointer, faint, where a click would put it.
-            if frame.tool.caps().has(Caps::CONTENT)
-                && let Some(content) = &frame.pending_content
-                && let Some(point) = self.pointer
-            {
-                match content {
-                    crate::model::annotation::image_content::Content::Image(picture) => {
-                        let rect = placed_rect(picture, point, proj.plot);
-                        draw::draw_picture(
-                            &clipped,
-                            &mut self.textures,
-                            rect,
-                            &picture.asset,
-                            &picture.name,
-                            0.55,
-                        );
-                    }
-                    crate::model::annotation::image_content::Content::Link(card) => {
-                        let rect = placed_card_rect(card, point, proj.plot);
-                        crate::ui::drawing::content::card::paint(&clipped, rect, card, 0.55, None);
-                    }
-                }
-            }
-            // A drawing waiting for its text is shown as it will be, growing as it is typed into.
-            if let Some(preview) = self
-                .text_edit
-                .as_ref()
-                .and_then(text_edit::TextEditing::preview)
-                && preview.pane() == proj.pane
-            {
-                self.paint_drawing(
-                    &clipped,
-                    proj,
-                    &preview,
-                    Marks::new(true, true, true),
-                    Pass::All,
-                    frame.backdrop,
-                );
-            }
+    /// What is being made and is not among the drawings yet, over them all.
+    fn paint_in_progress(&mut self, stage: Stage, frame: &DrawingFrame, gesture: Option<&Gesture>) {
+        let Stage { painter, proj, .. } = stage;
+        match gesture {
+            Some(Gesture::Draft(draft)) => self.paint_draft(stage, frame, draft),
+            Some(Gesture::Marquee(marquee)) => marquee.paint(painter, proj, frame),
+            _ => {}
         }
-        drop(editing);
-        self.gesture = gesture;
+        if let Some(measure) = self.measure_drawing()
+            && measure.pane() == proj.pane
+        {
+            let marks = Marks {
+                emphasized: false,
+                with_handles: false,
+                draft: self.is_measuring(),
+            };
+            self.paint_drawing(stage, &measure, marks);
+        }
+        self.paint_waiting_content(painter, frame, proj);
+        // A drawing waiting for its text is shown as it will be, growing as it is typed into.
+        if let Some(preview) = self
+            .text_edit
+            .as_ref()
+            .and_then(text_edit::TextEditing::preview)
+            && preview.pane() == proj.pane
+        {
+            let marks = Marks {
+                emphasized: true,
+                with_handles: true,
+                draft: true,
+            };
+            self.paint_drawing(stage, &preview, marks);
+        }
     }
 
     /// Tints what the selected drawing covers of `proj`'s price axis and of the time axis. Goes
@@ -361,187 +355,177 @@ impl DrawingLayer {
         }
     }
 
-    fn paint_draft(
-        &mut self,
-        painter: &Painter,
-        proj: &Projection,
-        frame: &DrawingFrame,
-        draft: &Draft,
-    ) {
+    fn paint_draft(&mut self, stage: Stage, frame: &DrawingFrame, draft: &Draft) {
+        let proj = stage.proj;
         let tool = draft.tool;
-        let mut anchors = draft.placed.clone();
-        if tool.spec().placement != Placement::Freehand {
-            anchors.push(draft.rubber);
-        }
-        let preview = match tool {
-            Tool::Ruler => Some(Drawing::Ruler {
-                id: 0,
-                a: draft.placed[0],
-                b: draft.rubber,
-                pane: proj.pane,
-            }),
-            Tool::Brush => Drawing::build(Tool::Brush, 0, &anchors, frame.style_for(tool)),
-            _ => {
-                let geometry = if tool.caps().has(Caps::POSITION) {
-                    // Sized from the view as it will be when placed.
-                    anchors
-                        .last()
-                        .and_then(|last| forecast_shapes::sized_position(tool, *last, proj))
-                        .and_then(|sized| Geometry::from_anchors(tool, &sized))
-                } else if tool.caps().has(Caps::BARS) {
-                    forecast_shapes::bars_preview(&anchors, proj)
-                } else {
-                    Geometry::preview(tool, &anchors)
-                };
-                geometry.map(|geometry| Drawing::Shape {
-                    id: 0,
-                    geometry,
-                    style: frame.style_for(tool),
-                    text: String::new(),
-                    locked: false,
-                    hidden: false,
-                    visibility: Default::default(),
-                    filing: Default::default(),
-                })
-            }
-        };
-        let Some(mut preview) = preview else {
+        let Some(mut preview) = draft.preview(frame, proj) else {
             return;
         };
         preview.smooth_stroke();
-        // Handles on the placed anchors, except for a freehand stroke, which has none.
-        let handles = tool.spec().placement != Placement::Freehand;
-        self.paint_drawing(
-            painter,
-            proj,
-            &preview,
-            Marks::new(true, handles, true),
-            Pass::All,
-            frame.backdrop,
-        );
+        let marks = Marks {
+            emphasized: true,
+            // Handles on the placed anchors, except for a freehand stroke, which has none.
+            with_handles: tool.spec().placement != Placement::Freehand,
+            draft: true,
+        };
+        self.paint_drawing(stage, &preview, marks);
         // A closable shape shows where a click would close it.
         if matches!(tool.spec().placement, Placement::Open { closable: true })
             && draft.placed.len() >= 3
         {
             let first = proj.point(draft.placed[0]);
-            let near = proj.point(draft.rubber).distance(first) <= CLOSE_RADIUS;
-            if near {
-                let ring = egui::Stroke::new(1.5, render::mark_color(frame.backdrop.at(first.y)));
-                painter.circle_stroke(first, CLOSE_RADIUS, ring);
+            if proj.point(draft.rubber).distance(first) <= CLOSE_RADIUS {
+                let ring = egui::Stroke::new(1.5, render::mark_color(stage.backdrop.at(first.y)));
+                stage.painter.circle_stroke(first, CLOSE_RADIUS, ring);
             }
         }
     }
 
-    fn paint_drawing(
-        &mut self,
-        painter: &Painter,
-        proj: &Projection,
-        drawing: &Drawing,
-        marks: Marks,
-        pass: Pass,
-        backdrop: Backdrop,
-    ) {
-        let Marks {
-            emphasized,
-            with_handles,
-            draft,
-        } = marks;
+    fn paint_drawing(&mut self, stage: Stage, drawing: &Drawing, marks: Marks) {
         match drawing {
-            Drawing::Ruler { .. } if pass == Pass::Over => {}
-            Drawing::Ruler { a, b, .. } => {
-                let readout = RulerReadout::new(
-                    a.price,
-                    b.price,
-                    proj.times.bars_between(a.time_ms, b.time_ms),
-                    (b.time_ms - a.time_ms) / 1000,
-                );
-                render::draw_ruler(
-                    painter,
-                    proj.plot,
-                    ruler_rect(*a, *b, proj),
-                    &readout,
-                    proj.format,
-                    draft,
-                    (emphasized && !draft).then_some(backdrop),
-                );
+            Drawing::Ruler { a, b, .. } if stage.pass != Pass::Over => {
+                paint_ruler(stage, *a, *b, marks);
             }
             Drawing::Brush { .. } | Drawing::Shape { .. } => {
-                // A draft is rebuilt every frame as it grows; a placed drawing is cached.
-                let screen = if draft {
-                    shape::build(drawing, proj).map(Arc::new)
-                } else {
-                    self.screen(drawing, proj)
-                };
-                // Nothing showing means nothing to click: forget where the text was.
-                // The text and labels a click can find are those of the pane the drawing is on: a
-                // line across the panes is only seen from the others.
-                let own = drawing.pane() == proj.pane;
-                let Some(screen) = screen.filter(|screen| screen.shows_on(proj.plot)) else {
-                    if !draft && own {
-                        self.painted.remove(&drawing.id());
-                    }
-                    return;
-                };
-                if !draft && pass != Pass::Over {
-                    for tag in &screen.tags {
-                        self.add_tag(proj.pane, *tag);
-                    }
-                }
-                // Over what the script draws: the handles of what is picked or hovered, and
-                // nothing else.
-                if pass == Pass::Over {
-                    if with_handles || (emphasized && !draft) {
-                        paint_grips(painter, &screen, drawing.locked(), backdrop);
-                    }
-                    return;
-                }
-                let text = if self
-                    .text_edit
-                    .as_ref()
-                    .is_some_and(|editing| editing.id == drawing.id())
-                {
-                    draw::TextMode::Editing
-                } else if with_handles
-                    && !draft
-                    && !drawing.locked()
-                    && drawing.edits_text_in_place()
-                {
-                    draw::TextMode::Invite
-                } else {
-                    draw::TextMode::Text
-                };
-                let words = draw::paint(
-                    painter,
-                    &screen,
-                    drawing,
-                    proj,
-                    draw::Emphasis {
-                        emphasized: emphasized && !draft,
-                        selected: with_handles,
-                        text,
-                        open: !draft && self.open_notes.contains(&drawing.id()),
-                        cell: self
-                            .table_cell
-                            .filter(|(id, ..)| !draft && *id == drawing.id())
-                            .map(|(_, row, column)| (row, column)),
-                        divider: self
-                            .hover
-                            .filter(|hit| !draft && hit.id == drawing.id())
-                            .map(|hit| hit.part)
-                            .filter(|part| matches!(part, Part::Column(_) | Part::Row(_))),
-                    },
-                    &mut self.textures,
-                );
-                if !draft && own {
-                    self.painted.insert(drawing.id(), words);
-                }
-                // Hovered and selected drawings show their handles, over the script's plots on a
-                // pane.
-                if pass != Pass::Under && (with_handles || (emphasized && !draft)) {
-                    paint_grips(painter, &screen, drawing.locked(), backdrop);
+                self.paint_shape(stage, drawing, marks);
+            }
+            Drawing::Ruler { .. } | Drawing::Unreadable(_) => {}
+        }
+    }
+
+    fn paint_shape(&mut self, stage: Stage, drawing: &Drawing, marks: Marks) {
+        let Stage {
+            painter,
+            proj,
+            pass,
+            ..
+        } = stage;
+        let draft = marks.draft;
+        // A draft is rebuilt every frame as it grows; a placed drawing is cached.
+        let screen = if draft {
+            shape::build(drawing, proj).map(Arc::new)
+        } else {
+            self.screen(drawing, proj)
+        };
+        // The text and labels a click can find are those of the pane the drawing is on: a line
+        // across the panes is only seen from the others.
+        let keeps_words = !draft && drawing.pane() == proj.pane;
+        let Some(screen) = screen.filter(|screen| screen.shows_on(proj.plot)) else {
+            // Nothing showing means nothing to click: forget where the text was.
+            if keeps_words {
+                self.painted.remove(&drawing.id());
+            }
+            return;
+        };
+        if pass != Pass::Over {
+            if !draft {
+                for tag in &screen.tags {
+                    self.add_tag(proj.pane, *tag);
                 }
             }
-            Drawing::Unreadable(_) => {}
+            let emphasis = self.emphasis(drawing, marks);
+            let words = draw::paint(
+                painter,
+                &screen,
+                drawing,
+                proj,
+                emphasis,
+                &mut self.textures,
+            );
+            if keeps_words {
+                self.painted.insert(drawing.id(), words);
+            }
         }
+        // Hovered and selected drawings show their handles, on a pane over the script's plots.
+        if pass != Pass::Under && (marks.with_handles || (marks.emphasized && !draft)) {
+            stage.grips(&screen, drawing.locked());
+        }
+    }
+
+    /// How `drawing` is painted this frame, from its marks and what is open or selected in it.
+    fn emphasis(&self, drawing: &Drawing, marks: Marks) -> draw::Emphasis {
+        let id = drawing.id();
+        let placed = !marks.draft;
+        let text = if (self.text_edit.as_ref()).is_some_and(|editing| editing.id == id) {
+            draw::TextMode::Editing
+        } else if marks.with_handles && placed && !drawing.locked() && drawing.edits_text_in_place()
+        {
+            draw::TextMode::Invite
+        } else {
+            draw::TextMode::Text
+        };
+        draw::Emphasis {
+            emphasized: marks.emphasized && placed,
+            selected: marks.with_handles,
+            text,
+            open: placed && self.open_notes.contains(&id),
+            cell: self
+                .table_cell
+                .filter(|(table, ..)| placed && *table == id)
+                .map(|(_, row, column)| (row, column)),
+            divider: self
+                .hover
+                .filter(|hit| placed && hit.id == id)
+                .map(|hit| hit.part)
+                .filter(|part| matches!(part, Part::Column(_) | Part::Row(_))),
+        }
+    }
+}
+
+fn paint_ruler(stage: Stage, a: Anchor, b: Anchor, marks: Marks) {
+    let proj = stage.proj;
+    let readout = RulerReadout::new(
+        a.price,
+        b.price,
+        proj.times.bars_between(a.time_ms, b.time_ms),
+        (b.time_ms - a.time_ms) / 1000,
+    );
+    render::draw_ruler(
+        stage.painter,
+        proj.plot,
+        ruler_rect(a, b, proj),
+        &readout,
+        proj.format,
+        marks.draft,
+        (marks.emphasized && !marks.draft).then_some(stage.backdrop),
+    );
+}
+
+impl Draft {
+    /// The drawing it would make if its next anchor landed where the pointer is.
+    fn preview(&self, frame: &DrawingFrame, proj: &Projection) -> Option<Drawing> {
+        let tool = self.tool;
+        let mut anchors = self.placed.clone();
+        if tool.spec().placement != Placement::Freehand {
+            anchors.push(self.rubber);
+        }
+        let geometry = match tool {
+            Tool::Ruler => {
+                return Some(Drawing::Ruler {
+                    id: 0,
+                    a: self.placed[0],
+                    b: self.rubber,
+                    pane: proj.pane,
+                });
+            }
+            Tool::Brush => return Drawing::build(tool, 0, &anchors, frame.style_for(tool)),
+            // Sized from the view as it will be when placed.
+            _ if tool.caps().has(Caps::POSITION) => anchors
+                .last()
+                .and_then(|last| forecast_shapes::sized_position(tool, *last, proj))
+                .and_then(|sized| Geometry::from_anchors(tool, &sized)),
+            _ if tool.caps().has(Caps::BARS) => forecast_shapes::bars_preview(&anchors, proj),
+            _ => Geometry::preview(tool, &anchors),
+        }?;
+        Some(Drawing::Shape {
+            id: 0,
+            geometry,
+            style: frame.style_for(tool),
+            text: String::new(),
+            locked: false,
+            hidden: false,
+            visibility: Default::default(),
+            filing: Default::default(),
+        })
     }
 }
