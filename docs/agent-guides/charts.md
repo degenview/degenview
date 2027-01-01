@@ -280,9 +280,9 @@ Read [chart overlays](../chart-overlays.md) first.
 - Pine logs pane: also a view, reads `ChartCard::pine_logs` (run's messages, never saved or
   templated), dropped with its chart. Only level and search options persist (local
   `pineLogs.prefs`).
-- Saved scripts reach a chart two ways, both via `ui::pine::script_catalog` (saved indicators/strategies
-  by name, re-read at most every 2 s, only while a menu or the Scripts page is open; never call
-  `ScriptStore::all_scripts` per frame):
+- Saved scripts reach a chart two ways, both via `host::pine::script_catalog` (saved indicators/strategies
+  by name, re-read on a worker at most every 2 s, only while a menu or the Scripts page is open, the
+  last list staying up meanwhile; never call `ScriptStore::all_scripts` from a view):
   - Toolbar Indicators picker (card header has no "+") reports `Action::AddScript`; workspace
     applies it with `add_script`, one undo step.
   - Chart settings Scripts page: a switch per saved script. First switch-on adds an instance; after

@@ -958,6 +958,128 @@ fn a_view_naming_the_market_is_found_however_it_is_written() {
     assert!(beyond("use degenview_market_core::market::cmc;").is_empty());
 }
 
+/// What a view may name of `crate::store`: types of rows the store answers with, which the view only
+/// shows. They are to move into `model/`, so the list only shrinks, and an entry no view names fails
+/// the test too.
+const VIEWS_MAY_NAME_OF_THE_STORE: &[(&[&str], &str)] = &[
+    (
+        &["crate", "store", "pine", "PineAlertHistoryEvent"],
+        "a row of the alert log, listed in the Alerts window",
+    ),
+    (
+        &["crate", "store", "sync", "ConflictSummary"],
+        "a sync conflict, listed in Settings",
+    ),
+    (
+        &["crate", "store", "sync", "Elsewhere"],
+        "which other computer trades a paper account, said in its panel",
+    ),
+];
+
+/// What `source`, a file of a view at `module`, names of `crate::store` beyond
+/// [`VIEWS_MAY_NAME_OF_THE_STORE`], as the paths are written.
+fn store_beyond_what_views_may_name(source: &str, module: &[String]) -> BTreeSet<String> {
+    survey(source, module)
+        .named
+        .into_iter()
+        .filter(|path| reaches(path, &["crate", "store"]))
+        .filter(|path| {
+            !VIEWS_MAY_NAME_OF_THE_STORE
+                .iter()
+                .any(|(allowed, _)| is_within(path, allowed))
+        })
+        .map(|path| path.join("::"))
+        .collect()
+}
+
+/// Whether the module that declares `file` (relative to `src/`) does so for tests alone
+/// (`#[cfg(test)] mod sheet_gallery;`).
+fn is_declared_for_tests(file: &str) -> bool {
+    let path = Path::new(file);
+    let (Some(dir), Some(stem)) = (path.parent(), path.file_stem()) else {
+        return false;
+    };
+    let parent = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join(dir)
+        .join("mod.rs");
+    let Ok(text) = fs::read_to_string(parent) else {
+        return false;
+    };
+    let parsed = syn::parse_file(&text).expect("source is Rust");
+    parsed.items.iter().any(|item| match item {
+        syn::Item::Mod(declared) => {
+            declared.ident == stem.to_string_lossy().as_ref()
+                && declared.attrs.iter().any(is_cfg_test)
+        }
+        _ => false,
+    })
+}
+
+#[test]
+fn views_draw_values_and_never_hold_the_store() {
+    let mut offenders = Vec::new();
+    let mut named = BTreeSet::new();
+    for (file, text) in module_sources("ui") {
+        if is_declared_for_tests(&file) {
+            continue;
+        }
+        let module = module_of(&file);
+        for name in store_beyond_what_views_may_name(&text, &module) {
+            offenders.push(format!("{file} names `{name}`"));
+        }
+        let paths = survey(&text, &module).named;
+        named.extend(
+            VIEWS_MAY_NAME_OF_THE_STORE
+                .iter()
+                .filter(|(allowed, _)| paths.iter().any(|path| is_within(path, allowed)))
+                .map(|(allowed, _)| allowed.join("::")),
+        );
+    }
+    assert!(
+        offenders.is_empty(),
+        "a view is given the values it draws, and a small trait from `model/` (`model::picker`, \
+         `ChartTemplates`, `DrawingTemplates`) for what it changes; the store implements it:\n{}",
+        offenders.join("\n")
+    );
+    let settled: Vec<String> = VIEWS_MAY_NAME_OF_THE_STORE
+        .iter()
+        .map(|(allowed, _)| allowed.join("::"))
+        .filter(|allowed| !named.contains(allowed))
+        .collect();
+    assert!(
+        settled.is_empty(),
+        "no view names these; remove them from VIEWS_MAY_NAME_OF_THE_STORE:\n{}",
+        settled.join("\n")
+    );
+}
+
+#[test]
+fn a_view_naming_the_store_is_found_however_it_is_written() {
+    let at = module_of("ui/chart/mod.rs");
+    let beyond = |source: &str| {
+        store_beyond_what_views_may_name(source, &at)
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        beyond("use crate::store::SharedStore;"),
+        ["crate::store::SharedStore"]
+    );
+    assert_eq!(
+        beyond("use crate::{store::*, model::Tool};"),
+        ["crate::store::*"]
+    );
+    assert!(
+        !beyond("fn f() { crate::store::scripts::ScriptStore::default_location(); }").is_empty()
+    );
+    assert!(!beyond("use super::super::super::store as saved;").is_empty());
+    assert!(beyond("use crate::store::sync::Elsewhere;").is_empty());
+    assert!(beyond("#[cfg(test)]\nuse crate::store::Store;").is_empty());
+    assert!(is_declared_for_tests("ui/trade/sheet_gallery.rs"));
+    assert!(!is_declared_for_tests("ui/alert/pine_editor.rs"));
+}
+
 /// What the market crates (the pure types and the venues) may not name, and what a venue has
 /// instead. The app's own modules, drawing and the network are out of their reach by what they
 /// depend on (`the_market_crates_depend_on_no_io_crate`); these are in `std`, which every crate has.

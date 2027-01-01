@@ -93,6 +93,7 @@ name: `model::paper::engine`, not `model::paper_engine`. The domain's own types 
 | `paper/`, `portfolio/`, `watchlist/`, `broker/` | Paper trading, the portfolio ledger and its statistics, watchlists, and the shared live-trading values |
 | `chart/` | One chart: appearance, canvas, viewport, price scale, kind, countdown to the bar's close (`countdown/`), layout, templates, context menu, linked-chart sync, how a trading session is named and carried in a Pine ticker (`session_choice`), snapshots (`snapshot/`: limits, file names, hosting and prefs, plus the Screenshot Studio's `studio`, `framing`, `composition` and `selection`), replay (the clock and what an agent asks of it), constructed bars (`synthetic/`) |
 | `drawings/`, `annotation/`, `pattern/`, `fib/`, `forecast/` | Drawings and their tools: the shared model and styles, text/image/post/table content, patterns and Elliott waves, Fibonacci and Gann, positions and measurers |
+| `picker/` | What the pickers remember and the trait each asks for it (`market::MarketPickerPrefs`: recent markets; `indicator::IndicatorPickerPrefs`: section, favorites, recents), and an edit of the timeframe lists (`timeframe`). `Store` implements the traits, so a view never holds it |
 | `indicators/`, `overlay/`, `pine/` | Built-in indicators and the catalog, markets compared on a chart, Pine instances and logs on a chart, script value types (`script`) and the Pine indicators bundled with the app (`bundled/`) |
 | `mcp/`, `tab/`, `session_stats/`, `editor_theme/` | MCP activity, tabs, windows and Tab Linking, session statistics, editor themes |
 | `setup/` | The Setup Assistant's rules: the steps (`StepKey`, with their stable saved names), which of them a person has been shown (`Seen`), when it opens by itself (`on_launch`, `opened`) and the pages of one run (`Plan`). Pure; the words are `ui/setup/` ([Setup assistant](../setup-assistant.md)) |
@@ -166,7 +167,7 @@ mistakes, on an import that points up a layer, and on drawing code outside the v
 `host/` has only `mod.rs` at its root (it also holds how a `service::notify::Notify` is made from an egui `Context`, `Notify::from(ctx)`: what the feed hosts hand their sockets and the views hand a job to repaint; it wakes the window it was made in and the main one, `main_window_notify` wakes the main one alone for feeds that stay, and `host::wake` does the same for a window named by its id and `host::wake_all` for every open window, for a change they all show, like the themes). One directory per domain, the host in `mod.rs` and its helpers
 beside it: `alert/` (with `runtime` and `activity`), `broker/`, `depth/` (the order-book feeds), `editor_theme/`, `lease_map/` (the lease and entry bookkeeping that `taker_flow` and `depth` share: one feed, record and lease per key), `memo/` (one value kept while its key holds, for their per-frame snapshots), `mcp/` (with `confirmation`), `paper/`,
 `pine/` (with `chart/`, the runs of a chart's scripts and their workers; `batch`, scripts run once
-each; `subscription`), `portfolio/` (with `card` and `import_flow`), `settings/` (the Settings
+each; `subscription`; `script_catalog`, the saved scripts the views list, read on a worker), `portfolio/` (with `card` and `import_flow`), `settings/` (the Settings
 window's controller: it builds the page's input and applies its actions; `forms`: the one instance of the key and address forms that Settings and the Setup Assistant both draw), `setup/` (the Setup Assistant: its launch look and states, `survey` for what is set up, on a worker and live), `snapshot/`, `sync/` (with
 `scripts`, the script sink over the file store), `tab/` (`window`, `title`, `link`), `trading/` (the
 hub), `update/`. Hosts draw nothing: the views that sit on them live in `ui/` (`ui::portfolio::tab`,
@@ -174,7 +175,7 @@ hub), `update/`. Hosts draw nothing: the views that sit on them live in `ui/` (`
 draws what comes back.
 
 `store/` has one file per single-table domain store (`alert`, `asset_store`, `drawing_template`,
-`identity`, `paper`, `pine`, `webhook`) and a directory once a store has a second file (its
+`identity`, `indicator_picker`, `market_picker`, `paper`, `pine`, `webhook`) and a directory once a store has a second file (its
 `tests.rs` counts): `chart/` (`template/`, `saved_view`), `editor_theme/`, `mcp/` (with `audit`),
 `portfolio/`, `watchlist/`, `scripts/` (the user's Pine scripts as `.pine` files with their metadata
 beside them, not SQLite) and `sync/`. `sync/` keeps one file per table or concern: `schema`, `state`
@@ -283,7 +284,7 @@ picture test sits beside it (`broker/panel_gallery.rs`). A helper used by severa
 | `alert/`, `webhook/`, `mcp/` | Alert center, editors, banner and chart lines; webhook editor, picker and settings; MCP activity and confirmation |
 | `paper/`, `broker/`, `trade/` | Paper trading screens (the panel under a chart in `panel/`), live trading screens, and what both share (the order sheet and its fields) |
 | `portfolio/`, `watchlist/`, `replay/` | The Portfolio tab (`tab/`: its bar, pages and import sheets), its Overview (`overview/`) and Statistics (`statistics/`) pages and the blocks both draw with (`blocks`), and its cards; the watchlist sidebar (`sidebar/`: `header`, `content`, `detail`, `menus`, `modals`); the replay bar, date sheet and overlay |
-| `pine/` | Pine output on a chart, report, style view, settings popover, Pine Logs (`logs_view/`), how a bar's time is written (`bar_time.rs`) and the script catalog |
+| `pine/` | Pine output on a chart, report, style view, settings popover, Pine Logs (`logs_view/`) and how a bar's time is written (`bar_time.rs`) |
 | `settings/` | The Settings window (`window`, run by `host::settings`) and one file per page, a directory for a large one (`mcp/`: `server`, `security`, `credentials`, `clients`, `permissions_sheet`, `controls`); the Pine Studio page owns the font picker and theme editor; `forms` holds the key and address forms Settings and the Setup Assistant share (`KeyForms`, `FormAction`, `FormInputs`), and the pages expose their form as `pub(in crate::ui)` pieces (`api_keys::credentials`, `api_keys::how_to`, `sec_edgar::contact_section`, `sync::setup`) |
 | `setup/` | The Setup Assistant's sheet, run by `host::setup`: `welcome_page`, `step_page`, `finish_page`, `progress` (the strip), `rows`, `art` and `words` (every step's copy), over Settings' own form pieces |
 | `workspace/`, `window/` | Workspace chrome (toolbar, tool rail, layouts, the new-tab page in `empty_state/`, chart linking, snapshot menu, the grid's card frame, drop cues and resize edges in `grid/`) and window chrome (tab strip in `tab_bar/`: `geometry`, `menu`, `rename`, `paint`; tab-link menu, update indicator and the sheet it opens) |
@@ -296,7 +297,10 @@ A new screen goes in its domain's directory; a new domain gets a directory and a
 ## Boundaries
 
 - `model/` and `pine/` stay pure and egui-free.
-- UI renders supplied state; it does not own network or persistence.
+- UI renders supplied state; it does not own network or persistence. No view in `ui/` names
+  `crate::store` (`layout_tests.rs` lists the few row types that are left): it is given values, and
+  for what it changes at once a small trait from `model/` that the store implements
+  (`model::picker`, `ChartTemplates`, `DrawingTemplates`).
 - `service/` performs external I/O; `store/` alone owns SQLite details.
 - Hosts in `host/` are the stateful seams. Do not bypass them from workers or views.
 - **Lock order** where two hosts share state: the Setup Assistant's state, then the store, then the
