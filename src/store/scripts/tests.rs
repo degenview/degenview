@@ -412,3 +412,32 @@ fn a_loaded_chart_is_offered_the_newest_text_that_compiles() {
     assert_eq!(saved::current(&script.id), None);
     let _ = fs::remove_dir_all(root);
 }
+
+/// The chart's list of scripts is read on a worker while Pine Studio creates one on the UI thread.
+#[test]
+fn a_scan_on_another_thread_never_gives_a_new_script_another_id() {
+    let (mut store, root) = temp_store("race");
+    store.all_scripts().unwrap();
+    let (scripts, metadata) = (root.join("Scripts"), root.join("ScriptMetadata"));
+    let maker = std::thread::spawn(move || {
+        let made: Vec<LocalScript> = (0..60)
+            .map(|n| {
+                store
+                    .create(&format!("Script {n}"), ScriptType::Indicator, None, true)
+                    .unwrap()
+            })
+            .collect();
+        (store, made)
+    });
+    while !maker.is_finished() {
+        ScriptStore::new(scripts.clone(), metadata.clone())
+            .all_scripts()
+            .unwrap();
+    }
+    let (mut store, made) = maker.join().unwrap();
+    for script in made {
+        let read = store.script(&script.id).unwrap();
+        assert_eq!(read.map(|read| read.name), Some(script.name));
+    }
+    let _ = fs::remove_dir_all(root);
+}

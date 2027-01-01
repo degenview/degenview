@@ -17,6 +17,7 @@ use crate::model::pine::script::{
     ScriptType, ScriptVersion,
 };
 use crate::model::pine::script_name::{self, EmptyName, FILE_EXTENSION};
+use degenview_market_core::lock::lock;
 use degenview_pine::compiler;
 use degenview_pine::syntax::token::Limits;
 use registry::LibraryRegistry;
@@ -25,6 +26,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard};
 
 pub const COMPILER_VERSION: &str = "pine-local-17";
 #[cfg(target_os = "macos")]
@@ -58,6 +60,14 @@ impl From<std::io::Error> for ScriptStoreError {
 }
 
 type Result<T> = std::result::Result<T, ScriptStoreError>;
+
+/// Held while files of the library and the index that names them are read or changed together.
+/// Several `ScriptStore`s are open over one folder, on several threads. A file is there for a moment
+/// before its id is, and a scan that met it then would give it another.
+fn folder() -> MutexGuard<'static, ()> {
+    static FOLDER: Mutex<()> = Mutex::new(());
+    lock(&FOLDER)
+}
 
 /// Everything about a script except its name and source, which the `.pine` file owns.
 #[derive(Clone, Deserialize, Serialize)]
@@ -173,6 +183,7 @@ impl ScriptStore {
         if !disambiguating && self.is_name_taken(&base, None) {
             return Err(ScriptStoreError::NameConflict);
         }
+        let folder = folder();
         let name = self.claim(&base, self.taken_names(None), disambiguating)?;
         let now = now_ms();
         let id = new_id();
@@ -193,6 +204,7 @@ impl ScriptStore {
         self.write_record(&Record::of(&script))?;
         self.metadata.insert(id, script.clone());
         self.save_index()?;
+        drop(folder);
         self.publish();
         Ok(script)
     }
@@ -212,6 +224,7 @@ impl ScriptStore {
             return Err(ScriptStoreError::NameConflict);
         }
         let base = script_name::portable(requested)?;
+        let folder = folder();
         let name = self.claim(&base, self.taken_names(None), true)?;
         let now = now_ms();
         let script = LocalScript {
@@ -229,6 +242,7 @@ impl ScriptStore {
         self.write_record(&Record::of(&script))?;
         self.metadata.insert(id.to_owned(), script);
         self.save_index()?;
+        drop(folder);
         self.save(id, source)
     }
 
@@ -399,11 +413,13 @@ impl ScriptStore {
             diagnostics: compiled.diagnostics,
             compiled_at_ms: now,
         });
+        let folder = folder();
         self.write_file(id, &script.name, source)?;
         self.write_record(&Record::of(&script))?;
         let _ = fs::remove_file(self.dir(id).join("draft.json"));
         self.metadata.insert(id.to_owned(), script.clone());
         self.save_index()?;
+        drop(folder);
         self.prune_revisions(id, MAX_REVISIONS);
         self.publish();
         // A chart goes on running what it has while the saved source cannot run.
@@ -435,6 +451,7 @@ impl ScriptStore {
         if self.is_name_taken(&clean, Some(id)) {
             return Err(ScriptStoreError::NameConflict);
         }
+        let folder = folder();
         self.rename_file(id, &clean)?;
         script.name = clean;
         script.modified_at_ms = now_ms();
@@ -442,6 +459,7 @@ impl ScriptStore {
         self.write_record(&Record::of(&script))?;
         self.metadata.insert(id.to_owned(), script.clone());
         self.save_index()?;
+        drop(folder);
         self.publish();
         Ok(script)
     }
@@ -513,6 +531,7 @@ impl ScriptStore {
         if !self.metadata.contains_key(id) {
             return Ok(());
         }
+        let folder = folder();
         if let Some(file_name) = self.file_names.get(id) {
             let file = self.scripts_dir.join(file_name);
             if file.exists() && trash(&file).is_err() {
@@ -523,6 +542,7 @@ impl ScriptStore {
         self.metadata.remove(id);
         self.file_names.remove(id);
         self.save_index()?;
+        drop(folder);
         saved::forget(id);
         self.publish();
         Ok(())
@@ -543,6 +563,7 @@ impl ScriptStore {
 
     /// Rebuilds the in-memory catalog from the `.pine` files on disk.
     fn rescan(&mut self) -> Result<()> {
+        let folder = folder();
         fs::create_dir_all(&self.scripts_dir)?;
         fs::create_dir_all(&self.meta_root)?;
         if !self.loaded {
@@ -651,6 +672,8 @@ impl ScriptStore {
         if index_changed {
             self.save_index()?;
         }
+        // Publishing may compile scripts, which is no reason to keep others from the folder.
+        drop(folder);
         self.publish();
         Ok(())
     }
