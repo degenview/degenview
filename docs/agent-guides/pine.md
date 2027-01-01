@@ -160,7 +160,7 @@ workers that fetch candles.
   TradingView, on sources with ties and holes. `ta.sar` reads chart bars through `State::evaluation_on` and seeds on bar 1 only.
 - `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
   with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
-  anchor (`bind_named` binds both cases as `na`, so `call_routes::is_passed` tells them apart).
+  anchor (`bind_named` binds both cases as `na`, so `ta::inline::is_passed` tells them apart).
 - `ta.*` edge rules measured on TradingView (probes P09-P11): `ta.cmo` is `na` on a window where
   nothing moved (0/0); `ta.cci` repeats its previous value when the window is flat (0 when there is
   none); `ta.mfi` is 100
@@ -298,9 +298,9 @@ workers that fetch candles.
       writing through it fails there and works here. On live ticks it keeps the writes of a `var`
       slice over such an array (#982).
   - **A call that reads no variable keeps its written name; a variable is held under its slot.**
-    `call_binding::is_declared_call` says which, mirroring the chain's order: a builtin
-    (`is_builtin_call`: `route_of`, plus the by-value names in `is_by_value`: `request.*`, `log.*`,
-    `ticker.*`, `str.split`, …), `Type.new` of a declared type, and a function or constructor of an
+    `call_binding::is_declared_call` says which: a builtin (`is_builtin_call`: any name
+    `registry::route_of` knows, plus every name in the namespaces that have no variables to call a
+    method on: `request.*`, `log.*`, `ticker.*`, …), `Type.new` of a declared type, and a function or constructor of an
     imported library (`lib.f`, `lib.Type.new`). So `log.info(...)` and `lib.f()` work in a function
     that has a local `log` or `lib`, and the post-rename passes
     (`security_slice`, `replays_chart_bars`, `looks_ahead`) still see `request.security`. A call on a
@@ -309,9 +309,8 @@ workers that fetch candles.
     libraries, named constants, enums, `ta.*` variables, `line.all`) by `rename::display_text`, so
     `color.red` is the constant where `color` is a local without that field. The debugger applies the
     builtin part of that rule to a watch, condition or logpoint (`DebugExpression::in_scope`); it
-    refuses constructors and the script's functions. A new builtin family
-    must be a `Route` or listed in `is_by_value`; `every_registered_function_is_a_builtin_call` fails
-    otherwise.
+    refuses constructors and the script's functions. A builtin declared in `builtins::table` follows
+    the rule by itself.
   - Anything that shows a name uses `rename::display_name` (`level#42` → `level`). The debugger builds
     its `SourceMap` from a renamed copy (`ScopeEntry::name` is the interpreter's name, `display()` the
     script's) and `DebugExpression::in_scope` rewrites a watch's names through the scope at the frame,
@@ -1412,12 +1411,17 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   Problems tab, badge, editor chip and red underline all read it; never handle a failure in one place
   only. `ExecutionController` keeps `last_error`; a no-change update repeats it (else it reads as
   success).
-- **New builtins are registered in `pine::compiler::registry`**, which gathers module name lists
-  (`array_builtins::KNOWN`, `math::SUPPORTED`, `drawings::NAMESPACES`, `strategy_builtins::NAMES`, …)
-  plus inline-evaluated names (`TA_INLINE`, `STR_INLINE`, `OTHER_FUNCTIONS`); compiler and completion
-  read it. Module tables remain the interpreter's dispatch: add there **and**, if inline, to the
-  registry. Two guards: every registered function runs and is not `PINE4007` (registry ⊆ runtime);
-  every `"ns.member"` literal under `src/pine` in a closed namespace is registered or a known value
+- **A builtin function is declared once, in `builtins::table`**, with its `Route`: what runs it. A
+  family that computes many functions in one place lists its names there (`array::KNOWN`,
+  `math::SUPPORTED`, `drawings::NAMESPACES`, `strategy::builtins::NAMES`, …) and has one route; the
+  functions with a handler each are variants of an enum in `table.rs` (`Scalar`, `TaInline`,
+  `TaExtra`, `Ticker`, `Misc`, `Request`), so one without a handler does not compile.
+  `compiler::registry` indexes the table: `route_of` (interpreter, `total`, `series`), `is_function`
+  and `is_callable` (compiler), `all_functions` (completion). Keep no other list of builtin names;
+  `symbol_catalog::FUNCTIONS` is checked against the table. Parameters and result types are still
+  separate (`compiler/signatures.rs`, `check/builtin_types.rs`). Guards: a name is declared once;
+  every registered function runs and is not `PINE4007` (registry ⊆ runtime); every `"ns.member"`
+  literal under `crates/pine/src` in a closed namespace is registered or a known value
   (runtime ⊆ registry).
 - **Closed** namespace (`registry::CLOSED`): unregistered call is `PINE3053` error with "Did you
   mean". **Value-closed** (`CLOSED_VALUES`): unknown variable read is `PINE3050`. A builtin *function* read without a call (`plot(ta.sma)`, `x = nz`) is `PINE3050` too, in any namespace, open or closed, unless a value has that name (`ta.tr`, `time`): TradingView calls it an undeclared identifier (`name_check::is_function_read`). So is the script's own function read without a call, and a call of its own variable (`foo = 1`, `foo(1)`) is `PINE3051`: `name_check::Declared` keeps what each name is declared as. A bare name is callable only as a function, a builtin or a cast (`line(na)`): a namespace (`size`, `order`) or a type is not.
@@ -1435,21 +1439,21 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   `Session::ignore_routes` disables both `route` and `target`. Read
   [User-defined methods](../pine-user-methods.md) before changing either side; check with
   `tools/pine-bench.sh` (`user_functions*` / `user_methods*` twins must stay equal).
-- **Builtin calls are routed, not searched** (a per-execution search of `Session::call`'s families
-  cost ~100 string tests before `ta.sma`, 180 before `plot`). At session build `call_binding::bind`
+- **Builtin calls are routed, not searched.** At session build `call_binding::bind`
   sets `Expression::Call::route` on every call nothing in the program can capture (no function,
   method, type or import alias of that name or head); `call_routed` (`call_routes.rs`) goes straight
-  to the family. A dotted call no builtin answers (`levels.push`) gets `Route::Receiver` and goes
-  straight to the variable at its head (`receiver_call`). The chain handles the rest (user functions,
-  constructors, library calls, `request.*`, `log.*`, `ticker.*`, debugger watch expressions, parsed
-  separately and never bound) and is the backstop raising `PINE4007`. Each family is one method both
-  entrances call.
-  - **New builtin → a family. New family → a `Route`, an arm in `route_of` in chain order, an arm in
-    `call_routed`.**
-  - Fail-safe: a family returning `None` hands back to the chain (wrong route costs time, not
-    correctness).
-  - Guards: `call_binding_tests` (every registered function both ways, four argument shapes;
-    workloads both ways; user methods/types/aliases that must stay on the chain) and
+  to the handler. A dotted call no builtin answers (`levels.push`) gets `Route::Receiver` and goes
+  straight to the variable at its head (`receiver_call`). `Session::call` resolves the rest each time
+  it runs, in this order: the script's constructors, methods and functions (and a library's), the
+  builtin of that name (`registry::route_of`, then the same `call_routed`), the variable at its head,
+  and last `PINE4007`. Debugger watch expressions are parsed separately and never bound.
+  - **New builtin → a name in its family's list, or a variant in `builtins::table` and the arm its
+    handler then misses. New family → a `Route` and its arm in `call_routed`.** A handler takes the
+    call as written (`BuiltinCall`) and the bar, and evaluates its own arguments.
+  - Decide in `call_binding::total` whether it may run ahead of its guard; the matches there are
+    exhaustive, so a new variant does not compile until it is decided.
+  - Guards: `call_binding::tests` (every registered function both ways, four argument shapes;
+    workloads both ways; user methods/types/aliases that must be looked up at run time) and
     `PINE_CORPUS_DUAL=1` (every community script both ways). Bench with `tools/pine-bench.sh`:
     `many_ta`, `many_math`, `many_str`, `plots_and_drawings`, `containers`, `map_counting`.
 - **A `[]` on a call in a lazy operand runs the call on every bar** (`call_binding::hoist`, after
@@ -1461,9 +1465,9 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   ordinary history of a variable, no new runtime code.
   - Hoist only total calls: safe on a skipped bar and free of side effects.
     `Calls::expression` must decide every AST variant. `call_binding::total::is_total` allows
-    infallible math (excluding `math.random`) and table-driven `ta`; fallible inline/extra
-    `ta` and scalars must be tested in `total::NAMES` or `REFUSED`. Unknown, collection,
-    string, request, method and drawing calls stay. History offsets must be literal and
+    math (`math.random` is not in that family) and table-driven `ta`, and decides each inline or
+    extra `ta` function and each scalar. Unknown, collection, string, request, method and drawing
+    calls stay. History offsets must be literal and
     nonnegative (`PINE4006`). A call that reads its own statement's binding stays.
   - Total user functions compute with local declarations and total calls, including default
     arguments. Exclude global assignments, field reads/writes, methods, `while` and
@@ -1495,7 +1499,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   - A hoist inside a block runs when the block does, so the history carries over the bars it did not run
     (not measured on TradingView).
   - Not part of the hoist, and still different from Pine: `nz(a, ta.sma(…))` evaluates its second
-    argument only when `a` is `na` (`Session::scalar_call`), where Pine evaluates both.
+    argument only when `a` is `na` (`Session::nz`), where Pine evaluates both.
 - A run-time failure has no profile (`Profiler::finish`), only the failure, also in Problems.
 - Never close a Pine Studio tab or quit over unsaved editor text or retained drafts without the
   `unsaved` flow. Tab close starts `begin_exit(CloseTab)` and cancels close; quit/update restart use

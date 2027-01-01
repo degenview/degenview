@@ -155,7 +155,9 @@ and lists what is left for a crate split, in order.
   `store::scripts` no longer imports `pine_studio` (the name rules are `model::pine::script_name`,
   the library registry `store::scripts::registry`).
 - `Store` as per-domain repositories with a separate read connection.
-- One Pine builtin signature table for the registry, the type checker and the studio.
+- Pine builtin signatures: which functions exist and what runs each is one table
+  (`builtins::table`), which the registry, the checks, the interpreter and the studio read. Their
+  parameters (`compiler/signatures.rs`) and result types (`check/builtin_types.rs`) are not in it yet.
 - Pine runtime allocations: overload lookups and `ta` windows that allocate on every bar.
 - The other long inline `mod tests` (75 over 300 lines) into `tests.rs`, and the three files still
   over 2,000 lines.
