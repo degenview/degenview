@@ -90,6 +90,8 @@ const REFUSED: &[&str] = &[
     "type T\n    int a = 1\nx = T()",
     "type T\n    int a = 1\nx = T.new(1, 2)",
     "type T\n    int a = 1\nx = T.new(z = 2)",
+    "type box\n    int a = 1\nx = box.new(left = 2)",
+    "b = box.new(a = 2)\ntype box\n    int a = 1",
     "type T\n    int a = 1\nx = na(T)",
     "type T\n    int a = 1\nx = not T",
     "while bar_index < 0\n    v = 1\nplot(v)",
@@ -133,4 +135,5 @@ const ACCEPTED: &[&str] = &[
     "v = 1\nif close > open\n    v = 2\n    label.new(bar_index, v)\nplot(v)",
     "g = 1\nf() => g\nplot(f())",
     "x = 1\nif close > open\n    x = x + 1\n    label.new(bar_index, x)\nplot(x)",
+    "type box\n    float x = 0\nb = box.new(x = 1.0)\nplot(b.x)",
 ];

@@ -478,15 +478,11 @@ impl Session {
         {
             return Ok(result);
         }
-        // `point.copy()`: a new object with the same field values (nested objects are shared).
+        // `point.copy()`
         if member == "copy"
-            && let RuntimeValue::Ref(RefKind::Object, id) = &value
-            && let Some(object) = self.working.instances.get(id).cloned()
+            && let Some(copy) = self.copy_object(&value)
         {
-            self.working.next_reference += 1;
-            let copy = self.working.next_reference;
-            self.working.instances.insert(copy, object);
-            return Ok(RuntimeValue::Ref(RefKind::Object, copy));
+            return Ok(copy);
         }
         // `ln.set_extend(...)` on a drawing handle is `line.set_extend(ln, ...)`: the receiver
         // becomes the first argument of the namespaced builtin.

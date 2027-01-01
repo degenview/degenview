@@ -894,6 +894,152 @@ fn an_earlier_call_never_reaches_an_overload_declared_below_it() {
     assert_eq!(value(&session, "late").number(), Some(999.0));
 }
 
+/// The builtin types a script can declare a type of its own under.
+const BUILTIN_TYPES: [&str; 9] = [
+    "line", "label", "box", "table", "linefill", "polyline", "array", "matrix", "map",
+];
+
+#[test]
+fn a_type_named_like_a_builtin_one_takes_the_name_over_below_it() {
+    for name in BUILTIN_TYPES {
+        let session = run(
+            &format!(
+                "type {name}\n    float x = 0\n    float y = 7\n\
+                 type Holder\n    {name} held\n\
+                 make(float v) =>\n    {name}.new(y = v)\n\
+                 other({name} a, {name} b = na) => a.y\n\
+                 method doubled({name} this) => this.x * 2\n\
+                 named = {name}.new(x = 1.0)\n\
+                 placed = {name}.new(2.0, 3.0)\n\
+                 {name} typed = na\n\
+                 typed := {name}.new()\n\
+                 called = named.copy()\n\
+                 called.x := 10.0\n\
+                 passed = {name}.copy(named)\n\
+                 passed.x := 20.0\n\
+                 holder = Holder.new({name}.new(x = 6.0))\n\
+                 a = named.x\nb = placed.x + placed.y\nc = typed.y\n\
+                 d = called.x + passed.x\ne = make(5.0).y\nf = other(placed)\n\
+                 g = named.doubled()\nh = holder.held.x"
+            ),
+            2,
+        );
+        for (variable, expected) in [
+            ("a", 1.0),
+            ("b", 5.0),
+            ("c", 7.0),
+            ("d", 30.0),
+            ("e", 5.0),
+            ("f", 3.0),
+            ("g", 2.0),
+            ("h", 6.0),
+        ] {
+            let found = value(&session, variable).number();
+            assert_eq!(found, Some(expected), "{name}: {variable}");
+        }
+        let output = session.output();
+        assert!(output.boxes.is_empty() && output.lines.is_empty() && output.labels.is_empty());
+    }
+}
+
+#[test]
+fn collections_hold_a_type_named_like_a_builtin_one() {
+    let session = run(
+        "type box\n    float x = 0\n\
+         array<box> boxes = array.new<box>()\n\
+         boxes.push(box.new(x = 4.0))\n\
+         byName = map.new<string, box>()\n\
+         byName.put(\"a\", box.new(x = 5.0))\n\
+         grid = matrix.new<box>(1, 1, box.new(x = 6.0))\n\
+         first = boxes.get(0)\na = first.x\n\
+         second = byName.get(\"a\")\nb = second.x\n\
+         third = grid.get(0, 0)\nc = third.x",
+        2,
+    );
+    assert_eq!(value(&session, "a").number(), Some(4.0));
+    assert_eq!(value(&session, "b").number(), Some(5.0));
+    assert_eq!(value(&session, "c").number(), Some(6.0));
+}
+
+#[test]
+fn a_builtin_types_name_is_the_builtins_above_a_type_that_takes_it() {
+    let session = run(
+        "draw() => label.new(bar_index, high)\n\
+         label early = label.new(x = bar_index, y = close, text = \"early\")\n\
+         words = array.new<float>(2, 1.5)\n\
+         type label\n    float x = 0\n\
+         type array\n    float x = 0\n\
+         draw()\n\
+         late = label.new(3.0)\n\
+         own = array.new(9.0)\n\
+         array<float> plain = array.new<float>(2, 2.5)\n\
+         a = late.x\nb = own.x\nc = plain.sum() + words.sum()",
+        1,
+    );
+    assert_eq!(session.output().labels.len(), 2);
+    assert_eq!(value(&session, "a").number(), Some(3.0));
+    assert_eq!(value(&session, "b").number(), Some(9.0));
+    assert_eq!(value(&session, "c").number(), Some(8.0));
+}
+
+#[test]
+fn a_variable_called_like_its_type_is_copied_by_its_method() {
+    for name in ["box", "Zone"] {
+        let session = run(
+            &format!(
+                "type {name}\n    float x = 0\n\
+                 {name} = {name}.new(x = 1.0)\n\
+                 called = {name}.copy()\ncalled.x := 2.0\n\
+                 passed = {name}.copy({name})\npassed.x := 3.0\n\
+                 inside() =>\n    {name} = {name}.new(x = 4.0)\n    c = {name}.copy()\n    d = {name}.copy({name})\n    c.x + d.x\n\
+                 a = {name}.x\nb = called.x + passed.x\nc = inside()"
+            ),
+            2,
+        );
+        assert_eq!(value(&session, "a").number(), Some(1.0), "{name}");
+        assert_eq!(value(&session, "b").number(), Some(5.0), "{name}");
+        assert_eq!(value(&session, "c").number(), Some(8.0), "{name}");
+    }
+}
+
+#[test]
+fn a_librarys_type_named_like_a_builtin_one_is_its_own() {
+    struct One;
+    impl compiler::LibraryResolver for One {
+        fn source_for_library(&self, _: &str) -> Option<String> {
+            Some(
+                "//@version=6\nlibrary(\"L\")\n\
+                 export mark(float y) => label.new(x = bar_index, y = y)\n\
+                 export type label\n    float x = 0\n\
+                 export make(float v) =>\n    l = label.new(x = v)\n    c = label.copy(l)\n    c.x += 1\n    c\n"
+                    .to_owned(),
+            )
+        }
+    }
+    let program = compiler::compile(
+        "//@version=6\nindicator(\"T\")\nimport u/L/1 as l\n\
+         l.label own = l.label.new(x = 1.0)\nmade = l.make(4.0)\n\
+         drawn = label.new(x = bar_index, y = close)\nl.mark(close)\n\
+         a = own.x\nb = made.x",
+        Limits::default(),
+        &One,
+    );
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.evaluate(&bars(1)).expect("runs");
+    assert_eq!(value(&session, "a").number(), Some(1.0));
+    assert_eq!(value(&session, "b").number(), Some(5.0));
+    assert_eq!(session.output().labels.len(), 2);
+}
+
 #[test]
 fn a_librarys_earlier_call_stays_with_the_overloads_above_it_too() {
     struct One;

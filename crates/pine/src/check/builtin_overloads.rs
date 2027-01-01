@@ -10,6 +10,10 @@
 //!   tell fits none. The run chooses among those and no others. Arguments it takes by the builtin's
 //!   parameter names are put in the builtin's order, without their names.
 //!
+//! A type takes its name over from a builtin one (`box`, `line`, `array`) below its declaration, so
+//! the same mark tells `box.new#own`, the type's constructor, from `box.new`, the builtin. A type's
+//! `T.copy(object)` is marked whatever the type is called: bare, `T` may also be a variable.
+//!
 //! The mark starts with `rename::MARK`, so what a person reads (`rename::display_text`) is `nz`.
 
 use std::collections::{HashMap, HashSet};
@@ -17,11 +21,11 @@ use std::sync::Arc;
 
 use super::type_checker::TypeChecker;
 use crate::compiler::program::Overload;
-use crate::compiler::{signatures, symbol_catalog};
+use crate::compiler::{registry, signatures, symbol_catalog};
 use crate::syntax::ast::{Argument, Expression, Statement};
 use crate::syntax::lexer::Lexer;
 use crate::syntax::parser::Parser;
-use crate::syntax::token::{DiagnosticCategory, Limits};
+use crate::syntax::token::{DiagnosticCategory, Limits, SourceRange};
 use crate::syntax::traversal;
 
 const OWN: &str = "#own";
@@ -55,6 +59,98 @@ pub fn split(name: &str) -> (&str, bool) {
         Some(written) => (written, true),
         None => (name, false),
     }
+}
+
+/// The type and the member of a call that a declared type of that name answers: `Zone.new(…)`,
+/// `lib.Zone.new(…)`, and, once [`mark`] has marked them, `box.new(…)` and `Zone.copy(zone)`. None
+/// for a builtin's.
+pub fn type_call(name: &str) -> Option<(&str, &str)> {
+    let (written, own) = split(name);
+    let (of, member) = written.rsplit_once('.')?;
+    let declared = match member {
+        "new" => own || of.contains('.') || !registry::is_function(written),
+        "copy" => own,
+        _ => false,
+    };
+    declared.then_some((of, member))
+}
+
+/// Marks the calls that mean a type `statements` declare, where the name alone does not say so.
+fn mark_type_calls(statements: &mut [Statement]) {
+    let declared_at: HashMap<String, usize> = statements
+        .iter()
+        .filter_map(|statement| match statement {
+            Statement::TypeDeclaration { name, range, .. } => {
+                Some((name.clone(), range.start.offset))
+            }
+            _ => None,
+        })
+        .collect();
+    if declared_at.is_empty() {
+        return;
+    }
+    for_each_expression_mut(statements, &mut |expression| {
+        let Expression::Call {
+            name,
+            arguments,
+            type_arguments: None,
+            site,
+            range,
+            ..
+        } = expression
+        else {
+            return;
+        };
+        let Some((of, member)) = name.split_once('.') else {
+            return;
+        };
+        if declared_at
+            .get(of)
+            .is_none_or(|at| *at > range.start.offset)
+        {
+            return;
+        }
+        match member {
+            "new" if registry::is_function(name) => name.push_str(OWN),
+            "copy" if !arguments.is_empty() => name.push_str(OWN),
+            // With nothing to copy it is the method of a variable called like the type.
+            "copy" if registry::is_function(name) => {
+                let mut end = range.start;
+                let length = of.encode_utf16().count();
+                end.offset += length;
+                end.column += length;
+                let head = SourceRange {
+                    start: range.start,
+                    end,
+                };
+                *expression = Expression::MethodCall {
+                    receiver: Box::new(Expression::Identifier(of.to_owned(), head)),
+                    name: member.to_owned(),
+                    arguments: Vec::new(),
+                    site: *site,
+                    range: *range,
+                    target: None,
+                };
+            }
+            _ => {}
+        }
+    });
+}
+
+/// Visits every expression of `statements`, a parameter's default included, which is no statement's
+/// own expression.
+fn for_each_expression_mut(statements: &mut [Statement], visit: &mut impl FnMut(&mut Expression)) {
+    traversal::for_each_expression_mut(statements, visit);
+    traversal::for_each_statement_mut(statements, &mut |statement| {
+        if let Statement::Function { parameters, .. } = statement {
+            for default in parameters
+                .iter_mut()
+                .filter_map(|p| p.default_value.as_mut())
+            {
+                traversal::walk_expression_mut(default, visit);
+            }
+        }
+    });
 }
 
 /// The builtin functions' names that `statements` declare a function or method with.
@@ -94,11 +190,12 @@ pub(super) fn places(name: &str, arguments: &[Argument]) -> Option<Vec<usize>> {
     order.into_iter().collect()
 }
 
-/// Marks the calls that mean the script's own function of a builtin's name and says, by call
-/// site, what each may run. `imports`: the script imports a library, as the type checker needs to
-/// know. Does nothing, and costs one look at the top level, for a script that declares no such
-/// name.
+/// Marks the calls that mean the script's own type or function of a builtin's name and says, by call
+/// site, what each of a function's may run. `imports`: the script imports a library, as the type
+/// checker needs to know. Does nothing, and costs one look at the top level, for a script that
+/// declares no type and no such function.
 pub fn mark(statements: &mut [Statement], imports: bool) -> HashMap<usize, Arc<Overload>> {
+    mark_type_calls(statements);
     let mut calls = HashMap::new();
     if declared_builtins(statements).is_empty() {
         return calls;
@@ -110,7 +207,7 @@ pub fn mark(statements: &mut [Statement], imports: bool) -> HashMap<usize, Arc<O
         .filter(|statement| matches!(statement, Statement::Function { .. }))
         .map(|statement| statement.range().start.offset)
         .collect();
-    let mut write = |expression: &mut Expression| {
+    for_each_expression_mut(statements, &mut |expression| {
         let Expression::Call {
             name,
             site,
@@ -151,18 +248,6 @@ pub fn mark(statements: &mut [Statement], imports: bool) -> HashMap<usize, Arc<O
                     ..argument
                 })
             }));
-        }
-    };
-    traversal::for_each_expression_mut(statements, &mut write);
-    // A parameter's default is no statement's own expression.
-    traversal::for_each_statement_mut(statements, &mut |statement| {
-        if let Statement::Function { parameters, .. } = statement {
-            for default in parameters
-                .iter_mut()
-                .filter_map(|p| p.default_value.as_mut())
-            {
-                traversal::walk_expression_mut(default, &mut write);
-            }
         }
     });
     calls

@@ -1,5 +1,5 @@
 //! `Type.new(…)` — instantiates a script-defined (or library) type into a `containers::Object`,
-//! ported from `PineRuntimeSession+Objects.swift`. The session wires [`Session::constructor_call`]
+//! and `Type.copy(object)`, ported from `PineRuntimeSession+Objects.swift`. The session wires [`Session::constructor_call`]
 //! into `call`, ahead of the user-function/builtin dispatch.
 
 use std::collections::HashMap;
@@ -9,12 +9,14 @@ use super::session::Session;
 use super::types::RuntimeContext;
 use super::value::{RefKind, RuntimeValue};
 use crate::ValueType;
+use crate::check::builtin_overloads;
 use crate::outputs::drawings;
 use crate::syntax::ast::{Argument, Expression};
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 
 impl Session {
-    /// `Type.new(…)`. None when `name` does not name a declared type's constructor.
+    /// `Type.new(…)` or `Type.copy(object)`. None when `name` does not mean a declared type's: above
+    /// the declaration of a `type box`, `box.new` is the builtin (`builtin_overloads`).
     pub(crate) fn constructor_call(
         &mut self,
         name: &str,
@@ -22,16 +24,27 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<Option<RuntimeValue>, Diagnostic> {
-        let Some(written) = name.strip_suffix(".new") else {
+        let Some((written, member)) = builtin_overloads::type_call(name) else {
             return Ok(None);
         };
         let Some(type_name) = self.type_key(written, range, context)? else {
             return Ok(None);
         };
+        if member == "copy" {
+            let value = self.arg_value(arguments, 0, None, context)?;
+            return match self.copy_object(&value) {
+                Some(copy) => Ok(Some(copy)),
+                None => Err(Diagnostic::error(
+                    "PINE4018",
+                    DiagnosticCategory::Runtime,
+                    format!("'{written}.copy' was given no '{written}' to copy."),
+                    range,
+                )),
+            };
+        }
         let Some(fields) = self.types.get(&type_name).cloned() else {
             return Ok(None);
         };
-
         let names: Vec<&str> = fields.iter().map(|field| field.name.as_str()).collect();
         let mut args = Vec::with_capacity(arguments.len());
         for argument in arguments {
@@ -82,6 +95,19 @@ impl Session {
             },
         );
         Ok(Some(RuntimeValue::Ref(RefKind::Object, id)))
+    }
+
+    /// A new object with the same field values (nested objects are shared); None when `value` is no
+    /// object.
+    pub(crate) fn copy_object(&mut self, value: &RuntimeValue) -> Option<RuntimeValue> {
+        let RuntimeValue::Ref(RefKind::Object, id) = value else {
+            return None;
+        };
+        let object = self.working.instances.get(id).cloned()?;
+        self.working.next_reference += 1;
+        let copy = self.working.next_reference;
+        self.working.instances.insert(copy, object);
+        Some(RuntimeValue::Ref(RefKind::Object, copy))
     }
 
     /// Evaluates `expression`, a default of a type's field or a function's parameter, in the scope

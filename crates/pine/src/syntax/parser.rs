@@ -1254,13 +1254,9 @@ impl Parser {
                 return Some(ValueType::Object);
             }
             TokenKind::Identifier(word) => {
-                if let Some(value) = object_type(word) {
-                    kind = value;
-                } else if self.user_types.contains(word) || self.enum_types.contains(word) {
-                    kind = ValueType::Object;
+                kind = self.named_type(word)?;
+                if kind == ValueType::Object {
                     self.annotated_type_name = Some(word.clone());
-                } else {
-                    return None;
                 }
             }
             _ => return None,
@@ -1322,6 +1318,17 @@ impl Parser {
             return Some(ValueType::Map);
         }
         None
+    }
+
+    /// What the type name `word` at the cursor means here, if it is one: a type or enum the script
+    /// declares above takes it over from a builtin type (`box`). `array<…>` stays the builtin, as no
+    /// type of the script's takes arguments.
+    fn named_type(&self, word: &str) -> Option<ValueType> {
+        let own = self.user_types.contains(word) || self.enum_types.contains(word);
+        let templated = self.peek(1).is_some_and(|t| t.kind == TokenKind::Less);
+        object_type(word)
+            .filter(|_| !own || templated)
+            .or(own.then_some(ValueType::Object))
     }
 
     fn is_library_type_annotation(&self) -> bool {
@@ -1393,10 +1400,10 @@ impl Parser {
     fn type_reference(&mut self) -> Option<TypeRef> {
         let (kind, mut word) = match &self.current().kind {
             TokenKind::TypeKeyword(kind) => (*kind, value_type_name(*kind).to_owned()),
-            TokenKind::Identifier(name) => match object_type(name) {
-                Some(kind) => (kind, name.clone()),
-                None => (ValueType::Object, name.clone()),
-            },
+            TokenKind::Identifier(name) => (
+                self.named_type(name).unwrap_or(ValueType::Object),
+                name.clone(),
+            ),
             _ => {
                 self.error("PINE2012", "Expected a type.", self.current().range);
                 return None;
