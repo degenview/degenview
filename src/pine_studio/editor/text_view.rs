@@ -144,8 +144,10 @@ pub(super) fn text_view(
             line_height,
             look,
             look.role(SyntaxRole::Default),
-            &text_colors.bytes,
-            metrics.gap,
+            syntax::Gaps {
+                at: &text_colors.bytes,
+                width: metrics.gap,
+            },
         );
         *laid_out.borrow_mut() = text_colors;
         job.wrap.max_width = f32::INFINITY;
