@@ -2,8 +2,8 @@
 
 use super::wire::{decode_string_array, probability};
 use super::{GAMMA_BASE, Polymarket};
-use crate::error::ProviderError;
-use crate::ports::http::Request;
+use crate::error::{ErrorKind, ProviderError};
+use crate::ports::http::{self, Request};
 use crate::url::encode_component;
 use crate::venue::search::{
     EventInfo, EventStats, Found, SearchResult, SymbolSearch, Trending, whole_dollars,
@@ -148,17 +148,43 @@ fn event_stats(event: &Value) -> EventStats {
 }
 
 /// The most-traded live events of the last 24 hours, flattened like search results.
+///
+/// Asked one event at a time: a large sports event carries hundreds of markets (~3.4 MB of JSON
+/// on its own), so asking for several at once trips the transport's 8 MiB body limit.
 impl Trending for Polymarket {
     fn fetch_trending(&self, limit: usize) -> Result<Vec<SearchResult>, ProviderError> {
-        let url = format!(
-            "{GAMMA_BASE}/events?active=true&closed=false&order=volume24hr&ascending=false&limit={limit}"
-        );
-        let body = self
-            .http
-            .fetch(DataSource::Polymarket, &Request::get(&url))?;
-        let events: Vec<Value> = serde_json::from_str(&body)
-            .map_err(|error| ProviderError::malformed(DataSource::Polymarket, error))?;
-        Ok(events.iter().flat_map(event_results).collect())
+        let mut results = Vec::new();
+        let mut oversized: Option<ProviderError> = None;
+        let mut fetched_any = false;
+        for offset in 0..limit {
+            let url = format!(
+                "{GAMMA_BASE}/events?active=true&closed=false&order=volume24hr&ascending=false&limit=1&offset={offset}"
+            );
+            let body = match self.http.fetch(DataSource::Polymarket, &Request::get(&url)) {
+                Ok(body) => body,
+                Err(error)
+                    if matches!(
+                        error.kind,
+                        ErrorKind::Transport(http::Error::BodyTooLarge(_))
+                    ) =>
+                {
+                    oversized.get_or_insert(error);
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
+            let events: Vec<Value> = serde_json::from_str(&body)
+                .map_err(|error| ProviderError::malformed(DataSource::Polymarket, error))?;
+            if events.is_empty() {
+                break;
+            }
+            fetched_any = true;
+            results.extend(events.iter().flat_map(event_results));
+        }
+        if !fetched_any && let Some(error) = oversized {
+            return Err(error);
+        }
+        Ok(results)
     }
 }
 
@@ -178,10 +204,19 @@ mod tests {
         let events = r#"{"events":[{"title":"Fed decision","markets":[
             {"groupItemTitle":"Cut","clobTokenIds":"[\"1\",\"2\"]","bestAsk":0.62}]}]}"#;
         rig.http.on("/public-search?q=fed", events);
-        rig.http.on(
-            "/events?active=true",
-            r#"[{"title":"Fed decision","markets":[{"groupItemTitle":"Hold","clobTokenIds":"[\"3\"]"}]}]"#,
-        );
+        rig.http
+            .on(
+                "/events?active=true&closed=false&order=volume24hr&ascending=false&limit=1&offset=0",
+                r#"[{"title":"Fed decision","markets":[{"groupItemTitle":"Hold","clobTokenIds":"[\"3\"]"}]}]"#,
+            )
+            .on(
+                "/events?active=true&closed=false&order=volume24hr&ascending=false&limit=1&offset=1",
+                r#"[{"title":"Next chair","markets":[{"groupItemTitle":"Warsh","clobTokenIds":"[\"4\"]"}]}]"#,
+            )
+            .on(
+                "/events?active=true&closed=false&order=volume24hr&ascending=false&limit=1&offset=2",
+                "[]",
+            );
         let polymarket = venue(&rig);
         let found = polymarket.search_tickers(" fed ").expect("hits");
         assert_eq!((found.order, found.cut), (Order::Answered, Cut::All));
@@ -189,13 +224,55 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].full_symbol, "1");
         let busiest = polymarket.fetch_trending(5).expect("events");
-        assert_eq!(busiest[0].full_symbol, "3");
+        assert_eq!(
+            busiest
+                .iter()
+                .map(|hit| hit.full_symbol.as_str())
+                .collect::<Vec<_>>(),
+            ["3", "4"]
+        );
         assert_eq!(
             rig.http.urls(),
             [
                 "https://gamma-api.polymarket.com/public-search?q=fed&limit_per_type=10&events_status=active",
-                "https://gamma-api.polymarket.com/events?active=true&closed=false&order=volume24hr&ascending=false&limit=5",
+                "https://gamma-api.polymarket.com/events?active=true&closed=false&order=volume24hr&ascending=false&limit=1&offset=0",
+                "https://gamma-api.polymarket.com/events?active=true&closed=false&order=volume24hr&ascending=false&limit=1&offset=1",
+                "https://gamma-api.polymarket.com/events?active=true&closed=false&order=volume24hr&ascending=false&limit=1&offset=2",
             ]
+        );
+    }
+
+    #[test]
+    fn trending_skips_an_oversized_event_and_fails_when_every_page_is_too_large() {
+        let rig = Rig::new();
+        rig.http
+            .fail(
+                "limit=1&offset=0",
+                http::Error::BodyTooLarge(8 * 1024 * 1024),
+            )
+            .on(
+                "limit=1&offset=1",
+                r#"[{"title":"Fed decision","markets":[{"groupItemTitle":"Hold","clobTokenIds":"[\"3\"]"}]}]"#,
+            );
+        let polymarket = venue(&rig);
+        let busiest = polymarket.fetch_trending(2).expect("remaining events");
+        assert_eq!(busiest.len(), 1);
+        assert_eq!(busiest[0].full_symbol, "3");
+
+        let rig = Rig::new();
+        rig.http
+            .fail(
+                "limit=1&offset=0",
+                http::Error::BodyTooLarge(8 * 1024 * 1024),
+            )
+            .fail(
+                "limit=1&offset=1",
+                http::Error::BodyTooLarge(8 * 1024 * 1024),
+            );
+        let error = venue(&rig).fetch_trending(2).expect_err("all oversized");
+        assert_eq!(
+            error.kind,
+            ErrorKind::Transport(http::Error::BodyTooLarge(8 * 1024 * 1024))
         );
     }
 
