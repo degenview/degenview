@@ -34,8 +34,10 @@ pub struct Fetching {
     applied_through: i64,
     /// A fetch ran to the end since the checkpoint was last dropped.
     completed: bool,
-    /// What iCloud held has been read and applied since this Mac last started from nothing.
-    caught_up: bool,
+    /// A checkpoint was reached, or a fetch ran to the end, with nothing fetched left to apply,
+    /// since this Mac last started from nothing. It only says what to show: not that everything in
+    /// iCloud was read, so nothing may be deleted on its word.
+    settled: bool,
 }
 
 impl Default for Fetching {
@@ -48,7 +50,7 @@ impl Default for Fetching {
             fetched_through: 0,
             applied_through: 0,
             completed: false,
-            caught_up: false,
+            settled: false,
         }
     }
 }
@@ -129,29 +131,29 @@ impl Fetching {
     /// The checkpoint is dropped: everything is fetched anew.
     pub fn start_over(&mut self) {
         self.completed = false;
-        self.caught_up = false;
+        self.settled = false;
     }
 
     /// Everything fetched so far is applied. Caught up if a fetch finished, whether or not the
     /// engine had a new checkpoint to report.
     pub fn all_applied(&mut self) {
         if self.completed {
-            self.caught_up = true;
+            self.settled = true;
         }
         self.applied_through = self.fetched_through;
     }
 
     /// The engine reported a position and everything up to it is applied.
     pub fn reached_checkpoint(&mut self) {
-        self.caught_up = true;
+        self.settled = true;
     }
 
     pub fn completed(&self) -> bool {
         self.completed
     }
 
-    pub fn caught_up(&self) -> bool {
-        self.caught_up
+    pub fn settled(&self) -> bool {
+        self.settled
     }
 
     /// Whether a fetch has been asked for that no answer has covered yet.

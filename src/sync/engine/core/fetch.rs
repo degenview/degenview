@@ -221,8 +221,8 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 
     /// Fetched data could not be set aside durably. The checkpoint must not move past it, so it
-    /// counts as never applied, which keeps `flush_state` closed until the session restarts and
-    /// iCloud sends it again.
+    /// counts as never applied, which keeps `flush_state` closed until the app is launched again
+    /// and iCloud sends it once more.
     fn hold_checkpoint(&mut self, error: &impl std::fmt::Display) {
         self.incoming.lose();
         self.note_store_error(KEEP_FETCHED, error);

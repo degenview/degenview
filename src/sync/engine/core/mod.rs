@@ -422,10 +422,8 @@ impl<T: SyncTransport> SyncCore<T> {
 
     fn on_error(&mut self, kind: ErrorKind, message: String) {
         // A deletion that hits an error did not happen; say so instead of waiting forever.
-        if self.zone.deleting() {
-            self.zone
-                .deletion_failed(delete_failure_text(kind, &message));
-        }
+        self.zone
+            .deletion_failed(delete_failure_text(kind, &message));
         if !self.recover_from(kind) {
             self.errors.engine_failed(kind, message);
         }

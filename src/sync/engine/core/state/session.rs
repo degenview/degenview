@@ -35,7 +35,8 @@ impl Default for Session {
 }
 
 impl Session {
-    /// Sync starts, with nothing but `pause` in its way: a pause is one session's.
+    /// Sync starts. A pause is one session's, so `pause` replaces the last one's; whether there is
+    /// a network is not, and stays as last heard.
     pub fn start(&mut self, pause: Option<PauseReason>) {
         self.started = true;
         self.pause = pause;

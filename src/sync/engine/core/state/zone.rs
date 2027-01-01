@@ -37,15 +37,19 @@ impl CloudZone {
         self.deletion = Deletion::Requested;
     }
 
-    /// The requested deletion did not happen.
+    /// Something went wrong. A deletion still waiting for its answer did not happen.
     pub fn deletion_failed(&mut self, why: String) {
-        self.deletion = Deletion::Failed(why);
+        if self.deleting() {
+            self.deletion = Deletion::Failed(why);
+        }
     }
 
-    /// iCloud says the data is gone, and this Mac had asked for that.
+    /// iCloud says the data is gone. That answers a deletion this Mac asked for; without one
+    /// nothing is confirmed, because a confirmed deletion takes this Mac off its account.
     pub fn deletion_confirmed(&mut self) {
         let failed_before = match std::mem::take(&mut self.deletion) {
-            Deletion::Idle | Deletion::Requested => None,
+            Deletion::Idle => return,
+            Deletion::Requested => None,
             Deletion::Failed(why) => Some(why),
             Deletion::Confirmed { failed_before } => failed_before,
         };
@@ -84,7 +88,8 @@ impl CloudZone {
         self.check_from.get_or_insert(next_fetch);
     }
 
-    /// The zone is there, or nothing asked before now counts.
+    /// There is nothing left to find out: the zone is there, or known to be gone, or nothing asked
+    /// before now counts.
     pub fn forget_check(&mut self) {
         self.check_from = None;
     }

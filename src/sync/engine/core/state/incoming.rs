@@ -48,7 +48,7 @@ impl Incoming {
     }
 
     /// Fetched data could not be set aside durably. The checkpoint must not move past it, so it
-    /// stays where it is until the session restarts and iCloud sends that data again.
+    /// stays where it is until the app is launched again and iCloud sends that data once more.
     pub fn lose(&mut self) {
         self.lost = true;
     }

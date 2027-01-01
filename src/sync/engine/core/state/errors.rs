@@ -3,7 +3,8 @@
 use crate::sync::engine::outbox::is_transient;
 use crate::sync::transport::ErrorKind;
 
-/// Failed uploads, or fetches, in a row with no recognised cause, after which the page says so.
+/// Uploads that failed in a row with no recognised cause, or fetches that failed in a row with any,
+/// after which the page says so.
 const UNEXPLAINED_FAILURES: u32 = 3;
 
 #[derive(Debug)]

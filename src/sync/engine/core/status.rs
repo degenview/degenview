@@ -68,7 +68,7 @@ impl<T: SyncTransport> SyncCore<T> {
         }
         if !state.initial_sync_done {
             // The join prompt stays up while a background poll runs behind it.
-            return if self.fetching.caught_up() {
+            return if self.fetching.settled() {
                 Phase::AwaitingJoin
             } else if self.fetching.visible() {
                 Phase::Syncing
@@ -86,7 +86,7 @@ impl<T: SyncTransport> SyncCore<T> {
         if attention > 0 {
             return Phase::NeedsAttention;
         }
-        if self.fetching.caught_up() {
+        if self.fetching.settled() {
             Phase::UpToDate
         } else {
             Phase::Ready
