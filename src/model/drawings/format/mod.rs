@@ -1,6 +1,8 @@
 //! How a drawing is stored: the format it says it is, and reading back rows this build may not know.
 
 #[cfg(test)]
+mod saved_tests;
+#[cfg(test)]
 mod tests;
 
 use super::{Anchor, Drawing, MAX_POINTS};
