@@ -37,6 +37,8 @@ pub(super) fn publish_terminal() {
             ("BRENT-FEB27", Kind::Future, ""),
             ("BRENT-MAR27", Kind::Future, ""),
             ("BRENT-27", Kind::Future, ""),
+            // Ends like the venue of the next symbol: `MT5:BRENT-BINANCE:FEB27USDT`.
+            ("BRENT-BINANCE", Kind::Future, ""),
             ("WTI-27-FEB.r", Kind::Future, ""),
             ("BTC/USD", Kind::Crypto, "BTC"),
             // Told apart by case alone.
