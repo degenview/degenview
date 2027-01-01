@@ -47,7 +47,8 @@ alerts, Pine and the MCP tools take it with no case of their own.
 - A symbol in single quotes, venue included, is taken whole, as on TradingView:
   `'MT5:EURUSD+'*2`, `'MT5:BRENT-27'-'MT5:BRENT-28'`. Canonical text and title quote a leg only
   where the venue's naming would not read it whole (`parse::reads_whole`). A name with a `'`, `|` or
-  `,` in it cannot be written. One quoted symbol alone is that market (`venue::parse`).
+  `,` in it, or of dots alone, cannot be written. Quotes take any other character, so a venue puts a
+  symbol into an address through `degenview_market::url`. One quoted symbol alone is that market (`venue::parse`).
 - A MetaTrader broker's names follow no rule. Written without quotes, a `-` or `/` belongs to one
   only where the terminal's list, read once and then kept, has the longer name
   (`MT5:BRENT-FEB27 - MT5:BRENT-MAR27`), in any case if only one name fits. A name never ends at a

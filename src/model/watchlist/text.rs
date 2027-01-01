@@ -273,7 +273,11 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
 
 fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstrument, String> {
     // TradingView's lists write a spread as its formula.
-    let written = token.split_once('|').map_or(token, |(symbol, _)| symbol);
+    let (written, title) = match token.split_once('|') {
+        Some((written, title)) => (written, Some(Watchlist::sanitized_name(title))),
+        None => (token, None),
+    };
+    let title = title.filter(|title| !title.is_empty());
     if let Some(Ok(formula)) = formula::detect(written, us_stocks)
         && !written
             .trim()
@@ -285,17 +289,11 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
     let Some(VenueQuery {
         prefix,
         source,
-        symbol: mut rest,
-    }) = venue::parse(token, us_stocks)
+        symbol: rest,
+    }) = venue::parse(written, us_stocks)
     else {
         return Err("Missing exchange prefix, expected SOURCE:SYMBOL".to_owned());
     };
-    let mut title = None;
-    if let Some((symbol, candidate)) = rest.clone().split_once('|') {
-        let candidate = Watchlist::sanitized_name(candidate);
-        title = (!candidate.is_empty()).then_some(candidate);
-        rest = symbol.trim().to_owned();
-    }
     if rest.is_empty() {
         return Err("Missing symbol".to_owned());
     }
@@ -307,8 +305,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
 }
 
 /// The row of `rest`, a symbol written as `source` writes it, or why it is not one. It accepts
-/// every shape the venue's search lists, and nothing that would read as more than a name in the
-/// venue's address: most of them put it there as it is.
+/// every shape the venue's search lists, and nothing else.
 fn instrument_on(
     source: DataSource,
     rest: String,
@@ -1468,6 +1465,21 @@ mod tests {
         assert!(!fine.truncated);
         let commas = parse("BINANCE:BTCUSDT,BINANCE:ETHUSDT");
         assert_eq!(commas.rows.len(), 2);
+    }
+
+    #[test]
+    fn a_symbol_in_quotes_is_imported_with_or_without_a_title() {
+        for text in ["'MT5:BRENT-27'", "'MT5:BRENT-27'|Brent"] {
+            let parsed = parse(text);
+            assert!(
+                matches!(
+                    &parsed.rows[..],
+                    [Row::Instrument(item)] if item.instrument.key() == "MT5:BRENT-27"
+                ),
+                "{text}: {:?}",
+                parsed.skipped
+            );
+        }
     }
 
     #[test]

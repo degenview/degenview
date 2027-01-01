@@ -538,7 +538,7 @@ fn a_quoted_symbol_is_one_leg_whatever_it_holds() {
         ),
         ("'MT5:EURUSD+'+1", "'MT5:EURUSD+'+1"),
         (
-            "2*' mt5: Volatility 75 Index '",
+            "2*' mt5 : Volatility 75 Index '",
             "2*'MT5:Volatility 75 Index'",
         ),
         // Dropped where the venue's naming reads the symbol whole.
@@ -560,6 +560,7 @@ fn a_quoted_symbol_is_one_leg_whatever_it_holds() {
         ("2*'MT5:BRENT-27", FormulaError::Syntax { at: 15 }),
         ("'MT5:BRENT-27' - 'MT5:BR", FormulaError::Syntax { at: 24 }),
         ("'MT5:'*2", FormulaError::Syntax { at: 0 }),
+        ("'ALPACA:..'*2", FormulaError::Syntax { at: 0 }),
         ("2*'TIINGO:+'", FormulaError::Syntax { at: 2 }),
         // Either would cut the line of a watchlist written as text.
         ("'MT5:A|B'*2", FormulaError::Syntax { at: 0 }),

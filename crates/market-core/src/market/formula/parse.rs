@@ -424,12 +424,12 @@ impl<'a> Reader<'a> {
         let inside = &quoted[QUOTE.len_utf8()..];
         let closed = inside.split_once(QUOTE);
         let (name, after) = closed.unwrap_or((inside, ""));
-        let name = name.trim();
-        let prefix_len = word_len(name);
-        let (prefix, symbol) = match name[prefix_len..].strip_prefix(':') {
-            Some(symbol) if prefix_len > 0 => (Some(&name[..prefix_len]), symbol.trim()),
+        let is_word = |text: &str| !text.is_empty() && word_len(text) == text.len();
+        let (prefix, symbol) = match name.split_once(':') {
+            Some((prefix, symbol)) if is_word(prefix.trim()) => (Some(prefix.trim()), symbol),
             _ => (None, name),
         };
+        let symbol = symbol.trim();
         let is_joint = |c: char| "+-*/^()".contains(c);
         self.quoted |= prefix.is_some()
             && (before.trim_end().ends_with(is_joint) || after.trim_start().starts_with(is_joint));
@@ -438,8 +438,11 @@ impl<'a> Reader<'a> {
             self.at = text.len();
             return Err(self.syntax());
         }
-        // A list of markets written as text is cut at the last two.
-        if symbol.is_empty() || symbol.contains(|c: char| c.is_control() || "|,".contains(c)) {
+        // Dots alone are a step in an address, and a list of markets written as text is cut at the
+        // last two.
+        if symbol.trim_matches('.').is_empty()
+            || symbol.contains(|c: char| c.is_control() || "|,".contains(c))
+        {
             return Err(self.syntax());
         }
         let leg = match prefix {
