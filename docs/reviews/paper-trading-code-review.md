@@ -64,7 +64,7 @@ Updated after the fix PRs. Revision reviewed: `8b76f8e`.
 | Low: dead settings and states | Not changed | |
 | Low: UTC history, accent colour | Fixed | #303, #295 |
 
-Still open: an app-owned quote feed with defined offline behaviour, Day-order expiry, replay-mode
+Still open: catching up on what happened while the app was quit or asleep, Day-order expiry, replay-mode
 quotes, an append-only save, and a real-window pass of all of the above. The review's own
 end-to-end soak against a reference ledger has not been run.
 
@@ -72,7 +72,7 @@ end-to-end soak against a reference ledger has not been run.
 
 ### High — Order execution stops with the presentation that happens to supply its quote
 
-**Status: partly fixed (#299).** Quotes now flow with the Paper Trading panel closed, for instruments that have a working order or position. Still true: orders run only while a chart for the instrument is rendered; nothing fills while the app is quit, asleep or showing no such chart. The app-owned feed is not built and is documented in `docs/agent-guides/market-data.md`.
+**Status: fixed.** Quotes flow with the Paper Trading panel closed (#299), and from the app's own loop for the working orders and positions no chart on screen prices (`host::paper::quotes`). Nothing fills while the app is quit or asleep, and what the market did meanwhile is not caught up on. Documented in `docs/agent-guides/market-data.md`.
 
 `ChartWorkspace::sync_paper_quotes` returns immediately unless that workspace's Paper Trading panel
 is visible. It then supplies quotes only for market charts currently present in that workspace

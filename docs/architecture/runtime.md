@@ -54,7 +54,8 @@ cards are non-market charts and must be skipped by market-data paths.
   quotes and cached FX update reporting projections separately.
 - `PaperTradingEngine` produces candidate snapshots. `PaperHost` persists and publishes every
   result, including rejected-order domain errors, and refuses writes after initial-load failure.
-  `PaperPanel` (`ui::paper::panel`) is per-window presentation over the app-wide host.
+  `PaperPanel` (`ui::paper::panel`) is per-window presentation over the app-wide host. `PaperQuotes`
+  prices its orders and positions from the app's loop while no chart on screen does.
 - Paper converts no currency. `PaperInstrument::money_currency` reads the market's money
   (`DataSource::money_currency`; never stored) and an account books it only where
   `PaperCurrency::books` says it is the same money (dollar coins count as dollars). The engine

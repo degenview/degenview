@@ -1,11 +1,19 @@
 use crate::host::mcp::confirmation;
+use crate::host::paper::quotes::book_quote;
 use crate::host::paper::{PaperHost, PaperHostError, owner_text};
 use crate::mcp::bridge::{McpError, McpReply};
 use crate::mcp::confirm::Summary;
 use crate::mcp::paper::{
     self, PaperAccountDetail, PaperAccountInfo, PaperAccountsResult, PaperChangeResult,
-    PaperCommand, PaperFillsResult, PaperOrderResult, PaperTradesResult,
+    PaperCommand, PaperFillsResult, PaperHeld, PaperOrderResult, PaperTradesResult,
 };
+use crate::model::paper::engine::QUOTE_MAX_AGE_MS;
+use crate::model::paper::{
+    PaperInstrument, PaperOrderRequest, PaperOrderType, PaperPosition, PaperPositionSide,
+    PaperTradingError,
+};
+use crate::service::watchlist_quotes::WatchlistQuoteBook;
+use degenview_market_core::InstrumentId;
 use eframe::egui;
 use std::sync::{Mutex, MutexGuard};
 
@@ -18,11 +26,14 @@ fn lock(paper: &Mutex<PaperHost>) -> Result<MutexGuard<'_, PaperHost>, McpError>
 }
 
 /// Runs a paper-trading command on the app thread. `orders` remembers the orders placed by
-/// `request_id`, so a retried call places nothing twice.
+/// `request_id`, so a retried call places nothing twice, and those that wait for a price.
+/// `quotes` is the app's quote feed: it prices the market of an order that no chart on screen
+/// prices.
 pub fn run(
     command: PaperCommand,
     paper: &Mutex<PaperHost>,
     orders: &Mutex<OrderMemory>,
+    quotes: &WatchlistQuoteBook,
     ctx: &egui::Context,
 ) -> Result<McpReply, McpError> {
     match command {
@@ -53,18 +64,92 @@ pub fn run(
         } => {
             let mut host = lock(paper)?;
             let mut memory = orders.lock().map_err(|_| paper_unavailable())?;
-            let result = place_paper_order(
-                &mut host,
-                &mut memory,
-                *request,
-                dry_run,
-                request_id.as_deref(),
-            )?;
+            let now_ms = crate::clock::now_ms();
+            host.price_now(&request.instrument, quotes, now_ms);
+            let is_placed = request_id
+                .as_deref()
+                .is_some_and(|id| memory.has_placed(&host, request.account_id, id));
+            if !dry_run && !is_placed && waits_for_price(&host, &request, now_ms) {
+                let instrument = &request.instrument;
+                let market = InstrumentId::new(instrument.source, instrument.symbol.as_str());
+                let held = Held::Order {
+                    request,
+                    request_id,
+                };
+                return Ok(McpReply::PaperHeld(memory.hold(
+                    vec![market],
+                    held,
+                    now_ms,
+                    None,
+                )));
+            }
+            // A dry run never has the feed asked: the last price will do while an order may use it.
+            let max_age_ms = if dry_run {
+                QUOTE_MAX_AGE_MS
+            } else {
+                host.judged_within(&request.instrument.key, now_ms)
+            };
+            let id = request_id.as_deref();
+            let result =
+                place_paper_order(&mut host, &mut memory, *request, dry_run, id, max_age_ms)?;
             ctx.request_repaint();
             Ok(McpReply::PaperOrder(Box::new(result)))
         }
+        PaperCommand::RunHeld { ticket } => {
+            let mut host = lock(paper)?;
+            let mut memory = orders.lock().map_err(|_| paper_unavailable())?;
+            let now_ms = crate::clock::now_ms();
+            let (held, held_ms) = memory.take_held(ticket, now_ms).ok_or_else(|| {
+                McpError::Conflict("The price came too late, so nothing was placed".into())
+            })?;
+            let is_priced = |host: &PaperHost, instrument: &PaperInstrument| {
+                !host.lacks_new_price(&instrument.key, now_ms)
+                    || came_since(quotes, instrument, held_ms, now_ms)
+            };
+            let reply = match held {
+                Held::Order {
+                    request,
+                    request_id,
+                } => {
+                    host.price_now(&request.instrument, quotes, now_ms);
+                    let mut max_age_ms = QUOTE_MAX_AGE_MS;
+                    let id = request_id.as_deref();
+                    // One placed meanwhile by a retry of the same call is answered as placed.
+                    let is_placed =
+                        id.is_some_and(|id| memory.has_placed(&host, request.account_id, id));
+                    if !is_placed && !is_priced(&host, &request.instrument) {
+                        unpriced_refusal(&request)?;
+                        max_age_ms = host.judged_within(&request.instrument.key, now_ms);
+                    }
+                    place_paper_order(&mut host, &mut memory, *request, false, id, max_age_ms)
+                        .map(|result| McpReply::PaperOrder(Box::new(result)))
+                }
+                Held::Close {
+                    account_id,
+                    positions,
+                } => {
+                    let (positions, mut failures) =
+                        price_positions(&mut host, positions, quotes, now_ms);
+                    let (priced, unpriced): (Vec<_>, Vec<_>) = positions
+                        .into_iter()
+                        .partition(|held| is_priced(&host, &held.instrument));
+                    let no_price =
+                        |held: &HeldPosition| format!("{}: no new price came", held.key());
+                    failures.extend(unpriced.iter().map(no_price));
+                    if priced.is_empty() {
+                        let why = failures.join("; ");
+                        return Err(McpError::Conflict(format!("Not closed: {why}")));
+                    }
+                    close_positions(&mut host, account_id, &priced, failures)
+                        .map(|result| McpReply::PaperChange(Box::new(result)))
+                }
+            };
+            ctx.request_repaint();
+            reply
+        }
         PaperCommand::ModifyOrder { order_id, changes } => {
-            let result = modify_paper_order(&mut *lock(paper)?, order_id, changes)?;
+            let now_ms = crate::clock::now_ms();
+            let result = modify_paper_order(&mut *lock(paper)?, order_id, changes, now_ms)?;
             ctx.request_repaint();
             Ok(McpReply::PaperChange(Box::new(result)))
         }
@@ -80,11 +165,106 @@ pub fn run(
             account_id,
             instrument_key,
         } => {
-            let result =
-                close_paper_positions(&mut *lock(paper)?, account_id, instrument_key.as_deref())?;
+            let mut host = lock(paper)?;
+            let positions = positions_to_close(&host, account_id, instrument_key.as_deref())?;
+            let now_ms = crate::clock::now_ms();
+            let (positions, failures) = price_positions(&mut host, positions, quotes, now_ms);
+            let (waiting, priced): (Vec<_>, Vec<_>) = positions
+                .into_iter()
+                .partition(|held| host.lacks_new_price(held.key(), now_ms));
+            // Those with a price are closed at it: it may be too old once the others have one.
+            let result = close_positions(&mut host, account_id, &priced, failures)?;
             ctx.request_repaint();
-            Ok(McpReply::PaperChange(Box::new(result)))
+            if waiting.is_empty() {
+                return Ok(McpReply::PaperChange(Box::new(result)));
+            }
+            let is_begun = !priced.is_empty() || !result.failures.is_empty();
+            let closed = is_begun.then(|| Box::new(result));
+            let markets = waiting.iter().map(HeldPosition::market).collect();
+            let held = Held::Close {
+                account_id,
+                positions: waiting,
+            };
+            let mut memory = orders.lock().map_err(|_| paper_unavailable())?;
+            Ok(McpReply::PaperHeld(
+                memory.hold(markets, held, now_ms, closed),
+            ))
         }
+    }
+}
+
+/// Gives `positions` the price their markets have now, and leaves out those that are no longer open,
+/// saying so: a new price may reach their stop.
+fn price_positions(
+    host: &mut PaperHost,
+    positions: Vec<HeldPosition>,
+    quotes: &WatchlistQuoteBook,
+    now_ms: i64,
+) -> (Vec<HeldPosition>, Vec<String>) {
+    for held in &positions {
+        host.price_now(&held.instrument, quotes, now_ms);
+    }
+    let (open, gone): (Vec<_>, Vec<_>) = positions.into_iter().partition(|held| held.is_open(host));
+    let changed = |held: &HeldPosition| format!("{}: the position changed meanwhile", held.key());
+    (open, gone.iter().map(changed).collect())
+}
+
+/// Refuses an order that waited in vain and cannot simply rest: a market order, and one that would
+/// lose the exits it asks for.
+fn unpriced_refusal(request: &PaperOrderRequest) -> Result<(), McpError> {
+    let why = if request.kind == PaperOrderType::Market {
+        "nothing was placed; try again later"
+    } else if request.take_profit.is_some() || request.stop_loss.is_some() {
+        "nothing was placed: an order that rests before it fills loses its take-profit and \
+         stop-loss. Try again later, or place it without them"
+    } else {
+        return Ok(());
+    };
+    Err(McpError::Conflict(format!(
+        "No new price of this market came, so {why}"
+    )))
+}
+
+/// Whether the feed was given a price of `instrument` since `since_ms` that can be traded on. Its
+/// own time may be older where a source sends the time of its last tick: it is the newest there is
+/// all the same, and the engine judges its age.
+fn came_since(
+    quotes: &WatchlistQuoteBook,
+    instrument: &PaperInstrument,
+    since_ms: i64,
+    now_ms: i64,
+) -> bool {
+    let market = InstrumentId::new(instrument.source, instrument.symbol.as_str());
+    quotes
+        .received_ms(&market)
+        .is_some_and(|received_ms| received_ms >= since_ms)
+        && book_quote(instrument.key.clone(), &market, quotes, now_ms).is_some()
+}
+
+/// Whether a new order should wait for its market's next price. A market order, unless the engine
+/// refuses it whatever the price is (its account, quantity or market). A resting one where the last
+/// price, however old, would fill or trigger it, and one with exits also where there is none: if it
+/// should fill now, resting first would lose them.
+fn waits_for_price(host: &PaperHost, request: &PaperOrderRequest, now_ms: i64) -> bool {
+    let key = &request.instrument.key;
+    if !host.lacks_new_price(key, now_ms) || tradable_account(host, request.account_id).is_err() {
+        return false;
+    }
+    let is_market = request.kind == PaperOrderType::Market;
+    let has_exits = request.take_profit.is_some() || request.stop_loss.is_some();
+    match host.tried(i64::MAX, request.clone()) {
+        Ok(fills_at_once) => {
+            let is_unpriced = !host.snapshot().quotes.contains_key(key);
+            is_market || fills_at_once || (has_exits && is_unpriced)
+        }
+        Err(PaperHostError::Engine(error)) => {
+            is_market
+                && matches!(
+                    error,
+                    PaperTradingError::NoMarketData | PaperTradingError::InsufficientFunds { .. }
+                )
+        }
+        Err(_) => false,
     }
 }
 
@@ -220,17 +400,121 @@ pub fn paper_trades(
     Ok(paper::trades_result(account_id, &trades, offset, limit))
 }
 
+/// What waits for a price: an order, or the closing of the positions the account had open when it
+/// was asked for.
+enum Held {
+    Order {
+        request: Box<PaperOrderRequest>,
+        request_id: Option<String>,
+    },
+    Close {
+        account_id: u64,
+        positions: Vec<HeldPosition>,
+    },
+}
+
+/// A position as it was when its close was asked for. One closed and opened again, or turned to the
+/// other side, is another: nobody asked to close that.
+struct HeldPosition {
+    account_id: u64,
+    instrument: PaperInstrument,
+    side: PaperPositionSide,
+    opened_at: i64,
+}
+
+impl HeldPosition {
+    fn of(position: &PaperPosition) -> Self {
+        Self {
+            account_id: position.account_id,
+            instrument: position.instrument.clone(),
+            side: position.side(),
+            opened_at: position.opened_at,
+        }
+    }
+
+    fn key(&self) -> &str {
+        &self.instrument.key
+    }
+
+    fn market(&self) -> InstrumentId {
+        InstrumentId::new(self.instrument.source, self.instrument.symbol.as_str())
+    }
+
+    /// Whether this very position is still open.
+    fn is_open(&self, host: &PaperHost) -> bool {
+        host.snapshot().positions.iter().any(|position| {
+            position.account_id == self.account_id
+                && position.instrument.key == self.instrument.key
+                && position.side() == self.side
+                && position.opened_at == self.opened_at
+                && position.signed_quantity != 0.0
+        })
+    }
+}
+
+struct HeldEntry {
+    ticket: u64,
+    /// When it was held: a price is new when it came after.
+    held_ms: i64,
+    held: Held,
+}
+
 /// Placed orders by `request_id`, so a retry of a call that timed out does not place a second
 /// order. Held in memory only and bounded: it is a guard against an agent's retry, not a ledger.
 /// A record keeps the request it was made for, so the same id with another order is a conflict
 /// rather than a silent answer with the first one.
+///
+/// Beside them, by ticket, the orders and closes that wait for a price.
 #[derive(Default)]
 pub struct OrderMemory {
     entries: std::collections::VecDeque<(String, crate::model::paper::PaperOrderRequest, u64)>,
+    held: Vec<HeldEntry>,
+    last_ticket: u64,
 }
 
 impl OrderMemory {
     const CAPACITY: usize = 512;
+    /// How long a held order can still be run: past the longest wait for a price, and short enough
+    /// that a call that was given up on places nothing later.
+    const HELD_FOR_MS: i64 = 30_000;
+
+    fn hold(
+        &mut self,
+        markets: Vec<InstrumentId>,
+        held: Held,
+        held_ms: i64,
+        closed: Option<Box<PaperChangeResult>>,
+    ) -> PaperHeld {
+        self.held
+            .retain(|entry| held_ms - entry.held_ms < Self::HELD_FOR_MS);
+        self.last_ticket += 1;
+        self.held.push(HeldEntry {
+            ticket: self.last_ticket,
+            held_ms,
+            held,
+        });
+        PaperHeld {
+            ticket: self.last_ticket,
+            markets,
+            closed,
+        }
+    }
+
+    /// What was held under `ticket`, once, and when.
+    fn take_held(&mut self, ticket: u64, now_ms: i64) -> Option<(Held, i64)> {
+        let index = self.held.iter().position(|entry| entry.ticket == ticket)?;
+        let entry = self.held.swap_remove(index);
+        (now_ms - entry.held_ms < Self::HELD_FOR_MS).then_some((entry.held, entry.held_ms))
+    }
+
+    /// Whether `request_id` names an order the account still has.
+    fn has_placed(&self, host: &PaperHost, account_id: u64, request_id: &str) -> bool {
+        self.recall(account_id, request_id)
+            .is_some_and(|(_, order_id)| {
+                let orders = &host.snapshot().orders;
+                orders.iter().any(|order| order.id == order_id)
+            })
+    }
 
     fn key(account_id: u64, request_id: &str) -> String {
         format!("{account_id}:{request_id}")
@@ -339,8 +623,11 @@ pub fn place_paper_order(
     request: crate::model::paper::PaperOrderRequest,
     dry_run: bool,
     request_id: Option<&str>,
+    max_age_ms: i64,
 ) -> Result<PaperOrderResult, McpError> {
     let account_id = request.account_id;
+    let delay_minutes =
+        crate::mcp::market::delay_minutes(request.instrument.source, &request.instrument.symbol);
     tradable_account(host, account_id)?;
     if let Some(request_id) = request_id
         && let Some((earlier, order_id)) = memory
@@ -361,6 +648,7 @@ pub fn place_paper_order(
                 order: Some(order),
                 bracket_orders: bracket_of(host, order_id),
                 fills: fills_of(host, &ids),
+                delay_minutes,
                 account: Some(account_after(host, account_id)?),
             });
         }
@@ -368,16 +656,19 @@ pub fn place_paper_order(
         memory.forget(account_id, request_id);
     }
     if dry_run {
-        host.check_order(request).map_err(paper_error)?;
+        host.tried(max_age_ms, request).map_err(paper_error)?;
         return Ok(PaperOrderResult {
             status: "would_place".into(),
             order: None,
             bracket_orders: Vec::new(),
             fills: Vec::new(),
+            delay_minutes,
             account: Some(account_after(host, account_id)?),
         });
     }
-    let order_id = host.submit(request.clone()).map_err(paper_error)?;
+    let order_id = host
+        .submit_within(max_age_ms, request.clone())
+        .map_err(paper_error)?;
     if let Some(request_id) = request_id {
         memory.remember(account_id, request_id, &request, order_id);
     }
@@ -386,6 +677,7 @@ pub fn place_paper_order(
         order: orders_of(host, &[order_id]).into_iter().next(),
         bracket_orders: bracket_of(host, order_id),
         fills: fills_of(host, &[order_id]),
+        delay_minutes,
         account: Some(account_after(host, account_id)?),
     })
 }
@@ -404,16 +696,21 @@ pub fn modify_paper_order(
     host: &mut PaperHost,
     order_id: u64,
     changes: crate::model::paper::PaperOrderChanges,
+    now_ms: i64,
 ) -> Result<PaperChangeResult, McpError> {
-    let account_id = host
+    let (account_id, max_age_ms) = host
         .snapshot()
         .orders
         .iter()
         .find(|order| order.id == order_id)
-        .map(|order| order.account_id)
+        .map(|order| {
+            let max_age_ms = host.judged_within(&order.instrument.key, now_ms);
+            (order.account_id, max_age_ms)
+        })
         .ok_or_else(|| McpError::NotFound("No such paper order".into()))?;
     tradable_account(host, account_id)?;
-    host.modify(order_id, changes).map_err(paper_error)?;
+    host.modify_within(max_age_ms, order_id, changes)
+        .map_err(paper_error)?;
     Ok(PaperChangeResult {
         status: "modified".into(),
         orders: orders_of(host, &[order_id]),
@@ -471,34 +768,46 @@ pub fn cancel_paper_orders(
     })
 }
 
-pub fn close_paper_positions(
-    host: &mut PaperHost,
+/// The positions a close reaches: the one named, or all that are open.
+fn positions_to_close(
+    host: &PaperHost,
     account_id: u64,
     instrument_key: Option<&str>,
-) -> Result<PaperChangeResult, McpError> {
+) -> Result<Vec<HeldPosition>, McpError> {
     tradable_account(host, account_id)?;
-    let keys: Vec<String> = host
+    let positions: Vec<HeldPosition> = host
         .snapshot()
         .positions
         .iter()
         .filter(|position| position.account_id == account_id && position.signed_quantity != 0.0)
-        .map(|position| position.instrument.key.clone())
-        .filter(|key| instrument_key.is_none_or(|wanted| wanted == key))
+        .filter(|position| instrument_key.is_none_or(|wanted| wanted == position.instrument.key))
+        .map(HeldPosition::of)
         .collect();
-    if keys.is_empty() && instrument_key.is_some() {
+    if positions.is_empty() && instrument_key.is_some() {
         return Err(McpError::NotFound(
             "That account has no open position in that market".into(),
         ));
     }
-    let (mut order_ids, mut failures) = (Vec::new(), Vec::new());
-    for key in &keys {
-        match host.close_position(account_id, key) {
+    Ok(positions)
+}
+
+/// Closes `positions` at the market. `failures` are those of the call so far.
+fn close_positions(
+    host: &mut PaperHost,
+    account_id: u64,
+    positions: &[HeldPosition],
+    mut failures: Vec<String>,
+) -> Result<PaperChangeResult, McpError> {
+    tradable_account(host, account_id)?;
+    let mut order_ids = Vec::new();
+    for held in positions {
+        match host.close_position(account_id, held.key()) {
             Ok(order_id) => order_ids.push(order_id),
-            Err(error) => failures.push(format!("{key}: {error}")),
+            Err(error) => failures.push(format!("{}: {error}", held.key())),
         }
     }
     Ok(PaperChangeResult {
-        status: if keys.is_empty() {
+        status: if positions.is_empty() {
             "nothing_to_do"
         } else {
             "closed"

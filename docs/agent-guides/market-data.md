@@ -1483,11 +1483,47 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 
 ## Paper-trading quotes
 
-- Paper orders fill from chart prices, no own feed. `sync_paper_quotes` hands each rendered market
-  chart's last close to `PaperHost`, panel open or not (closed: only instruments with a working order
-  or position). Nothing fills while the app is quit/asleep or no chart for the instrument renders.
+- A chart on screen prices its market: `sync_paper_quotes` hands each rendered market chart's last
+  close to `PaperHost`, panel open or not (closed: only instruments with a working order or
+  position). It notes every such price (`PaperHost::note_charted`, which lapses after 3 s, and at
+  once where the chart's price is over 30 s old), so an order placed over MCP takes the chart's too.
+- What no chart on screen prices, the watchlist quote feed does: `host::paper::quotes::PaperQuotes`
+  ticks on the app's own loop and asks, with a demand that does not lapse (`QuoteOwner::PaperFeed`),
+  for the markets of this Mac's working orders and open positions, whichever tab is in front and with
+  or without a chart of them. Not for a market a chart on screen prices, nor for one nothing is held
+  on (a hidden tab stays quiet), nor for one that is shut, from 20 minutes after it shut: the closing
+  auction's price comes within them and stays the mark.
+- Twelve Data is left to its charts (`DataSource::spends_credits`): each request is a credit out of
+  the day's 800, and one market kept priced would spend them. Its orders stand still and its marks
+  stay as they were while no chart of the market is on screen.
+- A price carries a time it is no older than (`WatchlistQuoteBook::received_ms`): when its provider
+  was asked, or when its socket's tick arrived, never when it was read or when a round of several
+  providers ended. The host takes none older than the one it last used, a chart's included. The engine
+  fills no working order at a price from before it was placed, a chart's or the feed's, and nothing at
+  one over 30 s old. With a source polled every 30 s an order is judged as each answer comes, and not
+  between them.
+- An order or a close over MCP goes through the confirmation first. The app thread then judges it on
+  a chart's price, or a feed price at most 5 s old (`PaperHost::lacks_new_price`). A market order
+  without one is held (`PaperHeld`), and so is a close of a position without one, while the positions
+  that have one are closed at once. The tool has the feed's next round ask for the held markets
+  (`WatchlistQuoteCoordinator::press`: once, in their sources' batches; a credit each on Twelve
+  Data), waits up to 8 s and sends `PaperCommand::RunHeld`. A round takes as long as its slowest
+  source, which can use the wait up. It runs once, only if a price came since, and a close only for
+  the very position it was asked for; one that is not sent for is forgotten.
+- A resting order, placed or changed over MCP, is not judged on a price that is not new
+  (`PaperHost::judged_within`). A new one is held only where the last price, however old, would fill
+  or trigger it, or where it has a take-profit or stop-loss and there is no price at all. When none
+  comes it rests, or is refused if it has those exits: an order that rests before it fills loses them.
+- A dry run never has the feed asked: it takes a price up to 30 s old, or answers that there is none.
+  A `request_id` already placed never waits, and one placed during the wait is answered as placed.
+- A market published late (`DataSource::data_delay`) fills at its late price; the MCP replies say by
+  how much (`delay_minutes`).
+- Limits: a fill and a mark use the last trade, as the feed has no bid or ask, so neither pays the
+  spread. A polled market is seen once a round: a price touched between two rounds fills nothing.
+- Nothing fills while the app is quit or asleep. A quote's `Live` label is of when the feed last
+  judged it, so a price from the book is judged again by its own time.
 - A chart whose bars may be late or another contract's (`DataSource::bars_are_real_time`: Alpaca on
-  SIP and Yahoo futures, 1D and longer) never prices an order with its close. `sync_paper_quotes` takes the real-time snapshot from
+  SIP and Yahoo futures, 1D and longer) never prices an order with its close. `sync_paper_quotes` takes the real-time snapshot (`book_quote`) from
   the watchlist quote book instead (demand owner `paper_quote_owner`), and withholds the price
   while that snapshot is not current.
 - Quote timestamp = candle arrival (`Chart::last_data_ms`), never read time. Prices older than

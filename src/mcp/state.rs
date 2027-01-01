@@ -14,7 +14,7 @@ use crate::mcp::transport::limits::{RateLimiter, RateLimits};
 use crate::model::mcp::{
     InAppMode, McpClient, Missing, Peer, Permission, PermissionSet, is_in_app_client,
 };
-use crate::service::watchlist_quotes::WatchlistQuoteBook;
+use crate::service::watchlist_quotes::{QuoteOwner, WatchlistQuoteBook};
 use crate::store::scripts::ScriptStore;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::SearchResult;
@@ -79,8 +79,9 @@ const CANDLE_JOBS: usize = 3;
 const QUOTE_JOBS: usize = 4;
 /// Fundamentals requests waiting at once; the service itself has two workers.
 const FUNDAMENTALS_JOBS: usize = 4;
-/// Where the demand ids of MCP quote requests start: clear of every window, alert and card owner.
-const QUOTE_OWNER_BASE: u64 = 1 << 59;
+/// Paper market orders and closes running at once, which may wait for a price: apart from the
+/// quote requests.
+const PRICE_JOBS: usize = 8;
 
 pub use crate::service::watchlist_quotes::QuoteAccess;
 
@@ -183,6 +184,7 @@ pub struct McpShared {
     script_locator: RwLock<ScriptLocator>,
     search_jobs: Arc<tokio::sync::Semaphore>,
     quote_jobs: Arc<tokio::sync::Semaphore>,
+    price_jobs: Arc<tokio::sync::Semaphore>,
     fundamentals_jobs: Arc<tokio::sync::Semaphore>,
     candle_jobs: Arc<tokio::sync::Semaphore>,
     candle_fetch: RwLock<CandleFetch>,
@@ -215,6 +217,7 @@ impl McpShared {
             script_locator: RwLock::new(Box::new(ScriptStore::default_location)),
             search_jobs: Arc::new(tokio::sync::Semaphore::new(SEARCH_JOBS)),
             quote_jobs: Arc::new(tokio::sync::Semaphore::new(QUOTE_JOBS)),
+            price_jobs: Arc::new(tokio::sync::Semaphore::new(PRICE_JOBS)),
             fundamentals_jobs: Arc::new(tokio::sync::Semaphore::new(FUNDAMENTALS_JOBS)),
             candle_jobs: Arc::new(tokio::sync::Semaphore::new(CANDLE_JOBS)),
             candle_fetch: RwLock::new(Arc::new(crate::service::fetch_klines)),
@@ -226,7 +229,7 @@ impl McpShared {
             data: RwLock::new(Arc::new(AppData)),
             quotes: RwLock::new(None),
             fundamentals: RwLock::new(None),
-            next_quote_owner: AtomicU64::new(QUOTE_OWNER_BASE),
+            next_quote_owner: AtomicU64::new(0),
             next_in_app_session: AtomicU64::new(1),
         })
     }
@@ -521,6 +524,19 @@ impl McpShared {
         self.quote_jobs.clone().try_acquire_owned().ok()
     }
 
+    /// A permit for a paper market order or close, which may wait for a price, or `None` when
+    /// `patience` ends with too many already waiting.
+    pub async fn price_job(&self, patience: Duration) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        let permit = self.price_jobs.clone().acquire_owned();
+        tokio::time::timeout(patience, permit).await.ok()?.ok()
+    }
+
+    /// Takes every permit there is to wait for a price, as as many waiting orders would.
+    #[cfg(test)]
+    pub fn hold_price_jobs(&self) -> Vec<tokio::sync::OwnedSemaphorePermit> {
+        std::iter::from_fn(|| self.price_jobs.clone().try_acquire_owned().ok()).collect()
+    }
+
     /// A permit for one fundamentals request, or `None` when too many are already waiting.
     pub fn try_fundamentals_job(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
         self.fundamentals_jobs.clone().try_acquire_owned().ok()
@@ -605,9 +621,25 @@ impl McpShared {
     /// Asks for `instruments` to be quoted until the returned lease is dropped. A lease has its
     /// own owner id, so concurrent requests never replace each other's demand.
     pub fn lease_quotes(&self, access: QuoteAccess, instruments: Vec<InstrumentId>) -> QuoteLease {
-        let owner = self.next_quote_owner.fetch_add(1, Ordering::AcqRel);
+        let owner = self.quote_owner();
         access.coordinator.set_demand(owner, instruments, true);
         QuoteLease { access, owner }
+    }
+
+    /// [`Self::lease_quotes`] for a price of each newer than now.
+    pub fn lease_new_quotes(
+        &self,
+        access: QuoteAccess,
+        instruments: Vec<InstrumentId>,
+    ) -> QuoteLease {
+        let owner = self.quote_owner();
+        access.coordinator.press(owner, instruments);
+        QuoteLease { access, owner }
+    }
+
+    fn quote_owner(&self) -> u64 {
+        let number = self.next_quote_owner.fetch_add(1, Ordering::AcqRel);
+        QuoteOwner::McpRequest(number).id()
     }
 
     pub fn script_store(&self) -> Option<ScriptStore> {

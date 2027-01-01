@@ -199,9 +199,11 @@ Delete and saved-source writes require their own grants.
   not even a refused order) and `request_id` (`OrderMemory`, in memory, 512 entries: a retried call
   returns the order already placed instead of a second one); quantities and prices must be finite,
   positive and under 1e15; order type decides which of limit and stop price is required or
-  forbidden. Orders fill from the prices of open charts (`sync_paper_quotes`), so a market with no
-  chart is refused for lack of a price, and a working order fills only while the app runs; replay
-  does not hold orders back. With confirmation on, each write waits for the user's approval (next
+  forbidden. Orders fill from the price of a chart on screen (`sync_paper_quotes`), else from the
+  quote feed (`host::paper::quotes`), so no chart has to be open or in front: a market order or a close
+  without a new price waits up to 8 seconds for one (approved first; `DegenViewMcp::call_priced`)
+  and is refused if none comes, and a working order fills only while the app runs; replay does not
+  hold orders back. With confirmation on, each write waits for the user's approval (next
   bullet).
 - Chart control (`mcp::chart::control`) calls the workspace's own methods: `set_timeframe` is the
   toolbar's timeframe change (`ChartWorkspace::reload_for_timeframe`, shared with the toolbar) and

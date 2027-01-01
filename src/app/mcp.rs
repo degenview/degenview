@@ -449,9 +449,13 @@ impl DegenViewApp {
             McpCommand::Pine(command) => {
                 mcp::pine::run(command, &self.tabs, &self.store, &self.pine_host, shared)
             }
-            McpCommand::Paper(command) => {
-                mcp::paper::run(command, &self.paper, &self.mcp.orders, ctx)
-            }
+            McpCommand::Paper(command) => mcp::paper::run(
+                command,
+                &self.paper,
+                &self.mcp.orders,
+                &self.quote_book,
+                ctx,
+            ),
             McpCommand::Data(command) => mcp::data::run(
                 command,
                 shared.data().as_ref(),

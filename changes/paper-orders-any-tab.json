@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Paper orders are now watched and filled whichever tab is in front, and one placed over MCP no longer needs a chart of its market on screen. Before, they stood still or were refused while that chart was hidden.",
+      "de": "Paper-Trading-Orders werden jetzt überwacht und ausgeführt, egal welcher Tab vorne ist, und eine über MCP platzierte Order braucht keinen sichtbaren Chart ihres Markts mehr. Bisher ruhten sie oder wurden abgelehnt, solange dieser Chart verborgen war.",
+      "es": "Las órdenes de trading simulado ahora se vigilan y se ejecutan sea cual sea la pestaña que esté delante, y las enviadas por MCP ya no necesitan un gráfico de su mercado en pantalla. Antes se quedaban paradas o se rechazaban mientras ese gráfico estaba oculto.",
+      "hi": "पेपर ट्रेडिंग के ऑर्डर पर अब नज़र रखी जाती है और वे पूरे होते हैं, चाहे कोई भी टैब सामने हो, और MCP से दिए गए ऑर्डर के लिए उसके मार्केट का चार्ट स्क्रीन पर होना ज़रूरी नहीं है। पहले उस चार्ट के छिपे रहने पर वे रुके रहते थे या अस्वीकार हो जाते थे।",
+      "pl": "Zlecenia w handlu symulowanym są teraz śledzone i realizowane bez względu na to, która zakładka jest na wierzchu, a zlecenie złożone przez MCP nie wymaga już wykresu swojego rynku na ekranie. Wcześniej stały w miejscu lub były odrzucane, gdy ten wykres był ukryty.",
+      "ru": "Ордера в демо-торговле теперь отслеживаются и исполняются независимо от того, какая вкладка открыта, а ордеру, выставленному через MCP, больше не нужен график его рынка на экране. Раньше, пока этот график был скрыт, они стояли на месте или отклонялись.",
+      "zh": "现在无论哪个标签页在前台，模拟交易的订单都会被持续跟踪并成交，通过 MCP 下的订单也不再需要在屏幕上显示其市场的图表。以前，只要该图表被隐藏，订单就会停滞或被拒绝。",
+      "zh-Hant": "現在無論哪個分頁在前景，模擬交易的委託單都會持續受到追蹤並成交，透過 MCP 下的委託單也不再需要在畫面上顯示其市場的圖表。以前，只要該圖表被隱藏，委託單就會停滯或被拒絕。"
+    }
+  }
+]

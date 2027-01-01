@@ -6,6 +6,7 @@ use degenview_market::venue::streams::{QuoteStream, StreamRefusal, StreamTick};
 use degenview_market_core::VenueSymbol;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(test)]
 use std::sync::mpsc::Sender;
 
 /// Who hears a socket: its ticks, what its venue refuses, and when it is up or down.
@@ -25,6 +26,7 @@ pub trait Listener: Send + Sync + 'static {
     fn acknowledged(&self, _markets: Vec<String>) {}
 }
 
+#[cfg(test)]
 impl Listener for Sender<StreamTick> {
     fn tick(&self, tick: StreamTick) -> bool {
         self.send(tick).is_ok()
@@ -51,6 +53,7 @@ pub struct QuoteSocket {
 
 impl QuoteSocket {
     /// Opens the ticker of `products` on `stream`, its ticks sent to `sender`.
+    #[cfg(test)]
     pub fn connect(
         stream: &dyn QuoteStream,
         products: Vec<VenueSymbol>,

@@ -7,6 +7,7 @@ pub mod tools;
 
 use crate::mcp::chart::data::iso;
 use crate::mcp::confirm::{Confirm, Gate};
+use crate::mcp::market::delay_minutes;
 use crate::mcp::paper::tools::{
     CANCEL_PAPER_ORDERS, CLOSE_PAPER_POSITIONS, MODIFY_PAPER_ORDER, PLACE_PAPER_ORDER,
 };
@@ -15,6 +16,7 @@ use crate::model::paper::{
     PaperOrderChanges, PaperOrderRequest, PaperOrderRole, PaperOrderSide, PaperOrderStatus,
     PaperOrderType, PaperPosition, PaperPositionSide, PaperTimeInForce,
 };
+use degenview_market_core::InstrumentId;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -53,6 +55,33 @@ pub enum PaperCommand {
         account_id: u64,
         instrument_key: Option<String>,
     },
+    /// Runs the order or the close the app kept under `ticket` until its markets had a new price
+    /// ([`PaperHeld`]). Only the tool that was handed the ticket sends it.
+    RunHeld {
+        ticket: u64,
+    },
+}
+
+/// An order or a close the app has taken, and the user approved where that is asked, but that
+/// waits for a new price of `markets`: the tool has them quoted and sends
+/// [`PaperCommand::RunHeld`]. One that is not sent for in time is forgotten, never run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PaperHeld {
+    pub ticket: u64,
+    pub markets: Vec<InstrumentId>,
+    /// Of a close, what became of the positions that had a price: they did not wait for the rest.
+    pub closed: Option<Box<PaperChangeResult>>,
+}
+
+impl PaperCommand {
+    /// Whether the command is worth nothing without a price: a market order or a close, where a
+    /// resting order can rest.
+    pub fn needs_a_price(&self) -> bool {
+        match self {
+            Self::PlaceOrder { request, .. } => request.kind == PaperOrderType::Market,
+            _ => matches!(self, Self::ClosePositions { .. }),
+        }
+    }
 }
 
 impl Confirm for PaperCommand {
@@ -63,6 +92,8 @@ impl Confirm for PaperCommand {
             Self::ModifyOrder { .. } => Gate::Ask(MODIFY_PAPER_ORDER),
             Self::CancelOrders { .. } => Gate::Ask(CANCEL_PAPER_ORDERS),
             Self::ClosePositions { .. } => Gate::Ask(CLOSE_PAPER_POSITIONS),
+            // The second half of a call that was asked about as it came.
+            Self::RunHeld { .. } => Gate::Free,
             // Only checks; nothing is placed.
             Self::PlaceOrder { dry_run: true, .. } => Gate::Free,
             // Reads.
@@ -314,6 +345,10 @@ pub struct PaperFillInfo {
     pub commission: f64,
     /// `bid_ask`, `last_price_fallback` or `bar_fallback`: what the price was taken from.
     pub price_source: String,
+    /// How many minutes behind the market the price was, for a market its provider publishes
+    /// late. Absent for one published as it trades.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delay_minutes: Option<u64>,
     pub time: String,
 }
 
@@ -333,6 +368,7 @@ pub fn fill_info(fill: &PaperFill) -> PaperFillInfo {
             Source::BarFallback => "bar_fallback",
         }
         .to_owned(),
+        delay_minutes: delay_minutes(fill.instrument.source, &fill.instrument.symbol),
         time: iso(fill.timestamp),
     }
 }
@@ -467,6 +503,10 @@ pub struct PaperOrderResult {
     pub bracket_orders: Vec<PaperOrderInfo>,
     /// Fills the order produced at once (a market order, or a limit already marketable).
     pub fills: Vec<PaperFillInfo>,
+    /// How many minutes behind the market its provider publishes this market's price: the order is
+    /// filled at prices that late. Absent for a market published as it trades.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delay_minutes: Option<u64>,
     /// The account afterwards (cash, equity, margin, available funds). Null unless the
     /// credential also holds `paper.read`: placing orders does not grant sight of balances.
     pub account: Option<PaperAccountInfo>,
@@ -486,6 +526,18 @@ pub struct PaperChangeResult {
     pub failures: Vec<String>,
     /// The account afterwards. Null unless the credential also holds `paper.read`.
     pub account: Option<PaperAccountInfo>,
+}
+
+impl PaperChangeResult {
+    /// This and what was done after it, as one change.
+    pub fn followed_by(mut self, later: Self) -> Self {
+        self.orders.extend(later.orders);
+        self.fills.extend(later.fills);
+        self.failures.extend(later.failures);
+        self.status = later.status;
+        self.account = later.account;
+        self
+    }
 }
 
 #[cfg(test)]

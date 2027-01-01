@@ -12,7 +12,7 @@ use crate::service::alert::macos_notifications::{Notifier, default_notifier};
 use crate::service::custom::{self, away};
 use crate::service::fx::FxRateService;
 use crate::service::sound::Sounder;
-use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
+use crate::service::watchlist_quotes::{QuoteOwner, WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::{self, SharedStore};
 use degenview_market::ports::series::SeriesLibrary;
 use degenview_market_core::InstrumentId;
@@ -26,7 +26,7 @@ use std::time::Duration;
 
 pub const HEARTBEAT_FRESH_MS: i64 = 5_000;
 pub const AGENT_STARTUP_GRACE_MS: i64 = 3_000;
-const ALERT_QUOTE_CONSUMER: u64 = u64::MAX - 1;
+const ALERT_QUOTE_CONSUMER: u64 = QuoteOwner::Alerts.id();
 
 pub struct AlertRuntimeLease {
     file: File,

@@ -3,12 +3,15 @@
 
 use super::{Harness, assert_no_minus_zero, call, error_code, rpc, tool_names};
 use crate::clock::now_ms;
+use crate::mcp::bridge::{McpError, McpReply};
+use crate::mcp::paper::PaperCommand;
 use crate::model::mcp::Permission;
 use crate::model::paper::{
     PaperAccountSettings, PaperCurrency, PaperInstrument, PaperOrderRequest, PaperOrderSide,
     PaperOrderType, PaperQuote, PaperTimeInForce,
 };
-use degenview_market_core::DataSource;
+use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
+use degenview_market_core::{DataSource, InstrumentId};
 use serde_json::{Value, json};
 
 const PAPER: &[Permission] = &[Permission::PaperRead];
@@ -883,4 +886,439 @@ fn a_request_id_is_bound_to_its_order_and_survives_a_reset() {
         1,
         "one order, not two"
     );
+}
+
+/// An account in a harness whose quote feed prices BTCUSDT at 64,250.5 and knows no other market.
+fn fed(harness: &Harness) -> u64 {
+    harness.shared.attach_quotes(super::market::feed());
+    harness
+        .paper()
+        .create_account(
+            "Main",
+            PaperCurrency::Usd,
+            100_000.0,
+            PaperAccountSettings::default(),
+        )
+        .unwrap()
+}
+
+#[test]
+fn an_order_is_priced_by_the_quote_feed_with_no_chart_of_its_market() {
+    let harness = Harness::start(&[("t", "tok", TRADE)]);
+    let account = fed(&harness);
+    let url = harness.url();
+
+    let checked = place(&url, "tok", account, json!({"dry_run": true}));
+    assert_eq!(
+        error_code(&checked),
+        "CONFLICT",
+        "it does not ask: {checked}"
+    );
+    assert!(harness.paper().snapshot().orders.is_empty());
+    let placed = place(&url, "tok", account, json!({}));
+    let out = &placed["structuredContent"];
+    assert_eq!(out["order"]["status"], "filled", "{placed}");
+    assert_eq!(out["fills"][0]["price"], 64_250.5);
+    assert_eq!(out["delay_minutes"], Value::Null, "published as it trades");
+    let closed = call(
+        &url,
+        "tok",
+        "degenview_close_paper_positions",
+        json!({"account_id": account.to_string(), "all": true}),
+    );
+    assert_eq!(closed["structuredContent"]["status"], "closed", "{closed}");
+
+    let resting = json!({"symbol": "ETHUSDT", "order_type": "limit", "limit_price": 5.0});
+    let resting = place(&url, "tok", account, resting);
+    assert_eq!(resting["structuredContent"]["order"]["status"], "working");
+    let orders = harness.paper().snapshot().orders.len();
+    let unpriced = place(&url, "tok", account, json!({"symbol": "ETHUSDT"}));
+    assert_eq!(error_code(&unpriced), "CONFLICT", "{unpriced}");
+    assert_eq!(harness.paper().snapshot().orders.len(), orders);
+}
+
+#[test]
+fn an_order_asks_for_a_price_only_once_it_is_approved_and_then_runs_on_that_approval() {
+    let harness = Harness::start(&[("t", "tok", TRADE)]);
+    harness.require_confirmation(true);
+    let account = fed(&harness);
+    let url = harness.url();
+    let book = harness.shared.quotes().expect("the feed").book;
+    let market = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+
+    let asked = place(&url, "tok", account, json!({}));
+    assert_eq!(error_code(&asked), "CONFIRMATION_REQUIRED", "{asked}");
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    assert!(book.get(&market).is_none(), "nothing asked for it yet");
+
+    let now = std::time::Instant::now();
+    let id = harness.confirmations().pending(now)[0].id;
+    harness.confirmations().approve(now, id);
+    let placed = place(&url, "tok", account, json!({}));
+    assert_eq!(
+        placed["structuredContent"]["order"]["status"], "filled",
+        "{placed}"
+    );
+}
+
+#[test]
+fn an_order_that_cannot_wait_for_a_price_is_not_recorded_and_keeps_its_approval() {
+    let harness = Harness::start(&[("t", "tok", TRADE)]);
+    harness.require_confirmation(true);
+    let account = fed(&harness);
+    let url = harness.url();
+    let asked = place(&url, "tok", account, json!({}));
+    assert_eq!(error_code(&asked), "CONFIRMATION_REQUIRED", "{asked}");
+    let now = std::time::Instant::now();
+    let id = harness.confirmations().pending(now)[0].id;
+    harness.confirmations().approve(now, id);
+    let waiting = harness.shared.hold_price_jobs();
+    assert!(harness.shared.try_quote_job().is_some(), "quotes go on");
+    let refused = place(&url, "tok", account, json!({}));
+    assert_eq!(error_code(&refused), "RESOURCE_LIMIT", "{refused}");
+    assert!(harness.paper().snapshot().orders.is_empty());
+    drop(waiting);
+    let placed = place(&url, "tok", account, json!({}));
+    assert_eq!(placed["structuredContent"]["status"], "placed", "{placed}");
+}
+
+#[test]
+fn an_order_for_a_market_published_late_says_by_how_much() {
+    let harness = Harness::start(&[("t", "tok", TRADE)]);
+    let account = funded(&harness);
+    let gold = json!({"source": "yahoo", "symbol": "GC=F", "order_type": "limit",
+        "limit_price": 100.0, "dry_run": true});
+    let checked = place(&harness.url(), "tok", account, gold);
+    let out = &checked["structuredContent"];
+    assert_eq!(out["status"], "would_place", "{checked}");
+    assert_eq!(out["delay_minutes"], 10);
+}
+
+/// The app's side of a held order or close, without a server between.
+struct App {
+    host: std::sync::Mutex<crate::host::paper::PaperHost>,
+    orders: std::sync::Mutex<crate::host::mcp::paper::OrderMemory>,
+    book: crate::service::watchlist_quotes::WatchlistQuoteBook,
+    account: u64,
+}
+
+impl App {
+    fn new() -> Self {
+        let store = std::sync::Arc::new(std::sync::Mutex::new(
+            crate::store::Store::open_in_memory().unwrap(),
+        ));
+        let mut host = crate::host::paper::PaperHost::load(store);
+        let account = host
+            .create_account(
+                "Main",
+                PaperCurrency::Usd,
+                100_000.0,
+                PaperAccountSettings::default(),
+            )
+            .unwrap();
+        Self {
+            host: std::sync::Mutex::new(host),
+            orders: Default::default(),
+            book: Default::default(),
+            account,
+        }
+    }
+
+    fn run(&self, command: PaperCommand) -> Result<McpReply, McpError> {
+        let ctx = eframe::egui::Context::default();
+        crate::host::mcp::paper::run(command, &self.host, &self.orders, &self.book, &ctx)
+    }
+
+    /// Runs `command`, which has to be held, and returns its ticket.
+    fn held(&self, command: PaperCommand) -> u64 {
+        match self.run(command) {
+            Ok(McpReply::PaperHeld(held)) => held.ticket,
+            other => panic!("not held: {other:?}"),
+        }
+    }
+
+    fn buy(&self) -> PaperCommand {
+        PaperCommand::PlaceOrder {
+            request: Box::new(request(self.account, PaperOrderType::Market, None)),
+            dry_run: false,
+            request_id: None,
+        }
+    }
+
+    fn close(&self) -> PaperCommand {
+        PaperCommand::ClosePositions {
+            account_id: self.account,
+            instrument_key: Some(instrument().key),
+        }
+    }
+
+    /// The feed is given a price that is no older than `at_ms`.
+    fn quoted(&self, last: f64, at_ms: i64) {
+        let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+        let quote = WatchlistQuote {
+            last: Some(last),
+            freshness: Freshness::Live,
+            ..WatchlistQuote::default()
+        };
+        self.book.apply([(key.clone(), quote)].into());
+        self.book.note_received([(key, at_ms)]);
+    }
+}
+
+#[test]
+fn a_held_order_runs_once_and_only_on_a_price_that_came_since() {
+    let app = App::new();
+    // Not too old for the engine, but of before the order.
+    app.quoted(100.0, now_ms() - 10_000);
+    let ticket = app.held(app.buy());
+    let refused = app.run(PaperCommand::RunHeld { ticket });
+    assert!(matches!(refused, Err(McpError::Conflict(_))), "{refused:?}");
+    assert!(app.host.lock().unwrap().snapshot().orders.is_empty());
+
+    let ticket = app.held(app.buy());
+    app.quoted(101.0, now_ms());
+    let placed = app.run(PaperCommand::RunHeld { ticket });
+    assert!(matches!(placed, Ok(McpReply::PaperOrder(_))), "{placed:?}");
+    assert_eq!(app.host.lock().unwrap().snapshot().fills[0].price, 101.0);
+    let again = app.run(PaperCommand::RunHeld { ticket });
+    assert!(matches!(again, Err(McpError::Conflict(_))), "{again:?}");
+}
+
+#[test]
+fn a_held_close_reaches_only_the_position_it_was_asked_for() {
+    let app = App::new();
+    let open = |price: f64| {
+        let mut host = app.host.lock().unwrap();
+        // Of ten seconds ago, so a close has to wait for the next.
+        host.process_quote(quote(price, price, now_ms() - 10_000))
+            .unwrap();
+        host.submit(request(app.account, PaperOrderType::Market, None))
+            .unwrap();
+    };
+    open(100.0);
+    let ticket = app.held(app.close());
+    // The position is closed and another opened while its price is waited for.
+    app.host
+        .lock()
+        .unwrap()
+        .close_position(app.account, &instrument().key)
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    open(100.0);
+    app.quoted(102.0, now_ms());
+    let refused = app.run(PaperCommand::RunHeld { ticket });
+    assert!(matches!(refused, Err(McpError::Conflict(_))), "{refused:?}");
+    assert_eq!(app.host.lock().unwrap().snapshot().positions.len(), 1);
+
+    // The position there is now is closed when it is asked for.
+    let closed = app.run(app.close());
+    assert!(matches!(closed, Ok(McpReply::PaperChange(_))), "{closed:?}");
+    assert!(app.host.lock().unwrap().snapshot().positions.is_empty());
+}
+
+#[test]
+fn a_resting_order_placed_during_the_wait_does_not_take_the_price_from_a_held_one() {
+    let app = App::new();
+    app.quoted(100.0, now_ms() - 10_000);
+    let ticket = app.held(app.buy());
+    app.quoted(101.0, now_ms());
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    // Placed after that price, which would fill it.
+    let resting = request(app.account, PaperOrderType::Limit, Some(200.0));
+    app.host
+        .lock()
+        .unwrap()
+        .submit_within(5_000, resting)
+        .unwrap();
+
+    let placed = app.run(PaperCommand::RunHeld { ticket });
+    assert!(matches!(placed, Ok(McpReply::PaperOrder(_))), "{placed:?}");
+    let host = app.host.lock().unwrap();
+    assert_eq!(host.snapshot().fills.len(), 1);
+    assert_eq!(host.snapshot().fills[0].price, 101.0);
+    assert!(host.snapshot().orders[0].status.is_working());
+}
+
+#[test]
+fn a_resting_order_waits_only_where_an_old_price_would_fill_it_and_then_rests() {
+    let app = App::new();
+    app.quoted(100.0, now_ms() - 10_000);
+    let limit = |price: f64| PaperCommand::PlaceOrder {
+        request: Box::new(request(app.account, PaperOrderType::Limit, Some(price))),
+        dry_run: false,
+        request_id: None,
+    };
+    let status = |reply: Result<McpReply, McpError>| match reply {
+        Ok(McpReply::PaperOrder(result)) => result.order.expect("an order").status,
+        other => panic!("not placed: {other:?}"),
+    };
+    assert_eq!(status(app.run(limit(50.0))), "working", "it only rests");
+
+    let ticket = app.held(limit(150.0));
+    let unpriced = app.run(PaperCommand::RunHeld { ticket });
+    assert_eq!(status(unpriced), "working", "no price came: it rests");
+    assert!(app.host.lock().unwrap().snapshot().fills.is_empty());
+
+    let ticket = app.held(limit(150.0));
+    app.quoted(120.0, now_ms());
+    let priced = app.run(PaperCommand::RunHeld { ticket });
+    assert_eq!(status(priced), "filled");
+}
+
+#[test]
+fn an_order_that_would_lose_its_exits_by_resting_is_refused_and_says_so() {
+    // With an old price that would fill it, one too old for the engine, and none at all.
+    for age_ms in [Some(10_000), Some(40_000), None] {
+        let app = App::new();
+        if let Some(age_ms) = age_ms {
+            // By way of the host: the feed's own is withheld once it is this old.
+            let mut host = app.host.lock().unwrap();
+            host.process_quote(quote(100.0, 100.0, now_ms() - age_ms))
+                .unwrap();
+        }
+        let ticket = app.held(PaperCommand::PlaceOrder {
+            request: Box::new(PaperOrderRequest {
+                stop_loss: Some(80.0),
+                ..request(app.account, PaperOrderType::Limit, Some(150.0))
+            }),
+            dry_run: false,
+            request_id: None,
+        });
+        let refused = app.run(PaperCommand::RunHeld { ticket });
+        assert!(
+            matches!(&refused, Err(McpError::Conflict(why)) if why.contains("stop-loss")),
+            "{age_ms:?}: {refused:?}"
+        );
+        assert!(app.host.lock().unwrap().snapshot().orders.is_empty());
+    }
+}
+
+#[test]
+fn a_retry_that_waited_in_vain_hears_that_its_order_is_placed() {
+    let app = App::new();
+    app.quoted(100.0, now_ms() - 10_000);
+    let order = request(app.account, PaperOrderType::Market, None);
+    let ticket = app.held(PaperCommand::PlaceOrder {
+        request: Box::new(order.clone()),
+        dry_run: false,
+        request_id: Some("r-1".to_owned()),
+    });
+    // The call it repeats is placed meanwhile, and no price comes after that.
+    crate::host::mcp::paper::place_paper_order(
+        &mut app.host.lock().unwrap(),
+        &mut app.orders.lock().unwrap(),
+        order,
+        false,
+        Some("r-1"),
+        30_000,
+    )
+    .unwrap();
+    match app.run(PaperCommand::RunHeld { ticket }) {
+        Ok(McpReply::PaperOrder(result)) => assert_eq!(result.status, "already_placed"),
+        other => panic!("not answered as placed: {other:?}"),
+    }
+}
+
+#[test]
+fn a_close_leaves_a_position_its_new_price_has_stopped_out() {
+    let app = App::new();
+    app.quoted(100.0, now_ms());
+    let bought = app.run(PaperCommand::PlaceOrder {
+        request: Box::new(PaperOrderRequest {
+            stop_loss: Some(90.0),
+            ..request(app.account, PaperOrderType::Market, None)
+        }),
+        dry_run: false,
+        request_id: None,
+    });
+    assert!(matches!(bought, Ok(McpReply::PaperOrder(_))), "{bought:?}");
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    app.quoted(80.0, now_ms());
+    match app.run(app.close()) {
+        Ok(McpReply::PaperChange(result)) => {
+            assert!(result.orders.is_empty(), "{result:?}");
+            assert!(result.failures[0].contains("changed"), "{result:?}");
+        }
+        other => panic!("no answer: {other:?}"),
+    }
+    let host = app.host.lock().unwrap();
+    assert!(host.snapshot().positions.is_empty());
+    assert_eq!(host.snapshot().fills.len(), 2, "the entry and its stop");
+}
+
+#[test]
+fn closing_all_does_not_make_a_position_with_a_price_wait_for_one_without() {
+    let harness = Harness::start(&[("t", "tok", TRADE)]);
+    let account = fed(&harness);
+    let ether = PaperInstrument::chart("ETHUSDT", "Ether", DataSource::Binance);
+    {
+        let mut host = harness.paper();
+        // The feed knows no ETHUSDT, and its price here is of ten seconds ago.
+        for (instrument, age_ms) in [(ether.clone(), 10_000), (instrument(), 0)] {
+            host.process_quote(PaperQuote {
+                instrument_key: instrument.key.clone(),
+                ..quote(100.0, 100.0, now_ms() - age_ms)
+            })
+            .unwrap();
+            host.submit(PaperOrderRequest {
+                instrument,
+                ..request(account, PaperOrderType::Market, None)
+            })
+            .unwrap();
+        }
+    }
+    let closed = call(
+        &harness.url(),
+        "tok",
+        "degenview_close_paper_positions",
+        json!({"account_id": account.to_string(), "all": true}),
+    );
+    let out = &closed["structuredContent"];
+    assert_eq!(out["status"], "closed", "{closed}");
+    assert_eq!(out["fills"].as_array().unwrap().len(), 1, "{closed}");
+    let failure = out["failures"][0].as_str().unwrap();
+    assert!(failure.contains("no new price"), "{failure}");
+    let host = harness.paper();
+    assert_eq!(host.snapshot().positions.len(), 1);
+    assert_eq!(host.snapshot().positions[0].instrument.key, ether.key);
+}
+
+#[test]
+fn resting_orders_need_no_permit() {
+    let harness = Harness::start(&[("t", "tok", TRADE)]);
+    let account = fed(&harness);
+    let url = harness.url();
+    let _waiting = harness.shared.hold_price_jobs();
+    std::thread::scope(|scope| {
+        for _ in 0..6 {
+            scope.spawn(|| {
+                let limit = json!({"order_type": "limit", "limit_price": 5.0});
+                let placed = place(&url, "tok", account, limit);
+                assert_eq!(placed["structuredContent"]["status"], "placed", "{placed}");
+            });
+        }
+    });
+    assert_eq!(harness.paper().snapshot().orders.len(), 6);
+}
+
+#[test]
+fn a_dry_run_never_has_the_feed_asked_and_takes_the_last_price() {
+    let app = App::new();
+    let order = |dry_run| PaperCommand::PlaceOrder {
+        request: Box::new(request(app.account, PaperOrderType::Market, None)),
+        dry_run,
+        request_id: None,
+    };
+    let unpriced = app.run(order(true));
+    assert!(
+        matches!(unpriced, Err(McpError::Conflict(_))),
+        "{unpriced:?}"
+    );
+    app.quoted(100.0, now_ms() - 20_000);
+    let checked = app.run(order(true));
+    assert!(
+        matches!(checked, Ok(McpReply::PaperOrder(_))),
+        "{checked:?}"
+    );
+    app.held(order(false));
 }

@@ -4,9 +4,14 @@
 //! The execution engine deliberately records rejected orders before returning their error. This
 //! host therefore persists and publishes every candidate engine state, including a domain-error
 //! result, while still refusing all writes after an initial load failure.
+//!
+//! Charts on screen price what they show (`ChartWorkspace::sync_paper_quotes`); [`quotes`] prices
+//! every other order and position from the app's quote feed.
+
+pub mod quotes;
 
 use crate::i18n::{tr, tr_n};
-use crate::model::paper::engine::PaperTradingEngine;
+use crate::model::paper::engine::{PaperTradingEngine, QUOTE_MAX_AGE_MS};
 use crate::model::paper::prefs::{KEY as PREFS_KEY, PaperPrefs};
 use crate::model::paper::{
     PaperAccountMetrics, PaperAccountSettings, PaperCurrency, PaperInstrument, PaperOrderChanges,
@@ -51,7 +56,19 @@ pub struct PaperHost {
     /// Fills this Mac made since [`Self::drain_fills`] last ran: from its own quotes and the
     /// user's own actions, never from a reload of what another Mac or the background agent wrote.
     unheard_fills: usize,
+    /// The price a chart on screen last had of each instrument, by instrument key.
+    charted: HashMap<String, Charted>,
 }
+
+/// A chart's price of its market, and when a chart on screen last had it.
+struct Charted {
+    quote: PaperQuote,
+    seen_ms: i64,
+}
+
+/// How long a chart that stopped saying it has an instrument's price still counts as pricing it: a
+/// chart on screen says so every frame, one on a hidden tab or in a covered window never.
+const CHARTED_MS: i64 = 3_000;
 
 /// Whether two snapshots hold the same accounts and history, ignoring the transient quotes.
 fn same_ledger(a: &PaperTradingSnapshot, b: &PaperTradingSnapshot) -> bool {
@@ -124,6 +141,7 @@ impl PaperHost {
                     revision: 0,
                     prefs,
                     unheard_fills: 0,
+                    charted: HashMap::new(),
                 };
                 host.refresh_ownership();
                 host.retire_unbookable();
@@ -139,6 +157,7 @@ impl PaperHost {
                 revision: 0,
                 prefs,
                 unheard_fills: 0,
+                charted: HashMap::new(),
             },
         }
     }
@@ -206,18 +225,74 @@ impl PaperHost {
         }
     }
 
+    /// The instruments this Mac has a working order or an open position on, in an account it
+    /// runs: once for each order and position.
+    fn tracked(&self) -> impl Iterator<Item = &PaperInstrument> {
+        let (snapshot, elsewhere) = (self.snapshot(), &self.elsewhere);
+        let orders = snapshot
+            .orders
+            .iter()
+            .filter(|order| order.status.is_working())
+            .map(|order| (order.account_id, &order.instrument));
+        let positions = snapshot
+            .positions
+            .iter()
+            .map(|position| (position.account_id, &position.instrument));
+        orders
+            .chain(positions)
+            .filter(move |(account_id, _)| !elsewhere.contains_key(account_id))
+            .map(|(_, instrument)| instrument)
+    }
+
     /// Whether this Mac has a working order or an open position on the instrument, in an account
     /// it runs. Quotes for anything else matter only to an open panel.
     pub fn tracks(&self, instrument_key: &str) -> bool {
-        let snapshot = self.snapshot();
-        snapshot.orders.iter().any(|order| {
-            order.instrument.key == instrument_key
-                && order.status.is_working()
-                && !self.elsewhere.contains_key(&order.account_id)
-        }) || snapshot.positions.iter().any(|position| {
-            position.instrument.key == instrument_key
-                && !self.elsewhere.contains_key(&position.account_id)
-        })
+        self.tracked()
+            .any(|instrument| instrument.key == instrument_key)
+    }
+
+    /// Notes that a chart on screen has `quote` as its market's current price. One older than
+    /// what the host holds is no price of now, and leaves the instrument to the quote feed.
+    pub fn note_charted(&mut self, quote: &PaperQuote, now_ms: i64) {
+        let of_another_chart = self
+            .charted_quote(&quote.instrument_key, now_ms)
+            .is_some_and(|held| quote.timestamp < held.timestamp);
+        if of_another_chart || self.is_outdated(quote) {
+            return;
+        }
+        match self.charted.get_mut(&quote.instrument_key) {
+            Some(charted) => {
+                if charted.quote != *quote {
+                    charted.quote = quote.clone();
+                }
+                charted.seen_ms = now_ms;
+            }
+            None => {
+                let charted = Charted {
+                    quote: quote.clone(),
+                    seen_ms: now_ms,
+                };
+                self.charted.insert(quote.instrument_key.clone(), charted);
+            }
+        }
+    }
+
+    /// The price of the instrument a chart on screen has, unless it is too old to fill anything: a
+    /// chart whose own feed is held up leaves the instrument to the quote feed.
+    fn charted_quote(&self, instrument_key: &str, now_ms: i64) -> Option<&PaperQuote> {
+        self.charted
+            .get(instrument_key)
+            .filter(|charted| (0..=CHARTED_MS).contains(&(now_ms - charted.seen_ms)))
+            .map(|charted| &charted.quote)
+            .filter(|quote| now_ms - quote.timestamp <= QUOTE_MAX_AGE_MS)
+    }
+
+    /// Whether the host already holds a newer quote of the instrument.
+    fn is_outdated(&self, quote: &PaperQuote) -> bool {
+        self.snapshot()
+            .quotes
+            .get(&quote.instrument_key)
+            .is_some_and(|previous| quote.timestamp < previous.timestamp)
     }
 
     /// Who runs the account when it is not this Mac.
@@ -357,10 +432,21 @@ impl PaperHost {
         }
     }
 
-    pub fn submit(&mut self, mut request: PaperOrderRequest) -> Result<u64, PaperHostError> {
+    pub fn submit(&mut self, request: PaperOrderRequest) -> Result<u64, PaperHostError> {
+        self.submit_within(QUOTE_MAX_AGE_MS, request)
+    }
+
+    /// [`Self::submit`], the order judged only on a price at most `max_age_ms` old.
+    pub fn submit_within(
+        &mut self,
+        max_age_ms: i64,
+        mut request: PaperOrderRequest,
+    ) -> Result<u64, PaperHostError> {
         self.give_name(&mut request.instrument);
         let account = request.account_id;
-        self.apply_for(Some(account), move |engine| engine.submit(request))
+        self.apply_for(Some(account), move |engine| {
+            engine.judging_within(max_age_ms, |engine| engine.submit(request))
+        })
     }
 
     fn account_of_order(&self, order_id: u64) -> Option<u64> {
@@ -374,14 +460,26 @@ impl PaperHost {
     /// Whether `request` would be accepted right now, decided on a throwaway copy: nothing is
     /// saved, no order is recorded (not even a refused one) and no account changes hands.
     pub fn check_order(&self, request: PaperOrderRequest) -> Result<(), PaperHostError> {
+        self.tried(QUOTE_MAX_AGE_MS, request).map(|_| ())
+    }
+
+    /// [`Self::check_order`] as [`Self::submit_within`] would place it, and whether that would fill
+    /// or trigger it at once.
+    pub fn tried(
+        &self,
+        max_age_ms: i64,
+        request: PaperOrderRequest,
+    ) -> Result<bool, PaperHostError> {
         if let Some(error) = &self.load_error {
             return Err(error.clone());
         }
         let mut candidate = PaperTradingEngine::new(self.engine.snapshot().clone());
-        candidate
-            .submit(request)
-            .map(|_| ())
-            .map_err(PaperHostError::Engine)
+        let id = candidate
+            .judging_within(max_age_ms, |engine| engine.submit(request))
+            .map_err(PaperHostError::Engine)?;
+        let orders = &candidate.snapshot().orders;
+        let order = orders.iter().find(|order| order.id == id);
+        Ok(order.is_some_and(|order| order.stop_triggered || !order.status.is_working()))
     }
 
     pub fn cancel(&mut self, order_id: u64) -> Result<(), PaperHostError> {
@@ -394,8 +492,20 @@ impl PaperHost {
         order_id: u64,
         changes: PaperOrderChanges,
     ) -> Result<(), PaperHostError> {
+        self.modify_within(QUOTE_MAX_AGE_MS, order_id, changes)
+    }
+
+    /// [`Self::modify`], the order judged only on a price at most `max_age_ms` old.
+    pub fn modify_within(
+        &mut self,
+        max_age_ms: i64,
+        order_id: u64,
+        changes: PaperOrderChanges,
+    ) -> Result<(), PaperHostError> {
         let account = self.account_of_order(order_id);
-        self.apply_for(account, move |engine| engine.modify(order_id, changes))
+        self.apply_for(account, move |engine| {
+            engine.judging_within(max_age_ms, |engine| engine.modify(order_id, changes))
+        })
     }
 
     pub fn move_order(&mut self, order_id: u64, price: f64) -> Result<(), PaperHostError> {
@@ -429,11 +539,7 @@ impl PaperHost {
 
         // Quotes are transient marks. Match the Swift actor: publish all of them in memory, but
         // rewrite the paper tables only when this quote could evaluate a working order.
-        let is_outdated = self
-            .snapshot()
-            .quotes
-            .get(&quote.instrument_key)
-            .is_some_and(|previous| quote.timestamp < previous.timestamp);
+        let is_outdated = self.is_outdated(&quote);
         let skip: HashSet<u64> = self.elsewhere.keys().copied().collect();
         let should_persist = !is_outdated
             && self.snapshot().orders.iter().any(|order| {

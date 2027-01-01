@@ -10,7 +10,7 @@ use crate::model::tab::link::LinkHub;
 use crate::model::tab::windows::{LAST_WINDOW_QUITS, WindowId};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::pine_studio::{ExitReason, PineStudio, PineStudioAction};
-use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
+use crate::service::watchlist_quotes::{QuoteOwner, WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::ui::icons::Icon;
 use crate::ui::portfolio::tab::PortfolioTab;
 use crate::ui::window::tab_bar::TabView;
@@ -73,9 +73,8 @@ impl TabSlot {
 /// frame's snapshot) because a dragged tab changes windows between frames.
 type TabRegistry = Arc<Mutex<std::collections::HashMap<u64, Arc<Mutex<TabContent>>>>>;
 
-/// The quote-demand owner for the markets the tab strips show: clear of the tab ids the sidebars
-/// use, the portfolio cards (`1 << 61`), the alert sheet (`1 << 62`) and the alert runtime.
-const TAB_QUOTE_OWNER: u64 = 1 << 60;
+/// The quote-demand owner for the markets the tab strips show.
+const TAB_QUOTE_OWNER: u64 = QuoteOwner::TabStrips.id();
 
 /// The tab showing in a window: its content, and the app actions that content asks for.
 pub(super) fn show_tab(

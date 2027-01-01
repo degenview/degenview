@@ -11,6 +11,8 @@
   asks again after a failure that passes, until the candles are here. A replay on the tab moves onto
   the new bars the same way; it does not play until the tab is shown.
   The markets compared on its charts and its Pine scripts wait until it is shown. Fetching never belongs in `ui` alone.
+  Paper orders and positions are priced from the app's loop too, off the quote feed, while no chart
+  on screen prices them ([Paper-trading quotes](market-data.md#paper-trading-quotes)).
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
   per tab/window. The watchlist sidebar's selected list ID is saved in `PersistedWorkspace` alongside
   visibility and detail-card state. It survives list renames and restarts, including with the sidebar
@@ -48,7 +50,7 @@
 - Tab prices come from the shared `WatchlistQuoteBook` (provider's reference: rolling 24h or
   previous close), never chart candles; a missing price or reference is omitted, not zero.
   `TabState::tick_quotes` requests them, only when the set changed, with one non-lapsing
-  demand owner (`TAB_QUOTE_OWNER`, `1 << 60`) for every open chart tab in every window; demand
+  demand owner (`QuoteOwner::TabStrips`) for every open chart tab in every window; demand
   merges by market, so markets a sidebar or alert follows cost nothing. Prediction markets and
   CoinMarketCap are skipped (`tab_title::wants_quote`). The coordinator repaints only the root
   viewport, so that tick repaints every tab window when `quote_book.revision()` moves.
