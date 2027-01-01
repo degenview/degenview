@@ -655,7 +655,7 @@ pub struct DrawingStyle {
     /// Keep the text but do not draw it.
     #[serde(skip_serializing_if = "is_false")]
     pub hide_text: bool,
-    /// The border of a text box. Only the tools with [`Caps::BOX`](super::Caps::BOX) read it.
+    /// The border of a text box. Only the tools with [`Caps::BOX`](super::tool::Caps::BOX) read it.
     #[serde(skip_serializing_if = "is_default_border")]
     pub border: BorderStyle,
     /// A signpost's emoji at its anchor, whether it is shown, and what it sits on.

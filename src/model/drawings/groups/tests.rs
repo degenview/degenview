@@ -1,6 +1,7 @@
 use super::*;
 use crate::model::drawings::filing::{GroupTag, MAX_GROUP_DEPTH};
-use crate::model::drawings::{Anchor, DrawingCommand, Tool, apply_commands};
+use crate::model::drawings::tool::Tool;
+use crate::model::drawings::{Anchor, DrawingCommand, apply_commands};
 
 fn line(id: u64) -> Drawing {
     let at = |time_ms, price| Anchor { time_ms, price };
