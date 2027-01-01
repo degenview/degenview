@@ -77,6 +77,8 @@ mod appearance_tests;
 #[cfg(test)]
 mod edit_actions_tests;
 #[cfg(test)]
+mod gallery_tests;
+#[cfg(test)]
 mod navigation_tests;
 #[cfg(test)]
 mod swatch_tests;
