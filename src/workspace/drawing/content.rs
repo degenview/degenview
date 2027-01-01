@@ -392,6 +392,43 @@ impl ChartWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::workspace::test_support::empty_workspace;
+
+    impl ContentFlow {
+        /// Puts a picture out for `target` that the test answers; dropping the sender is a worker
+        /// that ended.
+        fn put_request_out(&mut self, target: Target) -> mpsc::Sender<Outcome> {
+            let (sender, receiver) = mpsc::channel();
+            self.inbox = Some(receiver);
+            self.target = Some(target);
+            sender
+        }
+    }
+
+    #[test]
+    fn a_picture_whose_worker_ended_is_refused_where_the_user_looks() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        let message = "The picture could not be read.";
+        let target = Target::Place { at_once: true };
+
+        // Dropped on the window: the chart says so.
+        let worker = workspace.content.put_request_out(target);
+        workspace.take_picture(&ctx);
+        assert!(workspace.content.working() && workspace.context.notice.is_none());
+        drop(worker);
+        workspace.take_picture(&ctx);
+        let notice = workspace.context.notice.take().expect("a notice");
+        assert!(notice.error && notice.text == message);
+        assert!(!workspace.content.working() && workspace.content.target.is_none());
+
+        // Asked for in the sheet: the sheet does, and the next picture can be read.
+        workspace.content.sheet = true;
+        drop(workspace.content.put_request_out(target));
+        workspace.take_picture(&ctx);
+        assert_eq!(workspace.content.error.as_deref(), Some(message));
+        assert!(workspace.context.notice.is_none() && !workspace.content.working());
+    }
 
     #[test]
     fn a_file_name_becomes_a_picture_name_without_its_folder_or_extension() {

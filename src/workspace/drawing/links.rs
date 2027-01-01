@@ -66,6 +66,19 @@ impl LinkFlow {
         }
     }
 
+    /// Puts a fetch out that the test answers; dropping the sender is a worker that ended.
+    #[cfg(test)]
+    pub(in crate::workspace) fn put_request_out(&mut self) -> mpsc::Sender<Fetched> {
+        let (sender, receiver) = mpsc::channel();
+        self.inbox = Some(receiver);
+        sender
+    }
+
+    #[cfg(test)]
+    pub(in crate::workspace) fn is_fetching(&self) -> bool {
+        self.inbox.is_some()
+    }
+
     pub(in crate::workspace) fn start(&mut self) {
         self.sheet = Some(Sheet {
             text: String::new(),

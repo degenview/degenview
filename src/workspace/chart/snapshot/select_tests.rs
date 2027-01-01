@@ -63,7 +63,7 @@ impl Rig {
                 .chart_id;
             let index = workspace.chart_index(id).expect("the chart");
             workspace.charts[index].candles = series(300);
-            workspace.charts[index].loading = false;
+            workspace.charts[index].drop_request();
             ids.push(id);
         }
         let store: SharedStore = Arc::new(Mutex::new(

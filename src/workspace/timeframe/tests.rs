@@ -344,8 +344,7 @@ fn answer(
     candles: Vec<degenview_market_core::Kline>,
 ) {
     let chart = &mut workspace.charts[index];
-    chart.inbox = None;
-    chart.loading = false;
+    chart.drop_request();
     chart.candles = candles;
 }
 

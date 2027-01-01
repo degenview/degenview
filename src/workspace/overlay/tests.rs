@@ -890,3 +890,68 @@ fn an_overlay_of_another_feed_keeps_nothing_of_the_one_held() {
     hub.poll(&egui::Context::default(), later);
     assert_eq!(hours(&hub), [11]);
 }
+
+/// The worker that had a compared market's request ends without an answer.
+#[test]
+fn a_lost_request_is_an_error_asked_again_after_the_back_off() {
+    let (mut hub, fake) = hub();
+    let now = Instant::now();
+    frame(&mut hub, 1, &overlays(&["ETHUSDT"]), now);
+    fake.jobs.lock().unwrap().clear();
+    hub.poll(&egui::Context::default(), now);
+    let feed = hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1).unwrap();
+    assert!(matches!(feed.status, OverlayStatus::Error(_)));
+    assert_eq!((hub.in_flight(), fake.pending()), (0, 0), "not at once");
+    hub.poll(&egui::Context::default(), now + RETRY_AFTER);
+    assert_eq!(fake.pending(), 1);
+}
+
+#[test]
+fn a_lost_page_leaves_the_candles_and_is_asked_again_later() {
+    let (mut hub, fake, now) = paging_hub();
+    assert_eq!(fake.pending(), 1);
+    fake.jobs.lock().unwrap().clear();
+    hub.poll(&egui::Context::default(), now);
+    let feed = hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1).unwrap();
+    assert_eq!(feed.status, OverlayStatus::Ready);
+    assert_eq!((hours(&hub), fake.pending()), (vec![10, 11], 0));
+    hub.poll(
+        &egui::Context::default(),
+        now + market::history::RETRY_AFTER,
+    );
+    assert_eq!(fake.pending(), 1);
+}
+
+/// An answer wakes the window its request was made in and the main one. A job nobody waits for any
+/// more wakes none.
+#[test]
+fn an_answer_wakes_the_window_that_asked_and_a_dropped_request_wakes_none() {
+    use crate::host::testing::{asked, frame as window_frame, rest, second, two_windows};
+    let ctx = two_windows();
+    let (hub, fake) = hub();
+    let hub = std::cell::RefCell::new(hub);
+    let now = Instant::now();
+    let ask = |chart: u64, symbol: &str| {
+        window_frame(&ctx, second(), true, |ctx| {
+            let mut hub = hub.borrow_mut();
+            hub.sync_chart(
+                chart,
+                &overlays(&[symbol]),
+                Timeframe::HOUR_1,
+                Some(10 * HOUR),
+            );
+            hub.poll(ctx, now);
+        });
+        rest(&ctx, true);
+    };
+    ask(1, "ETHUSDT");
+    fake.run_jobs();
+    assert_eq!(asked(&ctx), [true, true]);
+
+    rest(&ctx, true);
+    ask(2, "SOLUSDT");
+    hub.borrow_mut().forget_chart(2);
+    assert_eq!(fake.pending(), 1);
+    fake.run_jobs();
+    assert_eq!(asked(&ctx), [false, false]);
+}

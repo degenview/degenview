@@ -322,7 +322,7 @@ impl ChartWorkspace {
             self.replay.rebase = false;
             return;
         };
-        if chart.loading {
+        if chart.is_loading() {
             return;
         }
         let chart_id = chart.id;

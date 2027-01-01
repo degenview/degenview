@@ -8,6 +8,8 @@ pub(in crate::workspace) mod listing;
 pub(in crate::workspace) mod live;
 pub(in crate::workspace) mod market_state;
 pub(in crate::workspace) mod price;
+#[cfg(test)]
+mod request_tests;
 pub(in crate::workspace) mod session;
 pub(in crate::workspace) mod settings;
 pub(in crate::workspace) mod snapshot;
@@ -489,6 +491,11 @@ impl Chart {
         self.seek = None;
         self.forget_live();
         self.reset_history();
+    }
+
+    /// Whether the newest candles are asked for and not answered yet.
+    pub(super) fn is_loading(&self) -> bool {
+        self.loading
     }
 
     /// How long the chart has waited for the first answer to what it shows now, `None` when it is
@@ -1161,17 +1168,7 @@ mod tests {
     fn chart_awaiting_older(times: &[i64], page: Result<Vec<Kline>, ProviderError>) -> Chart {
         let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Binance);
         chart.candles = times.iter().map(|time| candle(*time, 1.0)).collect();
-        let (sender, receiver) = mpsc::channel();
-        sender.send(page).unwrap();
-        chart.older.started();
-        chart.older_inbox = Some(OlderRequest {
-            session: Default::default(),
-            receiver,
-            source: DataSource::Binance,
-            symbol: "BTCUSDT".into(),
-            timeframe: Timeframe::HOUR_1,
-            feed: 0,
-        });
+        chart.put_page_out(Timeframe::HOUR_1).send(page).unwrap();
         chart
     }
 
@@ -1323,13 +1320,12 @@ mod tests {
     #[test]
     fn a_source_with_no_such_timeframe_is_not_refreshed_until_something_changes() {
         let mut chart = Chart::blank(1, "bitcoin", DataSource::CoinGecko);
-        chart.last_fetch = Instant::now() - SLOW_REFRESH_INTERVAL - Duration::from_secs(1);
+        chart.set_asked_at(Instant::now() - SLOW_REFRESH_INTERVAL - Duration::from_secs(1));
         assert!(chart.refresh_due());
 
-        let (sender, receiver) = mpsc::channel();
+        let sender = chart.put_request_out();
         let unsupported = ProviderError::unsupported(DataSource::CoinGecko, Timeframe::MINUTE_1);
         sender.send(Err(unsupported.clone())).unwrap();
-        chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
         // The chart says why, in the slot every error uses.
         assert_eq!(chart.error, Some(unsupported));
@@ -1341,7 +1337,7 @@ mod tests {
                 .as_deref(),
             Some("CoinGecko has no 1m history")
         );
-        chart.last_fetch = Instant::now() - Duration::from_secs(3_600);
+        chart.set_asked_at(Instant::now() - Duration::from_secs(3_600));
         assert!(
             !chart.refresh_due(),
             "asking again cannot change the answer"
@@ -1364,7 +1360,7 @@ mod tests {
     fn a_first_look_at_a_terminals_history_is_followed_by_the_rest() {
         for opening in [Opening::Kept, Opening::Newest] {
             let mut chart = Chart::blank(1, "EURUSD", DataSource::MetaTrader);
-            let (sender, receiver) = mpsc::channel();
+            let sender = chart.put_request_out();
             sender
                 .send(Ok(Fetched {
                     candles: vec![candle(1, 1.0), candle(2, 1.0)],
@@ -1375,7 +1371,6 @@ mod tests {
                     provided_ms: crate::clock::now_ms(),
                 }))
                 .unwrap();
-            chart.inbox = Some(receiver);
             chart.receive_fetch(Timeframe::HOUR_1);
             assert_eq!(open_times(&chart), [1, 2]);
             assert!(
@@ -1387,7 +1382,7 @@ mod tests {
             assert_eq!(current, opening == Opening::Newest, "{opening:?}");
             // No page is asked that would hold the rest up.
             chart.request_older(Timeframe::HOUR_1, None, &egui::Context::default());
-            assert!(chart.older_inbox.is_none(), "{opening:?}");
+            assert!(!chart.awaits_page(), "{opening:?}");
         }
     }
 
@@ -1397,7 +1392,7 @@ mod tests {
             chart_awaiting_older(&[10, 11, 12], Ok(vec![candle(7, 1.0), candle(8, 1.0)]));
         chart.receive_older(Timeframe::HOUR_1);
         assert_eq!(open_times(&chart), vec![7, 8, 10, 11, 12]);
-        assert!(chart.older_inbox.is_none());
+        assert!(!chart.awaits_page());
 
         // The next refresh brings only the newest candles.
         refresh(
@@ -1409,7 +1404,7 @@ mod tests {
 
     /// Delivers `candles` to `chart` as the answer to a refresh.
     fn refresh(chart: &mut Chart, candles: Vec<Kline>) {
-        let (sender, receiver) = mpsc::channel();
+        let sender = chart.put_request_out();
         sender
             .send(Ok(Fetched {
                 candles,
@@ -1420,7 +1415,6 @@ mod tests {
                 provided_ms: crate::clock::now_ms(),
             }))
             .unwrap();
-        chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
     }
 
@@ -1447,7 +1441,7 @@ mod tests {
     #[test]
     fn an_older_page_asked_on_another_feed_is_dropped() {
         let mut chart = chart_awaiting_older(&[20], Ok(vec![candle(10, 1.0)]));
-        chart.older_inbox.as_mut().expect("asked").feed = u64::MAX;
+        chart.page_is_of_another_feed();
         chart.receive_older(Timeframe::HOUR_1);
         assert_eq!(chart.candles.len(), 1);
     }
@@ -1457,11 +1451,11 @@ mod tests {
     #[test]
     fn a_refresh_asked_before_the_stream_broke_leaves_the_gap_open() {
         let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Binance);
-        chart.fetch_began_ms = 1_000;
+        chart.set_asked_ms(1_000);
         chart.series_gap_since_ms = Some(1_500);
         refresh(&mut chart, vec![candle(10, 1.0)]);
         assert_eq!(chart.series_gap_since_ms, Some(1_500));
-        chart.fetch_began_ms = 1_501;
+        chart.set_asked_ms(1_501);
         refresh(&mut chart, vec![candle(10, 1.0), candle(11, 1.0)]);
         assert_eq!(chart.series_gap_since_ms, None);
     }
@@ -1470,7 +1464,7 @@ mod tests {
     fn a_formula_is_read_again_when_the_users_data_in_it_changes() {
         let symbol = "CUSTOM:CHART_LEG/BINANCE:BTCUSDT";
         let mut chart = Chart::blank(1, symbol, DataSource::Formula);
-        chart.last_fetch = Instant::now();
+        chart.set_asked_at(Instant::now());
         assert!(!chart.refresh_due());
         let code = degenview_data_core::SymbolCode::parse("CHART_LEG").unwrap();
         crate::service::custom::changes::note_for_test(&code, true);
@@ -1480,7 +1474,7 @@ mod tests {
     #[test]
     fn the_users_series_is_read_again_when_it_changes_and_replaces_what_is_drawn() {
         let mut chart = Chart::blank(1, "CHART_NEWS", DataSource::Custom);
-        chart.last_fetch = Instant::now();
+        chart.set_asked_at(Instant::now());
         assert!(!chart.refresh_due());
         let code = degenview_data_core::SymbolCode::parse("CHART_NEWS").unwrap();
         let store = {
@@ -1511,10 +1505,9 @@ mod tests {
         assert_eq!(open_times(&chart), vec![2, 3, 4]);
 
         // Cleared: nothing is left to draw.
-        let (sender, receiver) = mpsc::channel();
+        let sender = chart.put_request_out();
         let nothing = ProviderError::new(DataSource::Custom, ErrorKind::NoData);
         sender.send(Err(nothing)).unwrap();
-        chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
         assert!(chart.candles.is_empty());
     }
@@ -1618,14 +1611,14 @@ mod tests {
         let begun = Instant::now();
         let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Binance);
         chart.candles = vec![candle(1, 1.0), candle(2, 9.0)];
-        chart.last_fetch = begun;
+        chart.set_asked_at(begun);
         let arrived = if quiet {
             begun - live_after
         } else {
             begun + live_after
         };
         chart.live = Some(LiveMark::new(2, arrived));
-        let (sender, receiver) = mpsc::channel();
+        let sender = chart.put_request_out();
         sender
             .send(Ok(Fetched {
                 candles: vec![candle(1, 1.0), candle(2, 2.0)],
@@ -1636,7 +1629,6 @@ mod tests {
                 provided_ms: crate::clock::now_ms(),
             }))
             .unwrap();
-        chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
         chart
     }
@@ -1645,7 +1637,7 @@ mod tests {
     fn an_answer_is_as_old_as_the_provider_gave_it_not_as_it_was_collected() {
         let mut chart = Chart::blank(1, "pair", DataSource::DexScreener);
         let given_ms = crate::clock::now_ms() - 90_000;
-        let (sender, receiver) = mpsc::channel();
+        let sender = chart.put_request_out();
         sender
             .send(Ok(Fetched {
                 candles: vec![candle(1, 1.0)],
@@ -1656,7 +1648,6 @@ mod tests {
                 provided_ms: given_ms,
             }))
             .unwrap();
-        chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
         assert_eq!(chart.provided_ms, Some(given_ms));
         assert!(chart.last_data_ms.is_some_and(|at| at > given_ms));
@@ -1679,7 +1670,7 @@ mod tests {
         let mut chart = chart_awaiting_older(&[10, 11], Ok(vec![candle(7, 1.0)]));
         chart.receive_older(Timeframe::DAY_1);
         assert_eq!(open_times(&chart), vec![10, 11]);
-        assert!(chart.older_inbox.is_none());
+        assert!(!chart.awaits_page());
     }
 
     #[test]
@@ -1751,9 +1742,7 @@ mod tests {
             DataSource::Binance,
             ErrorKind::UnknownSymbol,
         ));
-        let (_sender, receiver) = mpsc::channel();
-        chart.inbox = Some(receiver);
-        chart.loading = true;
+        let _sender = chart.put_request_out();
 
         chart.replace_market(&WatchlistInstrument::from_market(
             DataSource::Binance,
@@ -1763,12 +1752,12 @@ mod tests {
 
         assert_eq!(chart.error, None);
         assert!(!chart.is_unlisted(), "the new market is streamed at once");
-        assert!(chart.inbox.is_none() && !chart.loading);
+        assert!(!chart.is_loading());
     }
 
     /// A request is out, and `answer` is what came back for it.
     fn answer_fetch(chart: &mut Chart, answer: Result<Vec<Kline>, ProviderError>) {
-        let (sender, receiver) = mpsc::channel();
+        let sender = chart.put_request_out();
         let fetched = answer.map(|candles| Fetched {
             candles,
             bars: Default::default(),
@@ -1778,8 +1767,6 @@ mod tests {
             provided_ms: crate::clock::now_ms(),
         });
         sender.send(fetched).expect("the chart holds the receiver");
-        chart.inbox = Some(receiver);
-        chart.loading = true;
         chart.receive_fetch(Timeframe::MINUTE_1);
     }
 
@@ -1787,22 +1774,22 @@ mod tests {
     fn a_chart_awaits_its_first_answer_once_for_each_series_it_is_put_on() {
         let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Kraken);
         assert!(chart.awaited_for().is_none(), "nothing is asked yet");
-        chart.loading = true;
-        chart.last_fetch = Instant::now() - Duration::from_secs(5);
+        let _asked = chart.put_request_out();
+        chart.set_asked_at(Instant::now() - Duration::from_secs(5));
         assert!(chart.awaited_for().is_some_and(|wait| wait.as_secs() >= 5));
 
         // The market has no candles: that is an answer, and asking again is only a refresh.
         answer_fetch(&mut chart, Ok(Vec::new()));
         assert!(chart.awaited_for().is_none());
-        chart.loading = true;
+        let _asked = chart.put_request_out();
         assert!(chart.candles.is_empty() && chart.awaited_for().is_none());
 
         // Another timeframe or session drops the candles, and what arrived with them. The request
         // for the new one begins a wait of its own, not a continuation of the last.
         answer_fetch(&mut chart, Ok(vec![candle(1, 1.0)]));
         chart.forget_candles();
-        chart.loading = true;
-        chart.last_fetch = Instant::now();
+        let _asked = chart.put_request_out();
+        chart.set_asked_at(Instant::now());
         assert!(chart.awaited_for().is_some_and(|wait| wait.as_secs() < 5));
     }
 

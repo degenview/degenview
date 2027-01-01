@@ -335,8 +335,7 @@ mod tests {
 
     fn refuse(workspace: &mut ChartWorkspace, chart: u64) {
         let index = workspace.chart_index(chart).unwrap();
-        workspace.charts[index].inbox = None;
-        workspace.charts[index].loading = false;
+        workspace.charts[index].drop_request();
         workspace.charts[index].error = Some(ProviderError::refused(
             DataSource::Binance,
             "Unknown symbol",

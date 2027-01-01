@@ -904,7 +904,7 @@ mod tests {
             }
             for chart in &mut workspace.charts {
                 chart.candles = (0..80).map(|i| candle(i * 60_000, 1.5)).collect();
-                chart.loading = false;
+                chart.drop_request();
             }
             let store = std::sync::Arc::new(std::sync::Mutex::new(
                 crate::store::Store::open_in_memory().expect("in-memory store"),

@@ -409,10 +409,8 @@ mod tests {
         // A source without a live stream or older pages. What a test makes it ask for again is only
         // queued: no test waits for an answer.
         let mut chart = Chart::blank(1, "pair", DataSource::DexScreener);
-        let (sender, receiver) = std::sync::mpsc::channel();
+        let sender = chart.put_request_out();
         sender.send(answer).expect("send");
-        chart.inbox = Some(receiver);
-        chart.loading = true;
         workspace.charts.push(chart);
         workspace
     }
@@ -435,26 +433,23 @@ mod tests {
         let mut workspace = answered(Ok(fetched(None)));
         workspace.take_answers(&ctx);
         assert_eq!(workspace.charts[0].candles.len(), 1);
-        assert!(!workspace.charts[0].loading);
+        assert!(!workspace.charts[0].is_loading());
 
         // Due for a refresh, which only a chart on screen is worth. (A machine started a moment ago
         // has no such time to go back to.)
         if let Some(long_ago) = Instant::now().checked_sub(Duration::from_secs(3_600)) {
-            workspace.charts[0].last_fetch = long_ago;
+            workspace.charts[0].set_asked_at(long_ago);
             assert!(workspace.charts[0].refresh_due());
         }
         workspace.take_answers(&ctx);
-        assert!(workspace.charts[0].inbox.is_none());
+        assert!(!workspace.charts[0].is_loading());
 
         let mut workspace = answered(Err(ProviderError::refused(DataSource::DexScreener, "No")));
         workspace.take_answers(&ctx);
-        assert!(!workspace.charts[0].loading);
+        assert!(!workspace.charts[0].is_loading());
         assert!(workspace.charts[0].error.is_some());
         workspace.take_answers(&ctx);
-        assert!(
-            workspace.charts[0].inbox.is_none(),
-            "a refusal is an answer"
-        );
+        assert!(!workspace.charts[0].is_loading(), "a refusal is an answer");
     }
 
     #[test]
@@ -470,22 +465,22 @@ mod tests {
             ErrorKind::TerminalClosed,
         ] {
             let mut workspace = answered(Err(ProviderError::new(DataSource::DexScreener, kind)));
-            workspace.charts[0].last_fetch = Instant::now();
+            workspace.charts[0].set_asked_at(Instant::now());
             workspace.take_answers(&ctx);
             assert!(workspace.charts[0].error.is_some());
-            assert!(workspace.charts[0].inbox.is_none(), "not at once");
+            assert!(!workspace.charts[0].is_loading(), "not at once");
 
-            workspace.charts[0].last_fetch = long_ago;
+            workspace.charts[0].set_asked_at(long_ago);
             workspace.take_answers(&ctx);
-            assert!(workspace.charts[0].inbox.is_some());
+            assert!(workspace.charts[0].is_loading());
 
             // With its candles here, a failed refresh is left to a chart on screen.
             let chart = &mut workspace.charts[0];
-            chart.inbox = None;
+            chart.drop_request();
             chart.candles = vec![candle(0, 5.0)];
-            chart.last_fetch = long_ago;
+            chart.set_asked_at(long_ago);
             workspace.take_answers(&ctx);
-            assert!(workspace.charts[0].inbox.is_none());
+            assert!(!workspace.charts[0].is_loading());
         }
     }
 
@@ -509,13 +504,12 @@ mod tests {
         assert!(workspace.set_timeframe_for_mcp(Timeframe::HOUR_1, &ctx));
         assert!(workspace.replay_view().preparing);
 
-        let (sender, receiver) = std::sync::mpsc::channel();
+        let sender = workspace.charts[0].put_request_out();
         let answer = Fetched {
             candles: hours.map(|hour| candle(hour * HOUR, 5.0)).collect(),
             ..fetched(None)
         };
         sender.send(Ok(answer)).expect("send");
-        workspace.charts[0].inbox = Some(receiver);
         workspace.take_answers(&ctx);
         workspace
     }
@@ -538,7 +532,7 @@ mod tests {
         // The newest candles only, all of them after the replay's moment.
         let workspace = replaying_then_hourly(DataSource::Binance, 200..240);
         assert!(workspace.replay_view().preparing);
-        assert!(workspace.charts[0].older_inbox.is_some());
+        assert!(workspace.charts[0].awaits_page());
     }
 
     #[test]
@@ -547,10 +541,7 @@ mod tests {
         workspace.take_answers(&egui::Context::default());
         let chart = &workspace.charts[0];
         assert_eq!(chart.candles.len(), 1);
-        assert!(
-            chart.loading && chart.inbox.is_some(),
-            "the rest is asked for"
-        );
+        assert!(chart.is_loading(), "the rest is asked for");
     }
 
     #[test]
@@ -940,7 +931,7 @@ mod tests {
         // A refresh with no live guard replaces the candle: the socket's account is dropped.
         let chart = &mut workspace.charts[0];
         chart.live = None;
-        let (sender, receiver) = std::sync::mpsc::channel();
+        let sender = chart.put_request_out();
         let fetched = Kline {
             volume: 10.0,
             close_time: 5 * 60_000 - 1,
@@ -956,7 +947,6 @@ mod tests {
                 provided_ms: crate::clock::now_ms(),
             }))
             .unwrap();
-        chart.inbox = Some(receiver);
         chart.receive_fetch(workspace.shared_timeframe);
 
         // The bar already counted in the refresh's volume adds only what it trades from here.
@@ -986,7 +976,7 @@ mod tests {
         workspace.shared_timeframe = Timeframe::parse("4m").unwrap();
         let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Binance);
         // The socket was first: it saw only the bar at minute 3, 8 traded.
-        chart.last_fetch = Instant::now();
+        chart.set_asked_at(Instant::now());
         workspace.charts.push(chart);
         let mut kline = candle(3 * 60_000, 5.0);
         kline.volume = 8.0;
@@ -1007,7 +997,7 @@ mod tests {
             })
             .collect();
         let chart = &mut workspace.charts[0];
-        let (sender, receiver) = std::sync::mpsc::channel();
+        let sender = chart.put_request_out();
         sender
             .send(Ok(crate::workspace::chart::Fetched {
                 candles: vec![Kline {
@@ -1022,7 +1012,6 @@ mod tests {
                 provided_ms: crate::clock::now_ms(),
             }))
             .unwrap();
-        chart.inbox = Some(receiver);
         chart.live = Some(LiveMark::new(0, Instant::now()));
         chart.receive_fetch(workspace.shared_timeframe);
 
@@ -1151,7 +1140,7 @@ mod tests {
         let mut workspace = empty_workspace(1);
         let now = stock_chart(&mut workspace, "TRDD", Timeframe::MINUTE_1);
         let held = workspace.charts[0].candles.clone();
-        workspace.charts[0].fetch_began_ms = now;
+        workspace.charts[0].set_asked_ms(now);
 
         trades_arrive(&mut workspace, trade("TRDD", 105.0, now - 1_000));
 
