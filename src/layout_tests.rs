@@ -1624,9 +1624,13 @@ fn nothing_outside_the_view_layers_draws() {
     );
 }
 
-/// The view layers: they hold the `work_queue::Pending` a host or service handed them and never
-/// start background work of their own (`docs/agent-guides/core.md`, Background work).
+/// The view layers: they draw what a host or service handed them.
 const VIEW_MODULES: &[&str] = &["pine_studio", "ui"];
+
+/// What polls its background work from the frame loop: views hold the `work_queue::Pending` a host
+/// or service handed them, and the workspace the one it asked `work_queue` for. None starts a
+/// thread or builds a channel of its own (`docs/agent-guides/core.md`, Background work).
+const POLLING_MODULES: &[&str] = &["pine_studio", "ui", "workspace"];
 
 /// What starting background work by hand looks like.
 const OWN_THREADS: &[&str] = &[
@@ -1636,17 +1640,17 @@ const OWN_THREADS: &[&str] = &[
     "mpsc::sync_channel",
 ];
 
-/// Views that run a thread of their own, each with the reason `Pending` does not fit.
+/// Files that run a thread of their own, each with the reason `Pending` does not fit.
 const KNOWN_OWN_THREADS: &[(&str, &str)] = &[(
     "pine_studio/ai/mod.rs",
     "the assistant's run streams many progress events and can be cancelled; Pending carries one answer",
 )];
 
 #[test]
-fn views_start_no_background_work_of_their_own() {
+fn what_the_frame_loop_polls_runs_on_the_work_queue() {
     let mut offenders = Vec::new();
     let mut found = BTreeSet::new();
-    for module in VIEW_MODULES {
+    for module in POLLING_MODULES {
         for (file, text) in module_sources(module) {
             let code = production_code(&text);
             if !OWN_THREADS.iter().any(|pattern| code.contains(pattern)) {

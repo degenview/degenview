@@ -151,15 +151,17 @@ step.
 ## Data
 
 `OverlayHub` holds one entry per market (`InstrumentId::key()`), shared by every overlay on every chart
-of the workspace that names it, and dropped when the last holder goes. It composes the services the
-chart uses (`service::fetch_klines`, `fetch_candles`, `work_queue::submit_for`,
-`degenview_market_core::market::live`, `OlderHistory`) and adds no service of its own.
+of the workspace that names it, and dropped when the last holder goes. Each entry loads through a
+`CandleLoad` (`workspace/chart/load.rs`), the one a chart uses, over the same services
+(`service::fetch_klines_live`, `fetch_candles`, `work_queue::submit_for_market` and
+`submit_for_older`), and adds no service of its own. The hub decides when a market is asked and what
+a failure shows.
 
 * **Per frame**: `sync_chart` tells the hub what a chart's overlays name (a comparison, no allocation,
   when nothing changed); `poll` drains answers and starts what is due; the workspace hands each card
   the feeds only when the hub's version, the overlays or the chart's market changed.
-* **Remove or close while loading**: dropping the entry bumps its generation, so a job not yet started
-  does nothing and one running answers a receiver that is gone.
+* **Remove or close while loading**: dropping the entry drops its requests, so one for the newest
+  candles that has not started is skipped, and the answer of any other reaches nobody.
 * **Timeframe change**: every entry is reset and refetched; an in-flight answer for the old timeframe
   is discarded.
 * **Older history**: a market pages back (`PAGE` candles at a time, on the usual gate) while it starts

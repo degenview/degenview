@@ -24,7 +24,7 @@ click / shortcut ─► ChartWorkspace::begin_snapshot(chart_id, action)        
       Copy image rasterize ─► Outcome::CopyImage
       hosted     rasterize ─► PNG ─► upload ─► Outcome::Hosted
         │
-        ▼ channel, polled each frame                                            UI thread
+        ▼ `Pending`, polled each frame                                          UI thread
     poll_snapshot: ctx.copy_image / copy_text / open_url, then the message
 ```
 

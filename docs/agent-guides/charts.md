@@ -65,7 +65,7 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 the replay's gap, "Loading market data…", nothing (the market answered with no candles). The card
 is told how long the first answer has been awaited (`body`'s `waited`: `Chart::awaited_for`, and the
 same for Pine Studio's preview, which goes through the same card), never a bare "loading" flag:
-`Chart::loading` is also up for every refresh, and an empty market would flash the indicator at
+`Chart::is_loading` is also up for every refresh, and an empty market would flash the indicator at
 each. A refresh is `None`. The wait runs from the request, so a change of timeframe starts afresh,
 and the message shows after 400 ms (`kit::loading::SHOWN_AFTER`, the wait of a script's busy state
 too), so a quick change shows none. `forget_candles` is the one place that drops candles together

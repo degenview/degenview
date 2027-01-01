@@ -65,9 +65,9 @@ Pine registry is fine because it is immutable. The mutable ones (`store::scripts
   managers). Pine Studio's preview writes the inputs file and a zoom setting from `tick()`.
 - **Background work by hand.** Pine Studio spawned a thread and built a channel for one answer
   (fixed in #644, and now checked by a test). The assistant's streaming run keeps its own thread
-  for a reason the test records. Nine places in `workspace/` build an `mpsc` channel around
-  `work_queue::submit` instead of returning a `Pending`. They follow the rule, which is about views,
-  but they repeat what `Pending` already does, including the repaint and the dropped-job case.
+  for a reason the test records. Nine places in `workspace/` built an `mpsc` channel around
+  `work_queue::submit` instead of holding a `Pending`, and repeated what it does, including the
+  repaint and the dropped-job case (fixed since, and checked by the same test).
 - **Error decisions on text.** The Settings page read CloudKit's wording to recognise an undeployed
   schema (moved to the sync transport in #645). The other four places read a third party's text at
   the boundary where it arrives, which is where that belongs: osascript's `-128`, ImgBB's messages,
@@ -116,9 +116,8 @@ In order of how much each one blocks a crate split or invites bugs:
 3. **Views off the store.** The 14 `ui/` files that read or write settings take their values from a
    host and hand actions back. The script catalog rescans on a worker and keeps showing its last
    list meanwhile. This needs a real-window check that no empty list flashes on first open.
-4. **`workspace/` channels to `Pending`.** The nine hand-built channels (candles, older pages,
-   overlays, snapshots, link previews, pictures) go through `start_for`. This touches the candle
-   paths, so it needs a GUI pass on a release build.
+4. **`workspace/` channels to `Pending`.** Done: snapshots, link previews and pictures hold a
+   `Pending`, and the candles of charts and overlays have one owner, `workspace::chart::load`.
 5. **Typed errors in `service` and `sync`.** Replace `Result<_, String>` in `sync::record::scripts`
    (the `ScriptSink` trait), `sync::record::validate`, `service::keychain::secret_service`,
    `service::update::archive` and `portable_binary` with per-module `thiserror` enums. The text
