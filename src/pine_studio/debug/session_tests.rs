@@ -673,3 +673,17 @@ fn a_breakpoint_follows_its_line_and_waits_when_the_line_is_gone() {
     desk.act(PanelAction::RemoveAllBreakpoints);
     assert!(desk.lines().is_empty());
 }
+
+#[test]
+fn the_counts_of_a_session_are_not_another_scripts() {
+    let mut desk = Desk::new();
+    desk.toggle(9);
+    desk.start(StartMode::Run);
+    desk.paused();
+    assert_eq!(hits(&desk.panel), [(1, 1)]);
+    // The next script's first breakpoint has the same id.
+    desk.panel.script_changed("two");
+    desk.write(SOURCE);
+    desk.toggle(10);
+    assert!(hits(&desk.panel).is_empty());
+}

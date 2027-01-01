@@ -642,6 +642,7 @@ impl DebugPanel {
     pub fn end_session(&mut self) {
         self.session = None;
         self.shown = None;
+        self.hits.clear();
         self.pending.clear();
         self.reveal_stop = false;
     }
