@@ -4,6 +4,7 @@
 use super::{BASE_URL, DexScreener};
 use crate::error::{ErrorKind, ProviderError};
 use crate::ports::http::{Request, Retry};
+use crate::url::encode_pool;
 use crate::venue::quotes::{Fetched, Outcome, PoolChains, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{from_change_percent, number};
 use degenview_market_core::DataSource;
@@ -46,7 +47,8 @@ impl QuoteSource for DexScreener {
                     ));
                     continue;
                 }
-                let addresses = names.join(",");
+                let addresses: Vec<String> = names.iter().map(|name| encode_pool(name)).collect();
+                let addresses = addresses.join(",");
                 let url = format!("{BASE_URL}/pairs/{chain}/{addresses}");
                 // The caller owns backoff: a refused round is not asked again.
                 match self.http.fetch(
@@ -75,7 +77,8 @@ impl PoolChains for DexScreener {
             .http
             .fetch(
                 DataSource::DexScreener,
-                &Request::get(&format!("{BASE_URL}/search?q={address}")).retry(Retry::Never),
+                &Request::get(&format!("{BASE_URL}/search?q={}", encode_pool(address)))
+                    .retry(Retry::Never),
             )
             .ok()?;
         parse_chain(&body, address)

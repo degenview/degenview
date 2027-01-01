@@ -5,6 +5,7 @@
 
 use super::{BASE_URL, Bitvavo, HOST, SOCKET_URL};
 use crate::ports::http::{Error, Request};
+use crate::url::encode_component;
 use crate::venue::depth::{DepthError, DepthSource, DepthVenue, Sessions, parse_levels};
 use crate::venue::socket::{Keepalive, Session};
 use degenview_market_core::depth::{
@@ -46,7 +47,7 @@ impl DepthVenue for Book<'_> {
     }
 
     fn tick_size(&self, symbol: &str) -> Result<Price, DepthError> {
-        let url = format!("{BASE_URL}/markets?market={symbol}");
+        let url = format!("{BASE_URL}/markets?market={}", encode_component(symbol));
         parse_tick_size(&get(self.0, &url, symbol)?)
     }
 
@@ -55,7 +56,10 @@ impl DepthVenue for Book<'_> {
     }
 
     fn snapshot(&self, symbol: &str) -> Result<Snapshot, DepthError> {
-        let url = format!("{BASE_URL}/{symbol}/book?depth={SNAPSHOT_LEVELS}");
+        let url = format!(
+            "{BASE_URL}/{}/book?depth={SNAPSHOT_LEVELS}",
+            encode_component(symbol)
+        );
         parse_snapshot(&get(self.0, &url, symbol)?)
     }
 

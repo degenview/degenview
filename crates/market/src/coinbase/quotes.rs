@@ -4,6 +4,7 @@
 use super::{BASE_URL, Coinbase, PRODUCT_STATUSES};
 use crate::error::{ProviderError, Scope};
 use crate::ports::http::{Request, Retry};
+use crate::url::encode_component;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{CONSECUTIVE_FAILURES, number, symbols_of};
 use degenview_market_core::DataSource;
@@ -33,7 +34,7 @@ impl Coinbase {
                 std::thread::sleep(Duration::from_millis(125));
             }
             let id = request.symbol.as_str();
-            let url = format!("{BASE_URL}/products/{id}/stats");
+            let url = format!("{BASE_URL}/products/{}/stats", encode_component(id));
             let get = Request::get(&url)
                 .retry(Retry::Never)
                 .statuses(PRODUCT_STATUSES);

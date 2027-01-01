@@ -10,7 +10,9 @@
 //! (`COINBASE:BTC-USD`, `KRAKEN:BTC/USD`, `YAHOO:BRK-B`, `COINGECKO:wrapped-bitcoin`), so after a
 //! venue prefix the venue's naming decides whether such a character belongs to the symbol. A space
 //! before it always makes it an operator, and [`Formula::canonical`] writes one where the text
-//! would otherwise be read back differently.
+//! would otherwise be read back differently. A symbol the venue's naming does not read whole, as
+//! any of a MetaTrader broker's with an operator in it, stands in single quotes, venue included, as
+//! on TradingView: `'MT5:BRENT-FEB27'-'MT5:BRENT-MAR27'`.
 
 mod bars;
 mod hours;
@@ -19,6 +21,7 @@ mod parse;
 mod tests;
 
 pub use bars::Plan;
+pub(super) use parse::QUOTE;
 pub use parse::{detect, parse};
 
 use crate::{DataSource, InstrumentId};
@@ -159,8 +162,15 @@ impl Formula {
     }
 
     fn write(&self, name: &dyn Fn(&InstrumentId) -> String) -> String {
+        let quoted = |leg: &InstrumentId| {
+            if parse::reads_whole(leg) {
+                name(leg)
+            } else {
+                format!("{QUOTE}{}{QUOTE}", name(leg))
+            }
+        };
         let mut out = String::new();
-        self.write_node(&self.root, name, &mut out);
+        self.write_node(&self.root, &quoted, &mut out);
         out
     }
 
@@ -179,7 +189,9 @@ impl Formula {
                     _ => false,
                 };
                 self.write_child(left, wraps(left, false), name, out);
-                let before = self.last_leg(left).filter(|_| !wraps(left, false));
+                let before = self
+                    .last_leg(left)
+                    .filter(|leg| !wraps(left, false) && parse::reads_whole(leg));
                 let mut after = String::new();
                 self.write_child(right, wraps(right, true), name, &mut after);
                 let symbol = op.symbol();

@@ -3,6 +3,7 @@
 use super::{BASE_URL, CoinGecko, PACE};
 use crate::error::ProviderError;
 use crate::ports::http::{Request, Retry};
+use crate::url::encode_component;
 use crate::venue::candles::NewestCandles;
 use degenview_market_core::market::samples;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
@@ -16,7 +17,7 @@ impl NewestCandles for CoinGecko {
         count: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
         let limit = count as u32;
-        let coin_id = symbol.as_str();
+        let coin_id = encode_component(symbol.as_str());
         let days = samples::chart_days(timeframe, limit)
             .ok_or_else(|| ProviderError::unsupported(DataSource::CoinGecko, timeframe))?;
         let url = format!("{BASE_URL}/coins/{coin_id}/market_chart?vs_currency=usd&days={days}");

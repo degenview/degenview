@@ -2,7 +2,7 @@
 
 use super::{Formula, FormulaError, MAX_BYTES, MAX_SYMBOLS, Node, Op};
 use crate::market::grammar::{self, KNOWN_QUOTES, perpetual};
-use crate::market::{crypto_cap, venue, well_known};
+use crate::market::{crypto_cap, metatrader, venue, well_known};
 use crate::{DataSource, InstrumentId};
 
 /// Reads `text` as a formula, with or without `FORMULA:` before it. A bare symbol is read as
@@ -10,6 +10,10 @@ use crate::{DataSource, InstrumentId};
 pub fn parse(text: &str, us_stocks: DataSource) -> Result<Formula, FormulaError> {
     Reader::new(text, us_stocks).formula()
 }
+
+/// What stands around a symbol that holds an operator, venue included, as on TradingView:
+/// `'MT5:EURUSD+'*2`.
+pub(in crate::market) const QUOTE: char = '\'';
 
 /// How deep parentheses and powers may nest.
 const MAX_DEPTH: usize = 32;
@@ -28,11 +32,17 @@ pub fn detect(text: &str, us_stocks: DataSource) -> Option<Result<Formula, Formu
         Ok(formula) if !formula.is_arithmetic() => None,
         // A hyphen before a word that is no market on its own is part of a name (`coca-cola`,
         // `OKX:BTC-USDT-SWAP`).
-        Ok(_) if reader.completed && reader.operators.iter().all(|op| *op == Op::Sub) => None,
+        Ok(_)
+            if reader.completed
+                && !reader.quoted
+                && reader.operators.iter().all(|op| *op == Op::Sub) =>
+        {
+            None
+        }
         Ok(formula) => Some(Ok(formula)),
         Err(error) => {
             let meant = reader.prefixed || error == FormulaError::TooLong;
-            (meant && !reader.operators.is_empty()).then_some(Err(error))
+            (reader.quoted || (meant && !reader.operators.is_empty())).then_some(Err(error))
         }
     }
 }
@@ -204,6 +214,61 @@ fn is_pair_quote(source: DataSource, symbol: &str, part: &str) -> bool {
             && is_asset(&quote))
 }
 
+/// The length of the symbol of `source` that starts `text`, as the venue's naming alone reads it:
+/// 0 where none does.
+fn name_len(source: DataSource, text: &str) -> usize {
+    // An index's caret, and the slash dxFeed's futures open with: `/ES:XCME`.
+    let is_future = source == DataSource::DxFeed && text.starts_with('/');
+    let mark = usize::from(is_future || text.starts_with('^'));
+    let mut length = mark + word_len(&text[mark..]);
+    if length == mark {
+        return 0;
+    }
+    // A builder dex's market names its dex (`xyz:SP500`), and dxFeed's future its exchange.
+    let names_venue = source == DataSource::Hyperliquid || is_future;
+    if names_venue && text[length..].starts_with(':') {
+        length += 1 + word_len(&text[length + 1..]);
+    }
+    loop {
+        let more = continuation(source, &text[..length], &text[length..]);
+        if more == 0 {
+            return length;
+        }
+        length += more;
+    }
+}
+
+/// The listed name `symbol` begins, after MetaTrader's prefix, together with some of `rest`: how
+/// many bytes of that, and the name as the broker spells it. A broker's names follow no rule, so
+/// only the terminal's list tells `BRENT-FEB27` from a subtraction. Text a formula is filed under
+/// never depends on that list, which changes: what follows an operator there is a number, a
+/// parenthesis or a symbol with its venue, and no name taken here ends at one of them.
+fn broker_name(symbol: &str, rest: &str) -> Option<(usize, String)> {
+    let mut end = 0;
+    let mut found = None;
+    while rest[end..].starts_with(['-', '/']) {
+        let word = &rest[end + 1..];
+        let length = word_len(word);
+        if length == 0 || word[length..].starts_with(':') {
+            break;
+        }
+        end += 1 + length;
+        if number(&word[..length]).is_none()
+            && let Some(name) = metatrader::listed(&format!("{symbol}{}", &rest[..end]))
+        {
+            found = Some((end, name));
+        }
+    }
+    found
+}
+
+/// Whether `leg` reads back whole from its bare text, whatever is known of its venue's markets.
+/// Any other is written in [`QUOTE`]s.
+pub(super) fn reads_whole(leg: &InstrumentId) -> bool {
+    let id = leg.canonical_symbol();
+    name_len(leg.source, &id) == id.len()
+}
+
 /// Whether writing `operator` and then `after` right behind the symbol `name` of `source` would be
 /// read as part of the symbol.
 pub(super) fn absorbs(source: DataSource, name: &str, operator: char, after: &str) -> bool {
@@ -217,6 +282,9 @@ struct Reader<'a> {
     legs: Vec<InstrumentId>,
     /// Whether any symbol came with its venue.
     prefixed: bool,
+    /// Whether a symbol in quotes came with its venue and an operator or parenthesis beside it,
+    /// which only a formula is written with.
+    quoted: bool,
     /// A bare word was no market's whole name and was given a quote (`ETH` read as `ETHUSDT`).
     completed: bool,
     operators: Vec<Op>,
@@ -237,6 +305,7 @@ impl<'a> Reader<'a> {
             us_stocks,
             legs: Vec::new(),
             prefixed: false,
+            quoted: false,
             completed: false,
             operators: Vec::new(),
             depth: 0,
@@ -327,6 +396,9 @@ impl<'a> Reader<'a> {
             self.at += 1;
             return Ok(inner);
         }
+        if self.rest().starts_with(QUOTE) {
+            return self.quoted_symbol();
+        }
         let length = word_len(self.rest());
         if self.rest()[length..].starts_with(':') && length > 0 {
             return self.prefixed_symbol(length);
@@ -339,10 +411,103 @@ impl<'a> Reader<'a> {
         }
         let word = self.rest()[..length].to_owned();
         self.at += length;
-        if let Some(number) = number(&word) {
-            return Ok(Node::Number(number));
+        match number(&word) {
+            Some(number) => Ok(Node::Number(number)),
+            None => self.bare_leg(&word),
         }
-        let (source, symbol) = venue::bare(&word, self.us_stocks);
+    }
+
+    /// `'MT5:BRENT-27'`: all between the quotes is one symbol, with its venue or without.
+    fn quoted_symbol(&mut self) -> Result<Node, FormulaError> {
+        let text = self.text;
+        let (before, quoted) = text.split_at(self.at);
+        let inside = &quoted[QUOTE.len_utf8()..];
+        let closed = inside.split_once(QUOTE);
+        let (name, after) = closed.unwrap_or((inside, ""));
+        let is_word = |text: &str| !text.is_empty() && word_len(text) == text.len();
+        let (prefix, symbol) = match name.split_once(':') {
+            Some((prefix, symbol)) if is_word(prefix.trim()) => (Some(prefix.trim()), symbol),
+            _ => (None, name),
+        };
+        let symbol = symbol.trim();
+        let is_joint = |c: char| "+-*/^()".contains(c);
+        self.quoted |= prefix.is_some()
+            && (before.trim_end().ends_with(is_joint) || after.trim_start().starts_with(is_joint));
+        if closed.is_none() {
+            // Still being typed.
+            self.at = text.len();
+            return Err(self.syntax());
+        }
+        // Dots alone are a step in an address, and a list of markets written as text is cut at the
+        // last two.
+        if symbol.trim_matches('.').is_empty()
+            || symbol.contains(|c: char| c.is_control() || "|,".contains(c))
+        {
+            return Err(self.syntax());
+        }
+        let leg = match prefix {
+            Some(prefix) => {
+                let prefix = prefix.to_uppercase();
+                let source = self.venue(&prefix)?;
+                self.venue_leg(&prefix, source, symbol)?
+            }
+            None => self.bare_leg(symbol)?,
+        };
+        self.at = text.len() - after.len();
+        Ok(leg)
+    }
+
+    fn prefixed_symbol(&mut self, prefix_len: usize) -> Result<Node, FormulaError> {
+        let prefix = self.rest()[..prefix_len].to_uppercase();
+        let source = self.venue(&prefix)?;
+        self.at += prefix_len + 1;
+        self.skip_spaces();
+        let mut length = name_len(source, self.rest());
+        if length == 0 {
+            return Err(self.syntax());
+        }
+        let (symbol, rest) = self.rest().split_at(length);
+        let mut symbol = symbol.to_owned();
+        if source == DataSource::MetaTrader
+            && let Some((more, name)) = broker_name(&symbol, rest)
+        {
+            length += more;
+            symbol = name;
+        }
+        let leg = self.venue_leg(&prefix, source, &symbol)?;
+        self.at += length;
+        Ok(leg)
+    }
+
+    /// The provider an upper-case `prefix` names, where a formula can hold its markets.
+    fn venue(&mut self, prefix: &str) -> Result<DataSource, FormulaError> {
+        if prefix == DataSource::Formula.watchlist_slug() {
+            return Err(FormulaError::Nested);
+        }
+        let Some(source) = venue::source_for_prefix(prefix, self.us_stocks) else {
+            return Err(FormulaError::UnknownVenue(prefix.to_owned()));
+        };
+        self.prefixed = true;
+        if source.is_line_chart() {
+            return Err(FormulaError::NoCandles(source));
+        }
+        Ok(source)
+    }
+
+    /// The leg of a symbol written after its venue's `prefix`.
+    fn venue_leg(
+        &mut self,
+        prefix: &str,
+        source: DataSource,
+        symbol: &str,
+    ) -> Result<Node, FormulaError> {
+        let listed = venue::listed_ticker(prefix, source, symbol);
+        self.leg(source, &venue::pair_from_tradingview(source, listed))
+    }
+
+    /// The leg of a symbol written without a venue.
+    fn bare_leg(&mut self, word: &str) -> Result<Node, FormulaError> {
+        let (source, symbol) = venue::bare(word, self.us_stocks);
         if source == DataSource::Binance {
             let whole = InstrumentId::new(source, &symbol).canonical_symbol();
             self.completed |= !whole.eq_ignore_ascii_case(&symbol);
@@ -350,53 +515,14 @@ impl<'a> Reader<'a> {
         self.leg(source, &symbol)
     }
 
-    fn prefixed_symbol(&mut self, prefix_len: usize) -> Result<Node, FormulaError> {
-        let prefix = self.rest()[..prefix_len].to_uppercase();
-        if prefix == DataSource::Formula.watchlist_slug() {
-            return Err(FormulaError::Nested);
-        }
-        let Some(source) = venue::source_for_prefix(&prefix, self.us_stocks) else {
-            return Err(FormulaError::UnknownVenue(prefix));
-        };
-        self.prefixed = true;
-        self.at += prefix_len + 1;
-        self.skip_spaces();
-        if source.is_line_chart() {
-            return Err(FormulaError::NoCandles(source));
-        }
-        let caret = usize::from(self.rest().starts_with('^'));
-        // dxFeed's futures open with a slash: `/ES:XCME`.
-        let caret = if source == DataSource::DxFeed && self.rest().starts_with('/') {
-            1
-        } else {
-            caret
-        };
-        let mut length = caret + word_len(&self.rest()[caret..]);
-        if length == caret {
-            return Err(self.syntax());
-        }
-        // A builder dex's market names its dex (`xyz:SP500`), and dxFeed's future its exchange.
-        let names_venue = source == DataSource::Hyperliquid || self.rest().starts_with('/');
-        if names_venue && self.rest()[length..].starts_with(':') {
-            length += 1 + word_len(&self.rest()[length + 1..]);
-        }
-        loop {
-            let more = continuation(source, &self.rest()[..length], &self.rest()[length..]);
-            if more == 0 {
-                break;
-            }
-            length += more;
-        }
-        let symbol = self.rest()[..length].to_owned();
-        self.at += length;
-        let listed = venue::listed_ticker(&prefix, source, &symbol);
-        self.leg(source, &venue::pair_from_tradingview(source, listed))
-    }
-
     /// The leg of `symbol` on `source`, the same one for every spelling of a market.
     fn leg(&mut self, source: DataSource, symbol: &str) -> Result<Node, FormulaError> {
         // Held as the id its venue is asked for: a bare `BTC` is `BTCUSDT` wherever it is read.
         let leg = InstrumentId::new(source, InstrumentId::new(source, symbol).canonical_symbol());
+        // Punctuation alone, where the venue's ids hold none.
+        if leg.symbol.is_empty() {
+            return Err(self.syntax());
+        }
         let index = match self.legs.iter().position(|held| held.is_same_market(&leg)) {
             Some(index) => index,
             None if self.legs.len() == MAX_SYMBOLS => return Err(FormulaError::TooManySymbols),

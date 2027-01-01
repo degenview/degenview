@@ -132,9 +132,20 @@ pub fn exchange_ticker(source: DataSource, ticker: &str) -> String {
     }
 }
 
-/// Splits `text` at its first colon into a venue and a symbol. `None` when there is no colon.
+/// `text` without the quotes around it, where it is one symbol in the quotes a formula takes
+/// ([`formula::QUOTE`]).
+fn unquoted(text: &str) -> &str {
+    text.trim()
+        .strip_prefix(formula::QUOTE)
+        .and_then(|rest| rest.strip_suffix(formula::QUOTE))
+        .filter(|symbol| !symbol.contains(formula::QUOTE))
+        .unwrap_or(text)
+}
+
+/// Splits `text` at its first colon into a venue and a symbol, in quotes or not. `None` when there
+/// is no colon.
 pub fn parse(text: &str, us_stocks: DataSource) -> Option<VenueQuery> {
-    let (prefix, symbol) = text.split_once(':')?;
+    let (prefix, symbol) = unquoted(text).split_once(':')?;
     let symbol = symbol.trim();
     Some(VenueQuery {
         source: source_for_prefix(prefix, us_stocks),
@@ -164,7 +175,7 @@ pub fn resolve(text: &str, us_stocks: DataSource) -> Option<(DataSource, String)
         let source = query.source?;
         return Some((source, pair_from_tradingview(source, query.symbol)));
     }
-    Some(bare(text, us_stocks))
+    Some(bare(unquoted(text), us_stocks))
 }
 
 /// The market a symbol written without a venue names, alone or in a formula: one of the crypto
@@ -316,6 +327,21 @@ mod tests {
         }
         resolved("BINANCE:BTC/USDT", DataSource::Binance, "BTC/USDT");
         resolved("BTC/USDT", DataSource::Binance, "BTC/USDT");
+    }
+
+    #[test]
+    fn one_symbol_in_quotes_is_that_symbol() {
+        resolved("'MT5:BRENT-27'", DataSource::MetaTrader, "BRENT-27");
+        resolved(" 'MT5:EURUSD+' ", DataSource::MetaTrader, "EURUSD+");
+        resolved("'COINBASE:BTCUSD'", DataSource::Coinbase, "BTC-USD");
+        resolved("'BTCUSDT'", DataSource::Binance, "BTCUSDT");
+        assert_eq!(resolve("'HKEX:700'"), None);
+        // Quotes around two symbols are not one pair.
+        resolved(
+            "'MT5:BRENT-27'-'MT5:BRENT-28'",
+            DataSource::Formula,
+            "'MT5:BRENT-27'-'MT5:BRENT-28'",
+        );
     }
 
     #[test]

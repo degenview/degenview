@@ -6,6 +6,7 @@ use super::wire::{Table, table};
 use super::{BASE_URL, BOARD, MARKET_PATH, Moex};
 use crate::error::ProviderError;
 use crate::ports::http::{Request, Retry};
+use crate::url::encode_list;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::json;
 use degenview_market_core::DataSource;
@@ -22,7 +23,7 @@ impl QuoteSource for Moex {
         let symbols: Vec<&str> = requests.iter().map(|r| r.symbol.as_str()).collect();
         let url = format!(
             "{BASE_URL}/{MARKET_PATH}/boards/{BOARD}/securities.json?iss.meta=off&iss.only=securities,marketdata&securities.columns=SECID,PREVPRICE&marketdata.columns=SECID,LAST,LCLOSEPRICE,VALTODAY,TRADINGSTATUS&securities={}",
-            symbols.join(",")
+            encode_list(symbols.iter().copied())
         );
         let mut outcome = Outcome::default();
         let answered = self

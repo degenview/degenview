@@ -72,7 +72,10 @@ it, and a fixed offset would be wrong for half the year.
   (`Chart::observation`), as for biquote.
 - **Traded volume** for currencies. Volume is tick volume unless the setting is on and the symbol has
   reported traded volume.
-- **Formulas** cannot name a symbol whose name holds an operator (`EURUSD+`).
+- **How names are made.** In a formula a listed name with a hyphen or slash (`BRENT-FEB27`) is read
+  as it is. One that ends in an operator or in a number after one, or holds other punctuation or a
+  space (`EURUSD+`, `BRENT-27`, `#AAPL`), is written in quotes: `'MT5:EURUSD+'*2`
+  ([Formula symbols](formula-symbols.md#text)).
 
 ## Measured (MetaQuotes demo, 2026-12-21)
 

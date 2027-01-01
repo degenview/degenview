@@ -195,6 +195,26 @@ mod tests {
     }
 
     #[test]
+    fn a_formula_over_quoted_symbols_is_listed_as_the_market_it_names() {
+        let lookup = Lookup::of(
+            "'MT5:BRENT-FEB27' - 'MT5:BRENT-MAR27'",
+            Scope::All,
+            Some(DataSource::MetaTrader),
+        );
+        let hit = lookup.formula_hit().expect("a formula");
+        assert_eq!(hit.source, DataSource::Formula);
+        assert_eq!(hit.full_symbol, "'MT5:BRENT-FEB27'-'MT5:BRENT-MAR27'");
+        assert_eq!(lookup.venue, None);
+        // One of them alone is searched for on its venue.
+        let one = of("'MT5:BRENT-27'", Scope::All);
+        assert_eq!(one.formula, None);
+        assert_eq!(
+            (one.query.as_str(), one.venue),
+            ("BRENT-27", Some(DataSource::MetaTrader))
+        );
+    }
+
+    #[test]
     fn a_us_exchange_searches_alpaca_with_a_key_and_yahoo_without() {
         let stores = SharedStores::take();
         let stock = of("NYSE:BRK.B", Scope::Stocks);

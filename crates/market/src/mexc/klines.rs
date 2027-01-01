@@ -10,6 +10,7 @@ use super::{BASE_URL, Mexc};
 use crate::error::{Asked, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging, no_later_than_forming};
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -116,6 +117,7 @@ impl Mexc {
     ) -> Result<Vec<Kline>, ProviderError> {
         let interval =
             interval(base).ok_or_else(|| ProviderError::unsupported(DataSource::Mexc, base))?;
+        let id = encode_component(id);
         let url = format!(
             "{BASE_URL}/klines?symbol={id}&interval={interval}&limit={limit}\
              &startTime={start}&endTime={end}"

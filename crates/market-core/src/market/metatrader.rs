@@ -151,6 +151,22 @@ pub fn find(name: &str) -> Option<Arc<TerminalMarket>> {
     read(|published| published.markets.get(name).cloned())
 }
 
+/// `name` as the broker spells it: itself where it is listed, else the only listed name that
+/// differs from it in nothing but case.
+pub fn listed(name: &str) -> Option<String> {
+    read(|published| {
+        if published.markets.contains_key(name) {
+            return Some(name.to_owned());
+        }
+        let mut alike = published
+            .markets
+            .keys()
+            .filter(|listed| listed.eq_ignore_ascii_case(name));
+        let only = alike.next()?;
+        alike.next().is_none().then(|| only.clone())
+    })
+}
+
 /// Where the terminal's bars are cut: on the broker's clock, UTC until one is known.
 pub fn grid() -> Grid {
     read(|published| published.clock).map_or(Grid::Utc, Grid::Zoned)

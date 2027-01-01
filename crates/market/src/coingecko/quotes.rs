@@ -4,6 +4,7 @@
 use super::{BASE_URL, CoinGecko, PACE};
 use crate::error::ProviderError;
 use crate::ports::http::{Request, Retry};
+use crate::url::encode_list;
 use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{from_change_percent, json, number};
 use degenview_market_core::DataSource;
@@ -18,11 +19,7 @@ impl QuoteSource for CoinGecko {
     }
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
-        let ids = requests
-            .iter()
-            .map(|request| request.symbol.as_str())
-            .collect::<Vec<_>>()
-            .join(",");
+        let ids = encode_list(requests.iter().map(|request| request.symbol.as_str()));
         let url = format!(
             "{BASE_URL}/coins/markets?vs_currency=usd&ids={ids}\
              &sparkline=false&price_change_percentage=24h&per_page={}",

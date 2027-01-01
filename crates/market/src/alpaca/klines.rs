@@ -154,6 +154,7 @@ impl Series {
     fn url(self, symbol: &str, bar: Timeframe, start_ms: i64, limit: usize) -> String {
         let start = degenview_market_core::calendar::iso8601(start_ms);
         let (timeframe, limit) = (token(bar), limit.clamp(1, MAX_BARS));
+        let symbol = encode_component(symbol);
         match self {
             Self::Share(feed) => format!(
                 "{BARS_URL}/{symbol}/bars?timeframe={timeframe}&start={start}&limit={limit}\

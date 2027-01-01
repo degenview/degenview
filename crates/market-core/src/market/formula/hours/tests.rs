@@ -129,26 +129,7 @@ fn hours_that_are_not_known_are_no_other_markets() {
 /// chart of two asks it for no shorter candles; nothing is taken as known of its other symbols.
 #[test]
 fn the_currency_pairs_of_one_terminal_keep_the_same_hours() {
-    use crate::market::metatrader::{Kind, TerminalMarket, publish_markets};
-    let market = |kind, base: &str| TerminalMarket {
-        kind,
-        base: base.to_owned(),
-        currency: "USD".to_owned(),
-        ..TerminalMarket::default()
-    };
-    publish_markets(
-        [
-            ("EURUSD.hours", Kind::Forex, "EUR"),
-            ("GBPUSD.hours", Kind::Forex, "GBP"),
-            ("XAUUSD.hours", Kind::Commodity, "XAU"),
-            // Some brokers file their metals with the currencies.
-            ("XAGUSD.hours", Kind::Forex, "XAG"),
-            ("US500.hours", Kind::Index, ""),
-            ("AAPL.hours", Kind::Stock, ""),
-            ("BTCUSD.hours", Kind::Crypto, "BTC"),
-        ]
-        .map(|(name, kind, base)| (name.to_owned(), market(kind, base))),
-    );
+    crate::market::formula::tests::publish_terminal();
     let asked = |text: &str| {
         let formula = parse(text, DataSource::Yahoo).expect(text);
         let plan = Plan::new(&formula, Timeframe::HOUR_4);

@@ -4,9 +4,30 @@
 /// ones (letters, digits and `-_.~`) becomes `%XX`, so a space, an `&`, a `#` or a character
 /// outside ASCII (a Chinese name searched for) reaches the server as what was typed.
 pub fn encode_component(text: &str) -> String {
+    encode_keeping(text, b"")
+}
+
+/// Symbols as one value or path segment that lists them: each encoded, commas between.
+pub(crate) fn encode_list<'a>(symbols: impl IntoIterator<Item = &'a str>) -> String {
+    let encoded: Vec<String> = symbols.into_iter().map(encode_component).collect();
+    encoded.join(",")
+}
+
+/// A pair written with a slash (`BTC/USD`) as the value of a query, which takes a slash as it is.
+pub(crate) fn encode_pair(pair: &str) -> String {
+    encode_keeping(pair, b"/")
+}
+
+/// A DEX pool's id, which may be made of its coins' types (`0x2::sui::SUI`): a path and a query
+/// both take a colon as it is.
+pub(crate) fn encode_pool(id: &str) -> String {
+    encode_keeping(id, b":")
+}
+
+fn encode_keeping(text: &str, kept: &[u8]) -> String {
     let mut out = String::with_capacity(text.len() * 2);
     for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+        if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) || kept.contains(&byte) {
             out.push(byte as char);
         } else {
             out.push_str(&format!("%{byte:02X}"));
@@ -65,5 +86,18 @@ mod tests {
         assert_eq!(encode_component("比特币"), "%E6%AF%94%E7%89%B9%E5%B8%81");
         assert_eq!(encode_component("café"), "caf%C3%A9");
         assert_eq!(encode_component(""), "");
+    }
+
+    #[test]
+    fn a_market_of_each_kind_keeps_its_address() {
+        assert_eq!(
+            encode_list(["BTC-USD", "BRK.B", "EUR_USD"]),
+            "BTC-USD,BRK.B,EUR_USD"
+        );
+        assert_eq!(encode_pair("BTC/USD"), "BTC/USD");
+        assert_eq!(encode_pool("0x2::sui::SUI"), "0x2::sui::SUI");
+        assert_eq!(encode_list(["A,B", "C&d=1"]), "A%2CB,C%26d%3D1");
+        assert_eq!(encode_pair("BTC/USD?x"), "BTC/USD%3Fx");
+        assert_eq!(encode_pool("solana/../x"), "solana%2F..%2Fx");
     }
 }

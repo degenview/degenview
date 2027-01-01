@@ -177,3 +177,84 @@ impl Venues {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ports::fakes::Rig;
+    use crate::venue::candles::CandleRequest;
+    use crate::venue::quotes::QuoteRequest;
+    use degenview_market_core::exchange::Market;
+    use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
+    use degenview_market_core::{InstrumentId, Timeframe, VenueSymbol};
+
+    /// A formula's quotes and a script take any text for a symbol, so it may hold what an address
+    /// is built with.
+    #[test]
+    fn a_symbol_is_no_more_than_a_name_in_any_venues_address() {
+        let mut asked = Vec::new();
+        for source in DataSource::ALL {
+            if source.is_line_chart() || source == DataSource::Formula {
+                continue;
+            }
+            let rig = Rig::new();
+            rig.credentials.save_alpaca("id", "secret");
+            rig.credentials.save_bitpanda("key");
+            rig.credentials.save_twelvedata("key");
+            rig.credentials.save_oanda(OandaCredentials {
+                account_id: "101-001".into(),
+                access_token: "tok".into(),
+                environment: OandaEnvironment::Practice,
+            });
+            let venues = Venues::new(&rig.context());
+            let venue = venues.venue(source);
+            let typed = "BTC-USD?zz=1&yy=2#xx";
+            let symbol =
+                VenueSymbol::new(source, &InstrumentId::new(source, typed).canonical_symbol());
+            let daily = Timeframe::DAY_1;
+            let _ = venue
+                .candles()
+                .fetch(&CandleRequest::latest(&symbol, daily, 10));
+            let _ = venue.candles().fetch(&CandleRequest::between(
+                &symbol,
+                daily,
+                Rig::NOON - 20 * 86_400_000,
+                Rig::NOON - 10 * 86_400_000,
+                10,
+            ));
+            if let Some(quotes) = venue.quotes() {
+                let chain = (source == DataSource::DexScreener).then(|| "solana".to_owned());
+                let _ = quotes.fetch_quotes(Market::Spot, &[QuoteRequest { symbol, chain }]);
+            }
+            for url in rig.http.urls() {
+                let lower = url.to_lowercase();
+                for part in ["?zz", "&yy", "#xx"] {
+                    assert!(!lower.contains(part), "{source:?} {url}");
+                }
+                if lower.contains("%3fzz") {
+                    asked.push(source);
+                }
+            }
+        }
+        asked.dedup();
+        for source in [
+            DataSource::Alpaca,
+            DataSource::Bitvavo,
+            DataSource::CoinGecko,
+            DataSource::Coinbase,
+            DataSource::DexScreener,
+            DataSource::Gate,
+            DataSource::Kraken,
+            DataSource::KuCoin,
+            DataSource::Mexc,
+            DataSource::Moex,
+            DataSource::Oanda,
+            DataSource::Okx,
+        ] {
+            assert!(
+                asked.contains(&source),
+                "{source:?} was not asked: {asked:?}"
+            );
+        }
+    }
+}
