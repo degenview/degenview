@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine: math.* and str.* functions now use named arguments by their names, so math.pow(exponent = 2, base = 3) gives 9.",
+      "de": "Pine: math.*- und str.*-Funktionen verwenden benannte Argumente jetzt nach ihrem Namen, sodass math.pow(exponent = 2, base = 3) 9 ergibt.",
+      "es": "Pine: las funciones math.* y str.* ahora usan los argumentos con nombre según su nombre, así que math.pow(exponent = 2, base = 3) da 9.",
+      "hi": "Pine: math.* और str.* फ़ंक्शन अब नाम वाले आर्गुमेंट को उनके नाम के अनुसार लेते हैं, इसलिए math.pow(exponent = 2, base = 3) का मान 9 आता है।",
+      "pl": "Pine: funkcje math.* i str.* uwzględniają teraz nazwy argumentów nazwanych, więc math.pow(exponent = 2, base = 3) daje 9.",
+      "ru": "Pine: функции math.* и str.* теперь учитывают имена именованных аргументов, поэтому math.pow(exponent = 2, base = 3) даёт 9.",
+      "zh": "Pine：math.* 和 str.* 函数现在会按名称使用命名参数，因此 math.pow(exponent = 2, base = 3) 的结果为 9。",
+      "zh-Hant": "Pine：math.* 和 str.* 函式現在會依名稱使用具名引數，因此 math.pow(exponent = 2, base = 3) 的結果為 9。"
+    }
+  }
+]

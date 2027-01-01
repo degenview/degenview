@@ -77,7 +77,7 @@ impl Session {
         if name == "math.random" {
             return self.random_call(arguments, site, context);
         }
-        let values = self.eval_all(arguments, context)?;
+        let values = self.eval_in_parameter_order(name, arguments, context)?;
         Ok(math::call(name, &values, self.mintick))
     }
 
@@ -139,7 +139,7 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let mut values = self.eval_all(arguments, context)?;
+        let mut values = self.eval_in_parameter_order(name, arguments, context)?;
         if name == "str.format" {
             values = self.arrays_as_text(values);
         }
@@ -554,5 +554,57 @@ impl Session {
             ),
             range,
         ))
+    }
+}
+
+impl Session {
+    /// Evaluates the arguments of a math.* or str.* call in Pine's parameter order, so that
+    /// arguments given by name (math.pow(exponent = 2, base = 3)) land in the right slot.
+    /// Calls written only with positional arguments keep their source order. Arguments are
+    /// evaluated in source order either way.
+    fn eval_in_parameter_order(
+        &mut self,
+        name: &str,
+        arguments: &[Argument],
+        context: &mut RuntimeContext,
+    ) -> Result<Vec<RuntimeValue>, Diagnostic> {
+        if arguments.iter().all(|argument| argument.name.is_none()) {
+            return self.eval_all(arguments, context);
+        }
+        let Some(parameters) = crate::compiler::signatures::parameters(name) else {
+            return self.eval_all(arguments, context);
+        };
+        // Variadic lists end in an ellipsis, which names no single parameter.
+        let parameters: Vec<&str> = parameters
+            .into_iter()
+            .filter(|parameter| *parameter != "…")
+            .collect();
+        let mut evaluated = Vec::with_capacity(arguments.len());
+        for argument in arguments {
+            let value = self.eval(&argument.value, context)?;
+            evaluated.push((argument.name.as_deref(), value));
+        }
+        let positional: Vec<&RuntimeValue> = evaluated
+            .iter()
+            .filter(|(name, _)| name.is_none())
+            .map(|(_, value)| value)
+            .collect();
+        let mut ordered = Vec::with_capacity(evaluated.len().max(parameters.len()));
+        for (index, parameter) in parameters.iter().enumerate() {
+            let value = evaluated
+                .iter()
+                .find(|(name, _)| *name == Some(*parameter))
+                .map(|(_, value)| value)
+                .or_else(|| positional.get(index).copied());
+            ordered.push(value.cloned().unwrap_or(RuntimeValue::Na));
+        }
+        // Extra positional arguments of a variadic function (math.max, str.format, ...).
+        ordered.extend(
+            positional
+                .iter()
+                .skip(parameters.len())
+                .map(|value| (*value).clone()),
+        );
+        Ok(ordered)
     }
 }
