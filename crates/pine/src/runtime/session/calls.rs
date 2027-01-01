@@ -94,7 +94,7 @@ impl Session {
                 .into_iter()
                 .map(RuntimeValue::String)
                 .collect();
-            return Ok(array::new_array(&mut self.working, pieces));
+            return array::new_array(&mut self.working, pieces, range);
         }
         if math::SUPPORTED.contains(&name) && name != "math.sum" {
             return self.math_call(name, arguments, site, context);

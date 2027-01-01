@@ -739,14 +739,14 @@ fn call_without_arguments(
 #[test]
 fn a_deadline_or_cancellation_at_a_method_receiver_keeps_its_own_error() {
     let (mut late, mut context) = idle_session();
-    let levels = array::new_array(&mut late.working, Vec::new());
+    let levels = array::new_array_within_limits(&mut late.working, Vec::new());
     late.working.variables.insert("levels".into(), levels);
     late.deadline_at = Some(Instant::now());
     let deadline = call_without_arguments(&mut late, "levels.size", &mut context).unwrap_err();
     assert_eq!(deadline.code, "PINE8007", "{deadline:?}");
 
     let (mut cancelled, mut context) = idle_session();
-    let levels = array::new_array(&mut cancelled.working, Vec::new());
+    let levels = array::new_array_within_limits(&mut cancelled.working, Vec::new());
     cancelled.working.variables.insert("levels".into(), levels);
     cancelled.set_cancellation(Arc::new(AtomicBool::new(true)));
     let error = call_without_arguments(&mut cancelled, "levels.size", &mut context).unwrap_err();
