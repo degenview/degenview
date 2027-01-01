@@ -207,7 +207,7 @@ impl StopView<'_> {
             close: bar.close,
             volume: bar.volume,
             symbol: self.session.symbol.ticker_id.clone(),
-            bar_seconds: self.session.bar_seconds,
+            bar_seconds: self.session.series.bar_seconds,
             historical: !self.context.flags.is_realtime,
             confirmed: self.context.flags.is_confirmed,
         }

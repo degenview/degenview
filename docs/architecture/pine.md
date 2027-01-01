@@ -14,6 +14,9 @@ inside per-bar state, so realtime rollback restores orders, positions, and trade
 `pine/runtime/session/` holds the interpreter one concern per file: building a session (`build`),
 running bars (`running`), `expressions`, `statements`, `calls` with the plain-value builtins
 (`scalar`), the debugger's and profiler's `hooks`, and the `bookkeeping` between ticks and bars.
+`pine/runtime/request/` serves `request.security` and `request.security_lower_tf`: it runs the
+expression on another series by exchanging the session's own for the call site's
+([request.security state](../agent-guides/pine.md#requestsecurity-state)).
 
 `host::pine::chart::ChartRuns` runs the scripts applied to a chart: the card hands it, each frame,
 the bars it draws, the `syminfo`, theme and visible range, and its instances; every visible instance

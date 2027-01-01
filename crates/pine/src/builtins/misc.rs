@@ -184,7 +184,7 @@ impl Session {
                 // so on a 24 hour chart, where TradingView gives the plain symbol (probed
                 // 2026-12-08).
                 let session = session.or_else(|| {
-                    (self.symbol.grid == Grid::UsExtended && self.bar_seconds < 86_400.0)
+                    (self.symbol.grid == Grid::UsExtended && self.series.bar_seconds < 86_400.0)
                         .then_some(SessionMode::Extended)
                 });
                 let ticker = ticker.unwrap_or_default();

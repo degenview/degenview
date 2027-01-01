@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use super::expressions::price_scale;
 use super::*;
 use crate::DiagnosticCategory;
@@ -5,7 +7,7 @@ use crate::Limits;
 use crate::SourceRange;
 use crate::builtins::array;
 use crate::compiler::program::{BarEvent, BarPhase, VisualOutput};
-use crate::runtime::support::SecurityKey;
+use crate::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::runtime::types::{BarFlags, RuntimeContext};
 
 fn bar() -> Kline {

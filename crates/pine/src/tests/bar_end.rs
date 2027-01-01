@@ -157,7 +157,7 @@ fn session(asked: &Arc<AtomicUsize>, failing: usize, gives: Option<Vec<Kline>>) 
 fn a_series_the_provider_could_not_give_is_asked_for_again_after_the_window() {
     let asked = Arc::new(AtomicUsize::new(0));
     let mut run = session(&asked, 1, Some(candles(0, 3 * HOUR, HOUR / 2)));
-    run.security_retry_after = Duration::ZERO;
+    run.requests.source.retry_after = Duration::ZERO;
     // The first bar finds nothing; the provider has recovered for the second, which a window of
     // nothing allows to ask.
     assert_eq!(intrabar_counts(&mut run, 1), [[0.0, 2.0, 2.0]]);
@@ -180,7 +180,7 @@ fn inside_the_window_it_is_left_alone_and_a_rebuild_asks_at_once() {
 fn a_series_the_provider_answered_empty_is_an_answer_and_is_asked_once_a_run() {
     let asked = Arc::new(AtomicUsize::new(0));
     let mut run = session(&asked, 0, Some(Vec::new()));
-    run.security_retry_after = Duration::ZERO;
+    run.requests.source.retry_after = Duration::ZERO;
     assert_eq!(intrabar_counts(&mut run, 1), [[0.0; 3]]);
     assert_eq!(asked.load(Ordering::SeqCst), 1, "three bars, one question");
     // A rebuild is a new run: the provider is asked again, since the chart it answered for may

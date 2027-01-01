@@ -170,11 +170,7 @@ impl Env<'_> {
                         return value.clone();
                     }
                 }
-                return self
-                    .session
-                    .security_globals
-                    .as_ref()
-                    .and_then(|globals| globals.get(name).cloned());
+                return self.session.series.outer_variable(name).cloned();
             }
             _ => self.frames.len(),
         };

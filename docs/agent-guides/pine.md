@@ -270,7 +270,7 @@ workers that fetch candles.
       An object the tick made and put into a copy is still there afterwards, blank: not `na`, its
       fields `na` (a `bool` `false`), its `varip` fields kept, with what those hold. A `request.*` series does
       the same between the live ticks of one of its candles, whichever chart bar reads it, also
-      when first called on a live bar (`Session::request_carried`; not in the site's own state,
+      when first called on a live bar (`request::state::CarriedCandles`; not in the site's own state,
       which a rewind may drop). So a request on the chart's own timeframe reads what the chart
       reads, as on TradingView (probed 2026-12-04, 99 ticks; a higher timeframe carries too,
       probed the same day, though TradingView runs it on fewer ticks than the chart).
@@ -356,7 +356,7 @@ workers that fetch candles.
 - Builtin variables read with `[]` (`hlcc4[1]`, `ta.tr[1]`, `box.all[1]`) are recorded by `read_history_builtins`
   at each confirmed bar's end; names found once by `history_builtin_names`. Inside
   `request.security` the same call runs in the request's frame, before its candle is committed
-  (`evaluate_higher_timeframe`), so `ta.tr[1]` reads the requested series' previous bar.
+  (`evaluate_candle`), so `ta.tr[1]` reads the requested series' previous bar.
 - `strategy.*` state reaching the `expression` of `request.security`, `request.security_lower_tf` or
   `request.seed` is a compile error (`PINE3074`, TradingView's CE10059), `check/request_rules.rs`.
   A request's own broker is empty, so nothing it could read there is meaningful. It is a
@@ -639,12 +639,12 @@ workers that fetch candles.
     state is the request's own. The runs of one bar (a loop) all compare with the previous bar,
     and what the last run found is what the next bar compares with.
   - `""` is the running series' own timeframe.
-  - Periods are cut on the grid of the series the call runs on (`Session::request_grid`, else the
+  - Periods are cut on the grid of the series the call runs on (`RunningSeries::requested_grid`, else the
     chart's `symbol.grid`), so a request for a stock counts the same from a crypto chart as from a
     stock one (probe Q1: `"240"`, `"D"` and a mix over ten sessions, 20, 10 and 20, and Bitcoin's
     72, 12 and 60, from either chart).
   - On a 24/7 market a period is named by its bucket's start. On a market with closing hours it is
-    named by the first bar the series has in the bucket (`Session::period_of`, from `series_bars`,
+    named by the first bar the series has in the bucket (`Session::period_of`, from `Session::series.bars`,
     which a stock script that calls `timeframe.change` therefore keeps): a day, week or month opens
     with its first bar, so the day, the week that begins with it and the session's first `"240"`
     are one period, after a holiday too, without a holiday calendar (probe Q2, AAPL 30m around
@@ -667,7 +667,7 @@ workers that fetch candles.
   ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped.
   `ticker.new` without a session takes an extended intraday chart's, and no other. A request of a
   day or more is always the regular session's candles, the chart's own symbol included
-  (`security_call::regular_hours`).
+  (`request::arguments::regular_hours`).
   Probed on TradingView 2026-12-08 (`AAPL`, hourly): `timeframe.change("D")`, `time_tradingday`,
   `ta.vwap` and `strategy.risk.max_intraday_filled_orders` start the day at 04:00 extended, 20:00
   on 24 hours and 21:00 on 23 hours, as ours do on the same bar times. Reading `session.is*` on its
@@ -690,7 +690,7 @@ workers that fetch candles.
   `na` zone given by position is `na`, not an error; offsets in date strings are read by their own
   parser, which does not refuse an unknown zone at compile time as TradingView does (CE10275).
 - `runtime.calculation.mode` = `Session::alert_mode` (set by `ExecutionController::with_alert_mode`
-  for alert subscriptions). `timeframe.main_period` uses `Session::chart_bar_seconds`, set by the
+  for alert subscriptions). `timeframe.main_period` uses `RunningSeries::chart_bar_seconds`, set by the
   security evaluator while `bar_seconds` is the requested timeframe's. `weekofyear`: Sunday–Saturday,
   week 1 holds January 1 (inferred; reference only says "week number of the year").
 - A stock's day or longer bar (`Grid::is_us_session`) is stamped with its date, and a script reads
@@ -731,21 +731,21 @@ workers that fetch candles.
   intrabar window and the completion of a higher-timeframe bar all use. Pine's month is 30 days and a real one
   has up to 31, and a `59s` day ends in a 24 s bucket. A price-based chart's bars have no close of their own, so
   they use the length, a month, quarter or year the calendar's (`bucket::close_time`).
-  What the provider could not give for a series (`Session::security_series`, `SeriesAnswer`) is only how things
-  stood: it is asked for again after `security_retry_after` (15 s) and at once after a rebuild. What it did give
+  What the provider could not give for a series (`SeriesSource::answers`, `SeriesAnswer`) is only how things
+  stood: it is asked for again after `SeriesSource::retry_after` (15 s) and at once after a rebuild. What it did give
   (even an empty list) is kept for the run, the bars of one history load, and not beyond: a rebuild
   (`Session::reset`) asks again, since the chart it answered for may have grown or a live candle moved on (the
   host's own cache answers a repeat of the same span cheaply).
   A held answer also says how far the chart had reached (`SeriesAnswer::reaches`) and is asked for again
   once the chart's last bar is newer than that and ends after the newest candle held, or where it ends if
-  the answer came while the chart was inside it: that candle may be half formed (`Session::has_outgrown`).
+  the answer came while the chart was inside it: that candle may be half formed (`SeriesSource::has_outgrown`).
   A bar replay step or an arriving history bar would otherwise read values frozen at the load. A day's
   candle serves all its hours but the last; a series of the chart's own length or finer is asked for once
   per bar. A request site keeps its place in a series by time (`SecuritySite::completed_through`), since a
   series asked for again need not begin where the last one did. A candle the chart was inside at the last successful ask
-  is never committed (`SecurityRequest::may_be_half_formed`): if the ask on the bar that closes it
+  is never committed (`ProvidedCandles::may_be_half_formed`): if the ask on the bar that closes it
   fails, the site keeps its last value until an ask succeeds. With `lookahead_on`, a half-formed candle
-  is shown as it stood at that ask until the bar that closes it. A failed extension keeps the old candles and waits `security_retry_after`. A history bar
+  is shown as it stood at that ask until the bar that closes it. A failed extension keeps the old candles and waits `SeriesSource::retry_after`. A history bar
   applied after the load also moves `history_end`, so its intrabars are confirmed.
   The host's `SeriesCache` answers such an ask from memory when the candles up to the chart's end are
   final and it holds one past them, which a replay of a chart that was live mostly does; otherwise each
@@ -1073,9 +1073,21 @@ symbol, not the requested one.
 
 ### request.security state
 
+`runtime/request/` serves the family: `arguments` reads a call into a `SecurityRequest`, `source`
+asks the provider, `folded` (the chart's own symbol at a longer timeframe), `foreign` (the provider's
+candles) and `intrabars` (finer ones) choose the candles, `evaluate` runs the expression on one.
+
+- `Session::requests` (`Requests`) is what the session keeps for the requests of a run. No tick rolls
+  it back. `restart_run` clears what a run that starts over forgets, `unload_chart` what only
+  `Session::reset` does; a new field goes into one of them, or its comment says why not.
+- `Session::series` (`RunningSeries`) is what belongs to the series the code now runs on.
+  `Session::exchange_series` swaps it with the site's whole, together with `working` and `intrabar`,
+  on the way in and on the way out. A fact of the series that is a field anywhere else would leak
+  into a nested request or out of it.
+
 One call site reads many series when `symbol` or `timeframe` varies (a loop, a `series` argument).
-State is kept per `SiteId`: the call site and the series it asked for there (`RequestContext`:
-symbol, timeframe). Never key request state by call site alone. `gaps`, `lookahead` and
+State is kept per `SiteId`: the call site and the series it asked for there (an index
+into `AskedFor`: symbol, timeframe). Never key request state by call site alone. `gaps`, `lookahead` and
 `calc_bars_count` are `simple` on TradingView (CE10123, probed 2026-12-24): a site that changes one
 stops with PINE4046, at run time because the checker's qualifiers are not precise enough to refuse
 it at compile time. The `expression` is not part of the key: TradingView refuses one that depends on
@@ -1107,7 +1119,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   lists the array/map/matrix queries and matrix predicates that do not.
 - **Where the statements come from.** The top-level ones before the request's own, and those before
   the request in the blocks around it (`Location`, found by `locate`; replayed without re-checking
-  the block's condition, since the request was reached). `evaluate_higher_timeframe` runs the slice
+  the block's condition, since the request was reached). `evaluate_candle` runs the slice
   in the request's own state, before the expression, with its own empty `Session::intrabar` (a
   `varip` there acts like `var`; the chart's is untouched).
 - **Scoping, aliases and overloads.** Reads and writes are scope-aware, through the bindings: a
@@ -1133,15 +1145,15 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   block declared, or sits in a loop or `once` body: when it would be part of the slice, the request
   gets no slice and reads the chart's values. A name that a block around the request declares before
   it (`level = 20.0` in the `if` it is in, a loop variable) is not resolved to the global of that
-  name: the expression reads the chart's value (`security_globals`), and when the slice would define
+  name: the expression reads the chart's value (`Requested::globals`), and when the slice would define
   a global of that name the request gets no slice. A statement that makes a `request.*` call is never
-  in a slice (nesting; its names keep the chart's value via `security_globals`), and requests inside
+  in a slice (nesting; its names keep the chart's value via `Requested::globals`), and requests inside
   functions are not sliced.
 - **Alias groups.** Only script globals (`Binding::Global` on both sides of a copy) alias, and a
   copy (`a := b`, `a = b`, also in the blocks of an expression) reaches only the changes that start
   after it in the source, or any when it copies into a `var`/`varip`, which keeps it for the next
   bar (`Aliases::reaching`). A copy after a change in the same loop body is not seen as reaching it.
-- **Alerts.** `alert()` does nothing while a request runs (`security_depth > 0`: a slice, or a
+- **Alerts.** `alert()` does nothing while a request runs (`RunningSeries::is_requested`: a slice, or a
   function the expression calls): only the chart's own run fires alerts, and the once-per-bar ledger
   stays its own.
 - **Request context.** Each site starts at `bar_index` −1 (`RuntimeState::before_first_bar`), so its
@@ -1162,17 +1174,17 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   - `isnew`: true on history and on the first realtime tick of the chart bar that opens the
     requested candle (`ChartBar::new`). Mid-candle chart bars and later ticks read false. The
     TradingView feed delay is unmodelled (probe C). Finer candles may open between ticks. A
-    provider series refreshes on realtime ticks only after 30 s (`security_live_refresh`,
+    provider series refreshes on realtime ticks only after 30 s (`SeriesSource::live_refresh`,
     the host cache lifetime). Failed refreshes keep held data. History runs refresh on rebuild.
   - `isconfirmed`: true once closed, also for historical `lookahead_on` candles complete by
     `ChartBar::loaded_end`. A candle still developing at that edge or in realtime is unconfirmed.
     Live forming intrabars run as ticks without a commit (`ChartBar::has_closed`) and have
     `islast` and `isrealtime`. A fresh load cannot reproduce flags saved by a run through the
     candle's close (probes A/B, R1, S4).
-  - `gaps_on` uses `Session::owns_value`: emit on the chart bar closing the requested candle
+  - `gaps_on` uses `RequestOptions::carries_value`: emit on the chart bar closing the requested candle
     (its developing value on a live bar), or on the opening bar with `lookahead_on`; other bars
     get `na`. Applies to both own and foreign symbols. Finer requests ignore `gaps` (S6/S6b).
-  - Finer requests, including foreign symbols (`serve_finer_series`), choose the last intrabar,
+  - Finer requests, including foreign symbols (`serve_finer`), choose the last intrabar,
     or the first with `lookahead_on`, on history and realtime alike. This differs from Pine's
     documented realtime behavior (S1/S3/S5). An intrabar belongs to the chart bar containing its
     final instant (`Session::bar_end`, `serve_intrabars`).
@@ -1187,7 +1199,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
     TradingView's 2,628,003 (T2). Actual calendar closes come from `bucket::close_time`.
   - `load_history` receives the live bar's actual `live_open` for `last_bar_time`. Provider ranges
     are `[start, end)`, through the later of the last bar's calendar end and its open plus
-    chart length (for off-grid stock bars). `Session::reset` clears `security_series`.
+    chart length (for off-grid stock bars). `Session::reset` clears `SeriesSource::answers`.
   - **Host cache lifetime.** `host::pine::security_cache` is process-wide but owns nothing: it
     holds `Weak` entries, and each `KlineSecurityDataProvider` keeps what it asked for in its
     `SeriesHold` (the latest per `SecurityKey`). A series goes with its last holder.
@@ -1208,7 +1220,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 
 - **Lookahead.** Without an offset, `lookahead_on` on a historical chart bar returns the requested
   bar as it ended, from the period's first chart bar (probe P04). `load_history` keeps the given
-  bars, and the following live bar as it then stood, in `Session::known_bars` (an `Arc`, copied
+  bars, and the following live bar as it then stood, in `RunningSeries::known` (an `Arc`, copied
   only when `looks_ahead` finds a `lookahead` not literally off; chart replay passes truncated
   bars). `advance_site` evaluates the known bucket once with `commit = false`
   (`SecuritySite::ahead`) and reuses it. Another symbol needs none of this. A period still forming
@@ -1221,7 +1233,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - **`calc_bars_count`.** A candle count of the requested timeframe up to the chart's last bar, the
   forming one included, never elapsed time. Clamped once to `MAX_SERIES_CANDLES`, carried as
   `SeriesDepth::Newest(n)` in `SecurityKey`. Evaluation starts at `newest_first_index` (provider
-  candles) or `window_start` over `Session::bar_opens` (folded); older chart bars read `na` or an
+  candles) or `window_start` over `Requests::bar_opens` (folded); older chart bars read `na` or an
   empty array, with no warm-up. On the chart's timeframe it counts chart bars; nested requests have
   no window (probes D, E). **Known divergence:** TradingView shares one window per timeframe (the
   largest count wins); here each request has its own.

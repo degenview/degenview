@@ -5,6 +5,7 @@ use super::{Hooks, RunError, Session};
 use crate::compiler::program::{BarEvent, BarPhase, ScriptType, VisualOutput};
 use crate::outputs::drawings;
 use crate::runtime::fast_hash::FastMap;
+use crate::runtime::request::LoadedHistory;
 use crate::runtime::state::AlertEvent;
 #[cfg(any(test, feature = "test-support"))]
 use crate::runtime::support::RuntimeResult;
@@ -46,14 +47,14 @@ impl Session {
         if let Some(seed) = seed.filter(|s| *s > 0.0) {
             // The seed is the newest bar's length: the live bar's when one follows.
             let newest = live_open.or_else(|| bars.last().map(|last| last.open_time));
-            self.bar_seconds =
+            self.series.bar_seconds =
                 newest.map_or(seed, |open| crate::time::bucket::nominal_length(open, seed));
         }
         if let Some(known) = self.known_bar_seconds() {
-            self.bar_seconds = known;
+            self.series.bar_seconds = known;
         } else if bars.len() > 1 {
             let previous = bars[bars.len() - 2].open_time;
-            self.bar_seconds = crate::time::bucket::nominal_length(
+            self.series.bar_seconds = crate::time::bucket::nominal_length(
                 previous,
                 (bars[bars.len() - 1].open_time - previous) as f64 / 1000.0,
             );
@@ -61,23 +62,14 @@ impl Session {
         self.last_bar_index = bars.len() as i64 - 1 + (precedes_live_bar as i64);
         self.last_bar_time = live_open.or_else(|| bars.last().map(|bar| bar.open_time));
         self.first_bar_time = bars.first().map(|bar| bar.open_time).or(live_open);
-        if self.keeps_series_bars {
-            self.bar_opens = bars.iter().map(|bar| bar.open_time).collect();
-            // The live bar that follows the history is the chart's newest, though it has not run.
-            if precedes_live_bar && let Some(live) = self.last_bar_time {
-                self.bar_opens.push(live);
-            }
-        }
-        self.known_bars = self
-            .keeps_known_bars
-            .then(|| std::sync::Arc::new(bars.iter().chain(live).cloned().collect()));
-        self.history_close = bars.last().map(|bar| {
-            (
+        self.requests.chart_loaded(bars, live_open);
+        self.series.known = self.requests.plan.known_ahead(bars, live);
+        self.loaded_history = bars.last().map(|bar| {
+            LoadedHistory::new(
                 self.bucket_end_of(bar.open_time),
                 self.now_ms.filter(|_| precedes_live_bar),
             )
         });
-        self.history_end = self.history_end_for(self.symbol.data_delay_ms);
         self.bulk_replay = true;
         let mut failed_bar = 0;
         let result = self.replay_history(bars, bars.len(), precedes_live_bar, &mut failed_bar);
@@ -94,7 +86,7 @@ impl Session {
 
     /// Where the chart bar opening at `open_time` ends, as the chart's buckets are cut.
     fn bucket_end_of(&self, open_time: i64) -> i64 {
-        let (grid, seconds) = (self.symbol.grid, self.bar_seconds);
+        let (grid, seconds) = (self.symbol.grid, self.series.bar_seconds);
         crate::time::bucket::end(
             grid,
             crate::time::bucket::start(grid, open_time, seconds),
@@ -296,7 +288,7 @@ impl Session {
             && self.known_bar_seconds().is_none()
             && let Some(previous) = self.last_open_time
         {
-            self.bar_seconds = crate::time::bucket::nominal_length(
+            self.series.bar_seconds = crate::time::bucket::nominal_length(
                 previous,
                 (open_time - previous) as f64 / 1000.0,
             );
@@ -314,9 +306,7 @@ impl Session {
             self.uncommitted = true;
         }
         self.working.bar_index += 1;
-        if self.keeps_series_bars && self.bar_opens.last().is_none_or(|last| open_time > *last) {
-            self.bar_opens.push(open_time);
-        }
+        self.requests.chart_bar_opened(open_time);
         if self.working.bar_index >= self.last_bar_index {
             self.last_bar_index = self.working.bar_index;
             self.last_bar_time = Some(open_time);
@@ -325,8 +315,9 @@ impl Session {
         // history now ends where it does. `load_history` has already set where its own bars end.
         if replaying && !self.bulk_replay {
             let end = self.bucket_end_of(open_time);
-            self.history_close = self.history_close.map(|(loaded, at)| (loaded.max(end), at));
-            self.history_end = self.history_end_for(self.symbol.data_delay_ms);
+            if let Some(history) = &mut self.loaded_history {
+                history.extend_to(end);
+            }
         }
         self.working.instructions = 0;
         let times = self.bar_times(open_time);
@@ -389,10 +380,10 @@ impl Session {
             self.capture_intrabar_objects();
         }
         if confirmed {
-            if self.keeps_series_bars {
-                self.series_bars.push(crate::runtime::state::LoggedBar {
+            if self.requests.plan.keeps_bars {
+                self.series.bars.push(crate::runtime::state::LoggedBar {
                     bar: candle.clone(),
-                    seconds: self.bar_seconds,
+                    seconds: self.series.bar_seconds,
                 });
             }
             let builtins = self.read_history_builtins(&mut context);
@@ -405,7 +396,7 @@ impl Session {
             self.reclaim.collect(&mut self.working);
             self.intrabar.clear();
             self.intrabar_objects.clear();
-            self.drop_closed_carried(open_time);
+            self.requests.chart_bar_confirmed(open_time);
             self.last_committed_open_time = Some(open_time);
         }
         self.last_open_time = Some(open_time);
@@ -571,7 +562,7 @@ impl Session {
             stamps,
             forming,
             self.calendar(),
-            self.bar_seconds,
+            self.series.bar_seconds,
         );
         output
     }

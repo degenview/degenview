@@ -178,7 +178,7 @@ impl Session {
                 return Ok(value);
             }
         }
-        if sees && let Some(value) = self.security_globals.as_ref().and_then(|g| g.get(name)) {
+        if sees && let Some(value) = self.series.outer_variable(name) {
             return Ok(value.clone());
         }
         if let Some(value) = self.market(written, context) {
@@ -384,14 +384,14 @@ impl Session {
                         state: &self.working,
                         bar: &context.bar,
                         symbol: &self.symbol,
-                        bar_seconds: self.bar_seconds,
+                        bar_seconds: self.series.bar_seconds,
                         visible_range: self
                             .visible_range
                             .map(|(left, right)| (self.chart_opens(left), self.chart_opens(right))),
                         first_bar_time: self.first_bar_time.map(|open| self.chart_opens(open)),
                         last_bar_time: self.last_bar_time.map(|open| self.chart_opens(open)),
                         theme: self.theme,
-                        chart_bar_seconds: self.chart_bar_seconds.unwrap_or(self.bar_seconds),
+                        chart_bar_seconds: self.series.chart_bar_seconds(),
                         alert_mode: self.alert_mode,
                     },
                 ) {

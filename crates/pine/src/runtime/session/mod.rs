@@ -6,12 +6,13 @@
 use degenview_market_core::market::bucket::Grid;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, atomic::AtomicBool};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::arrays::Array;
 use super::fast_hash::FastMap;
-use super::state::{AlertEvent, FixedOptions, RequestContext, RuntimeState, SiteId};
-use super::support::{LibraryLinkage, SecurityDataProvider};
+use super::request::{LoadedHistory, Requests, RunningSeries};
+use super::state::{AlertEvent, RuntimeState};
+use super::support::LibraryLinkage;
 use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
 use crate::builtins::random::Generator;
@@ -83,20 +84,19 @@ pub struct Session {
     /// The variables those calls declare: the same on every bar.
     pub input_variables: HashSet<String>,
     pub linkage: LibraryLinkage,
-    pub security_data: Option<Box<dyn SecurityDataProvider>>,
-    pub security_series: HashMap<super::support::SecurityKey, SeriesAnswer>,
-    /// How long a series the provider did not give is not asked for again (see [`SeriesAnswer`]).
-    pub security_retry_after: Duration,
-    /// How old a series the provider gave may be before a realtime tick asks for it again, so a
-    /// finer or foreign series learns of the candles that opened since (see [`SeriesAnswer`]).
-    pub security_live_refresh: Duration,
     pub library_constants: FastMap<String, RuntimeValue>,
     pub constants_in_progress: HashSet<String>,
     /// Whether `working` is marked: it holds a bar that is not confirmed on top of the confirmed
     /// ones, which `discard_uncommitted` takes back (`runtime::rewind`). A history replay runs
     /// unmarked, as it settles a failure by running again.
     uncommitted: bool,
+    /// The bar-by-bar state of the series now running ([`RunningSeries`]), which a request's
+    /// expression has its own of, as of `intrabar`.
     pub working: RuntimeState,
+    /// What else belongs to the series now running: the chart's, or a request's.
+    pub(crate) series: RunningSeries,
+    /// What the script's requests share, and the provider they read other series from.
+    pub(crate) requests: Requests,
     /// Frees the collections and objects a state can no longer reach.
     pub(crate) reclaim: super::reclaim::Reclaimer,
     pub intrabar: FastMap<String, RuntimeValue>,
@@ -104,17 +104,6 @@ pub struct Session {
     /// unconfirmed tick and put back at the start of the next, because the objects live in the
     /// rolled-back state. Cleared with `intrabar`.
     intrabar_objects: Vec<IntrabarObject>,
-    /// The same for the requests: what the last live tick of a candle left
-    /// (`detached_copies_written`), by the call sites that lead to the request and then by the
-    /// candle's open time. Not part of a site's own state, which a rewind may drop with the site.
-    pub(crate) request_carried: FastMap<Vec<SiteId>, FastMap<i64, CarriedCandle>>,
-    /// The requests now running, outermost first.
-    pub(crate) request_path: Vec<SiteId>,
-    /// Everything requests have asked for in this run: a [`SiteId`] names one by its index, so a
-    /// call does not copy its symbol on every bar. Never rolled back, so the ids stay.
-    pub(crate) request_contexts: Vec<RequestContext>,
-    /// The `simple` arguments each request call site first passed in this run.
-    pub(crate) request_options: FastMap<usize, FixedOptions>,
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
     intrabar_key: String,
     /// The arrays a `var` has claimed on the running bar (`slice_claims`).
@@ -127,19 +116,6 @@ pub struct Session {
     /// For each script type with a `varip` field, those fields' names. Empty for most scripts.
     varip_fields: Vec<(String, Vec<String>)>,
     pub last_open_time: Option<i64>,
-    pub security_globals: Option<FastMap<String, RuntimeValue>>,
-    /// For each `request.security` expression, the statements that compute the script variables it
-    /// reads, run on the requested series before it (`security_slice`).
-    pub(crate) security_slices: super::security_slice::Slices,
-    /// The calls of the script's functions now running, outermost first: which slice a request
-    /// takes.
-    pub(crate) call_path: super::security_slice::CallPath,
-    /// The scope of the code that made the request being served: its expression runs there.
-    pub(crate) request_scope: Option<String>,
-    /// The request expressions that also run on the chart
-    /// (`security_slice::changing_requests`). Empty for most scripts.
-    pub(crate) changing_requests:
-        std::collections::HashMap<Option<String>, HashSet<super::security_slice::ExpressionKey>>,
     /// The chart's foreground and background (`chart.fg_color`, `chart.bg_color`).
     pub theme: crate::compiler::program::ChartTheme,
     /// Builtin variables the program reads a history of (`hlcc4[1]`, `ta.tr[1]`,
@@ -153,21 +129,12 @@ pub struct Session {
     /// chain's, which finds functions and methods by name.
     #[cfg(any(test, feature = "corpus"))]
     pub(crate) ignore_routes: bool,
-    /// How many `request.*` expressions the running code is inside of.
-    pub security_depth: usize,
     pub last_bar_index: i64,
     pub last_bar_time: Option<i64>,
     pub first_bar_time: Option<i64>,
     /// Where the history the chart was loaded with ends (`load_history`): the close of its last bar,
     /// the open of the live bar that may follow. None until a history is loaded.
-    ///
-    /// With a live bar after the history it is the moment of the load when `now_ms` is known, which
-    /// lies inside that bar: the series a request reads split into history and realtime there, not
-    /// where the chart's bars do. That moment is the chart market's own time; a requested market
-    /// published later or sooner splits at its own ([`Session::history_end_for`]).
-    pub history_end: Option<i64>,
-    /// Where the history's last bar closes, and the clock at the load if a live bar followed it.
-    history_close: Option<(i64, Option<i64>)>,
+    pub(crate) loaded_history: Option<LoadedHistory>,
     /// The wall-clock time of the run (the app's update), when known. Not reset with the history.
     pub now_ms: Option<i64>,
     pub visible_range: Option<(i64, i64)>,
@@ -181,41 +148,6 @@ pub struct Session {
     /// The footprints `request.footprint()` built. Not part of the rolled-back state: they follow
     /// from the candles, and a handle names a bar, not an object.
     pub(crate) footprints: crate::footprint::call::FootprintCache,
-    /// The confirmed bars of the series now running, kept only for a script that calls
-    /// `request.security`: a call site that did not run on a bar still has to see it
-    /// (`replay_skipped_bars`). The chart's own bars, or, while a request's expression runs, the
-    /// candles that request has completed. Not part of the rolled-back state, as only confirmed
-    /// bars are in it.
-    pub(crate) series_bars: super::rewind::Log<super::state::LoggedBar>,
-    /// The chart variables as of a skipped bar, for the one replayed evaluation that reads them
-    /// instead of the current bar's.
-    pub(crate) replay_globals: Option<FastMap<String, RuntimeValue>>,
-    /// The market grid of the series a request runs on; None on the chart, whose own is
-    /// `symbol.grid`.
-    pub(crate) request_grid: Option<Grid>,
-    /// Whether `series_bars` is kept.
-    keeps_series_bars: bool,
-    /// When each bar of the chart opens, past and (from `load_history`) future, kept with
-    /// `series_bars`: `calc_bars_count` counts buckets in it.
-    pub(crate) bar_opens: Vec<i64>,
-    /// Every candle of the series now running, known before the run reached them: the chart's bars
-    /// as `load_history` was given them, the live one that follows included as it stood then, or,
-    /// while a request's expression runs, the candles of that request. A request with `lookahead_on`
-    /// on a historical bar reads its higher-timeframe bar as it ended from these, and one still
-    /// forming as it stood at the load (TradingView, BTCUSDT 4h with a `"D"` request: every bar of
-    /// today reads the day's price at the moment the script was added, not the last closed bar's). None when the program asks for no lookahead (nothing is copied) or the
-    /// bars did not come through `load_history`.
-    pub(crate) known_bars: Option<Arc<Vec<Kline>>>,
-    /// Whether the program has a `request.security` whose `lookahead` is not literally off, which is
-    /// when `known_bars` is kept.
-    pub(crate) keeps_known_bars: bool,
-    /// The chart's bar length in Pine's seconds (a month is 30 days): what `timeframe.in_seconds()`
-    /// answers and what other timeframes are compared with. It is a length, not an extent: where a
-    /// bar ends is [`Session::bar_end`].
-    pub bar_seconds: f64,
-    /// The chart's own bar length while a `request.*()` call evaluates on another timeframe, which is
-    /// when `bar_seconds` is that timeframe's.
-    pub(crate) chart_bar_seconds: Option<f64>,
     /// Whether the script runs for an alert, not on a chart (`runtime.calculation.mode`).
     pub(crate) alert_mode: bool,
     /// The length of the chart's own bars when it cannot be read off their open times: a
@@ -226,8 +158,6 @@ pub struct Session {
     pub configured_timeframe: Option<Timeframe>,
     pub(crate) drawing_limits: drawings::DrawingLimits,
     supplied_mintick: Option<f64>,
-    /// Whether this run has said that it ignores a look ahead.
-    pub(super) lookahead_warned: bool,
     /// What `math.random` without a seed draws from: made again from `random_seed` when the run
     /// starts over, so replaying the history gives the same values.
     pub(crate) unseeded: Generator,
@@ -292,18 +222,6 @@ impl From<Diagnostic> for RunError {
 }
 
 impl Session {
-    /// Where the loaded history ends for a market published `delay_ms` late
-    /// ([`Session::history_end`]): with a live bar, as far as its data had got at the load. A
-    /// market no later than the chart's had got at least to the chart's last closed bar; a later
-    /// one may not have.
-    pub(crate) fn history_end_for(&self, delay_ms: i64) -> Option<i64> {
-        self.history_close.map(|(end, at)| match at {
-            None => end,
-            Some(at) if delay_ms > self.symbol.data_delay_ms => at.saturating_sub(delay_ms),
-            Some(at) => end.max(at.saturating_sub(delay_ms)),
-        })
-    }
-
     /// Where `bar` ends, exclusive. A time-based bar ends where its own close says: a month of 31
     /// days, the bucket a day cuts short (the last of a `59s` day lasts 24 s) and a bar a provider
     /// stamps at its own offset all differ from `bar_seconds`. A price-based chart's bars have no
@@ -318,7 +236,11 @@ impl Session {
         } else if self.fixed_bar_seconds.is_none() && bar.close_time > bar.open_time {
             bar.close_time + 1
         } else {
-            crate::time::bucket::close_time(self.symbol.grid, bar.open_time, self.bar_seconds)
+            crate::time::bucket::close_time(
+                self.symbol.grid,
+                bar.open_time,
+                self.series.bar_seconds,
+            )
         }
     }
 
@@ -341,9 +263,10 @@ impl Session {
     /// [`Self::bar_opens`] of a bar of the chart, which inside a request is not the running series:
     /// `last_bar_time` and the visible range are the chart's wherever they are read.
     pub(crate) fn chart_opens(&self, open_time: i64) -> i64 {
-        let Some(seconds) = self.chart_bar_seconds else {
+        if !self.series.is_requested() {
             return self.bar_opens(open_time);
-        };
+        }
+        let seconds = self.series.chart_bar_seconds();
         let trades_in_sessions = seconds >= 86_400.0 && self.symbol.grid.is_us_session();
         trades_in_sessions
             .then(|| self.calendar_of(self.symbol.bar_grid()?, seconds))
@@ -354,8 +277,8 @@ impl Session {
     /// [`Self::calendar`] of a series of a stock's days, weeks or months, whose stamps are not when
     /// they trade. Asked for on every bar, so other series are told apart without building one.
     fn stock_calendar(&self) -> Option<Calendar> {
-        let grid = self.request_grid.unwrap_or(self.symbol.grid);
-        (grid.is_us_session() && self.bar_seconds >= 86_400.0)
+        let grid = self.series.requested_grid().unwrap_or(self.symbol.grid);
+        (grid.is_us_session() && self.series.bar_seconds >= 86_400.0)
             .then(|| self.calendar())
             .flatten()
     }
@@ -364,8 +287,11 @@ impl Session {
     /// that is no timeframe.
     pub(crate) fn calendar(&self) -> Option<Calendar> {
         // A request's bars are the provider's candles, on their own market, whatever the chart is.
-        let grid = self.request_grid.or_else(|| self.symbol.bar_grid())?;
-        self.calendar_of(grid, self.bar_seconds)
+        let grid = self
+            .series
+            .requested_grid()
+            .or_else(|| self.symbol.bar_grid())?;
+        self.calendar_of(grid, self.series.bar_seconds)
     }
 
     fn calendar_of(&self, grid: Grid, seconds: f64) -> Option<Calendar> {
@@ -389,21 +315,15 @@ impl Session {
             self.inputs = inputs;
         }
         self.restart_state();
-        self.security_series.clear();
-        if let Some(provider) = &self.security_data {
-            provider.replay_started();
-        }
+        self.requests.unload_chart();
         self.logs.restart();
-        self.lookahead_warned = false;
         self.unseeded = Generator::seeded(self.random_seed);
-        self.bar_seconds = self.known_bar_seconds().unwrap_or(0.0);
+        self.series.bar_seconds = self.known_bar_seconds().unwrap_or(0.0);
         self.last_bar_index = -1;
         self.last_bar_time = None;
         self.first_bar_time = None;
-        self.known_bars = None;
-        self.bar_opens.clear();
-        self.history_end = None;
-        self.history_close = None;
+        self.series.known = None;
+        self.loaded_history = None;
         self.mintick = self.supplied_mintick.unwrap_or(DEFAULT_MINTICK);
         self.deadline_at = None;
     }
@@ -415,21 +335,14 @@ impl Session {
         self.uncommitted = false;
         self.intrabar.clear();
         self.intrabar_objects.clear();
-        self.request_carried.clear();
-        self.request_path.clear();
-        self.request_contexts.clear();
-        self.request_options.clear();
+        self.requests.restart_run();
         self.halted = None;
         self.last_open_time = None;
         self.last_committed_open_time = None;
         self.once_per_bar_ledger.clear();
         self.emitted_alerts.clear();
         self.footprints.clear();
-        self.series_bars.clear();
-        // A rebuild is a new run: what the provider could not give is asked for again, what it
-        // gave is kept.
-        self.security_series
-            .retain(|_, answer| answer.candles.is_some());
+        self.series.bars.clear();
     }
 
     /// Installs a cooperative cancellation flag. Long history runs and instruction-heavy bars
@@ -438,35 +351,6 @@ impl Session {
         self.cancellation = Some(cancellation);
     }
 }
-
-/// What the provider answered for one series, and when. A series it gave is a fact about the run
-/// and is kept; one it did not give (a failed request, a provider out of reach) is only how things
-/// stood at `asked`, so it is asked for again once [`Session::security_retry_after`] has passed, and
-/// at once after a rebuild. Candles of none (`Some` of an empty list) is an answer, not a failure.
-pub struct SeriesAnswer {
-    pub candles: Option<Arc<Vec<Kline>>>,
-    /// The open of the chart's last bar when `candles` were given: they hold nothing newer than
-    /// that chart reached.
-    pub reaches: Option<i64>,
-    /// Whether the last ask got no answer; `candles` are then the ones kept from before, if any.
-    pub failed: bool,
-    pub asked: Instant,
-    /// A tick of a chart bar still forming read `candles`, so the newest of them may be half
-    /// formed: the bar's close asks again before it takes them into a request's history.
-    pub read_live: bool,
-}
-
-/// How long a series the provider gave is trusted on a realtime tick before it is asked for again:
-/// the host's own cache answers a second ask inside its 30 s lifetime, so a shorter window would
-/// only repeat what it holds.
-pub(super) const SECURITY_LIVE_REFRESH: Duration = Duration::from_secs(30);
-
-/// How long the provider is left alone after it gave no series: one ask a window bounds what a
-/// failing provider costs a live chart (each ask spends the host's retries).
-pub(super) const SECURITY_RETRY_AFTER: Duration = Duration::from_secs(15);
-
-/// What the last live tick of a request's candle left: where the candle closes, and what goes back.
-pub(crate) type CarriedCandle = (i64, Vec<IntrabarObject>);
 
 /// What a tick leaves for the next one on a bar that has not closed (see
 /// `Session::capture_intrabar_objects`).
