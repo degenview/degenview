@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 
 use crate::i18n::tr;
+use crate::pine_studio::debug::BreakpointEdit;
 use crate::pine_studio::debug::state::StoredBreakpoint;
 use degenview_pine::debug::HitRule;
 
@@ -64,6 +65,40 @@ pub struct BreakpointEditor {
     pub message: String,
 }
 
+impl BreakpointEditor {
+    fn of(stored: &StoredBreakpoint, logpoint: bool) -> Self {
+        let spec = &stored.spec;
+        let (hit, count) = HitKind::of(spec.hit);
+        Self {
+            id: spec.id,
+            condition: spec.condition.clone().unwrap_or_default(),
+            hit,
+            count: count.to_string(),
+            is_logpoint: logpoint || spec.log_message.is_some(),
+            message: spec.log_message.clone().unwrap_or_default(),
+        }
+    }
+
+    /// What was changed since it was `before`. A count that is not a number yet is one, and a
+    /// logpoint without a message yet is none.
+    pub fn edits_since(&self, before: &Self) -> Vec<BreakpointEdit> {
+        let mut edits = Vec::new();
+        if self.condition != before.condition {
+            edits.push(BreakpointEdit::Condition(self.condition.clone()));
+        }
+        if self.hit != before.hit || self.count != before.count {
+            let count = self.count.trim().parse::<u64>().unwrap_or(1).max(1);
+            edits.push(BreakpointEdit::Hit(self.hit.rule(count)));
+        }
+        if self.is_logpoint != before.is_logpoint || self.message != before.message {
+            edits.push(BreakpointEdit::LogMessage(
+                (self.is_logpoint && !self.message.is_empty()).then(|| self.message.clone()),
+            ));
+        }
+        edits
+    }
+}
+
 /// The panel's own state.
 #[derive(Default)]
 pub struct PanelUi {
@@ -93,13 +128,14 @@ impl PanelUi {
         self.open_rows.insert(key)
     }
 
+    /// The editor, if it is the one of the breakpoint `id`.
+    pub fn editor_of(&mut self, id: u64) -> Option<&mut BreakpointEditor> {
+        self.editor.as_mut().filter(|editor| editor.id == id)
+    }
+
     /// Opens the editor for a breakpoint, or closes it if it is the one open.
     pub fn toggle_editor(&mut self, stored: &StoredBreakpoint) {
-        if self
-            .editor
-            .as_ref()
-            .is_some_and(|editor| editor.id == stored.spec.id)
-        {
+        if self.editor_of(stored.spec.id).is_some() {
             self.editor = None;
         } else {
             self.open_editor(stored, false);
@@ -108,14 +144,6 @@ impl PanelUi {
 
     /// Opens the editor for a breakpoint; `logpoint` starts it as one that logs a message.
     pub fn open_editor(&mut self, stored: &StoredBreakpoint, logpoint: bool) {
-        let (hit, count) = HitKind::of(stored.spec.hit);
-        self.editor = Some(BreakpointEditor {
-            id: stored.spec.id,
-            condition: stored.spec.condition.clone().unwrap_or_default(),
-            hit,
-            count: count.to_string(),
-            is_logpoint: logpoint || stored.spec.log_message.is_some(),
-            message: stored.spec.log_message.clone().unwrap_or_default(),
-        });
+        self.editor = Some(BreakpointEditor::of(stored, logpoint));
     }
 }
