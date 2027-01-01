@@ -9,50 +9,26 @@ use std::time::Duration;
 
 /// The asset whose artwork to look up, matching what a chart card uses.
 pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
-    let symbol = &item.instrument.symbol;
-    match item.instrument.source {
-        source @ (DataSource::Binance
-        | DataSource::Bybit
-        | DataSource::Bitget
-        | DataSource::Mexc
-        | DataSource::Bitstamp) => source.base_asset(symbol),
-        DataSource::Coinbase
-        | DataSource::Okx
-        | DataSource::KuCoin
-        | DataSource::BingX
-        | DataSource::Bitvavo
-        | DataSource::Bitpanda
-        | DataSource::Robinhood => symbol.split('-').next().unwrap_or(symbol).to_uppercase(),
-        DataSource::Kraken => symbol.split('/').next().unwrap_or(symbol).to_uppercase(),
-        DataSource::Gate | DataSource::Oanda => {
-            symbol.split('_').next().unwrap_or(symbol).to_uppercase()
+    let (source, symbol) = (item.instrument.source, &item.instrument.symbol);
+    match source {
+        // The id is a token, an address or a coin's id, so the label has the ticker.
+        DataSource::CoinGecko | DataSource::DexScreener => label_base(item),
+        DataSource::Hyperliquid if source.is_opaque(symbol) => label_base(item),
+        DataSource::Polymarket | DataSource::Kalshi => {
+            item.display_name.as_ref().unwrap_or(&item.name).clone()
         }
-        source @ (DataSource::Tiingo
-        | DataSource::TwelveData
-        | DataSource::DxFeed
-        | DataSource::Biquote
-        | DataSource::MetaTrader
-        | DataSource::Deriv) => source.base_asset(symbol),
-        source @ DataSource::Hyperliquid if !source.is_opaque(symbol) => source.base_asset(symbol),
-        DataSource::CoinGecko | DataSource::DexScreener | DataSource::Hyperliquid => item
-            .label
-            .split('/')
-            .next()
-            .unwrap_or(&item.label)
-            .to_uppercase(),
-        DataSource::Polymarket | DataSource::Kalshi => item
-            .display_name
-            .clone()
-            .unwrap_or_else(|| item.name.clone()),
-        DataSource::Alpaca
-        | DataSource::Yahoo
-        | DataSource::Ibkr
-        | DataSource::CryptoCap
-        | DataSource::Custom => symbol.to_uppercase(),
-        source @ (DataSource::Vci | DataSource::Moex) => source.display_symbol(symbol),
         DataSource::CoinMarketCap => "CMC".to_owned(),
-        source @ DataSource::Formula => source.display_symbol(symbol),
+        // An exchange's own stocks and currencies, whose names may hold a dash that parts nothing.
+        DataSource::Vci | DataSource::Moex => source.display_symbol(symbol),
+        DataSource::BingX => symbol.split('-').next().unwrap_or(symbol).to_uppercase(),
+        _ => source.base_asset(symbol),
     }
+}
+
+/// The asset a label written as a pair leads with.
+fn label_base(item: &WatchlistInstrument) -> String {
+    let base = item.label.split('/').next().unwrap_or(&item.label);
+    base.to_uppercase()
 }
 
 /// The contract an option's row is of.
