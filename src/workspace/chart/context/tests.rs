@@ -2112,15 +2112,12 @@ fn a_fetched_preview_is_written_to_its_card_as_one_undo_step() {
     let mut rig = Rig::new();
     let chart = rig.chart("BTCUSDT", 100.0);
     *rig.chart_mut(chart).drawings.shown_mut() = vec![card(Tool::Post, 1, POST_LINK)];
-    let sender = rig.workspace.content.links.put_request_out();
-    sender
-        .send(crate::workspace::drawing::links::Fetched {
-            chart_id: chart,
-            drawing_id: 1,
-            link: crate::model::annotation::link_card::Link::parse(POST_LINK).unwrap(),
-            result: Ok(fetched_meta("Developers")),
-        })
-        .unwrap();
+    let sender = rig
+        .workspace
+        .content
+        .links
+        .put_request_out(chart, 1, POST_LINK);
+    sender.send(Ok(fetched_meta("Developers"))).unwrap();
     rig.workspace.take_fetched();
     assert_eq!(
         card_of(&mut rig, chart, 1).meta,
@@ -2143,15 +2140,12 @@ fn a_picture_already_kept_stays_when_a_fetch_has_none() {
         card.meta = Some(kept.clone());
     }
     *rig.chart_mut(chart).drawings.shown_mut() = vec![drawing];
-    let sender = rig.workspace.content.links.put_request_out();
-    sender
-        .send(crate::workspace::drawing::links::Fetched {
-            chart_id: chart,
-            drawing_id: 1,
-            link: crate::model::annotation::link_card::Link::parse(POST_LINK).unwrap(),
-            result: Ok(fetched_meta("Developers")),
-        })
-        .unwrap();
+    let sender = rig
+        .workspace
+        .content
+        .links
+        .put_request_out(chart, 1, POST_LINK);
+    sender.send(Ok(fetched_meta("Developers"))).unwrap();
     rig.workspace.take_fetched();
     assert_eq!(card_of(&mut rig, chart, 1).meta, Some(kept));
 }
@@ -2161,18 +2155,12 @@ fn a_preview_for_a_link_the_card_no_longer_has_is_dropped() {
     let mut rig = Rig::new();
     let chart = rig.chart("BTCUSDT", 100.0);
     *rig.chart_mut(chart).drawings.shown_mut() = vec![card(Tool::Post, 1, POST_LINK)];
-    let sender = rig.workspace.content.links.put_request_out();
-    sender
-        .send(crate::workspace::drawing::links::Fetched {
-            chart_id: chart,
-            drawing_id: 1,
-            link: crate::model::annotation::link_card::Link::parse(
-                "https://x.com/other/status/1750000000000000001",
-            )
-            .unwrap(),
-            result: Ok(fetched_meta("Not this one")),
-        })
-        .unwrap();
+    let sender = rig.workspace.content.links.put_request_out(
+        chart,
+        1,
+        "https://x.com/other/status/1750000000000000001",
+    );
+    sender.send(Ok(fetched_meta("Not this one"))).unwrap();
     rig.workspace.take_fetched();
     assert_eq!(card_of(&mut rig, chart, 1).meta, None);
     assert!(!rig.workspace.history.can_undo());
@@ -2184,15 +2172,12 @@ fn a_failed_fetch_says_why_and_leaves_the_card_alone() {
     let mut rig = Rig::new();
     let chart = rig.chart("BTCUSDT", 100.0);
     *rig.chart_mut(chart).drawings.shown_mut() = vec![card(Tool::Post, 1, POST_LINK)];
-    let sender = rig.workspace.content.links.put_request_out();
-    sender
-        .send(crate::workspace::drawing::links::Fetched {
-            chart_id: chart,
-            drawing_id: 1,
-            link: crate::model::annotation::link_card::Link::parse(POST_LINK).unwrap(),
-            result: Err(FetchError::Unavailable),
-        })
-        .unwrap();
+    let sender = rig
+        .workspace
+        .content
+        .links
+        .put_request_out(chart, 1, POST_LINK);
+    sender.send(Err(FetchError::Unavailable)).unwrap();
     rig.workspace.take_fetched();
     assert_eq!(
         rig.message(),
@@ -2206,7 +2191,7 @@ fn a_failed_fetch_says_why_and_leaves_the_card_alone() {
 fn a_fetch_whose_worker_ended_says_so_and_the_next_one_can_start() {
     use crate::service::annotation::link_fetch::FetchError;
     let mut rig = Rig::new();
-    let worker = rig.workspace.content.links.put_request_out();
+    let worker = rig.workspace.content.links.put_request_out(1, 1, POST_LINK);
     rig.workspace.take_fetched();
     assert!(rig.workspace.content.links.is_fetching() && rig.message().is_none());
     drop(worker);

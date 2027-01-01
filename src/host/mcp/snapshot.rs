@@ -3,6 +3,7 @@ use crate::host::mcp::{McpTabs, confirmation};
 use crate::mcp::bridge::{McpError, McpReply};
 use crate::mcp::confirm::Summary;
 use crate::mcp::snapshot::{SnapshotCommand, SnapshotProgress, SnapshotStarted};
+use crate::service::work_queue::Pending;
 use crate::workspace::{CaptureError, ChartWorkspace};
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -40,7 +41,7 @@ pub fn describe(command: &SnapshotCommand) -> Result<Summary, McpError> {
 
 /// A picture being made for an agent: frozen on the UI thread, drawn on the snapshot worker.
 pub struct SnapshotJob {
-    receiver: std::sync::mpsc::Receiver<Result<Vec<u8>, String>>,
+    png: Pending<Result<Vec<u8>, String>>,
     width: u32,
     height: u32,
     started: Instant,
@@ -80,7 +81,7 @@ impl SnapshotJobs {
                 "Too many chart pictures are being made; try again shortly".into(),
             ));
         }
-        let (receiver, dimensions) = workspace
+        let (png, dimensions) = workspace
             .snapshot_png_for_mcp(ctx, chart_id, scale)
             .map_err(|error| match error {
                 CaptureError::NoChart | CaptureError::NoMarketChart => {
@@ -92,7 +93,7 @@ impl SnapshotJobs {
         self.jobs.insert(
             self.next,
             SnapshotJob {
-                receiver,
+                png,
                 width: dimensions.width,
                 height: dimensions.height,
                 started: Instant::now(),
@@ -114,12 +115,12 @@ impl SnapshotJobs {
     /// A job whose picture is still being drawn.
     #[cfg(test)]
     pub fn drawing(&mut self, own_data: bool) -> u64 {
-        let (_, receiver) = std::sync::mpsc::channel();
+        let (_, png) = Pending::by_hand();
         self.next += 1;
         self.jobs.insert(
             self.next,
             SnapshotJob {
-                receiver,
+                png,
                 width: 4,
                 height: 2,
                 started: Instant::now(),
@@ -131,14 +132,15 @@ impl SnapshotJobs {
 
     pub fn poll(&mut self, job_id: u64) -> Result<SnapshotProgress, McpError> {
         self.expire();
-        let Some(job) = self.jobs.get(&job_id) else {
+        let Some(job) = self.jobs.get_mut(&job_id) else {
             return Err(McpError::NotFound(
                 "No such picture job (it finished, was collected or expired)".into(),
             ));
         };
-        match job.receiver.try_recv() {
-            Err(std::sync::mpsc::TryRecvError::Empty) => Ok(SnapshotProgress::Pending),
-            Ok(Ok(png)) => {
+        let lost = || Err("The picture stopped before it finished".to_owned());
+        match job.png.poll_or(lost) {
+            None => Ok(SnapshotProgress::Pending),
+            Some(Ok(png)) => {
                 let (width, height) = (job.width, job.height);
                 self.jobs.remove(&job_id);
                 if png.len() > crate::model::chart::snapshot::MAX_MCP_PNG_BYTES {
@@ -155,15 +157,9 @@ impl SnapshotJobs {
                     height,
                 })
             }
-            Ok(Err(message)) => {
+            Some(Err(message)) => {
                 self.jobs.remove(&job_id);
                 Err(McpError::AppUnavailable(message))
-            }
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                self.jobs.remove(&job_id);
-                Err(McpError::AppUnavailable(
-                    "The picture stopped before it finished".into(),
-                ))
             }
         }
     }
@@ -179,10 +175,10 @@ mod tests {
         SnapshotJob,
         std::sync::mpsc::Sender<Result<Vec<u8>, String>>,
     ) {
-        let (sender, receiver) = std::sync::mpsc::channel();
+        let (sender, png) = Pending::by_hand();
         (
             SnapshotJob {
-                receiver,
+                png,
                 width: 4,
                 height: 2,
                 started,
