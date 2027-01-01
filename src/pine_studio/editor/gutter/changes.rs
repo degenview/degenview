@@ -73,7 +73,7 @@ pub(in crate::pine_studio::editor) fn run_change(
     command: ChangeCommand,
 ) -> bool {
     match command {
-        ChangeCommand::Show => state.preview = Some(hunk),
+        ChangeCommand::Show => state.gutter.preview = Some(hunk),
         ChangeCommand::Revert => return apply_hunk_edit(ctx, state, &hunk),
         ChangeCommand::CopyOriginal => ctx.copy_text(hunk.old_text),
         ChangeCommand::CopyCurrent => ctx.copy_text(hunk.new_text),
@@ -252,8 +252,12 @@ pub(in crate::pine_studio::editor) fn change_gutter(
             response.clone().on_hover_text(change_tooltip(hunk));
         }
         if response.clicked() {
-            let open = state.preview.as_ref().is_some_and(|p| p.same_change(hunk));
-            state.preview = (!open).then(|| hunk.clone());
+            let open = state
+                .gutter
+                .preview
+                .as_ref()
+                .is_some_and(|p| p.same_change(hunk));
+            state.gutter.preview = (!open).then(|| hunk.clone());
         }
         egui::Popup::context_menu(&response)
             .frame(kit::menu_frame())
@@ -278,11 +282,11 @@ pub(in crate::pine_studio::editor) fn change_gutter(
 
     // The open comparison follows its change through edits elsewhere and closes when the change
     // is gone (reverted by hand, saved, or edited into something else).
-    let Some(wanted) = state.preview.clone() else {
+    let Some(wanted) = state.gutter.preview.clone() else {
         return edited;
     };
     let Some(index) = changes.find(&wanted) else {
-        state.preview = None;
+        state.gutter.preview = None;
         return edited;
     };
     let hunk = changes.hunks()[index].clone();
@@ -304,13 +308,13 @@ pub(in crate::pine_studio::editor) fn change_gutter(
     );
     match event {
         PreviewEvent::None => {}
-        PreviewEvent::Dismiss => state.preview = None,
+        PreviewEvent::Dismiss => state.gutter.preview = None,
         PreviewEvent::Apply => edited |= apply_hunk_edit(&ctx, state, &hunk),
         PreviewEvent::Step(forward) => {
             if let Some(next) = changes.neighbour(index, forward) {
                 let next = &changes.hunks()[next];
-                state.scroll_to_line = Some(next.new_lines.start);
-                state.preview = Some(next.clone());
+                state.reveal.line = Some(next.new_lines.start);
+                state.gutter.preview = Some(next.clone());
                 ctx.request_repaint();
             }
         }
@@ -326,7 +330,7 @@ pub(in crate::pine_studio::editor) fn apply_hunk_edit(
     state: &mut EditorState,
     hunk: &DiffHunk,
 ) -> bool {
-    state.preview = None;
+    state.gutter.preview = None;
     let Ok(edit) = diff::revert_edit(hunk, &state.source) else {
         return false;
     };

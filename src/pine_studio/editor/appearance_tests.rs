@@ -1,12 +1,12 @@
 //! The editor paints what its theme says, and a theme change touches nothing but paint.
 
 use super::*;
-use crate::ui::editor_appearance::RestorePublished;
+use crate::ui::editor_appearance::{EditorFont, RestorePublished};
 use crate::ui::theme::{self, AppTheme, RestoreDefaultTheme};
 use degenview_pine::syntax::token::DiagnosticSeverity;
 use degenview_pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
-use eframe::egui::Color32;
 use eframe::egui::epaint::ClippedShape;
+use eframe::egui::{Color32, Vec2};
 
 const SCRIPT: &str = "//@version=6\nindicator(\"x\")\nlen = 14\nplot(close)\n";
 
@@ -88,11 +88,7 @@ fn a_theme_change_repaints_without_touching_the_script() {
     state.diagnostics = vec![error_at_plot()];
     let dark = paint(&ctx, &mut state);
     let caret = TextEditState::load(&ctx, state.id).and_then(|edit| edit.cursor.char_range());
-    let spans = state
-        .highlighted
-        .as_ref()
-        .map(|(_, spans)| Arc::as_ptr(spans));
-    assert!(spans.is_some());
+    let analysis = state.analysis.clone().expect("analysed");
 
     theme::apply(&ctx, AppTheme::Light);
     let light = paint(&ctx, &mut state);
@@ -107,13 +103,8 @@ fn a_theme_change_repaints_without_touching_the_script() {
         caret
     );
     // Nothing was classified again: spans carry roles, not colours.
-    assert_eq!(
-        state
-            .highlighted
-            .as_ref()
-            .map(|(_, spans)| Arc::as_ptr(spans)),
-        spans
-    );
+    let kept = state.analysis.as_ref().expect("kept");
+    assert!(Arc::ptr_eq(kept, &analysis));
 }
 
 #[test]
@@ -125,7 +116,6 @@ fn typed_text_is_classified_once_and_kept_for_the_next_frame() {
     let _ = paint_plain(&ctx, &mut state, 0.0, Vec::new());
     ctx.memory_mut(|memory| memory.request_focus(state.id));
     let _ = paint_plain(&ctx, &mut state, 0.1, Vec::new());
-    let before = state.highlighted.as_ref().map(|(key, _)| *key);
     let _ = paint_plain(
         &ctx,
         &mut state,
@@ -133,11 +123,14 @@ fn typed_text_is_classified_once_and_kept_for_the_next_frame() {
         vec![egui::Event::Text("x".to_owned())],
     );
     assert_ne!(state.source, SCRIPT, "the key reached the text");
-    let (key, _) = state.highlighted.clone().expect("classified");
-    assert_ne!(Some(key), before, "the new text was classified");
-    assert_eq!(key, text_hash(&state.source), "and kept for the next frame");
-    let (table_key, _) = state.nav.table.clone().expect("analysed");
-    assert_eq!(table_key, key, "with the symbols that went with it");
+    let kept = state.analysis.clone().expect("analysed");
+    assert!(
+        kept.is_of(text_hash(&state.source)),
+        "the new text was analysed while it was laid out"
+    );
+    let _ = paint_plain(&ctx, &mut state, 0.3, Vec::new());
+    let next = state.analysis.as_ref().expect("still there");
+    assert!(Arc::ptr_eq(next, &kept), "and the next frame found it done");
 }
 
 fn paint_plain(

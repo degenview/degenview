@@ -1,5 +1,6 @@
 //! The indent guides: a faint line at each indent level a block of lines shares.
 
+use super::page::Page;
 use crate::model::editor_theme::SurfaceColor;
 use crate::ui::editor_appearance::Appearance;
 use eframe::egui::{self, Shape, Stroke};
@@ -41,11 +42,9 @@ pub(super) fn indent_levels(source: &str) -> Vec<usize> {
         .collect()
 }
 
-pub(super) fn indent_guides(
+pub(super) fn shapes(
     source: &str,
-    galley: &egui::Galley,
-    origin: egui::Pos2,
-    char_width: f32,
+    page: &Page,
     caret_index: Option<usize>,
     look: &Appearance,
 ) -> Vec<Shape> {
@@ -69,13 +68,11 @@ pub(super) fn indent_guides(
         });
     let mut shapes = Vec::new();
     for (line, level) in levels.iter().enumerate() {
-        let Some(row) = galley.rows.get(line) else {
+        let Some(row) = page.line(line) else {
             break;
         };
-        let top = origin.y + row.pos.y;
-        let bottom = top + row.row.size.y;
         for guide in 1..=*level {
-            let x = origin.x + char_width * (4 * (guide - 1)) as f32 + 0.5;
+            let x = page.origin.x + page.char_width * (4 * (guide - 1)) as f32 + 0.5;
             let active = active_span.is_some_and(|(s, e, l)| guide == l && line >= s && line <= e);
             let color = look.surface(if active {
                 SurfaceColor::IndentGuideActive
@@ -83,7 +80,7 @@ pub(super) fn indent_guides(
                 SurfaceColor::IndentGuide
             });
             shapes.push(Shape::line_segment(
-                [egui::pos2(x, top), egui::pos2(x, bottom)],
+                [egui::pos2(x, row.min), egui::pos2(x, row.max)],
                 Stroke::new(1.0, color),
             ));
         }

@@ -6,7 +6,7 @@ use super::gutter::changes::ChangeCommand;
 use super::multi_cursor::Sel;
 use super::navigation_tests::{Harness, SCRIPT, cmd, key};
 use super::*;
-use crate::pine_studio::debug::marks::{BreakpointMark, MarkKind};
+use crate::pine_studio::debug::marks::{BreakpointMark, DebugMarks, MarkKind};
 
 /// The script with `from` replaced, which `Harness::new` has as its saved text.
 fn edited(from: &str, to: &str) -> Harness {
@@ -276,7 +276,7 @@ fn showing_the_change_at_the_caret_opens_its_comparison() {
     let at = h.index(2, 0);
     h.place(at, at);
     run(&mut h, EditAction::Change(ChangeCommand::Show));
-    assert!(h.state.preview.is_some());
+    assert!(h.state.gutter.preview.is_some());
 }
 
 #[test]

@@ -260,199 +260,275 @@ fn defined_functions(tokens: &[Token]) -> HashSet<String> {
 /// Classifies the source. Spans are sorted, non-overlapping and cover only what has a role other
 /// than [`SyntaxRole::Default`]. `table` is the script's symbol table, if the caller has one.
 pub fn classify(source: &str, table: Option<&SymbolTable>) -> Vec<Span> {
-    let result = Lexer::new(source).lex();
-    let offsets = utf16_to_byte_offsets(source);
-    let byte = |utf16: usize| offsets.get(utf16).copied().unwrap_or(source.len());
-    let tokens = &result.tokens;
-    let declared = declared_names(tokens);
-    let functions = defined_functions(tokens);
-    let resolved = table.map(|table| resolved_roles(source, table));
-    let mut spans: Vec<Span> = Vec::new();
-    let mut strings: Vec<Range<usize>> = Vec::new();
-    let range_of = |token: &Token| byte(token.range.start.offset)..byte(token.range.end.offset);
+    let tokens = Lexer::new(source).lex().tokens;
+    let names = match table {
+        Some(table) => OwnNames::Resolved(resolved_roles(source, table)),
+        None => OwnNames::Declared {
+            names: declared_names(&tokens),
+            functions: defined_functions(&tokens),
+        },
+    };
+    let mut classifier = Classifier {
+        source,
+        tokens: &tokens,
+        offsets: utf16_to_byte_offsets(source),
+        names,
+        paren_depth: 0,
+        spans: Vec::new(),
+        strings: Vec::new(),
+    };
+    classifier.add_tokens();
+    classifier.add_comments();
+    without_overlaps(classifier.spans)
+}
 
-    let mut index = 0;
-    let mut paren_depth = 0usize;
-    while index < tokens.len() {
-        let token = &tokens[index];
-        let range = range_of(token);
-        let next_kind = tokens.get(index + 1).map(|t| &t.kind);
-        let mut push = |range: Range<usize>, role: SyntaxRole| {
-            if range.start < range.end && role != SyntaxRole::Default {
-                spans.push(Span { range, role });
+/// Which names are the script's own, and what they are.
+enum OwnNames {
+    /// The symbol table's answer, by the byte offset a name starts at. It is final: a name it does
+    /// not place is not the script's (a builtin read above a shadowing declaration, or a name the
+    /// table could not place in half-typed code).
+    Resolved(HashMap<usize, SyntaxRole>),
+    /// Without a table, a name the script declares anywhere is its own.
+    Declared {
+        names: HashSet<String>,
+        functions: HashSet<String>,
+    },
+}
+
+impl OwnNames {
+    /// What the script says `name`, written at byte `at`, is.
+    fn role(&self, name: &str, at: usize, named_argument: bool) -> Option<SyntaxRole> {
+        match self {
+            Self::Resolved(roles) => roles.get(&at).copied(),
+            Self::Declared { names, functions } => {
+                (!named_argument && names.contains(name)).then(|| {
+                    if functions.contains(name) {
+                        SyntaxRole::UserFunction
+                    } else {
+                        SyntaxRole::UserVariable
+                    }
+                })
             }
+        }
+    }
+}
+
+/// One walk over a script's tokens, then one over its lines for the comments the lexer drops.
+struct Classifier<'a> {
+    source: &'a str,
+    tokens: &'a [Token],
+    /// The byte offset of every UTF-16 offset: tokens count the latter.
+    offsets: Vec<usize>,
+    names: OwnNames,
+    paren_depth: usize,
+    spans: Vec<Span>,
+    /// Where the string literals are: a `//` inside one is not a comment.
+    strings: Vec<Range<usize>>,
+}
+
+impl Classifier<'_> {
+    fn kind(&self, index: usize) -> Option<&TokenKind> {
+        self.tokens.get(index).map(|token| &token.kind)
+    }
+
+    fn range_of(&self, index: usize) -> Range<usize> {
+        let range = &self.tokens[index].range;
+        let byte = |utf16: usize| {
+            self.offsets
+                .get(utf16)
+                .copied()
+                .unwrap_or(self.source.len())
         };
-        match &token.kind {
+        byte(range.start.offset)..byte(range.end.offset)
+    }
+
+    fn push(&mut self, range: Range<usize>, role: SyntaxRole) {
+        if range.start < range.end && role != SyntaxRole::Default {
+            self.spans.push(Span { range, role });
+        }
+    }
+
+    fn add_tokens(&mut self) {
+        let mut index = 0;
+        while index < self.tokens.len() {
+            index = self.add_token(index);
+        }
+    }
+
+    /// Adds the token at `index`, with the rest of its dotted chain if it is a name. Returns the
+    /// index of the next token to look at.
+    fn add_token(&mut self, index: usize) -> usize {
+        let tokens = self.tokens;
+        match &tokens[index].kind {
             TokenKind::Identifier(_) | TokenKind::TypeKeyword(_) => {
                 // After a `.` this is a member of a value, not a chain head.
                 if index > 0 && tokens[index - 1].kind == TokenKind::Dot {
-                    index += 1;
-                    continue;
+                    return index + 1;
                 }
-                let mut chain = vec![index];
-                while let Some(&last) = chain.last()
-                    && tokens.get(last + 1).map(|t| &t.kind) == Some(&TokenKind::Dot)
-                    && tokens.get(last + 2).and_then(token_name).is_some()
-                {
-                    chain.push(last + 2);
-                }
-                let end = chain[chain.len() - 1] + 1;
-                let names: Vec<String> = chain
-                    .iter()
-                    .map(|&i| token_name(&tokens[i]).unwrap_or_default())
-                    .collect();
-                let is_call = tokens.get(end).map(|t| &t.kind) == Some(&TokenKind::LeftParen);
-                let named_argument = paren_depth > 0 && next_kind == Some(&TokenKind::Assign);
-                // What the script says this name is. With a symbol table its answer is final: a
-                // name it does not place is not the script's (a builtin read above a shadowing
-                // declaration, or a name the table could not place in half-typed code). Without
-                // one, a name the script declares anywhere is its own.
-                let user = match &resolved {
-                    Some(roles) => roles.get(&range.start).copied(),
-                    None => (!named_argument && declared.contains(names[0].as_str())).then(|| {
-                        if functions.contains(names[0].as_str()) {
-                            SyntaxRole::UserFunction
-                        } else {
-                            SyntaxRole::UserVariable
-                        }
-                    }),
-                };
-                let roles = roles_of(
-                    &names,
-                    &tokens[chain[0]].kind,
-                    is_call,
-                    user,
-                    named_argument,
-                    next_kind,
-                );
-                for (position, &token_index) in chain.iter().enumerate() {
-                    push(range_of(&tokens[token_index]), roles[position]);
-                    if position + 1 < chain.len() {
-                        push(range_of(&tokens[token_index + 1]), SyntaxRole::Punctuation);
+                return self.add_chain(index);
+            }
+            TokenKind::String(_) => self.add_string(index),
+            kind => {
+                match kind {
+                    TokenKind::LeftParen => self.paren_depth += 1,
+                    TokenKind::RightParen => {
+                        self.paren_depth = self.paren_depth.saturating_sub(1);
                     }
+                    _ => {}
                 }
-                index = end;
-                continue;
+                let role = role_of_token(kind, self.kind(index + 1));
+                self.push(self.range_of(index), role);
             }
-            TokenKind::Number { .. } => push(range, SyntaxRole::Number),
-            TokenKind::Color(_) => push(range, SyntaxRole::ColorLiteral),
-            TokenKind::Bool(_) => push(range, SyntaxRole::Literal),
-            TokenKind::Na => push(
-                range,
-                if next_kind == Some(&TokenKind::LeftParen) {
-                    SyntaxRole::BuiltinFunction
-                } else {
-                    SyntaxRole::Literal
-                },
-            ),
-            TokenKind::String(_) => {
-                strings.push(range.clone());
-                for (part, escape) in string_parts(source, &range) {
-                    push(
-                        part,
-                        if escape {
-                            SyntaxRole::Escape
-                        } else {
-                            SyntaxRole::String
-                        },
-                    );
-                }
-            }
-            TokenKind::And | TokenKind::Or | TokenKind::Not | TokenKind::Var | TokenKind::Varip => {
-                push(range, SyntaxRole::Keyword)
-            }
-            TokenKind::If
-            | TokenKind::Else
-            | TokenKind::For
-            | TokenKind::Break
-            | TokenKind::Continue
-            | TokenKind::While
-            | TokenKind::Once
-            | TokenKind::Switch => push(range, SyntaxRole::ControlKeyword),
-            TokenKind::LeftParen => {
-                paren_depth += 1;
-                push(range, SyntaxRole::Punctuation);
-            }
-            TokenKind::RightParen => {
-                paren_depth = paren_depth.saturating_sub(1);
-                push(range, SyntaxRole::Punctuation);
-            }
-            TokenKind::LeftBracket
-            | TokenKind::RightBracket
-            | TokenKind::Comma
-            | TokenKind::Dot => push(range, SyntaxRole::Punctuation),
-            TokenKind::Plus
-            | TokenKind::Minus
-            | TokenKind::Star
-            | TokenKind::Slash
-            | TokenKind::Percent
-            | TokenKind::Power
-            | TokenKind::Assign
-            | TokenKind::Reassign
-            | TokenKind::PlusAssign
-            | TokenKind::MinusAssign
-            | TokenKind::StarAssign
-            | TokenKind::SlashAssign
-            | TokenKind::PercentAssign
-            | TokenKind::Equal
-            | TokenKind::NotEqual
-            | TokenKind::Less
-            | TokenKind::LessEqual
-            | TokenKind::Greater
-            | TokenKind::GreaterEqual
-            | TokenKind::Question
-            | TokenKind::Colon
-            | TokenKind::Arrow => push(range, SyntaxRole::Operator),
-            _ => {}
         }
-        index += 1;
+        index + 1
     }
 
-    // `//` comments and `//@` directives: the lexer drops them, so find each outside any string.
-    let mut line_start = 0;
-    for line in source.split('\n') {
+    /// Adds the name at `first` and every `.name` after it. Returns the index past them.
+    fn add_chain(&mut self, first: usize) -> usize {
+        let mut chain = vec![first];
+        while let Some(&last) = chain.last()
+            && self.kind(last + 1) == Some(&TokenKind::Dot)
+            && self.tokens.get(last + 2).and_then(token_name).is_some()
+        {
+            chain.push(last + 2);
+        }
+        let end = chain[chain.len() - 1] + 1;
+        let names: Vec<String> = chain
+            .iter()
+            .map(|&i| token_name(&self.tokens[i]).unwrap_or_default())
+            .collect();
+        let next_kind = self.kind(first + 1);
+        let is_call = self.kind(end) == Some(&TokenKind::LeftParen);
+        let named_argument = self.paren_depth > 0 && next_kind == Some(&TokenKind::Assign);
+        let user = self
+            .names
+            .role(&names[0], self.range_of(first).start, named_argument);
+        let roles = roles_of(
+            &names,
+            &self.tokens[first].kind,
+            is_call,
+            user,
+            named_argument,
+            next_kind,
+        );
+        for (position, &token) in chain.iter().enumerate() {
+            self.push(self.range_of(token), roles[position]);
+            if position + 1 < chain.len() {
+                self.push(self.range_of(token + 1), SyntaxRole::Punctuation);
+            }
+        }
+        end
+    }
+
+    fn add_string(&mut self, index: usize) {
+        let range = self.range_of(index);
+        for (part, escape) in string_parts(self.source, &range) {
+            self.push(
+                part,
+                if escape {
+                    SyntaxRole::Escape
+                } else {
+                    SyntaxRole::String
+                },
+            );
+        }
+        self.strings.push(range);
+    }
+
+    /// `//` comments and `//@` directives: the lexer drops them, so each line's is found here,
+    /// outside any string.
+    fn add_comments(&mut self) {
+        let source = self.source;
+        let mut line_start = 0;
+        for line in source.split('\n') {
+            let end = line_start + line.len();
+            if let Some(at) = self.comment_in(line_start, line) {
+                let stop = at + directive_end(&source[at..end]).unwrap_or(0);
+                self.push(at..stop, SyntaxRole::Directive);
+                self.push(stop..end, SyntaxRole::Comment);
+            }
+            line_start = end + 1;
+        }
+    }
+
+    /// Where the comment of `line`, which starts at byte `line_start`, begins.
+    fn comment_in(&self, line_start: usize, line: &str) -> Option<usize> {
         let mut search = 0;
         while let Some(found) = line[search..].find("//") {
             let at = line_start + search + found;
-            if strings.iter().any(|string| string.contains(&at)) {
-                search += found + 2;
-                continue;
+            if !self.strings.iter().any(|string| string.contains(&at)) {
+                return Some(at);
             }
-            let end = line_start + line.len();
-            let directive = directive_end(&source[at..end]).map(|len| at + len);
-            match directive {
-                Some(stop) => {
-                    spans.push(Span {
-                        range: at..stop,
-                        role: SyntaxRole::Directive,
-                    });
-                    if stop < end {
-                        spans.push(Span {
-                            range: stop..end,
-                            role: SyntaxRole::Comment,
-                        });
-                    }
-                }
-                None => spans.push(Span {
-                    range: at..end,
-                    role: SyntaxRole::Comment,
-                }),
-            }
-            break;
+            search += found + 2;
         }
-        line_start += line.len() + 1;
+        None
     }
+}
+
+/// The role of a token that is neither a name nor a string, whatever is around it but for what
+/// follows an `na`.
+fn role_of_token(kind: &TokenKind, next: Option<&TokenKind>) -> SyntaxRole {
+    match kind {
+        TokenKind::Number { .. } => SyntaxRole::Number,
+        TokenKind::Color(_) => SyntaxRole::ColorLiteral,
+        TokenKind::Bool(_) => SyntaxRole::Literal,
+        TokenKind::Na if next == Some(&TokenKind::LeftParen) => SyntaxRole::BuiltinFunction,
+        TokenKind::Na => SyntaxRole::Literal,
+        TokenKind::And | TokenKind::Or | TokenKind::Not | TokenKind::Var | TokenKind::Varip => {
+            SyntaxRole::Keyword
+        }
+        TokenKind::If
+        | TokenKind::Else
+        | TokenKind::For
+        | TokenKind::Break
+        | TokenKind::Continue
+        | TokenKind::While
+        | TokenKind::Once
+        | TokenKind::Switch => SyntaxRole::ControlKeyword,
+        TokenKind::LeftParen
+        | TokenKind::RightParen
+        | TokenKind::LeftBracket
+        | TokenKind::RightBracket
+        | TokenKind::Comma
+        | TokenKind::Dot => SyntaxRole::Punctuation,
+        TokenKind::Plus
+        | TokenKind::Minus
+        | TokenKind::Star
+        | TokenKind::Slash
+        | TokenKind::Percent
+        | TokenKind::Power
+        | TokenKind::Assign
+        | TokenKind::Reassign
+        | TokenKind::PlusAssign
+        | TokenKind::MinusAssign
+        | TokenKind::StarAssign
+        | TokenKind::SlashAssign
+        | TokenKind::PercentAssign
+        | TokenKind::Equal
+        | TokenKind::NotEqual
+        | TokenKind::Less
+        | TokenKind::LessEqual
+        | TokenKind::Greater
+        | TokenKind::GreaterEqual
+        | TokenKind::Question
+        | TokenKind::Colon
+        | TokenKind::Arrow => SyntaxRole::Operator,
+        _ => SyntaxRole::Default,
+    }
+}
+
+/// `spans` in order, without any that starts inside an earlier one (a comment that begins inside an
+/// already-coloured run, after a stray token boundary).
+fn without_overlaps(mut spans: Vec<Span>) -> Vec<Span> {
     spans.sort_by_key(|span| (span.range.start, std::cmp::Reverse(span.range.end)));
-    // A comment that begins inside an already-coloured run (a stray token boundary) wins over
-    // anything it overlaps; drop spans that start inside an earlier one.
     let mut kept: Vec<Span> = Vec::with_capacity(spans.len());
     for span in spans {
-        if let Some(last) = kept.last()
-            && span.range.start < last.range.end
+        if kept
+            .last()
+            .is_none_or(|last| span.range.start >= last.range.end)
         {
-            continue;
+            kept.push(span);
         }
-        kept.push(span);
     }
     kept
 }
@@ -603,15 +679,20 @@ pub fn layout_job(
         line_height,
         appearance,
         default,
-        &[],
-        0.0,
+        Gaps::default(),
     )
 }
 
-/// [`layout_job`] with `gap_width` points of room opened before each byte offset in `gaps`
-/// (ascending), which the editor fills with a colour swatch. The room is a section's leading
-/// space, so no character is added to the text and every offset stays where it was.
-#[allow(clippy::too_many_arguments)]
+/// Room to open in a layout: `width` points before each byte offset in `at` (ascending), which the
+/// editor fills with a colour swatch.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Gaps<'a> {
+    pub at: &'a [usize],
+    pub width: f32,
+}
+
+/// [`layout_job`] with `gaps` opened in it. The room is a section's leading space, so no character
+/// is added to the text and every offset stays where it was.
 pub fn layout_job_with_gaps(
     source: &str,
     spans: &[Span],
@@ -619,14 +700,17 @@ pub fn layout_job_with_gaps(
     line_height: Option<f32>,
     appearance: &Appearance,
     default: Color32,
-    gaps: &[usize],
-    gap_width: f32,
+    gaps: Gaps<'_>,
 ) -> LayoutJob {
     let mut job = LayoutJob::default();
     let format = |color: Color32| TextFormat {
         line_height,
         ..TextFormat::simple(font.clone(), color)
     };
+    let Gaps {
+        at: gaps,
+        width: gap_width,
+    } = gaps;
     let mut next_gap = 0;
     // Appends `range` in `color`, split where a gap falls so the piece after it starts with room.
     let mut emit = |job: &mut LayoutJob, range: Range<usize>, color: Color32| {

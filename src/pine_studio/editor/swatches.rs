@@ -10,6 +10,7 @@
 //! the egui side: where the swatches go, the picker's life (what opens, closes and cancels it),
 //! and how an edit reaches the text field's text and undo history.
 
+use super::page::Page;
 use super::{EditorState, UndoGesture, apply_site_text, text_hash, with_range_shifted};
 use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
 use crate::pine_studio::editor::color_sites::{ColorMap, ColorSite, Picked, rewrite};
@@ -22,7 +23,6 @@ use eframe::egui::{
     self, Color32, CursorIcon, Event, Frame, Galley, Id, Key, LayerId, Margin, Modifiers, Order,
     Pos2, Rect, Sense, Shadow, Stroke, Ui, Vec2, pos2,
 };
-use std::sync::Arc;
 
 /// Room between the picker and the swatch it hangs from.
 const PICKER_GAP: f32 = 6.0;
@@ -33,7 +33,7 @@ const PICKER_MARGIN: i8 = 12;
 const FRAME_INSET: f32 = PICKER_MARGIN as f32 + 1.0;
 
 /// How big a swatch is and how much room it takes, from the editor's font.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Metrics {
     pub side: f32,
     /// Air between what comes before and the swatch.
@@ -83,57 +83,33 @@ struct Gesture {
 
 #[derive(Default)]
 pub(super) struct SwatchState {
-    map: Option<(u64, Arc<ColorMap>)>,
     /// The swatches drawn this frame: where each colour starts and where its square is.
     rects: Vec<(usize, Rect)>,
     /// A swatch was clicked: open (or close) its picker.
     clicked: Option<usize>,
     pub open: Option<Open>,
-    /// The room opened per swatch, as last laid out (column selection reads it).
-    pub gap: f32,
-}
-
-impl SwatchState {
-    /// Keeps the colours of text that was scanned while it was laid out.
-    pub(super) fn cache(&mut self, key: u64, map: Arc<ColorMap>) {
-        self.map = Some((key, map));
-    }
-}
-
-impl EditorState {
-    /// The colours in the text, scanned once per change like the syntax spans.
-    pub(super) fn colors(&mut self) -> Arc<ColorMap> {
-        let key = text_hash(&self.source);
-        if let Some((cached, map)) = &self.swatches.map
-            && *cached == key
-        {
-            return Arc::clone(map);
-        }
-        let map = Arc::new(crate::pine_studio::editor::color_sites::map(&self.source));
-        self.swatches.map = Some((key, Arc::clone(&map)));
-        map
-    }
+    /// The size of a swatch as last laid out (column selection reads the room it takes).
+    pub metrics: Metrics,
 }
 
 // MARK: Painting
 
 /// Draws the swatches of the rows on screen and records where they are. Returns nothing: a click
 /// is left in `state.swatches.clicked` for [`picker`].
-#[allow(clippy::too_many_arguments)]
 pub(super) fn paint(
     ui: &mut Ui,
     state: &mut EditorState,
+    page: &Page,
     map: &ColorMap,
-    galley: &Galley,
-    origin: Pos2,
     look: &Appearance,
-    metrics: Metrics,
 ) {
     state.swatches.rects.clear();
     if map.sites.is_empty() {
         return;
     }
     let clip = ui.clip_rect();
+    let Page { galley, origin, .. } = page;
+    let metrics = state.swatches.metrics;
     let rows = &galley.rows;
     let first = rows.partition_point(|row| origin.y + row.pos.y + row.row.size.y < clip.top());
     let end = rows.partition_point(|row| origin.y + row.pos.y <= clip.bottom());
@@ -277,7 +253,8 @@ fn close(ctx: &egui::Context, state: &mut EditorState, cancel: bool) {
 }
 
 fn open_at(ctx: &egui::Context, state: &mut EditorState, start: usize) {
-    let map = state.colors();
+    let analysis = state.analysis();
+    let map = &analysis.colors;
     let Some(index) = map.at(start) else {
         return;
     };
@@ -286,9 +263,7 @@ fn open_at(ctx: &egui::Context, state: &mut EditorState, start: usize) {
     let mut hsv = Hsv::from_srgba_unmultiplied([r, g, b, 255]);
     hsv.a = inline::opacity_of(site.transparency_percent());
     // Whatever pointed into the text before is not what the picker is about.
-    state.completion = None;
-    state.completion_wanted = false;
-    state.completion_explicit = false;
+    state.suggestions.dismiss();
     let first = state.swatches.open.is_none();
     state.swatches.open = Some(Open {
         start,
@@ -352,14 +327,15 @@ pub(super) fn picker(
     let Some(mut open) = state.swatches.open.take() else {
         return false;
     };
-    let map = state.colors();
+    let analysis = state.analysis();
+    let map = &analysis.colors;
     let anchor = state
         .swatches
         .rects
         .iter()
         .find(|(start, _)| *start == open.start)
         .map(|(_, rect)| *rect);
-    let visible = state.text_visible;
+    let visible = state.placement.text;
     let site_index = map.at(open.start);
     // Text that is not what the picker left, a colour that went away, or a swatch scrolled out of
     // view: the picker has nothing to hang from.

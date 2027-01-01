@@ -505,8 +505,10 @@ fn gaps_open_room_before_the_given_bytes_and_add_no_text() {
         None,
         &appearance,
         appearance.role(SyntaxRole::Default),
-        &[first, second],
-        12.0,
+        Gaps {
+            at: &[first, second],
+            width: 12.0,
+        },
     );
     assert_eq!(job.text, source, "the text itself is not touched");
     // Each gap is the leading space of the section that starts at that byte, and only there.
@@ -535,8 +537,10 @@ fn gaps_open_room_before_the_given_bytes_and_add_no_text() {
         None,
         &appearance,
         appearance.role(SyntaxRole::Default),
-        &[],
-        12.0,
+        Gaps {
+            at: &[],
+            width: 12.0,
+        },
     );
     assert_eq!(plain.sections.len(), none.sections.len());
 }
@@ -552,8 +556,10 @@ fn a_gap_at_the_start_of_a_run_or_the_text_still_gets_its_room() {
         None,
         &appearance,
         appearance.role(SyntaxRole::Default),
-        &[0],
-        9.0,
+        Gaps {
+            at: &[0],
+            width: 9.0,
+        },
     );
     assert_eq!(job.text, source);
     assert_eq!(job.sections[0].leading_space, 9.0);

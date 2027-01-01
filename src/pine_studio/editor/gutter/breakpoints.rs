@@ -206,7 +206,7 @@ pub(in crate::pine_studio::editor) fn breakpoint_gutter(
         && let Some(line) = row_at(pointer.y)
     {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-        if state.debug.breakpoint_at(line).is_none() {
+        if state.marks.debug.breakpoint_at(line).is_none() {
             let (top, height) = rows.rows[line - 1];
             // A faint dot where a click would put one.
             ui.painter().with_clip_rect(gutter).circle_filled(
@@ -225,10 +225,10 @@ pub(in crate::pine_studio::editor) fn breakpoint_gutter(
     if response.secondary_clicked()
         && let Some(line) = clicked_line(response.interact_pointer_pos())
     {
-        state.menu_line = Some(line);
+        state.gutter.menu_line = Some(line);
     }
-    if let Some(line) = state.menu_line {
-        let mark = state.debug.breakpoint_at(line).copied();
+    if let Some(line) = state.gutter.menu_line {
+        let mark = state.marks.debug.breakpoint_at(line).copied();
         egui::Popup::context_menu(&response)
             .frame(kit::menu_frame())
             .show(|ui| {

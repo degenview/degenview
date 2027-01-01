@@ -1,7 +1,7 @@
 //! The editor driven the way a person drives it: synthetic keys and clicks through `show`.
 
 use super::*;
-use eframe::egui::PointerButton;
+use eframe::egui::{FontId, PointerButton};
 
 pub(super) const SCRIPT: &str =
     "//@version=6\nindicator(\"T\")\nlen = 14\nplot(ta.sma(close, len))\n";
@@ -297,7 +297,7 @@ fn rename_applies_to_every_use_as_one_undo_step() {
         "//@version=6\nindicator(\"T\")\nperiod = 14\nplot(ta.sma(close, period))\n"
     );
     assert!(
-        h.state.completion.is_none() && !h.state.completion_wanted,
+        h.state.suggestions.list.is_none() && !h.state.suggestions.wanted,
         "a rename is not typing: no suggestions"
     );
     h.frame(vec![key(Key::Z, cmd())]);
@@ -810,7 +810,7 @@ fn gallery_of_the_call_list() {
             .set_char_range(Some(CCursorRange::one(CCursor::new(inside))));
         edit_state.store(&screen.ctx, state.id);
         run(&mut screen, &mut state, vec![]);
-        let caret = state.caret_rect.expect("a caret");
+        let caret = state.placement.caret.expect("a caret");
         let target = caret.center();
         run(&mut screen, &mut state, vec![Event::PointerMoved(target)]);
         let press = |pressed| Event::PointerButton {

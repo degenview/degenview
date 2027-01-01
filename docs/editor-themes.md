@@ -54,11 +54,11 @@ above a line that declares `close` is the builtin (the same rule `PINE7006` uses
 variables and functions, but not parameters. Half-typed code never fails; it resolves less.
 
 Spans carry roles, not colours, and `layout_job` looks the colour up when the text is laid out. So a
-colour change classifies nothing again, and the span cache (`EditorState::spans()`, keyed on the
+colour change classifies nothing again, and the span cache (`EditorState::analysis()`, keyed on the
 text) is untouched by a theme change. `layout_job` joins neighbouring runs of equal colour into one
 `LayoutSection` (egui shapes each section on its own), which is why giving user names and punctuation
 the default colour, as Dark and Light do, costs nothing. Text typed in a frame is classified once, by
-the layouter, and handed to the state afterwards (`Classified`), so the next frame finds the spans and
+the layouter, and handed to the state afterwards (`Analysis`), so the next frame finds the spans and
 the symbol table cached.
 
 ## The model

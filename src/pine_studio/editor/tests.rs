@@ -1,12 +1,16 @@
-use super::completion_view::{COMPLETION_ROW_HEIGHT, COMPLETION_ROWS, accept_completion};
+use super::completion_view::{
+    COMPLETION_ROW_HEIGHT, COMPLETION_ROWS, CompletionView, accept_completion,
+};
 use super::diff::ChangeKind;
 use super::gutter::changes::apply_hunk_edit;
 use super::indent_guides::indent_levels;
+use super::reveal::Flash;
 use super::status::status_chip;
 use super::*;
+use crate::pine_studio::profiler::marks::ProfileColumn;
 use degenview_pine::syntax::token::DiagnosticSeverity;
 use degenview_pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
-use eframe::egui::Color32;
+use eframe::egui::{Color32, Vec2};
 
 fn diagnostic(
     severity: DiagnosticSeverity,
@@ -116,7 +120,7 @@ fn the_find_bar_steps_through_matches_and_draws() {
     state.find.query = "PLOT".into();
     step_match(&mut state, true);
     assert_eq!(state.find.current, 1);
-    assert_eq!(state.select_to, Some(12..16));
+    assert_eq!(state.reveal.select_to, Some(12..16));
     step_match(&mut state, true);
     step_match(&mut state, true);
     assert_eq!(state.find.current, 0, "wraps past the last match");
@@ -142,7 +146,7 @@ fn accepting_a_suggestion_replaces_the_typed_prefix() {
     let caret = state.source.chars().count();
     let completion = completion::complete(&state.source, caret, false).expect("suggestions");
     assert_eq!(completion.items[0].label, "ta.pivot_point_levels");
-    state.completion = Some(CompletionView {
+    state.suggestions.list = Some(CompletionView {
         completion,
         selected: 2,
         scroll_to_selected: false,
@@ -150,7 +154,7 @@ fn accepting_a_suggestion_replaces_the_typed_prefix() {
     let ctx = egui::Context::default();
     assert!(accept_completion(&ctx, &mut state));
     assert_eq!(state.source, "x = ta.pivotlow()");
-    assert!(state.completion.is_none());
+    assert!(state.suggestions.list.is_none());
     assert!(
         !accept_completion(&ctx, &mut state),
         "nothing left to accept"
@@ -160,7 +164,7 @@ fn accepting_a_suggestion_replaces_the_typed_prefix() {
 #[test]
 fn the_editor_draws_with_suggestions_open() {
     let mut state = EditorState::new("s", "plot(cl", "");
-    state.completion_wanted = true;
+    state.suggestions.wanted = true;
     let ctx = egui::Context::default();
     for _ in 0..3 {
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -180,7 +184,7 @@ fn accept(source: &str, label: &str) -> (String, usize) {
         .iter()
         .position(|item| item.label == label)
         .expect("the suggestion is offered");
-    state.completion = Some(CompletionView {
+    state.suggestions.list = Some(CompletionView {
         completion,
         selected,
         scroll_to_selected: false,
@@ -224,7 +228,7 @@ fn accepting_anything_else_adds_no_parentheses() {
         .iter()
         .position(|i| i.label == "ta.sma")
         .unwrap();
-    state.completion = Some(CompletionView {
+    state.suggestions.list = Some(CompletionView {
         completion,
         selected,
         scroll_to_selected: false,
@@ -286,11 +290,12 @@ fn the_suggestion_list_shows_ten_rows_and_follows_the_arrow_keys() {
         .set_char_range(Some(CCursorRange::one(CCursor::new(6usize))));
     edit.store(&ctx, state.id);
     ctx.memory_mut(|memory| memory.request_focus(state.id));
-    state.completion_wanted = true;
-    state.last_caret = Some(6);
+    state.suggestions.wanted = true;
+    state.suggestions.last_caret = Some(6);
     draw_suggestions(&ctx, &mut state, &mut clock, Vec::new());
     let count = state
-        .completion
+        .suggestions
+        .list
         .as_ref()
         .expect("suggestions")
         .completion
@@ -404,15 +409,16 @@ fn the_signature_panel_hides_when_the_caret_is_scrolled_out_of_the_editor() {
     let panel = ctx
         .memory(|memory| memory.area_rect(Id::unique("script-signature")))
         .expect("laid out");
-    let visible = state.text_visible.expect("set by show");
+    let visible = state.placement.text.expect("set by show");
     assert!(
         visible.contains_rect(panel),
         "the panel {panel:?} stays inside the text {visible:?}"
     );
     assert!(
-        !state.caret_hidden,
+        !state.placement.caret_hidden(),
         "the caret was scrolled into view: {:?} scroll {}",
-        state.caret_rect, state.scroll_y
+        state.placement.caret,
+        state.placement.scroll_y
     );
     // The wheel scrolls the text but not the caret: it leaves the editor, and the panel with it.
     let wheel = Event::MouseWheel {
@@ -429,7 +435,10 @@ fn the_signature_panel_hides_when_the_caret_is_scrolled_out_of_the_editor() {
     for _ in 0..4 {
         frame(vec![wheel.clone()], &mut state);
     }
-    assert!(state.caret_hidden, "the caret is below the editor now");
+    assert!(
+        state.placement.caret_hidden(),
+        "the caret is below the editor now"
+    );
     assert!(!drawn(&ctx), "so the panel is not drawn over what is below");
 }
 
@@ -437,7 +446,7 @@ fn the_signature_panel_hides_when_the_caret_is_scrolled_out_of_the_editor() {
 fn showing_a_line_flashes_all_of_it_and_a_jump_only_its_spot() {
     let mut state = EditorState::new("s", "a\nbb\nccc", "");
     state.show_line(2);
-    let flash = state.flash.expect("flashing");
+    let flash = state.reveal.flash.expect("flashing");
     assert!(flash.whole_line);
     assert_eq!(flash.index, 2, "the start of the second line");
     assert!(flash.strength() > 0.9, "strongest when it starts");
@@ -538,23 +547,26 @@ fn hunk_edits_reject_stale_hunks_without_touching_the_text() {
     let hunk = state.changes().hunks()[0].clone();
     state.source = "a\nXY\nc\n".into();
     let ctx = egui::Context::default();
-    state.preview = Some(hunk.clone());
+    state.gutter.preview = Some(hunk.clone());
     assert!(!apply_hunk_edit(&ctx, &mut state, &hunk));
     assert_eq!(state.source, "a\nXY\nc\n");
-    assert!(state.preview.is_none(), "the stale comparison closes");
+    assert!(
+        state.gutter.preview.is_none(),
+        "the stale comparison closes"
+    );
 }
 
 #[test]
 fn an_open_comparison_closes_when_its_change_is_edited_away() {
     let mut state = EditorState::new("s", "a\nX\nc\n", "a\nb\nc\n");
-    state.preview = Some(state.changes().hunks()[0].clone());
+    state.gutter.preview = Some(state.changes().hunks()[0].clone());
     let ctx = egui::Context::default();
     run_frame(&ctx, &mut state, 0.0, vec![]);
     run_frame(&ctx, &mut state, 0.1, vec![]);
-    assert!(state.preview.is_some(), "still the same change");
+    assert!(state.gutter.preview.is_some(), "still the same change");
     state.source = "a\nb\nc\n".into();
     run_frame(&ctx, &mut state, 0.2, vec![]);
-    assert!(state.preview.is_none());
+    assert!(state.gutter.preview.is_none());
 }
 
 #[test]
@@ -649,11 +661,11 @@ fn the_gutter_draws_every_kind_of_change() {
         let mut state = EditorState::new("s", &current, &saved);
         let ctx = egui::Context::default();
         assert_eq!(state.changes().hunks().len(), 3);
-        state.preview = Some(state.changes().hunks()[1].clone());
+        state.gutter.preview = Some(state.changes().hunks()[1].clone());
         for step in 0..4 {
             run_frame(&ctx, &mut state, f64::from(step) * 0.1, vec![]);
         }
-        assert!(state.preview.is_some());
+        assert!(state.gutter.preview.is_some());
     }
 }
 
@@ -718,18 +730,18 @@ fn hovering_a_line_in_the_profile_column_washes_the_block_it_covers() {
     for step in 0..3 {
         run_frame(&ctx, &mut state, f64::from(step) * 0.1, vec![]);
     }
-    assert_eq!(state.profile_hover, None);
+    assert_eq!(state.gutter.profile_hover, None);
     let mut found = None;
     let mut y = 4.0;
     while y < 140.0 && found.is_none() {
         move_to(&ctx, &mut state, 30.0, y, 1.0 + f64::from(y));
-        found = state.profile_hover;
+        found = state.gutter.profile_hover;
         y += 3.0;
     }
     assert!(found.is_some(), "the pointer found a measured line");
     // Leaving the column ends it.
     move_to(&ctx, &mut state, 400.0, 60.0, 500.0);
-    assert_eq!(state.profile_hover, None);
+    assert_eq!(state.gutter.profile_hover, None);
 }
 
 #[test]
@@ -743,5 +755,5 @@ fn an_empty_column_says_why_and_hovers_nothing() {
         run_frame(&ctx, &mut state, f64::from(step) * 0.1, vec![]);
     }
     move_to(&ctx, &mut state, 30.0, 40.0, 5.0);
-    assert_eq!(state.profile_hover, None);
+    assert_eq!(state.gutter.profile_hover, None);
 }
