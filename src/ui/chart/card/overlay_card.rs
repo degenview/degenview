@@ -11,8 +11,11 @@
 use super::overlays::{LineState, OverlayFrame, OverlayLine};
 use super::{ChartCard, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP, View, truncated};
 use crate::i18n::tr;
+use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::feed::OverlayStatus;
-use crate::model::overlay::{Move, OverlayCommand, OverlayId, OverlayScale, ScaleChoice};
+use crate::model::overlay::{
+    ChartOverlay, Move, OverlayCommand, OverlayId, OverlayScale, ScaleChoice,
+};
 use crate::ui::chart::indicator_action::Action;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{chart::settings::overlay_popover, kit, theme};
@@ -102,6 +105,99 @@ struct Row<'a> {
     dim: bool,
 }
 
+/// Where the card and its rows go.
+struct Measured {
+    font: FontId,
+    /// A row is as tall as the OHLC box's text, so the card is as tall as that box with one
+    /// market on it, and a control button is as tall as its row.
+    row_height: f32,
+    /// From the top of one row to the next one's.
+    stride: f32,
+    /// The rows there is room for; the last line then counts the others.
+    shown: usize,
+    more: usize,
+    name_width: f32,
+    card: Rect,
+}
+
+impl Measured {
+    /// The card under `top`, with room for its controls while it is `held`.
+    fn new(painter: &Painter, plot: Rect, top: f32, rows: &[Row], held: bool) -> Self {
+        let font = FontId::monospace(10.0);
+        let size_of = |text: &str| {
+            painter
+                .layout_no_wrap(text.to_owned(), font.clone(), Color32::WHITE)
+                .size()
+        };
+        let row_height = size_of("0").y;
+        let pad = READOUT_PAD;
+        let stride = row_height + READOUT_ROW_GAP;
+        let room = (plot.bottom() - top - 8.0 - 2.0 * pad.y + READOUT_ROW_GAP) / stride;
+        let fit = room.floor().max(1.0) as usize;
+        let shown = if rows.len() > fit {
+            fit.saturating_sub(1).max(1)
+        } else {
+            rows.len()
+        };
+        let more = rows.len() - shown;
+        let (name_width, value_width) =
+            rows.iter()
+                .take(shown)
+                .fold((0.0f32, 0.0f32), |(name, value), row| {
+                    (
+                        name.max(size_of(&row.name).x),
+                        value.max(size_of(&row.value).x),
+                    )
+                });
+        // The room for the controls is only there while the pointer is on the card (or a settings
+        // popover is up): at rest the card is as wide as its text. The pointer is on the narrow card
+        // before it widens and on the wide one until it leaves, so the width cannot flip-flop.
+        let controls_room = if held {
+            8.0 + (3.0 * row_height + 2.0 * CONTROL_GAP)
+        } else {
+            0.0
+        };
+        let lines = shown + usize::from(more > 0);
+        let inner = Vec2::new(
+            12.0 + name_width + 8.0 + value_width + controls_room,
+            lines as f32 * row_height + lines.saturating_sub(1) as f32 * READOUT_ROW_GAP,
+        );
+        let origin = Pos2::new(plot.left() + READOUT_MARGIN, top + 4.0);
+        Self {
+            font,
+            row_height,
+            stride,
+            shown,
+            more,
+            name_width,
+            card: Rect::from_min_size(origin, inner + pad * 2.0),
+        }
+    }
+
+    /// The top left corner of what the row at `index` writes.
+    fn row_origin(&self, index: usize) -> Pos2 {
+        let down = Vec2::new(0.0, index as f32 * self.stride);
+        self.card.min + READOUT_PAD + down
+    }
+
+    fn row_rect(&self, index: usize) -> Rect {
+        Rect::from_min_size(
+            Pos2::new(
+                self.card.left() + 2.0,
+                self.row_origin(index).y - READOUT_ROW_GAP / 2.0,
+            ),
+            vec2(self.card.width() - 4.0, self.stride),
+        )
+    }
+}
+
+/// What a row of the card reports.
+#[derive(Default)]
+struct RowResult {
+    action: Option<CardAction>,
+    menu_open: bool,
+}
+
 impl ChartCard {
     /// Draws the card and answers its controls. `plot` is the part of the plot under the header.
     pub(super) fn overlay_card(
@@ -132,84 +228,12 @@ impl ChartCard {
         };
 
         let painter = ui.painter().clone();
-        let mode = view.scale.mode;
-        let format = self.appearance.price_format();
-        let rows: Vec<Row> = frame
-            .lines
-            .iter()
-            .map(|line| {
-                let dim = line.state != LineState::Drawn
-                    && !matches!(
-                        line.state,
-                        LineState::Waiting | LineState::NoOverlap | LineState::NoBaseline
-                    );
-                let value = if line.state == LineState::Hidden {
-                    "hidden".to_owned()
-                } else {
-                    line.values
-                        .get(memo.index)
-                        .copied()
-                        .flatten()
-                        .map_or_else(|| "—".to_owned(), |value| line.text(value, mode, format))
-                };
-                Row {
-                    line,
-                    name: truncated(&line.overlay.name(), NAME_CHARS),
-                    value,
-                    dim,
-                }
-            })
-            .collect();
-
-        let font = FontId::monospace(10.0);
-        let width_of = |text: &str| {
-            painter
-                .layout_no_wrap(text.to_owned(), font.clone(), Color32::WHITE)
-                .size()
-                .x
-        };
-        // A row is as tall as the OHLC box's text, so the card is as tall as that box with one
-        // market on it, and a control button is as tall as its row.
-        let row_h = painter
-            .layout_no_wrap("0".into(), font.clone(), Color32::WHITE)
-            .size()
-            .y;
-        let controls_width = 3.0 * row_h + 2.0 * CONTROL_GAP;
-        let pad = READOUT_PAD;
-        let stride = row_h + READOUT_ROW_GAP;
-        let room = (plot.bottom() - memo.top - 8.0 - 2.0 * pad.y + READOUT_ROW_GAP) / stride;
-        let fit = room.floor().max(1.0) as usize;
-        let more = rows.len().saturating_sub(fit);
-        let shown_rows = if more > 0 {
-            fit.saturating_sub(1).max(1)
-        } else {
-            rows.len()
-        };
-        let more = rows.len() - shown_rows;
-        let name_width = rows
-            .iter()
-            .take(shown_rows)
-            .map(|row| width_of(&row.name))
-            .fold(0.0, f32::max);
-        let value_width = rows
-            .iter()
-            .take(shown_rows)
-            .map(|row| width_of(&row.value))
-            .fold(0.0, f32::max);
-        // The room for the controls is only there while the pointer is on the card (or a settings
-        // popover is up): at rest the card is as wide as its text. The pointer is on the narrow card
-        // before it widens and on the wide one until it leaves, so the width cannot flip-flop.
+        let rows = self.card_rows(frame, memo.index, view.scale.mode);
         let pointer_on_card =
             interactive && memo.rect.is_some_and(|rect| ui.rect_contains_pointer(rect));
-        let on_card = pointer_on_card || open.is_some() || memo.menu.is_some();
-        let controls_room = if on_card { 8.0 + controls_width } else { 0.0 };
-        let lines = shown_rows + usize::from(more > 0);
-        let inner = Vec2::new(
-            12.0 + name_width + 8.0 + value_width + controls_room,
-            lines as f32 * row_h + lines.saturating_sub(1) as f32 * READOUT_ROW_GAP,
-        );
-        let origin = Pos2::new(plot.left() + READOUT_MARGIN, memo.top + 4.0);
-        let card = Rect::from_min_size(origin, inner + pad * 2.0);
+        let held = pointer_on_card || open.is_some() || memo.menu.is_some();
+        let measured = Measured::new(&painter, plot, memo.top, &rows, held);
+        let card = measured.card;
         ctx.data_mut(|data| {
             data.insert_temp(
                 memo_id(chart_id),
@@ -238,96 +262,36 @@ impl ChartCard {
 
         let mut action = None;
         let mut menu = None;
-        let count = self.overlay_list().len();
-        let own_scales: Vec<(OverlayId, String)> = self
-            .overlay_list()
-            .iter()
-            .filter_map(|overlay| match overlay.scale {
-                OverlayScale::Own(group) if group == overlay.id => {
-                    Some((overlay.id, overlay.name()))
-                }
-                _ => None,
-            })
-            .collect();
-        for (n, row) in rows.iter().take(shown_rows).enumerate() {
-            let overlay = row.line.overlay;
-            let id = overlay.id;
-            let top = origin.y + pad.y + n as f32 * stride;
-            let row_rect = Rect::from_min_size(
-                Pos2::new(origin.x + 2.0, top - READOUT_ROW_GAP / 2.0),
-                vec2(card.width() - 4.0, row_h + READOUT_ROW_GAP),
-            );
+        for (n, row) in rows.iter().take(measured.shown).enumerate() {
+            let id = row.line.overlay.id;
             // Its settings or its menu are open: the row stays marked while the pointer is on them.
             let held = open == Some((chart_id, id)) || memo.menu == Some(id);
+            let row_rect = measured.row_rect(n);
             let hovered = interactive && (ui.rect_contains_pointer(row_rect) || held);
             if hovered {
                 painter.rect_filled(row_rect, 3.0, theme::ink(if held { 18 } else { 10 }));
             }
-            self.paint_row(
-                &painter,
-                row,
-                &font,
-                (origin.x + pad.x, top),
-                (name_width, row_h),
-            );
-            if !interactive {
-                continue;
+            paint_row(&painter, row, &measured, measured.row_origin(n));
+            if interactive {
+                let result = self.answer_row(ui, chart_id, row, n, &measured, hovered);
+                action = action.or(result.action);
+                if result.menu_open {
+                    menu = Some(id);
+                }
             }
-            let response = ui
-                .interact(
-                    row_rect,
-                    memo_id(chart_id).with(("row", id)),
-                    Sense::click(),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
-            let mut on_control = false;
-            if hovered {
-                let controls =
-                    self.row_controls(ui, chart_id, row_rect, overlay.visible, id, row_h);
-                action = action.or(controls.action);
-                on_control = controls.hovered;
-            }
-            if response.clicked() && action.is_none() {
-                action = Some(Action::ConfigureOverlay(id, row_rect));
-            }
-            // The row's tooltip stays up while the pointer is anywhere in the row, and egui shows one
-            // tooltip per layer, so over a button it would hide the button's own.
-            if !on_control {
-                response.clone().on_hover_text(self.row_note(row));
-            }
-            let first = n == 0;
-            let last = n + 1 == count;
-            let scale = overlay.scale;
-            let visible = overlay.visible;
-            let others: Vec<_> = own_scales
-                .iter()
-                .filter(|(other, _)| *other != id)
-                .cloned()
-                .collect();
-            let labels = menu_labels(visible, &others);
-            let rows_for_menu: Vec<(&str, Option<&str>)> =
-                labels.iter().map(|label| (label.as_str(), None)).collect();
-            let mut chosen = None;
-            let shown_menu = kit::fitted_context_menu(ui, &response, &rows_for_menu, |ui| {
-                chosen = row_menu(ui, id, visible, scale, first, last, &others, row_rect);
-            });
-            if shown_menu.is_some() {
-                menu = Some(id);
-            }
-            action = action.or(chosen);
         }
         ctx.data_mut(|data| {
             if let Some(memo) = data.get_temp::<Memo>(memo_id(chart_id)) {
                 data.insert_temp(memo_id(chart_id), Memo { menu, ..memo });
             }
         });
-        if more > 0 {
-            let y = origin.y + pad.y + shown_rows as f32 * stride + row_h / 2.0;
+        if measured.more > 0 {
+            let origin = measured.row_origin(measured.shown);
             painter.text(
-                Pos2::new(origin.x + pad.x, y),
+                Pos2::new(origin.x, origin.y + measured.row_height / 2.0),
                 Align2::LEFT_CENTER,
-                tr!("+{count} more", count = more),
-                font,
+                tr!("+{count} more", count = measured.more),
+                measured.font,
                 theme::text_secondary(),
             );
         }
@@ -338,6 +302,93 @@ impl ChartCard {
         }
     }
 
+    /// What the card says of each market on the bar at `index` of those in view.
+    fn card_rows<'a>(
+        &self,
+        frame: &'a OverlayFrame,
+        index: usize,
+        mode: PriceScaleMode,
+    ) -> Vec<Row<'a>> {
+        let format = self.appearance.price_format();
+        let row = |line: &'a OverlayLine<'a>| {
+            let dim = line.state != LineState::Drawn
+                && !matches!(
+                    line.state,
+                    LineState::Waiting | LineState::NoOverlap | LineState::NoBaseline
+                );
+            let value = if line.state == LineState::Hidden {
+                "hidden".to_owned()
+            } else {
+                line.values
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .map_or_else(|| "—".to_owned(), |value| line.text(value, mode, format))
+            };
+            Row {
+                line,
+                name: truncated(&line.overlay.name(), NAME_CHARS),
+                value,
+                dim,
+            }
+        };
+        frame.lines.iter().map(row).collect()
+    }
+
+    /// Takes the clicks on the row at `index`, its buttons and its menu.
+    fn answer_row(
+        &self,
+        ui: &mut Ui,
+        chart_id: u64,
+        row: &Row,
+        index: usize,
+        measured: &Measured,
+        hovered: bool,
+    ) -> RowResult {
+        let overlay = row.line.overlay;
+        let id = overlay.id;
+        let row_rect = measured.row_rect(index);
+        let response = ui
+            .interact(
+                row_rect,
+                memo_id(chart_id).with(("row", id)),
+                Sense::click(),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let controls = if hovered {
+            let height = measured.row_height;
+            self.row_controls(ui, chart_id, row_rect, overlay.visible, id, height)
+        } else {
+            RowControls::default()
+        };
+        let clicked = response
+            .clicked()
+            .then_some(Action::ConfigureOverlay(id, row_rect));
+        // The row's tooltip stays up while the pointer is anywhere in the row, and egui shows one
+        // tooltip per layer, so over a button it would hide the button's own.
+        if !controls.hovered {
+            response.clone().on_hover_text(self.row_note(row));
+        }
+        let others: Vec<(OverlayId, String)> = self
+            .overlay_list()
+            .iter()
+            .filter(|other| other.id != id && other.scale == OverlayScale::Own(other.id))
+            .map(|other| (other.id, other.name()))
+            .collect();
+        let labels = menu_labels(overlay.visible, &others);
+        let rows_for_menu: Vec<(&str, Option<&str>)> =
+            labels.iter().map(|label| (label.as_str(), None)).collect();
+        let ends = (index == 0, index + 1 == self.overlay_list().len());
+        let mut chosen = None;
+        let shown_menu = kit::fitted_context_menu(ui, &response, &rows_for_menu, |ui| {
+            chosen = row_menu(ui, overlay, ends, &others, row_rect);
+        });
+        RowResult {
+            action: controls.action.or(clicked).or(chosen),
+            menu_open: shown_menu.is_some(),
+        }
+    }
+
     /// The card goes: its place is forgotten so a pointer near it later does not keep it.
     fn forget_card(&self, ctx: &Context, chart_id: u64) {
         if let Some(memo) = ctx.data(|data| data.get_temp::<Memo>(memo_id(chart_id)))
@@ -345,42 +396,6 @@ impl ChartCard {
         {
             ctx.data_mut(|data| data.insert_temp(memo_id(chart_id), Memo { rect: None, ..memo }));
         }
-    }
-
-    /// Dot, name and value of one row.
-    fn paint_row(
-        &self,
-        painter: &Painter,
-        row: &Row,
-        font: &FontId,
-        (left, top): (f32, f32),
-        (name_width, row_h): (f32, f32),
-    ) {
-        let mid = top + row_h / 2.0;
-        let color = if row.dim {
-            theme::text_tertiary()
-        } else {
-            row.line.color()
-        };
-        painter.circle_filled(Pos2::new(left + 3.0, mid), 3.0, color);
-        painter.text(
-            Pos2::new(left + 12.0, mid),
-            Align2::LEFT_CENTER,
-            &row.name,
-            font.clone(),
-            if row.dim {
-                theme::text_secondary()
-            } else {
-                theme::text_primary()
-            },
-        );
-        painter.text(
-            Pos2::new(left + 12.0 + name_width + 8.0, mid),
-            Align2::LEFT_CENTER,
-            &row.value,
-            font.clone(),
-            color,
-        );
     }
 
     /// Eye, settings and remove at the right end of a hovered row.
@@ -510,19 +525,46 @@ fn menu_labels(visible: bool, others: &[(OverlayId, String)]) -> Vec<String> {
     labels
 }
 
+/// Dot, name and value of one row.
+fn paint_row(painter: &Painter, row: &Row, measured: &Measured, at: Pos2) {
+    let (font, left) = (&measured.font, at.x);
+    let mid = at.y + measured.row_height / 2.0;
+    let color = if row.dim {
+        theme::text_tertiary()
+    } else {
+        row.line.color()
+    };
+    painter.circle_filled(Pos2::new(left + 3.0, mid), 3.0, color);
+    painter.text(
+        Pos2::new(left + 12.0, mid),
+        Align2::LEFT_CENTER,
+        &row.name,
+        font.clone(),
+        if row.dim {
+            theme::text_secondary()
+        } else {
+            theme::text_primary()
+        },
+    );
+    painter.text(
+        Pos2::new(left + 12.0 + measured.name_width + 8.0, mid),
+        Align2::LEFT_CENTER,
+        &row.value,
+        font.clone(),
+        color,
+    );
+}
+
 /// The right-click menu of a row: show or hide, its settings, its scale and place in the drawing
 /// order, and remove.
-#[allow(clippy::too_many_arguments)]
 fn row_menu(
     ui: &mut Ui,
-    id: OverlayId,
-    visible: bool,
-    scale: OverlayScale,
-    first: bool,
-    last: bool,
+    overlay: &ChartOverlay,
+    (first, last): (bool, bool),
     others: &[(OverlayId, String)],
     row: Rect,
 ) -> Option<CardAction> {
+    let (id, visible, scale) = (overlay.id, overlay.visible, overlay.scale);
     let mut action = None;
     ui.spacing_mut().item_spacing.y = 0.0;
     let (icon, label) = if visible {
