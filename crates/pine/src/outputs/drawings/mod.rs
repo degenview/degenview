@@ -18,6 +18,7 @@
 
 use std::collections::HashMap;
 
+use crate::compiler::program::DeclarationMetadata;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::types::RuntimeContext;
@@ -47,6 +48,7 @@ use table::{
 /// `color.blue`, the default drawing color.
 pub const DEFAULT_COLOR: u32 = 0x2196_f3ff;
 const OPAQUE_BLACK: u32 = 0x0000_00ff;
+/// How many of each kind a script keeps when its declaration does not say.
 const DEFAULT_DRAWING_LIMIT: usize = 50;
 pub(crate) const CHART_POINT_TYPE: &str = "chart.point";
 
@@ -56,13 +58,44 @@ pub struct Arg {
     pub value: RuntimeValue,
 }
 
-/// The per-script drawing caps declared by `max_lines_count` etc. `None` means the default.
-#[derive(Clone, Copy, Debug, Default)]
+/// How many lines, labels, boxes and polylines the script keeps; past that the oldest go.
+#[derive(Clone, Copy, Debug)]
 pub struct DrawingLimits {
-    pub max_lines: Option<i64>,
-    pub max_labels: Option<i64>,
-    pub max_boxes: Option<i64>,
-    pub max_polylines: Option<i64>,
+    max_lines: usize,
+    max_labels: usize,
+    max_boxes: usize,
+    max_polylines: usize,
+}
+
+impl DrawingLimits {
+    pub fn declared(declaration: &DeclarationMetadata) -> Self {
+        let limit = |parameter: &str, count: Option<i64>| {
+            count
+                .and_then(|count| count_in_range(parameter, count))
+                .map_or(DEFAULT_DRAWING_LIMIT, |(count, _)| count as usize)
+        };
+        Self {
+            max_lines: limit("max_lines_count", declaration.max_lines_count),
+            max_labels: limit("max_labels_count", declaration.max_labels_count),
+            max_boxes: limit("max_boxes_count", declaration.max_boxes_count),
+            max_polylines: limit("max_polylines_count", declaration.max_polylines_count),
+        }
+    }
+}
+
+/// The count a script gets when its declaration gives `count` for `parameter`, and the most it may
+/// ask for: TradingView documents 1 to 500, for polylines 1 to 100. None for any other parameter.
+///
+/// A number outside the range gives its nearest end, with a warning from the compiler. Third
+/// parties report that TradingView refuses such a script (CE10178, for lines, labels and boxes);
+/// that is not measured, so it is no error here.
+pub(crate) fn count_in_range(parameter: &str, count: i64) -> Option<(i64, i64)> {
+    let most = match parameter {
+        "max_lines_count" | "max_labels_count" | "max_boxes_count" => 500,
+        "max_polylines_count" => 100,
+        _ => return None,
+    };
+    Some((count.clamp(1, most), most))
 }
 
 /// An enumeration of Pine builtin constants sharing a namespace (`size.tiny`, `line.style_solid`).
@@ -278,14 +311,7 @@ fn allocate(state: &mut RuntimeState) -> usize {
     state.next_reference
 }
 
-fn limit(declared: Option<i64>) -> usize {
-    declared
-        .map(|count| count.max(1) as usize)
-        .unwrap_or(DEFAULT_DRAWING_LIMIT)
-}
-
-fn cap<T>(objects: &mut FastMap<usize, T>, declared: Option<i64>) {
-    let cap = limit(declared);
+fn cap<T>(objects: &mut FastMap<usize, T>, cap: usize) {
     while objects.len() > cap {
         let Some(oldest) = objects.keys().copied().min() else {
             break;

@@ -249,7 +249,7 @@ impl Session {
             "polyline.all" => handles(RefKind::Polyline, &self.working.polylines),
             _ => return None,
         };
-        Some(array::new_array(&mut self.working, items))
+        Some(array::new_array_within_limits(&mut self.working, items))
     }
 
     /// The drawing list `name` as it was `back` bars ago; None when `name` is no drawing list or
@@ -265,7 +265,7 @@ impl Session {
             return None;
         };
         let items = self.working.arrays.items(id)?.to_vec();
-        Some(array::new_array(&mut self.working, items))
+        Some(array::new_array_within_limits(&mut self.working, items))
     }
 
     /// `object.field.field`: the parser folds a dotted chain on a plain name into one identifier, so

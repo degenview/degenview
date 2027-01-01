@@ -35,7 +35,7 @@ fn run(state: &mut RuntimeState, name: &str, args: &[Arg]) -> Result<RuntimeValu
         args,
         state,
         &RuntimeContext::new(bar(0, 0.0), Default::default()),
-        &DrawingLimits::default(),
+        &DrawingLimits::declared(&DeclarationMetadata::default()),
         SourceRange::ZERO,
     )
 }
@@ -239,7 +239,7 @@ fn polyline_collects_known_points() {
     let mut state = RuntimeState::default();
     let a = point(&mut state, 1, 10.0);
     let b = point(&mut state, 2, 20.0);
-    let array = crate::builtins::array::new_array(&mut state, vec![a, b, Na]);
+    let array = crate::builtins::array::new_array_within_limits(&mut state, vec![a, b, Na]);
     let polyline = run(&mut state, "polyline.new", &[arg(array)]).unwrap();
     let RuntimeValue::Ref(RefKind::Polyline, id) = polyline else {
         panic!("{polyline:?}")
@@ -317,7 +317,7 @@ fn force_overlay_is_recorded_on_every_drawing_that_takes_it() {
 
     let a = point(&mut state, 1, 10.0);
     let b = point(&mut state, 2, 20.0);
-    let array = crate::builtins::array::new_array(&mut state, vec![a, b]);
+    let array = crate::builtins::array::new_array_within_limits(&mut state, vec![a, b]);
     let polyline = run(&mut state, "polyline.new", &[arg(array.clone()), forced()]).unwrap();
     let plain_polyline = run(&mut state, "polyline.new", &[arg(array)]).unwrap();
     let (RuntimeValue::Ref(_, polyline_id), RuntimeValue::Ref(_, plain_polyline_id)) =

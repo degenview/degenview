@@ -161,6 +161,122 @@ fn drawing_calls_honor_the_limits_from_the_script_declaration() {
     assert_eq!(session.output().lines[1].x1, 2);
 }
 
+/// Every kind, in both declarations: a count outside 1 to 500 (polylines: 100) is the nearest end,
+/// the newest drawings stay, and `line.all` and its siblings list what is drawn.
+#[test]
+fn declared_drawing_limits_stay_within_the_documented_range() {
+    let kinds = [
+        ("line", "lines", "line.new(0, i, 1, i)", 500),
+        ("label", "labels", "label.new(0, i)", 500),
+        ("box", "boxes", "box.new(0, i, 1, 0)", 500),
+        (
+            "polyline",
+            "polylines",
+            "polyline.new(array.from(chart.point.from_index(0, i), chart.point.from_index(1, i)))",
+            100,
+        ),
+    ];
+    for (kind, plural, create, most) in kinds {
+        let over = most + 1;
+        let cases = [
+            (format!("{over}"), most),
+            ("200000".to_owned(), most),
+            ("BIG".to_owned(), most),
+            ("BIG * 2".to_owned(), most),
+            (format!("{most}"), most),
+            ("3".to_owned(), 3),
+            ("1".to_owned(), 1),
+            ("0".to_owned(), 1),
+            ("-5".to_owned(), 1),
+        ];
+        for declaration in ["indicator", "strategy"] {
+            for (count, kept) in &cases {
+                let source = format!(
+                    "//@version=6\nBIG = 1000\n\
+                     {declaration}(\"T\", overlay = true, max_{plural}_count = {count})\n\
+                     for i = 1 to {over}\n    {create}\n\
+                     plot({kind}.all.size())"
+                );
+                let session = run_over(&source, &[hourly(0)]);
+                let output = session.output();
+                let prices: Vec<f64> = match kind {
+                    "line" => output.lines.iter().map(|line| line.y1).collect(),
+                    "label" => output.labels.iter().map(|label| label.y).collect(),
+                    "box" => output.boxes.iter().map(|drawn| drawn.top).collect(),
+                    _ => output
+                        .polylines
+                        .iter()
+                        .map(|drawn| drawn.points[0].price)
+                        .collect(),
+                };
+                let newest: Vec<f64> = (over - kept + 1..=over).map(f64::from).collect();
+                assert_eq!(prices, newest, "{source}");
+                assert_eq!(output.plots[0].values, [Some(f64::from(*kept))], "{source}");
+            }
+        }
+    }
+}
+
+/// A count that is not used as written says so, once, naming both numbers.
+#[test]
+fn a_declared_drawing_limit_outside_the_range_is_warned_about() {
+    let warnings = |declaration: &str, argument: &str| -> Vec<String> {
+        let source = format!(
+            "//@version=6\nBIG = 1000\nn = input.int(700, \"n\")\n\
+             {declaration}(\"T\", overlay = true, {argument})\nplot(close)"
+        );
+        let program =
+            crate::compiler::compile(&source, Limits::default(), &crate::compiler::NoLibraries);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        program
+            .diagnostics
+            .iter()
+            .map(|d| {
+                assert_eq!((d.code.as_str(), d.range.start.line), ("PINE7001", 4));
+                d.message.clone()
+            })
+            .collect()
+    };
+    for (kind, most) in [
+        ("lines", 500),
+        ("labels", 500),
+        ("boxes", 500),
+        ("polylines", 100),
+    ] {
+        for declaration in ["indicator", "strategy"] {
+            for (written, count, used) in [
+                (format!("{}", most + 1), most + 1, most),
+                ("BIG".to_owned(), 1000, most),
+                ("0".to_owned(), 0, 1),
+                ("-5".to_owned(), -5, 1),
+            ] {
+                let found = warnings(declaration, &format!("max_{kind}_count = {written}"));
+                assert_eq!(found.len(), 1, "{kind} {written}: {found:?}");
+                assert!(
+                    found[0].contains(&format!("`max_{kind}_count = {count}`"))
+                        && found[0].contains(&format!("so {used} is used")),
+                    "{found:?}"
+                );
+            }
+            for silent in ["1".to_owned(), format!("{most}"), "n".to_owned()] {
+                let found = warnings(declaration, &format!("max_{kind}_count = {silent}"));
+                assert!(found.is_empty(), "{kind} {silent}: {found:?}");
+            }
+        }
+    }
+}
+
+/// The counts are constants: one that an input gives is not known when the script is compiled.
+#[test]
+fn a_drawing_limit_from_an_input_is_the_default() {
+    let source = "//@version=6\nn = input.int(700, \"n\")\n\
+        indicator(\"T\", overlay = true, max_labels_count = n)\n\
+        for i = 1 to 600\n    label.new(0, i)";
+    let session = run_over(source, &[hourly(0)]);
+
+    assert_eq!(session.output().labels.len(), 50);
+}
+
 #[test]
 fn array_call_arguments_are_evaluated_once() {
     let source = "//@version=6\nindicator(\"T\")\n\
@@ -623,14 +739,14 @@ fn call_without_arguments(
 #[test]
 fn a_deadline_or_cancellation_at_a_method_receiver_keeps_its_own_error() {
     let (mut late, mut context) = idle_session();
-    let levels = array::new_array(&mut late.working, Vec::new());
+    let levels = array::new_array_within_limits(&mut late.working, Vec::new());
     late.working.variables.insert("levels".into(), levels);
     late.deadline_at = Some(Instant::now());
     let deadline = call_without_arguments(&mut late, "levels.size", &mut context).unwrap_err();
     assert_eq!(deadline.code, "PINE8007", "{deadline:?}");
 
     let (mut cancelled, mut context) = idle_session();
-    let levels = array::new_array(&mut cancelled.working, Vec::new());
+    let levels = array::new_array_within_limits(&mut cancelled.working, Vec::new());
     cancelled.working.variables.insert("levels".into(), levels);
     cancelled.set_cancellation(Arc::new(AtomicBool::new(true)));
     let error = call_without_arguments(&mut cancelled, "levels.size", &mut context).unwrap_err();
