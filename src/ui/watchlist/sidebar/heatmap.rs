@@ -153,7 +153,7 @@ fn face(
     };
     // A prediction market is told from the next by the end of its question.
     let name = line(&names::ticker_name(item), size::BODY, kit::SEMIBOLD, 3);
-    let delayed = item.card.is_none() && source.data_delay(&item.instrument.symbol).is_some();
+    let delayed = names::data_delay(item).is_some();
     let badge = kit::delay_badge_size(ui);
     let under_badge = delayed && name.size().x / 2.0 > width / 2.0 - badge.x - BADGE_INSET;
     Face {

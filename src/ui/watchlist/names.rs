@@ -5,6 +5,7 @@ use crate::model::watchlist::{WatchlistInstrument, WatchlistSymbolDisplay};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::option::OptionContract;
 use std::borrow::Cow;
+use std::time::Duration;
 
 /// The asset whose artwork to look up, matching what a chart card uses.
 pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
@@ -166,6 +167,15 @@ pub fn subtitle(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> 
     } else {
         format!("{} · {source}", item.label)
     }
+}
+
+/// How late the market's prices are, where they are. A portfolio card has none.
+pub(super) fn data_delay(item: &WatchlistInstrument) -> Option<Duration> {
+    let instrument = &item.instrument;
+    instrument
+        .source
+        .data_delay(&instrument.symbol)
+        .filter(|_| item.card.is_none())
 }
 
 /// What a screen reader calls a market.

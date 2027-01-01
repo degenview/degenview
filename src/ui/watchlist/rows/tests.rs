@@ -1,7 +1,9 @@
 use super::*;
+use crate::model::watchlist::WatchlistColumn;
 use crate::model::watchlist::quote::WatchlistQuote;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::{DataSource, InstrumentId};
+use eframe::egui::Pos2;
 
 fn item(source: DataSource, symbol: &str, name: &str, label: &str) -> WatchlistInstrument {
     WatchlistInstrument::new(InstrumentId::new(source, symbol), name, label)
