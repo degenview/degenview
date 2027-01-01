@@ -2,7 +2,7 @@
 //!
 //! The functions are declared once, in `builtins::table`, with the route of each. This module
 //! indexes that table for the compiler, which asks "is this a builtin?", and for the interpreter,
-//! which asks for the route (`call_binding`, `Session::call`).
+//! which asks for the route (`call_binding`, `Session::call_by_name`).
 //!
 //! A namespace is **closed** when every function the runtime accepts in it is registered: a call to
 //! another name there is a compile error (`name_check`), because it would fail the run at that line.

@@ -1443,8 +1443,8 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   sets `Expression::Call::route` on every call nothing in the program can capture (no function,
   method, type or import alias of that name or head); `call_routed` (`call_routes.rs`) goes straight
   to the handler. A dotted call no builtin answers (`levels.push`) gets `Route::Receiver` and goes
-  straight to the variable at its head (`receiver_call`). `Session::call` resolves the rest each time
-  it runs, in this order: the script's constructors, methods and functions (and a library's), the
+  straight to the variable at its head (`receiver_call`). `Session::call_by_name` resolves the rest
+  each time it runs, in this order: the script's constructors, methods and functions (and a library's), the
   builtin of that name (`registry::route_of`, then the same `call_routed`), the variable at its head,
   and last `PINE4007`. Debugger watch expressions are parsed separately and never bound.
   - **New builtin → a name in its family's list, or a variant in `builtins::table` and the arm its

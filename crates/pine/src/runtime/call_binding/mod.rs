@@ -7,7 +7,7 @@
 //! A dotted call no builtin answers is a method of the variable at its head (`levels.push(x)`, which
 //! the parser reads as one name), so it is routed to that variable (`Route::Receiver`).
 //!
-//! A call this pass leaves alone is looked up each time it runs (`Session::call`): the script's own
+//! A call this pass leaves alone is looked up each time it runs (`Session::call_by_name`): the script's own
 //! functions and constructors, library calls, a builtin whose name or head the script also uses, and
 //! debugger watch expressions (parsed separately, so never bound). Both ways end in the same
 //! handler, `Session::call_routed`. The tests run every registered function both ways and compare.
@@ -42,7 +42,7 @@ fn is_in_a_namespace_without_receivers(name: &str) -> bool {
     NO_RECEIVERS.iter().any(|prefix| name.starts_with(prefix))
 }
 
-/// Whether the call written as `name` is a builtin: `Session::call` finds it before it looks for a
+/// Whether the call written as `name` is a builtin: `Session::call_by_name` finds it before it looks for a
 /// variable that has the member (`levels.push(x)`). A builtin keeps the name it is written with,
 /// whatever a local called like its namespace is renamed to (`syntax::rename`), and the debugger's
 /// expressions follow the same rule.

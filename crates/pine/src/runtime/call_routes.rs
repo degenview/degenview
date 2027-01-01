@@ -1,6 +1,6 @@
 //! Runs a builtin call: [`Session::call_routed`] hands it to the handler of its [`Route`]. A call
-//! that `call_binding` gave a route comes straight here; `Session::call` looks the route of any other
-//! up by name (`registry::route_of`), once nothing of the script's has taken the call.
+//! that `call_binding` gave a route comes straight here; `Session::call_by_name` looks the route of
+//! any other up (`registry::route_of`), once nothing of the script's has taken the call.
 //!
 //! The handlers of the families that compute everything from their evaluated arguments are here. The
 //! others are next to what they compute: `session::scalar`, `ta::inline`, `ta::call`, `misc`.
@@ -18,6 +18,7 @@ use crate::{
 };
 
 /// A call as the script wrote it: what a handler needs to know besides the bar it runs on.
+#[derive(Clone, Copy)]
 pub(crate) struct BuiltinCall<'a> {
     pub name: &'a str,
     pub arguments: &'a [Argument],
@@ -27,35 +28,24 @@ pub(crate) struct BuiltinCall<'a> {
 }
 
 impl Session {
-    /// Evaluates a call with the handler of `route`. `None` is only for [`Route::Receiver`], when the
-    /// name before the last dot holds nothing the member can be called on.
+    /// Evaluates a call with the handler of `route`.
     ///
-    /// A nested call recurses through here, so the handlers are never inlined: each would add its
-    /// locals to the stack every level takes.
+    /// A nested call recurses through here, so the handlers are never inlined (each would add its
+    /// locals to the stack every level takes), and each arm hands its result on as it is.
     pub(crate) fn call_routed(
         &mut self,
         route: Route,
         call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
-    ) -> Result<Option<RuntimeValue>, Diagnostic> {
+    ) -> Result<RuntimeValue, Diagnostic> {
         debug_assert_eq!(
             registry::route_of(call.name).unwrap_or(Route::Receiver),
             route,
             "{} is routed to a family that does not own it",
             call.name
         );
-        // One result for all the arms: a `?` in each would give each a slot of its own in this frame,
-        // which every nested call pays for.
-        let value = match route {
-            Route::Receiver => {
-                return self.receiver_call(
-                    call.name,
-                    call.arguments,
-                    call.site,
-                    call.range,
-                    context,
-                );
-            }
+        match route {
+            Route::Receiver => self.head_receiver_call(call, context),
             Route::Scalar(function) => self.scalar_call(function, call, context),
             Route::CalendarPart => self.calendar_part(call, context),
             Route::DrawingCast(kind) => self.drawing_cast(kind, call, context),
@@ -82,8 +72,19 @@ impl Session {
             Route::Request(function) => self.request_call(function, call, context),
             Route::FootprintMember => self.footprint_call(call, context),
             Route::Stub => Ok(RuntimeValue::Na),
-        };
-        value.map(Some)
+        }
+    }
+
+    /// `levels.push(x)`: a method of the variable at the call's head. When that holds nothing the
+    /// member can be called on, nothing answers the call.
+    #[inline(never)]
+    fn head_receiver_call(
+        &mut self,
+        call: &BuiltinCall<'_>,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        self.receiver_call(call.name, call.arguments, call.site, call.range, context)?
+            .ok_or_else(|| unknown_function(call.name, call.range))
     }
 
     #[inline(never)]

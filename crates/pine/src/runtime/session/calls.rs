@@ -3,9 +3,10 @@
 
 use super::{INTERNAL_PREFIX, SavedNames, Session, Step};
 use crate::builtins::array::Bound;
+use crate::builtins::table::Route;
 use crate::compiler::program::InputValue;
 use crate::compiler::registry;
-use crate::runtime::call_routes::{BuiltinCall, unknown_function};
+use crate::runtime::call_routes::BuiltinCall;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::operators;
 use crate::runtime::types::{RuntimeContext, RuntimeFunction};
@@ -21,7 +22,7 @@ impl Session {
         &mut self,
         name: &str,
         arguments: &[crate::syntax::ast::Argument],
-        route: Option<crate::builtins::table::Route>,
+        route: Option<Route>,
         site: usize,
         range: SourceRange,
         context: &mut RuntimeContext,
@@ -32,15 +33,29 @@ impl Session {
             site,
             range,
         };
-        // A call nothing the script declares can capture goes straight to what evaluates it
-        // (`call_binding`). Only a receiver that is not one hands it back, to the search below.
         #[cfg(any(test, feature = "corpus"))]
         let route = if self.ignore_routes { None } else { route };
-        if let Some(route) = route
-            && let Some(value) = self.call_routed(route, &call, context)?
-        {
-            return Ok(value);
+        match route {
+            // Nothing the script declares can capture the call (`call_binding`).
+            Some(route) => self.call_routed(route, &call, context),
+            None => self.call_by_name(&call, context),
         }
+    }
+
+    /// Runs a call whose name the script may have given a meaning of its own: what the script (or a
+    /// library) declares first, then the builtin, then a method of the variable at its head.
+    #[inline(never)]
+    fn call_by_name(
+        &mut self,
+        call: &BuiltinCall<'_>,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        let BuiltinCall {
+            name,
+            arguments,
+            site,
+            range,
+        } = *call;
         // A script-defined (or library) type constructor: `Type.new(...)` / `alias.Type.new(...)`.
         if let Some(object) = self.constructor_call(name, arguments, range, context)? {
             return Ok(object);
@@ -74,16 +89,8 @@ impl Session {
         {
             return self.invoke(function, name, arguments, site, range, context);
         }
-        if let Some(route) = registry::route_of(name)
-            && let Some(value) = self.call_routed(route, &call, context)?
-        {
-            return Ok(value);
-        }
-        if let Some(value) = self.receiver_call(name, arguments, site, range, context)? {
-            return Ok(value);
-        }
-        // Any name still unhandled is genuinely unknown.
-        Err(unknown_function(name, range))
+        let route = registry::route_of(name).unwrap_or(Route::Receiver);
+        self.call_routed(route, call, context)
     }
 
     /// The value an `input.*` call stands for: the user's override, or the declared default, of
