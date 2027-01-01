@@ -4,8 +4,7 @@ use super::{DrawingProperties, Notice, PAGE_MARGIN, Prompt};
 use crate::i18n::tr;
 use crate::model::Tool;
 use crate::model::chart::template::TemplateId;
-use crate::model::drawings::template::DrawingTemplate;
-use crate::store::drawing_template::DrawingTemplateStore;
+use crate::model::drawings::template::{DrawingTemplate, DrawingTemplates};
 use crate::ui::drawing::template_save::ask_to_replace;
 use crate::ui::icons::Icon;
 use crate::ui::{
@@ -63,7 +62,7 @@ impl DrawingProperties {
 
     /// The row under the page: the Template menu, a name prompt when one is wanted, and what
     /// the last template action did.
-    pub(super) fn template_bar(&mut self, ui: &mut Ui, templates: &mut DrawingTemplateStore) {
+    pub(super) fn template_bar(&mut self, ui: &mut Ui, templates: &mut dyn DrawingTemplates) {
         // Only tools with a style have anything to save.
         if self.draft.style().is_none() {
             return;
@@ -115,7 +114,7 @@ impl DrawingProperties {
             });
     }
 
-    fn template_menu(&mut self, ui: &mut Ui, templates: &mut DrawingTemplateStore) {
+    fn template_menu(&mut self, ui: &mut Ui, templates: &mut dyn DrawingTemplates) {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         let tool = self.tool;
         let text = MenuText::new(tool);
@@ -215,7 +214,7 @@ impl DrawingProperties {
     /// Makes the look on show the tool's default.
     pub(super) fn make_default(
         &mut self,
-        templates: &mut DrawingTemplateStore,
+        templates: &mut dyn DrawingTemplates,
     ) -> Result<(), String> {
         templates.set_default(self.tool, &self.style())?;
         self.default_chosen = true;
@@ -226,7 +225,7 @@ impl DrawingProperties {
     /// remember it again.
     pub(super) fn forget_default(
         &mut self,
-        templates: &mut DrawingTemplateStore,
+        templates: &mut dyn DrawingTemplates,
     ) -> Result<(), String> {
         templates.reset_default(self.tool)?;
         self.look_baseline = self.draft.style().copied();
@@ -235,7 +234,7 @@ impl DrawingProperties {
     }
 
     /// The name field of "Save as template" and "Rename".
-    fn prompt_row(&mut self, ui: &mut Ui, templates: &mut DrawingTemplateStore) {
+    fn prompt_row(&mut self, ui: &mut Ui, templates: &mut dyn DrawingTemplates) {
         let Some(prompt) = &mut self.prompt else {
             return;
         };
@@ -301,7 +300,7 @@ impl DrawingProperties {
 
     /// Saves or renames as the prompt asks. A new template whose name a saved one already has
     /// is not refused: the prompt asks first whether to save over it.
-    pub(super) fn submit_prompt(&mut self, templates: &mut DrawingTemplateStore) {
+    pub(super) fn submit_prompt(&mut self, templates: &mut dyn DrawingTemplates) {
         let tool = self.tool;
         let style = self.style();
         let text = DrawingTemplate::text_of(&self.draft);
@@ -341,7 +340,7 @@ impl DrawingProperties {
 
     /// "Replace “name”?": a template of this tool already has the name typed. Replace gives it
     /// this drawing's style and text, keeping its name; Cancel goes back to the name.
-    fn replace_dialog(&mut self, ctx: &egui::Context, templates: &mut DrawingTemplateStore) {
+    fn replace_dialog(&mut self, ctx: &egui::Context, templates: &mut dyn DrawingTemplates) {
         let Some(id) = self.prompt.as_ref().and_then(|prompt| prompt.replace) else {
             return;
         };

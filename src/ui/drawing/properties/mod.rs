@@ -7,8 +7,8 @@ use crate::format;
 use crate::i18n::tr;
 use crate::model::chart::template::TemplateId;
 use crate::model::drawings::style::DrawingStyle;
+use crate::model::drawings::template::DrawingTemplates;
 use crate::model::{Caps, Drawing, Geometry, Tool};
-use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::chart::settings::style::{number_field, picker_row};
 use crate::ui::drawing::template_save::replace_question_id;
 use crate::ui::icons::Icon;
@@ -305,7 +305,7 @@ impl DrawingProperties {
     }
 
     /// Shows the dialog. Call every frame while it is open.
-    pub fn show(&mut self, ctx: &Context, templates: &mut DrawingTemplateStore) -> Outcome {
+    pub fn show(&mut self, ctx: &Context, templates: &mut dyn DrawingTemplates) -> Outcome {
         let mut outcome = Outcome::Open;
         let content = ctx.content_rect();
         let typing = ctx.egui_wants_keyboard_input();
@@ -435,7 +435,7 @@ impl DrawingProperties {
         }
     }
 
-    fn body(&mut self, ui: &mut Ui, templates: &mut DrawingTemplateStore) -> Outcome {
+    fn body(&mut self, ui: &mut Ui, templates: &mut dyn DrawingTemplates) -> Outcome {
         ui.add_space(sheet::INSET as f32);
         let subtitle = tr!("Changes show on the chart; OK keeps them");
         sheet::inset(ui, |ui| {

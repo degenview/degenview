@@ -4,9 +4,8 @@
 use crate::i18n::tr;
 use crate::model::chart::template::TemplateId;
 use crate::model::drawings::style::DrawingStyle;
-use crate::model::drawings::template::{DrawingTemplate, TemplateBook};
+use crate::model::drawings::template::{DrawingTemplate, DrawingTemplates, TemplateBook};
 use crate::model::{Caps, Drawing, Tool};
-use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::icons::Icon;
 use crate::ui::{
     kit::{self, dialog},
@@ -80,7 +79,7 @@ impl TemplateSaveDialog {
     }
 
     /// Draws the dialog, saving when accepted. Whether it stays open.
-    pub fn show(&mut self, ctx: &egui::Context, templates: &mut DrawingTemplateStore) -> bool {
+    pub fn show(&mut self, ctx: &egui::Context, templates: &mut dyn DrawingTemplates) -> bool {
         if let Some(id) = self.replacing {
             return self.show_replace(ctx, templates, id);
         }
@@ -145,7 +144,7 @@ impl TemplateSaveDialog {
 
     /// Saves under the name typed, or asks first when a template already has it. Whether the
     /// dialog stays open.
-    fn submit(&mut self, templates: &mut DrawingTemplateStore) -> bool {
+    fn submit(&mut self, templates: &mut dyn DrawingTemplates) -> bool {
         if let Some(existing) = templates.book().named(self.tool, &self.name) {
             self.replacing = Some(existing.id);
             return true;
@@ -157,7 +156,7 @@ impl TemplateSaveDialog {
     fn show_replace(
         &mut self,
         ctx: &egui::Context,
-        templates: &mut DrawingTemplateStore,
+        templates: &mut dyn DrawingTemplates,
         id: TemplateId,
     ) -> bool {
         let Some(name) = templates
@@ -202,6 +201,7 @@ mod tests {
     use super::*;
     use crate::model::Anchor;
     use crate::store::Store;
+    use crate::store::drawing_template::DrawingTemplateStore;
     use std::sync::{Arc, Mutex};
 
     #[test]
