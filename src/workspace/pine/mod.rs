@@ -52,11 +52,12 @@ pub struct PineChartTarget {
 /// of those changed has none.
 #[derive(Clone, Debug)]
 pub struct PineRunView {
-    /// The last run's failure; the chart keeps showing the previous good output meanwhile.
+    /// The last run's failure: the chart then shows nothing of the script.
     pub error: Option<degenview_pine::syntax::token::Diagnostic>,
     pub bar_count: usize,
     pub is_strategy: bool,
-    /// The backtest report, only when it was asked for (it can be large).
+    /// The backtest report, only when it was asked for (it can be large). Of a run that failed it
+    /// covers only the bars before the failure.
     pub strategy: Option<degenview_pine::strategy::StrategyReport>,
 }
 

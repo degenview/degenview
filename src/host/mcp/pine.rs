@@ -628,12 +628,12 @@ pub(super) fn report_of(
              (scripts run only while their chart is drawn)",
         );
     };
+    // What a strategy traded before it stopped is no result of it.
+    if run.error.is_some() {
+        return unavailable("The script failed to run, so there is no report");
+    }
     let Some(report) = &run.strategy else {
-        return unavailable(if run.error.is_some() {
-            "The script failed to run, so there is no report"
-        } else {
-            "This script is not a strategy, so it has no report"
-        });
+        return unavailable("This script is not a strategy, so it has no report");
     };
     let limit = limit.clamp(1, MAX_TRADES_PAGE);
     let (drawdown, drawdown_fraction) = report.max_drawdown();

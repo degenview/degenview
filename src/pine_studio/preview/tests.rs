@@ -519,7 +519,7 @@ fn an_indicator_has_no_coverage_and_its_bars_are_still_days() {
 }
 
 #[test]
-fn a_script_that_stopped_covers_only_the_bars_it_got_through() {
+fn a_strategy_that_stopped_has_no_figures_and_so_covers_nothing() {
     let mut preview = state();
     let mut screen = Screen::new(egui::vec2(800.0, 600.0));
     let failing = input(
@@ -528,10 +528,15 @@ fn a_script_that_stopped_covers_only_the_bars_it_got_through() {
     );
     preview.script_changed("s1");
     preview.take_newest(days(10_000, 300));
-    run_script(&mut preview, &mut screen, &failing);
-    let coverage = preview.coverage().expect("what ran is shown");
-    assert_eq!(coverage.bars, 100);
-    assert_eq!(coverage.to_ms, 9_800 * 86_400_000);
+    let cmds = RefCell::new(Vec::new());
+    crate::service::work_queue::wait_until("the strategy did not stop", || {
+        screen.run(Vec::new(), |ui| {
+            chart::chart(ui, &mut preview, &failing, &cmds);
+        });
+        preview.runtime_error().is_some()
+    });
+    assert!(preview.visual().is_none());
+    assert_eq!(preview.coverage(), None);
 }
 
 #[test]

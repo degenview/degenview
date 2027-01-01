@@ -186,9 +186,22 @@ workers that fetch candles.
 - An output numbers bars from the first one its run saw, and a stopped script's ends early. The
   host keeps each result with the bars it was computed over (`Computed`) and hands the chart a copy
   laid on the chart's bars, matched bar by bar by open time (`BarMap`, `VisualOutput::on_bars`),
-  so what draws it takes output bar `i` for chart bar `i`. That covers a stopped run, a kept last
-  valid output after older history was paged in or a gap was filled, and the frames before a new
-  bar's run answers. `status`/`output` stay on the run's own bar numbers (the report, MCP).
+  so what draws it takes output bar `i` for chart bar `i`. That covers a kept last valid output
+  after older history was paged in or a gap was filled, and the frames before a new bar's run
+  answers. `status`/`output` stay on the run's own bar numbers (the report, MCP).
+- The chart draws only runs that finished (`Run::last_valid`). A script that stops with a runtime
+  error or at the evaluation deadline draws nothing, live or in a snapshot, whether it stops in its
+  history, on a live tick after a clean one, or once older bars were paged in: its place on the chart
+  is empty and the legend of a live chart has the warning mark (measured on TradingView, 27 December
+  2026, BINANCE:BTCUSDT 1m). A snapshot has no marks. `status` still gives what it got through (MCP's
+  bar count); `output` does not, so neither the Report tab nor `degenview_get_pine_report` has a
+  report of a strategy that stopped.
+- One failure is not the script's: a provider that refused for asking too often or could not be
+  reached (`Diagnostic::NO_ANSWER`). What the same script last drew stays then, with the mark.
+- A run that replaces another (new source, inputs or colours) leaves the old output up only until it
+  has a result, a failure included. Pine Studio's preview alone keeps the output of the earlier text
+  while the newer one fails ("Runtime failed — last valid output remains active"):
+  `ChartRuns::keep_output_of_earlier_source`.
 - A stopped script's state ends on a whole bar: `halt` restores the state before the failing one,
   and where a history replay kept none, `settle_failed_replay` runs the earlier bars again, off the
   evaluation deadline (cut short, it would leave another half-run bar).

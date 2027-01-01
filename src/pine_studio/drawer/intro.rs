@@ -70,6 +70,20 @@ pub fn problems(ui: &mut Ui) {
     });
 }
 
+/// The Report tab of a script that stopped with an error.
+pub fn stopped(ui: &mut Ui, message: &str) {
+    centered(ui, |ui| {
+        ui.label(kit::text(
+            tr!("Script stopped with an error"),
+            kit::size::SUBHEADLINE,
+            kit::SEMIBOLD,
+            theme::text_primary(),
+        ));
+        ui.add_space(4.0);
+        ui.label(muted(message));
+    });
+}
+
 /// The Report tab with no strategy and no alerts.
 pub fn report(ui: &mut Ui) {
     centered(ui, |ui| {

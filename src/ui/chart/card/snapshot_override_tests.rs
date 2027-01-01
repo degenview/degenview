@@ -1172,29 +1172,36 @@ plotshape(close * 0.5, style = shape.circle, location = location.absolute, color
     assert!(markers.iter().all(|at| plot.contains(*at)), "{markers:?}");
 }
 
-/// A script that stops with an error at bar 200 of 300: its output ends there.
-fn stopping(declaration: &str) -> String {
+/// A script whose values end at bar 200 of 300, and which `ending` may stop with an error there.
+fn ending_at_200(declaration: &str, ending: &str) -> String {
     format!(
         "//@version=6
 {declaration}
-plot(close * 20)
+plot(bar_index < 200 ? close * 20 : na)
 if bar_index == 200
-    runtime.error(\"stop\")
+    {ending}
 "
     )
 }
 
 #[test]
-fn a_script_that_stopped_partway_is_ranged_over_the_bars_it_drew() {
-    for declaration in [
-        "indicator(\"Stops\")",
-        "indicator(\"Stops\", overlay = true)",
-        "indicator(\"Stops\", overlay = true, scale = scale.none)",
+fn values_that_end_partway_are_ranged_over_their_bars_and_a_stopped_scripts_nowhere() {
+    for (declaration, ending) in [
+        ("indicator(\"Ends\")", "log.info(\"end\")"),
+        ("indicator(\"Ends\", overlay = true)", "log.info(\"end\")"),
+        (
+            "indicator(\"Ends\", overlay = true, scale = scale.none)",
+            "log.info(\"end\")",
+        ),
+        (
+            "indicator(\"Stops\", overlay = true)",
+            "runtime.error(\"stop\")",
+        ),
     ] {
+        let stops = ending.starts_with("runtime");
         let mut harness = Harness::new(ChartCanvas::default());
-        let id = harness
-            .card
-            .add_pine_instance(None, "Stops", &stopping(declaration));
+        let source = ending_at_200(declaration, ending);
+        let id = harness.card.add_pine_instance(None, "Ends", &source);
         wait_for_run(&mut harness, id);
         settled(&mut harness);
         let at = |right_offset| {
@@ -1209,18 +1216,22 @@ fn a_script_that_stopped_partway_is_ranged_over_the_bars_it_drew() {
             let view = geometry(&harness, &shot).view;
             (view, gather(&painted(&harness, &shot)))
         };
-        // Past where it stopped there is nothing of it, so the candles have the axis.
+        // Past where they end there is nothing of them, so the candles have the axis.
         let (newest, _) = at(0.0);
         assert!(newest.maximum < 500.0, "{declaration}: {}", newest.maximum);
-        // Over the bars it ran, its values are fitted wherever they are drawn.
+        // Over the bars that have them, the values are fitted wherever they are drawn.
         let (back, drawn) = at(150.0);
-        let on_axis = !declaration.contains("scale.none") && declaration.contains("overlay");
+        let on_axis =
+            !stops && !declaration.contains("scale.none") && declaration.contains("overlay");
         assert_eq!(
             back.maximum > 1_000.0,
             on_axis,
             "{declaration}: {}",
             back.maximum
         );
+        if stops {
+            continue;
+        }
         let line = drawn
             .paths
             .iter()

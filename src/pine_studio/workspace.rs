@@ -453,6 +453,7 @@ fn preview_pane(
                         preview.visual(),
                         preview.coverage(),
                         preview.daily_grid(),
+                        preview.runtime_error(),
                     );
                 }
                 DrawerTab::Problems => {
