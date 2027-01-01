@@ -46,6 +46,7 @@ pub enum Permission {
     PineInputsRead,
     PineStylesRead,
     PineReportsRead,
+    PineBacktestsRun,
     PineAlertsRead,
     MarketsRead,
     WatchlistsRead,
@@ -93,7 +94,7 @@ impl Permission {
         }
     }
 
-    pub const ALL: [Permission; 40] = [
+    pub const ALL: [Permission; 41] = [
         Permission::ChartsRead,
         Permission::ChartsCreate,
         Permission::ChartsIndicatorsWrite,
@@ -120,6 +121,7 @@ impl Permission {
         Permission::PineInputsRead,
         Permission::PineStylesRead,
         Permission::PineReportsRead,
+        Permission::PineBacktestsRun,
         Permission::PineAlertsRead,
         Permission::MarketsRead,
         Permission::WatchlistsRead,
@@ -165,6 +167,7 @@ impl Permission {
             Self::PineInputsRead => "pine.inputs.read",
             Self::PineStylesRead => "pine.styles.read",
             Self::PineReportsRead => "pine.reports.read",
+            Self::PineBacktestsRun => "pine.backtests.run",
             Self::PineAlertsRead => "pine.alerts.read",
             Self::MarketsRead => "markets.read",
             Self::WatchlistsRead => "watchlists.read",
@@ -216,6 +219,7 @@ impl Permission {
             Self::PineInputsRead => "Read script inputs",
             Self::PineStylesRead => "Read script style options",
             Self::PineReportsRead => "Read strategy reports",
+            Self::PineBacktestsRun => "Run strategy backtests",
             Self::PineAlertsRead => "Read script alerts",
             Self::MarketsRead => "Search markets, read quotes and company data",
             Self::WatchlistsRead => "Read watchlists",
@@ -263,6 +267,7 @@ impl Permission {
             Self::PineInputsRead => tr!("Read script inputs"),
             Self::PineStylesRead => tr!("Read script style options"),
             Self::PineReportsRead => tr!("Read strategy reports"),
+            Self::PineBacktestsRun => tr!("Run strategy backtests"),
             Self::PineAlertsRead => tr!("Read script alerts"),
             Self::MarketsRead => tr!("Search markets, read quotes and company data"),
             Self::WatchlistsRead => tr!("Read watchlists"),
@@ -331,6 +336,9 @@ impl Permission {
             Self::PineInputsRead => tr!("Read input definitions and applied-script settings."),
             Self::PineStylesRead => tr!("Read plot and style options of applied scripts."),
             Self::PineReportsRead => tr!("Read strategy backtest reports."),
+            Self::PineBacktestsRun => {
+                tr!("Run strategy backtests on market history in the background.")
+            }
             Self::PineAlertsRead => tr!("List script alert subscriptions."),
             Self::MarketsRead => tr!(
                 "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
@@ -415,6 +423,7 @@ impl Permission {
             Self::PineInputsRead => "Read input definitions and applied-script settings.",
             Self::PineStylesRead => "Read plot and style options of applied scripts.",
             Self::PineReportsRead => "Read strategy backtest reports.",
+            Self::PineBacktestsRun => "Run strategy backtests on market history in the background.",
             Self::PineAlertsRead => "List script alert subscriptions.",
             Self::MarketsRead => {
                 "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the Crypto Fear & Greed Index and the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
@@ -479,6 +488,7 @@ impl Permission {
             | Self::PineInputsRead
             | Self::PineStylesRead
             | Self::PineReportsRead
+            | Self::PineBacktestsRun
             | Self::PineAlertsRead => "Pine Scripts",
             Self::MarketsRead => "Markets",
             Self::WatchlistsRead | Self::WatchlistsWrite | Self::WatchlistsDelete => "Watchlists",
@@ -531,6 +541,7 @@ impl Permission {
             | Self::PineScriptsWrite
             | Self::PineScriptsCreate
             | Self::PineScriptsSave
+            | Self::PineBacktestsRun
             | Self::WatchlistsWrite
             | Self::WatchlistsDelete
             | Self::DataSourcesSymbolsWrite
@@ -1061,12 +1072,14 @@ pub fn is_in_app_client(client_id: &str) -> bool {
 /// What the built-in assistant may do until the user changes it: look at everything on the charts
 /// and in the user's scripts, and change the chart, drawings, indicators, scripts, alerts and
 /// watchlists (deleting, taking out of a watchlist and saving over a script ask first). Not the portfolio, the
-/// user's own data, replay or paper trading; live trading is out of reach of MCP altogether.
+/// user's own data, replay or paper trading; live trading is out of reach of MCP altogether. Nor
+/// batch backtests, which keep the machine busy for minutes: it tests a strategy on a chart.
 pub fn default_in_app_permissions() -> PermissionSet {
     PermissionSet::of(Permission::ALL.into_iter().filter(|permission| {
         !matches!(
             permission,
             Permission::ChartsReplayWrite
+                | Permission::PineBacktestsRun
                 | Permission::PaperRead
                 | Permission::PaperOrdersPlace
                 | Permission::PaperOrdersCancel
@@ -1662,6 +1675,13 @@ mod tests {
         assert!(PermissionSet::read_only().iter().all(|p| !p.is_mutating()));
         assert!(!PermissionSet::read_only().contains(Permission::AlertsDelete));
         assert!(PermissionSet::read_only().contains(Permission::PineReportsRead));
+        // Running a backtest spends the user's CPU and bandwidth: only the "all" preset has it.
+        assert!(!PermissionSet::read_only().contains(Permission::PineBacktestsRun));
+        assert!(PermissionSet::everything().contains(Permission::PineBacktestsRun));
+        assert_eq!(
+            Permission::from_id("pine.backtests.run"),
+            Some(Permission::PineBacktestsRun)
+        );
         assert_eq!(
             PermissionSet::everything().iter().count(),
             Permission::ALL.len()

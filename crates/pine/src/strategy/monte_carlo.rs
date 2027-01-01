@@ -37,8 +37,8 @@ pub struct Spread {
 }
 
 impl Spread {
-    /// Sorts `values` and reads the percentiles by nearest rank.
-    fn of(values: &mut [f64]) -> Self {
+    /// Sorts `values` (at least one) and reads the percentiles by nearest rank.
+    pub fn of(values: &mut [f64]) -> Self {
         values.sort_unstable_by(f64::total_cmp);
         let at = |fraction: f64| values[((values.len() - 1) as f64 * fraction).round() as usize];
         Self {
@@ -146,9 +146,13 @@ impl MonteCarlo {
 
 /// SplitMix64: a small, well-mixed generator. It needs no seed from the system, so the figures
 /// repeat.
-struct Stream(u64);
+pub struct Stream(u64);
 
 impl Stream {
+    pub fn seeded(seed: u64) -> Self {
+        Self(seed)
+    }
+
     fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
@@ -158,7 +162,7 @@ impl Stream {
     }
 
     /// A number in `0..bound` (`bound` below 2^32).
-    fn below(&mut self, bound: usize) -> usize {
+    pub fn below(&mut self, bound: usize) -> usize {
         (((self.next() >> 32) * bound as u64) >> 32) as usize
     }
 }

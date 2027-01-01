@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "MCP backtests have a bar magnifier, like TradingView's: orders fill inside each bar along the candles of a shorter timeframe, so a bar that reaches both a stop and a take-profit fills the one reached first.",
+      "de": "MCP-Backtests haben eine Bar-Lupe wie TradingView: Orders werden innerhalb jeder Kerze entlang der Kerzen eines kürzeren Zeitrahmens ausgeführt, sodass bei einer Kerze, die Stop und Take-Profit erreicht, der zuerst erreichte gilt.",
+      "es": "Los backtests por MCP tienen una lupa de barras, como la de TradingView: las órdenes se ejecutan dentro de cada barra siguiendo las velas de un marco temporal menor, así que en una barra que alcanza a la vez un stop y un take-profit se ejecuta el que se alcanzó primero.",
+      "hi": "MCP बैकटेस्ट में अब TradingView जैसा बार मैग्निफ़ायर है: ऑर्डर हर बार के भीतर छोटे टाइमफ़्रेम की कैंडलों के साथ भरते हैं, इसलिए जो बार स्टॉप और टेक-प्रॉफ़िट दोनों को छूती है उसमें पहले पहुँचा गया वाला भरता है।",
+      "pl": "Backtesty MCP mają lupę świec jak w TradingView: zlecenia realizują się wewnątrz każdej świecy wzdłuż świec krótszego interwału, więc gdy świeca sięga i stopa, i take-profitu, realizuje się ten osiągnięty pierwszy.",
+      "ru": "В MCP-бэктестах появилась лупа баров, как в TradingView: ордера исполняются внутри каждого бара по свечам меньшего таймфрейма, поэтому в баре, задевшем и стоп, и тейк-профит, срабатывает тот, что был достигнут первым.",
+      "zh": "MCP 回测新增与 TradingView 相同的K线放大镜：订单在每根K线内沿更短周期的K线成交，因此同时触及止损和止盈的K线会以先到达的那个成交。",
+      "zh-Hant": "MCP 回測新增與 TradingView 相同的 K 線放大鏡：訂單在每根 K 線內沿更短週期的 K 線成交，因此同時觸及停損與停利的 K 線會以先到達的那個成交。"
+    }
+  }
+]
