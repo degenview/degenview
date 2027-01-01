@@ -28,6 +28,7 @@ pub mod option;
 pub mod option_price;
 pub(crate) mod pm_series;
 pub mod price_step;
+pub(crate) mod profile;
 pub mod quote;
 pub mod samples;
 pub mod schedule;

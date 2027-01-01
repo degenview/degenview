@@ -18,5 +18,6 @@ pub use market::instrument::InstrumentId;
 pub use market::kline::Kline;
 pub use market::listing::Listing;
 pub use market::pm_series::PmSeries;
+pub use market::profile::SourceKind;
 pub use market::source::DataSource;
 pub use market::timeframe::{Section, TimeUnit, Timeframe, TimeframeParseError};

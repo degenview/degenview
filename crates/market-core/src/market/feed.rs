@@ -13,6 +13,7 @@
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
 use super::contract::ContractKind;
+use crate::market::profile::Stream;
 use crate::market::session::SessionMode;
 use crate::{DataSource, Timeframe};
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
@@ -247,32 +248,19 @@ impl DataSource {
     }
 
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
-    /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
-    /// whether a market is open nor what its day's change is measured from, Bitstamp's,
-    /// Deriv's, KuCoin's, BingX's and dxFeed's carry the last price alone, and Alpaca's trades say
-    /// nothing of the previous close, the volume or the extended hours' price.
+    /// that socket carries the last price alone, or lacks something else only the poll has.
     pub fn polls_beside_its_stream(self) -> bool {
-        self.answers_from_kept_prices()
-            || matches!(
-                self,
-                Self::Biquote
-                    | Self::Bitstamp
-                    | Self::Deriv
-                    | Self::KuCoin
-                    | Self::BingX
-                    | Self::Alpaca
-                    | Self::DxFeed
-            )
+        match self.profile().stream {
+            Stream::BareTrades | Stream::PolledToo => true,
+            Stream::Whole => false,
+        }
     }
 
     /// Whether a tick of this source's socket is the last trade's price and nothing else: the
     /// day's figures beside it are the last poll's. True of the crypto exchanges whose sockets
     /// send prices, of Deriv's ticks, and of Alpaca's and dxFeed's trades.
     pub fn ticks_are_bare_trades(self) -> bool {
-        matches!(
-            self,
-            Self::Bitstamp | Self::Deriv | Self::KuCoin | Self::BingX | Self::Alpaca | Self::DxFeed
-        )
+        self.profile().stream == Stream::BareTrades
     }
 
     /// Whether a tick of this source's socket does not say whether its market is open, so only
@@ -287,11 +275,7 @@ impl DataSource {
     /// quarter hour late, and a terminal, whose last tick stands while its market is shut. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_with_kept_readings()
-            || matches!(
-                self,
-                Self::DxFeed | Self::Biquote | Self::MetaTrader | Self::Custom
-            )
+        self.profile().price_ages_from_its_time
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
@@ -329,11 +313,7 @@ impl DataSource {
             && self
                 .contract(symbol)
                 .is_some_and(|contract| contract.kind == ContractKind::Future);
-        !(self.answers_with_kept_readings()
-            || matches!(
-                self,
-                Self::DxFeed | Self::Biquote | Self::MetaTrader | Self::Custom
-            )
+        !(self.prices_age_from_their_tick()
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
                 && alpaca_bars_late(timeframe, session, plan)
