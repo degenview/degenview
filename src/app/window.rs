@@ -1,9 +1,11 @@
 use super::AppAction;
 use super::DegenViewApp;
 use super::alert::SharedFxRates;
+use super::commands::ActionQueue;
 use super::mcp::McpQuestions;
 use super::now_ms;
 use super::session::SessionSaveError;
+use super::settings_window::settings_viewport_id;
 use super::tabs::SharedTabs;
 use super::tabs::TabContent;
 use super::tabs::show_tab;
@@ -11,7 +13,7 @@ use crate::host::alert::AlertHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
-use crate::host::settings::{SettingsHost, SettingsHostAction};
+use crate::host::settings::SettingsHostAction;
 use crate::host::setup::{Outcome, SetupAssistant};
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::window::TabWindowHost;
@@ -27,7 +29,7 @@ use crate::ui::alert::banner::SharedAlertBanner;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::mcp::McpSettingsInput;
-use crate::ui::settings::window;
+use crate::ui::settings::window::{self, SettingsSection};
 use crate::ui::shortcut;
 use crate::ui::theme;
 use crate::ui::window::tab_bar::{self, TabBar, TabView, WindowChoice};
@@ -36,8 +38,6 @@ use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
-pub(super) use crate::host::settings::viewport_id as settings_viewport_id;
 
 /// The viewport of the assistant's own window.
 pub(super) fn doji_viewport_id() -> egui::ViewportId {
@@ -85,7 +85,7 @@ pub(super) struct WindowEnv {
     pub(super) trading_hub: Arc<crate::host::trading::TradingHub>,
     pub(super) alert_host: Arc<Mutex<AlertHost>>,
     pub(super) alert_fx: SharedFxRates,
-    pub(super) app_actions: Arc<Mutex<Vec<AppAction>>>,
+    pub(super) app_actions: ActionQueue,
     pub(super) session_save_error: SessionSaveError,
     pub(super) updates: UpdateHost,
     pub(super) setup: SetupAssistant,
@@ -144,10 +144,9 @@ fn show_window(
                 .is_ok_and(|content| matches!(&*content, TabContent::Chart(_)))
         });
         let doji = env.doji.show(&ctx, chart_tab);
-        if doji.open_settings
-            && let Ok(mut pending) = env.app_actions.lock()
-        {
-            pending.push(AppAction::OpenAiSettings);
+        if doji.open_settings {
+            env.app_actions
+                .push(AppAction::OpenSettings(SettingsSection::Ai.into()));
         }
         doji.open
     } else {
@@ -266,10 +265,8 @@ fn show_window(
     if focused {
         // First, so what the app has to say (a restart, a failed save, a question from a client)
         // is drawn above it.
-        if env.setup.show(&ctx) == Some(Outcome::ImportTradingView)
-            && let Ok(mut pending) = env.app_actions.lock()
-        {
-            pending.push(AppAction::ChooseTradingViewImport);
+        if env.setup.show(&ctx) == Some(Outcome::ImportTradingView) {
+            env.app_actions.push(AppAction::ChooseTradingViewImport);
             ctx.request_repaint_of(egui::ViewportId::ROOT);
         }
         show_restart_prompt(&ctx, env, &update);
@@ -324,10 +321,9 @@ fn show_window(
     }
     // Beside the watchlist, below the tab bar: the assistant, when it is docked as a sidebar.
     let sidebar = env.doji.show_sidebar(ui);
-    if sidebar.open_settings
-        && let Ok(mut pending) = env.app_actions.lock()
-    {
-        pending.push(AppAction::OpenAiSettings);
+    if sidebar.open_settings {
+        env.app_actions
+            .push(AppAction::OpenSettings(SettingsSection::Ai.into()));
     }
     ui.push_id(window.active, |ui| {
         show_tab(ui, env, window.active, &content, chart_info);
@@ -396,9 +392,7 @@ fn show_restart_prompt(ctx: &egui::Context, env: &WindowEnv, update: &UpdateView
         // A failed swap turns the tab bar's mark red with the reason; nothing quits.
         Some(kit::ConfirmOutcome::Confirmed) if env.updates.restart().is_ok() => {
             // Through the same question as ⌘Q: edited scripts are asked about before the app goes.
-            if let Ok(mut pending) = env.app_actions.lock() {
-                pending.push(AppAction::Quit);
-            }
+            env.app_actions.push(AppAction::Quit);
             ctx.request_repaint_of(egui::ViewportId::ROOT);
         }
         Some(kit::ConfirmOutcome::Confirmed) => {}
@@ -436,7 +430,7 @@ impl DegenViewApp {
             trading_hub: Arc::clone(&self.trading_hub),
             alert_host: Arc::clone(self.alerts.host()),
             alert_fx: self.alerts.fx_shared().clone(),
-            app_actions: Arc::clone(&self.actions),
+            app_actions: self.actions.clone(),
             session_save_error: self.session.error().clone(),
             updates: self.updates.clone(),
             setup: self.setup.clone(),
@@ -503,7 +497,7 @@ impl DegenViewApp {
         if !doji.wants_window() {
             return;
         }
-        let app_actions = Arc::clone(&self.actions);
+        let app_actions = self.actions.clone();
         let builder = crate::ui::window::chrome::branded(
             egui::ViewportBuilder::default()
                 .with_title(tr!("Doji"))
@@ -517,10 +511,8 @@ impl DegenViewApp {
                 return;
             }
             let shown = doji.show_window(ui);
-            if shown.open_settings
-                && let Ok(mut pending) = app_actions.lock()
-            {
-                pending.push(AppAction::OpenAiSettings);
+            if shown.open_settings {
+                app_actions.push(AppAction::OpenSettings(SettingsSection::Ai.into()));
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
         });
@@ -541,7 +533,7 @@ impl DegenViewApp {
         let pine_host = Arc::clone(&self.pine_host);
         let store = Arc::clone(&self.store);
         let registration = self.alerts.registration().clone();
-        let app_actions = Arc::clone(&self.actions);
+        let app_actions = self.actions.clone();
         let updates = self.updates.clone();
         let sync = self.sync.clone();
         let mcp_questions = self.mcp.questions().clone();
@@ -661,27 +653,19 @@ impl DegenViewApp {
                         SettingsHostAction::QuitForUpdate => {
                             // Through the same question as ⌘Q: edited scripts are asked
                             // about before the app goes.
-                            if let Ok(mut pending) = app_actions.lock() {
-                                pending.push(AppAction::Quit);
-                            }
+                            app_actions.push(AppAction::Quit);
                             ui.ctx().request_repaint();
                         }
                         SettingsHostAction::OpenSetupAssistant => {
-                            if let Ok(mut pending) = app_actions.lock() {
-                                pending.push(AppAction::OpenSetupAssistant);
-                            }
+                            app_actions.push(AppAction::OpenSetupAssistant);
                             ui.ctx().request_repaint();
                         }
                         SettingsHostAction::Restart => {
-                            if let Ok(mut pending) = app_actions.lock() {
-                                pending.push(AppAction::Restart);
-                            }
+                            app_actions.push(AppAction::Restart);
                             ui.ctx().request_repaint();
                         }
                         SettingsHostAction::ApplyGraphics(prefs) => {
-                            if let Ok(mut pending) = app_actions.lock() {
-                                pending.push(AppAction::ApplyGraphics(prefs));
-                            }
+                            app_actions.push(AppAction::ApplyGraphics(prefs));
                             // The surface is applied in the root's `logic`, which Settings'
                             // own repaint does not run.
                             ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
@@ -739,11 +723,6 @@ impl DegenViewApp {
         });
     }
 
-    /// Shows the Settings window: from the macOS menu, or the strip's button and Ctrl+, elsewhere.
-    pub(super) fn open_settings(&self, ctx: &egui::Context) {
-        self.open_settings_page(ctx, |host| host.set_open(true));
-    }
-
     /// Opens the Setup Assistant over the window the person last worked in, which comes forward:
     /// from Settings ▸ About it would otherwise open behind the Settings window. The assistant is
     /// drawn in a tab window, so with none open (macOS keeps running after the last one closes)
@@ -756,22 +735,6 @@ impl DegenViewApp {
         }
         if let Some(window) = self.tabs.windows().focused_window() {
             raise_viewport(ctx, TabWindowHost::viewport_id(window));
-        }
-    }
-
-    /// Opens Settings through `open` (which may pick a page). A window that is already open is
-    /// raised, since it may be hidden behind the tab windows.
-    pub(super) fn open_settings_page(
-        &self,
-        ctx: &egui::Context,
-        open: impl FnOnce(&mut SettingsHost),
-    ) {
-        if let Ok(mut host) = self.settings_host.lock() {
-            let was_open = host.is_open();
-            open(&mut host);
-            if was_open {
-                raise_viewport(ctx, settings_viewport_id());
-            }
         }
     }
 }

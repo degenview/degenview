@@ -261,7 +261,7 @@ impl DegenViewApp {
                 quote_coordinator: self.quote_coordinator.clone(),
                 settings_host: Arc::clone(&self.settings_host),
                 pine_host: Arc::clone(&self.pine_host),
-                app_actions: Arc::clone(&self.actions),
+                app_actions: self.actions.clone(),
             },
         );
     }

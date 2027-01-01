@@ -5,6 +5,7 @@ use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::{Placement, TabWindowHost};
 use crate::host::tradingview::Start;
+use crate::model::pine::command::NewScript;
 use crate::model::setup::StepKey;
 use crate::model::tab::link::LinkHub;
 use crate::model::tab::windows::{LAST_WINDOW_QUITS, WindowId};
@@ -13,8 +14,10 @@ use crate::pine_studio::{ExitReason, PineStudio, PineStudioAction};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::ui::icons::Icon;
 use crate::ui::portfolio::tab::PortfolioTab;
+use crate::ui::settings::market_data::Service;
+use crate::ui::settings::window::SettingsSection;
 use crate::ui::window::tab_bar::TabView;
-use crate::workspace::{ChartWorkspace, WorkspaceAction};
+use crate::workspace::{AddOutcome, ChartWorkspace, WorkspaceAction};
 use degenview_market_core::InstrumentId;
 use degenview_market_core::Timeframe;
 use eframe::egui;
@@ -110,43 +113,8 @@ pub(super) fn show_tab(
                 // The root window collects them; it only draws when asked.
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
-            if !actions.is_empty()
-                && let Ok(mut pending) = env.app_actions.lock()
-            {
-                pending.extend(actions.into_iter().map(|action| match action {
-                    WorkspaceAction::OpenPortfolio => AppAction::OpenPortfolio,
-                    WorkspaceAction::OpenPineScripts => AppAction::OpenPine,
-                    WorkspaceAction::ScriptsImported => AppAction::ScriptsImported,
-                    WorkspaceAction::OpenPineSource(target) => AppAction::OpenPineSource(target),
-                    WorkspaceAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
-                    WorkspaceAction::OpenAlerts => AppAction::OpenAlerts,
-                    WorkspaceAction::OpenFinancials(instrument, place) => {
-                        AppAction::OpenFinancials(instrument, place)
-                    }
-                    WorkspaceAction::SavePriceAlert { alert, baseline } => {
-                        AppAction::SavePriceAlert { alert, baseline }
-                    }
-                    WorkspaceAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
-                    WorkspaceAction::OpenWatchlistInNewTab(item) => {
-                        AppAction::OpenWatchlistInNewTab(item)
-                    }
-                    WorkspaceAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
-                    WorkspaceAction::OpenSecSettings => AppAction::OpenSecSettings,
-                    WorkspaceAction::OpenOandaSettings => AppAction::OpenOandaSettings,
-                    WorkspaceAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
-                    WorkspaceAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
-                    WorkspaceAction::OpenTwelveDataSettings => AppAction::OpenTwelveDataSettings,
-                    WorkspaceAction::OpenBrokerSettings => AppAction::OpenBrokerSettings,
-                    WorkspaceAction::OpenSnapshotSettings => AppAction::OpenSnapshotSettings,
-                    WorkspaceAction::SetAlertState { id, state } => {
-                        AppAction::SetAlertState { id, state }
-                    }
-                    WorkspaceAction::DeleteAlert(id) => AppAction::DeleteAlert(id),
-                    WorkspaceAction::MoveAlert { alert, baseline } => {
-                        AppAction::MoveAlert { alert, baseline }
-                    }
-                }));
-            }
+            env.app_actions
+                .extend(actions.into_iter().map(AppAction::from));
         }
         TabContent::Portfolio(portfolio) => {
             if let Ok(mut host) = env.portfolio_host.lock() {
@@ -166,38 +134,81 @@ pub(super) fn show_tab(
                     }
                     ExitReason::CloseTab => {}
                     ExitReason::Quit => {
-                        if let Ok(mut pending) = env.app_actions.lock() {
-                            pending.push(AppAction::QuitDecided {
-                                proceed: decision.proceed,
-                            });
-                        }
+                        env.app_actions.push(AppAction::QuitDecided {
+                            proceed: decision.proceed,
+                        });
                     }
                 }
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
-            if !pine_actions.is_empty()
-                && let Ok(mut pending) = env.app_actions.lock()
-            {
-                pending.extend(pine_actions.into_iter().map(|action| match action {
-                    PineStudioAction::AddToChart {
-                        script_id,
-                        name,
-                        source,
-                    } => AppAction::AddPineScript {
-                        script_id: Some(script_id),
-                        name,
-                        source,
-                    },
-                    PineStudioAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
-                    PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
-                    PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
-                    PineStudioAction::OpenBitpandaSettings => AppAction::OpenBitpandaSettings,
-                    PineStudioAction::OpenTwelveDataSettings => AppAction::OpenTwelveDataSettings,
-                    PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
-                    PineStudioAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
-                    PineStudioAction::OpenAiSettings => AppAction::OpenAiSettings,
-                    PineStudioAction::OpenEditorThemeSettings => AppAction::OpenEditorThemeSettings,
-                }));
+            env.app_actions
+                .extend(pine_actions.into_iter().map(AppAction::from));
+        }
+    }
+}
+
+impl From<WorkspaceAction> for AppAction {
+    fn from(action: WorkspaceAction) -> Self {
+        match action {
+            WorkspaceAction::OpenPortfolio => Self::OpenPortfolio,
+            WorkspaceAction::OpenPineScripts => Self::OpenPine,
+            WorkspaceAction::ScriptsImported => Self::ScriptsImported,
+            WorkspaceAction::OpenPineSource(target) => Self::OpenPineSource(target),
+            WorkspaceAction::SavePineAlert(alert) => Self::SavePineAlert(alert),
+            WorkspaceAction::OpenAlerts => Self::OpenAlerts,
+            WorkspaceAction::OpenFinancials(instrument, place) => {
+                Self::OpenFinancials(instrument, place)
+            }
+            WorkspaceAction::SavePriceAlert { alert, baseline } => {
+                Self::SavePriceAlert { alert, baseline }
+            }
+            WorkspaceAction::OpenWebhookSettings => Self::OpenWebhookSettings,
+            WorkspaceAction::OpenWatchlistInNewTab(item) => Self::OpenWatchlistInNewTab(item),
+            WorkspaceAction::OpenAlpacaSettings => Self::OpenSettings(Service::Alpaca.into()),
+            WorkspaceAction::OpenSecSettings => Self::OpenSettings(Service::SecEdgar.into()),
+            WorkspaceAction::OpenOandaSettings => Self::OpenSettings(Service::Oanda.into()),
+            WorkspaceAction::OpenTiingoSettings => Self::OpenSettings(Service::Tiingo.into()),
+            WorkspaceAction::OpenBitpandaSettings => Self::OpenSettings(Service::Bitpanda.into()),
+            WorkspaceAction::OpenTwelveDataSettings => {
+                Self::OpenSettings(Service::TwelveData.into())
+            }
+            WorkspaceAction::OpenBrokerSettings => {
+                Self::OpenSettings(SettingsSection::Brokers.into())
+            }
+            WorkspaceAction::OpenSnapshotSettings => {
+                Self::OpenSettings(SettingsSection::Snapshots.into())
+            }
+            WorkspaceAction::SetAlertState { id, state } => Self::SetAlertState { id, state },
+            WorkspaceAction::DeleteAlert(id) => Self::DeleteAlert(id),
+            WorkspaceAction::MoveAlert { alert, baseline } => Self::MoveAlert { alert, baseline },
+        }
+    }
+}
+
+impl From<PineStudioAction> for AppAction {
+    fn from(action: PineStudioAction) -> Self {
+        match action {
+            PineStudioAction::AddToChart {
+                script_id,
+                name,
+                source,
+            } => Self::AddPineScript {
+                script_id: Some(script_id),
+                name,
+                source,
+            },
+            PineStudioAction::SavePineAlert(alert) => Self::SavePineAlert(alert),
+            PineStudioAction::OpenOandaSettings => Self::OpenSettings(Service::Oanda.into()),
+            PineStudioAction::OpenTiingoSettings => Self::OpenSettings(Service::Tiingo.into()),
+            PineStudioAction::OpenBitpandaSettings => Self::OpenSettings(Service::Bitpanda.into()),
+            PineStudioAction::OpenTwelveDataSettings => {
+                Self::OpenSettings(Service::TwelveData.into())
+            }
+            PineStudioAction::OpenAlpacaSettings => Self::OpenSettings(Service::Alpaca.into()),
+            PineStudioAction::OpenWebhookSettings => Self::OpenWebhookSettings,
+            PineStudioAction::OpenAiSettings => Self::OpenSettings(SettingsSection::Ai.into()),
+            PineStudioAction::OpenEditorThemeSettings => {
+                Self::OpenSettings(SettingsSection::PineStudio.into())
             }
         }
     }
@@ -421,6 +432,20 @@ impl TabState {
                 f(workspace);
             }
         }
+    }
+
+    /// Adds a script to the focused chart of the first chart tab. Returns that tab if the script
+    /// waits for the person to click its inputs on the chart.
+    pub(super) fn add_script(&self, script: NewScript) -> Option<u64> {
+        for tab in &self.slots {
+            if let Ok(mut content) = tab.content.lock()
+                && let TabContent::Chart(workspace) = &mut *content
+            {
+                let outcome = workspace.add_script_on_focused(script);
+                return matches!(outcome, AddOutcome::AwaitingInputs(_)).then(|| tab.id());
+            }
+        }
+        None
     }
 
     /// The id of the open tab `matches` picks, if any.

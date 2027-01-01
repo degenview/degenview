@@ -3,11 +3,13 @@
 use super::fx::SharedFxRates;
 use super::registration::AlertRegistration;
 use crate::app::AppAction;
-use crate::app::window::{keep_live, raise_viewport, settings_viewport_id};
+use crate::app::commands::ActionQueue;
+use crate::app::settings_window::open_settings;
+use crate::app::window::{keep_live, raise_viewport};
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::pine::subscription::PineSubscriptionHost;
-use crate::host::settings::SettingsHost;
+use crate::host::settings::{SettingsHost, SettingsPage};
 use crate::i18n::tr;
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState, PriceUnit};
@@ -22,6 +24,8 @@ use crate::ui::alert::pine_editor::{
     self, PineAlertEditorOutcome, PineAlertEditorState, PineAlertMarket,
 };
 use crate::ui::alert::script_list::ScriptAlertRow;
+use crate::ui::settings::market_data::Service;
+use crate::ui::settings::window::SettingsSection;
 use degenview_market_core::{DataSource, lock::lock};
 use eframe::egui;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -108,7 +112,7 @@ pub(super) struct AlertsWindowEnv {
     pub(super) quote_coordinator: WatchlistQuoteCoordinator,
     pub(super) settings_host: Arc<Mutex<SettingsHost>>,
     pub(super) pine_host: Arc<Mutex<PineSubscriptionHost>>,
-    pub(super) app_actions: Arc<Mutex<Vec<AppAction>>>,
+    pub(super) app_actions: ActionQueue,
     pub(super) market: Option<PineAlertMarket>,
 }
 
@@ -341,12 +345,7 @@ pub(super) fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
             }
             // On macOS the Notifications page shows the permission and leads to System Settings.
             AlertCenterAction::OpenNotificationSettings => {
-                if let Ok(mut host) = env.settings_host.lock() {
-                    if host.is_open() {
-                        raise_viewport(ui.ctx(), settings_viewport_id());
-                    }
-                    host.set_open(true);
-                }
+                open_settings(&env.settings_host, ui.ctx(), None);
             }
             AlertCenterAction::Edit(id) => {
                 if let Ok(host) = env.alert_host.lock()
@@ -412,9 +411,8 @@ pub(super) fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
             }
             Some(PriceAlertEditorOutcome::Cancel) => finished = true,
             Some(PriceAlertEditorOutcome::OpenWebhookSettings) => {
-                if let Ok(mut host) = env.settings_host.lock() {
-                    host.open_webhooks();
-                }
+                // Without raising a Settings window that is already open.
+                lock(&env.settings_host).open_page(SettingsSection::Webhooks.into());
             }
             None => {}
         }
@@ -441,7 +439,7 @@ fn apply_script_action(
     let revision = alert.snapshot.as_ref().map(|snapshot| snapshot.revision);
     match action {
         AlertCenterAction::OpenScriptChart(_) => {
-            lock(&env.app_actions).push(AppAction::OpenPineAlertChart {
+            env.app_actions.push(AppAction::OpenPineAlertChart {
                 symbol_key: alert.symbol_key,
                 timeframe: alert.timeframe,
             });
@@ -563,29 +561,27 @@ fn show_script_editor(ui: &mut egui::Ui, window: &mut AlertsWindowState, env: &A
         }
         Some(PineAlertEditorOutcome::Cancel) => window.script_editor = None,
         Some(PineAlertEditorOutcome::OpenWebhookSettings) => {
-            open_script_settings(ui.ctx(), env, None);
+            let page = SettingsSection::Webhooks.into();
+            open_settings(&env.settings_host, ui.ctx(), Some(page));
         }
         Some(PineAlertEditorOutcome::OpenMarketSettings(source)) => {
-            open_script_settings(ui.ctx(), env, Some(source));
+            open_settings(&env.settings_host, ui.ctx(), market_settings(source));
         }
         None => {}
     }
 }
 
-fn open_script_settings(ctx: &egui::Context, env: &AlertsWindowEnv, source: Option<DataSource>) {
-    let mut host = lock(&env.settings_host);
-    if host.is_open() {
-        raise_viewport(ctx, settings_viewport_id());
-    }
-    match source {
-        None => host.open_webhooks(),
-        Some(DataSource::Alpaca) => host.open_alpaca(),
-        Some(DataSource::Oanda) => host.open_oanda(),
-        Some(DataSource::Tiingo) => host.open_tiingo(),
-        Some(DataSource::Bitpanda) => host.open_bitpanda(),
-        Some(DataSource::TwelveData) => host.open_twelvedata(),
-        Some(_) => host.set_open(true),
-    }
+/// The page where `source` is set up, for one that has such a page.
+fn market_settings(source: DataSource) -> Option<SettingsPage> {
+    let service = match source {
+        DataSource::Alpaca => Service::Alpaca,
+        DataSource::Oanda => Service::Oanda,
+        DataSource::Tiingo => Service::Tiingo,
+        DataSource::Bitpanda => Service::Bitpanda,
+        DataSource::TwelveData => Service::TwelveData,
+        _ => return None,
+    };
+    Some(service.into())
 }
 
 fn pine_write(result: rusqlite::Result<bool>) -> Result<(), String> {

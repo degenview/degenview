@@ -1,6 +1,7 @@
 use super::DegenViewApp;
+use super::settings_window::settings_viewport_id;
 use super::tabs::{TabContent, TabState};
-use super::window::{doji_viewport_id, settings_viewport_id};
+use super::window::doji_viewport_id;
 use crate::host::mcp;
 use crate::host::mcp::alert::AlertAccess;
 use crate::host::mcp::confirmation::{self, ConfirmationHost};

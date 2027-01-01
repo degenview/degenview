@@ -8,10 +8,12 @@ mod financials;
 mod mcp;
 mod pine;
 mod session;
+mod settings_window;
 mod tabs;
 mod window;
 
 use crate::app::alert::AlertCoordinator;
+use crate::app::commands::ActionQueue;
 use crate::app::mcp::McpState;
 use crate::app::session::PersistedSpecialTab;
 use crate::app::session::PersistedSpecialTabKind;
@@ -29,8 +31,8 @@ use crate::host::paper::PaperHost;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
-use crate::host::settings::SettingsHost;
 use crate::host::settings::forms::SharedForms;
+use crate::host::settings::{SettingsHost, SettingsPage};
 use crate::host::setup::SetupAssistant;
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::link::TabLinkHost;
@@ -78,26 +80,10 @@ enum AppAction {
     ChooseTradingViewImport,
     /// Open the Setup Assistant (Settings ▸ About), in the window the person last worked in.
     OpenSetupAssistant,
-    /// Open Settings on the Alpaca page.
-    OpenAlpacaSettings,
-    OpenSecSettings,
-    /// Open Settings on the Oanda page.
-    OpenOandaSettings,
-    /// Open Settings on the Tiingo page.
-    OpenTiingoSettings,
-    /// Open Settings on the Bitpanda page.
-    OpenBitpandaSettings,
-    /// Open Settings on the Twelve Data page.
-    OpenTwelveDataSettings,
-    OpenBrokerSettings,
-    /// Open Settings on the AI Assistant page.
-    OpenAiSettings,
+    /// Open Settings on the page that leads on from here.
+    OpenSettings(SettingsPage),
     /// Settings ▸ Graphics saved new present prefs; apply on the next root frame.
     ApplyGraphics(crate::graphics::prefs::GraphicsPrefs),
-    /// Open Settings on the Snapshots page.
-    OpenSnapshotSettings,
-    /// Open Settings on the Pine Studio page, where the editor's themes are.
-    OpenEditorThemeSettings,
     OpenAlerts,
     /// Show a stock's financials.
     OpenFinancials(
@@ -192,7 +178,7 @@ pub struct DegenViewApp {
     /// The Pine Studio's library as last seen by sync, to notice a save.
     script_signature: u64,
     notifier: Arc<dyn Notifier>,
-    actions: Arc<Mutex<Vec<AppAction>>>,
+    actions: ActionQueue,
     session: SessionState,
     /// Present / backend prefs from Settings ▸ Graphics; applied to the surface each logic frame.
     graphics_prefs: crate::graphics::prefs::GraphicsPrefs,
@@ -357,7 +343,7 @@ impl DegenViewApp {
             )
         };
         let setup = SetupAssistant::new(store.clone(), forms, sync.clone(), &creation.egui_ctx);
-        let actions = Arc::new(Mutex::new(Vec::new()));
+        let actions = ActionQueue::default();
         let notifier = macos_notifications::default_notifier();
         let alerts = AlertCoordinator::new(
             alert_host,

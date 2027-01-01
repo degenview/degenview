@@ -105,6 +105,26 @@ impl Default for StorageEvents {
     }
 }
 
+/// A place in Settings that another part of the app leads to.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SettingsPage {
+    Section(SettingsSection),
+    /// A service's card on the Market Data page.
+    Service(Service),
+}
+
+impl From<SettingsSection> for SettingsPage {
+    fn from(section: SettingsSection) -> Self {
+        Self::Section(section)
+    }
+}
+
+impl From<Service> for SettingsPage {
+    fn from(service: Service) -> Self {
+        Self::Service(service)
+    }
+}
+
 #[derive(Default)]
 pub struct SettingsHost {
     /// The snapshot choices the Snapshots page edits.
@@ -186,77 +206,15 @@ impl SettingsHost {
         self.open = open;
     }
 
-    /// Opens Settings on the About page, where an update check's answer shows (the macOS
-    /// menu's "Check for Updates…").
-    pub fn open_about(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::About;
-        self.open = true;
-    }
-
-    /// Opens Settings on the Alpaca card (the Pine Studio's "Open Settings").
-    pub fn open_alpaca(&mut self) {
-        self.open_service(Service::Alpaca);
-    }
-
-    /// Opens Settings on the SEC EDGAR card (the watchlist's "Set up SEC EDGAR").
-    pub fn open_sec_edgar(&mut self) {
-        self.open_service(Service::SecEdgar);
-    }
-
-    /// Opens Settings on the Oanda card (the symbol picker's "Set up Oanda" notice).
-    pub fn open_oanda(&mut self) {
-        self.open_service(Service::Oanda);
-    }
-
-    /// Opens Settings on the Bitpanda card (the symbol picker's "Set up Bitpanda" notice).
-    pub fn open_bitpanda(&mut self) {
-        self.open_service(Service::Bitpanda);
-    }
-
-    /// Opens Settings on the Twelve Data card (the symbol picker's "Set up Twelve Data" notice).
-    pub fn open_twelvedata(&mut self) {
-        self.open_service(Service::TwelveData);
-    }
-
-    /// Opens Settings on the Tiingo card (the symbol picker's "Set up Tiingo" notice).
-    pub fn open_tiingo(&mut self) {
-        self.open_service(Service::Tiingo);
-    }
-
-    fn open_service(&mut self, integration: Service) {
-        self.state.section = SettingsSection::MarketData;
-        self.state.market_data.open(integration);
-        self.open = true;
-    }
-
-    /// Opens Settings on the Brokers page (the live trading panel's "Open Settings").
-    pub fn open_brokers(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::Brokers;
-        self.open = true;
-    }
-
-    /// Opens Settings on the AI Assistant page (the assistant panel's "Open Settings").
-    pub fn open_ai(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::Ai;
-        self.open = true;
-    }
-
-    /// Opens Settings on the Snapshots page (the chart camera menu's "Configure Snapshots…").
-    pub fn open_snapshots(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::Snapshots;
-        self.open = true;
-    }
-
-    /// Opens Settings on the Pine Studio page, where the editor's themes are (the Pine Studio's
-    /// Theme menu, "Configure Themes…").
-    pub fn open_editor_themes(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::PineStudio;
-        self.open = true;
-    }
-
-    /// Opens Settings on the Webhooks page (an alert editor's "Add in Settings").
-    pub fn open_webhooks(&mut self) {
-        self.state.section = crate::ui::settings::window::SettingsSection::Webhooks;
+    /// Opens the window on `page`.
+    pub fn open_page(&mut self, page: SettingsPage) {
+        self.state.section = match page {
+            SettingsPage::Section(section) => section,
+            SettingsPage::Service(service) => {
+                self.state.market_data.open(service);
+                SettingsSection::MarketData
+            }
+        };
         self.open = true;
     }
 
