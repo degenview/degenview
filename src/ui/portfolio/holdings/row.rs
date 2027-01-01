@@ -8,8 +8,9 @@ use crate::ui::icons::Icon;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::portfolio::grid::{self, Col, MENU_RESERVE, RowContext};
 use crate::ui::portfolio::table;
+use crate::ui::portfolio::text_stack::TextStack;
 use crate::ui::theme;
-use eframe::egui::{self, Color32, Rect, Vec2, pos2, vec2};
+use eframe::egui::{self, Align, Color32, Rect, Vec2, pos2, vec2};
 use std::collections::HashMap;
 
 pub(super) const ROW_HEIGHT: f32 = 52.0;
@@ -46,195 +47,38 @@ pub(super) fn holding_row(
     let cells = row.cells;
     let primary = theme::text_primary();
     let secondary = theme::text_secondary();
-
-    // Asset: icon, ticker over name.
-    let asset = cells[0];
-    let icon = Rect::from_center_size(
-        pos2(asset.left() + grid::CELL_PAD + 15.0, asset.center().y),
-        Vec2::splat(30.0),
-    );
-    table::paint_asset_icon(ui, icon, &holding.asset);
-    let text_left = icon.right() + 12.0;
-    let text_width = (asset.right() - text_left - 6.0).max(20.0);
-    let ticker = kit::galley(
-        ui,
-        &item.ticker(),
-        kit::size::BODY,
-        SEMIBOLD,
-        primary,
-        text_width,
-    );
-    let name = kit::galley(
-        ui,
-        &item.subtitle,
-        kit::size::CAPTION,
-        REGULAR,
-        secondary,
-        text_width,
-    );
-    let top = asset.center().y - (ticker.size().y + 1.0 + name.size().y) / 2.0;
-    let name_y = top + ticker.size().y + 1.0;
-    ui.painter()
-        .galley(pos2(text_left, top), ticker, Color32::PLACEHOLDER);
-    ui.painter()
-        .galley(pos2(text_left, name_y), name, Color32::PLACEHOLDER);
-
-    let dash = || "\u{2014}".to_owned();
     let figure = |index: usize, text: &str, color: Color32| {
         grid::figure(ui, cells[index], &COLUMNS[index], text, color)
     };
-    figure(
-        1,
-        &holding.current_price.map_or_else(dash, |v| f.price(v)),
-        primary,
-    );
+    let strong = |index: usize, text: &str, color: Color32| {
+        let (size, column) = (kit::size::BODY, &COLUMNS[index]);
+        grid::cell_text(ui, cells[index], column, text, size, MEDIUM, color);
+    };
+    let value = holding.current_value.map_or_else(dash, |v| f.money(v));
 
-    // 24h: the move as a tinted pill.
-    let day = holding.day_change_percent();
-    match day {
-        Some(day) => {
-            let colour = table::tone_option(f.tone(Some(day))).unwrap_or(secondary);
-            let span = grid::text_span(cells[2], &COLUMNS[2]);
-            let galley = kit::galley(
-                ui,
-                &f.signed_percent(day, 2),
-                kit::size::CAPTION,
-                MEDIUM,
-                colour,
-                span.width(),
-            );
-            let pill = Rect::from_min_max(
-                pos2(
-                    span.right() - galley.size().x - 14.0,
-                    cells[2].center().y - 11.0,
-                ),
-                pos2(span.right(), cells[2].center().y + 11.0),
-            );
-            ui.painter()
-                .rect_filled(pill, 11.0, colour.gamma_multiply(0.14));
-            ui.painter().galley(
-                pill.center() - galley.size() / 2.0,
-                galley,
-                Color32::PLACEHOLDER,
-            );
-        }
+    paint_asset(ui, cells[0], item);
+    let price = holding.current_price.map_or_else(dash, |v| f.price(v));
+    figure(1, &price, primary);
+    match holding.day_change_percent() {
+        Some(day) => paint_day_change(ui, cells[2], day, f),
         None => figure(2, &dash(), secondary),
     }
-    figure(
-        3,
-        &f.quantity(holding.quantity, Default::default()),
-        primary,
-    );
+    let quantity = f.quantity(holding.quantity, Default::default());
+    figure(3, &quantity, primary);
     figure(4, &f.price(holding.average_cost), secondary);
-    grid::cell_text(
-        ui,
-        cells[5],
-        &COLUMNS[5],
-        &holding.current_value.map_or_else(dash, |v| f.money(v)),
-        kit::size::BODY,
-        MEDIUM,
-        primary,
-    );
-
-    // Allocation: the share, and a bar of it against the largest position.
-    let span = grid::text_span(cells[6], &COLUMNS[6]);
-    let share = kit::galley(
-        ui,
-        &f.percent(holding.allocation, 1),
-        kit::size::BODY,
-        REGULAR,
-        secondary,
-        span.width(),
-    );
-    let stack = share.size().y + 6.0 + 4.0;
-    let share_top = cells[6].center().y - stack / 2.0;
-    let track = Rect::from_min_size(
-        pos2(span.left(), share_top + share.size().y + 6.0),
-        vec2(span.width(), 4.0),
-    );
-    ui.painter().galley(
-        pos2(span.right() - share.size().x, share_top),
-        share,
-        Color32::PLACEHOLDER,
-    );
-    ui.painter().rect_filled(track, 2.0, theme::ink(10));
-    if style.max_allocation > 0.0 && holding.allocation > 0.0 {
-        let fill = (holding.allocation / style.max_allocation).clamp(0.0, 1.0) as f32;
-        let colour = style
-            .colors
-            .get(item.key())
-            .copied()
-            .unwrap_or_else(theme::text_tertiary);
-        ui.painter().rect_filled(
-            Rect::from_min_size(
-                track.min,
-                vec2((track.width() * fill).max(3.0), track.height()),
-            ),
-            2.0,
-            colour,
-        );
+    strong(5, &value, primary);
+    paint_allocation(ui, cells[6], item, f, style);
+    match holding.total_pnl() {
+        Some(pnl) => paint_pnl(ui, cells[7], pnl, holding.pnl_percent(), f),
+        None => strong(7, &dash(), secondary),
     }
 
-    // P&L: the amount over the percentage it is of the cost.
-    let pnl = holding.total_pnl();
-    let colour = table::tone_option(f.tone(pnl));
-    match pnl {
-        Some(pnl) => {
-            let span = grid::text_span(cells[7], &COLUMNS[7]);
-            let amount = kit::galley(
-                ui,
-                &f.signed_money(pnl),
-                kit::size::BODY,
-                MEDIUM,
-                colour.unwrap_or(primary),
-                span.width(),
-            );
-            let percent = holding.pnl_percent().map(|percent| {
-                kit::galley(
-                    ui,
-                    &f.signed_percent(percent, 2),
-                    kit::size::CAPTION,
-                    REGULAR,
-                    colour.unwrap_or(secondary),
-                    span.width(),
-                )
-            });
-            let stack = amount.size().y + percent.as_ref().map_or(0.0, |p| 2.0 + p.size().y);
-            let mut y = cells[7].center().y - stack / 2.0;
-            let amount_height = amount.size().y;
-            ui.painter().galley(
-                pos2(span.right() - amount.size().x, y),
-                amount,
-                Color32::PLACEHOLDER,
-            );
-            y += amount_height + 2.0;
-            if let Some(percent) = percent {
-                ui.painter().galley(
-                    pos2(span.right() - percent.size().x, y),
-                    percent,
-                    Color32::PLACEHOLDER,
-                );
-            }
-        }
-        None => {
-            grid::cell_text(
-                ui,
-                cells[7],
-                &COLUMNS[7],
-                &dash(),
-                kit::size::BODY,
-                MEDIUM,
-                secondary,
-            );
-        }
-    }
-
-    let ticker_text = item.ticker();
+    let ticker = item.ticker();
     grid::row_menu_button(
         ui,
         cells[7],
         egui::Id::unique(("portfolio-holding-menu", item.key())),
-        &tr!("Actions for {ticker}", ticker = ticker_text),
+        &tr!("Actions for {ticker}", ticker = ticker),
         |ui| row_menu(ui, item.key(), actions),
     );
     if row.response.double_clicked() {
@@ -245,11 +89,151 @@ pub(super) fn holding_row(
         .show(|ui| row_menu(ui, item.key(), actions));
     let spoken = tr!(
         "{ticker}, {name}, {value}",
-        ticker = ticker_text,
+        ticker = ticker,
         name = item.subtitle,
-        value = holding.current_value.map_or_else(dash, |v| f.money(v)),
+        value = value,
     );
     accessibility::label_as(row.response.clone(), egui::Role::Button, spoken);
+}
+
+/// What stands for a figure that is not known.
+fn dash() -> String {
+    "\u{2014}".to_owned()
+}
+
+/// The icon, and the ticker over the name.
+fn paint_asset(ui: &egui::Ui, cell: Rect, item: &HoldingRow) {
+    let icon = Rect::from_center_size(
+        pos2(cell.left() + grid::CELL_PAD + 15.0, cell.center().y),
+        Vec2::splat(30.0),
+    );
+    table::paint_asset_icon(ui, icon, &item.holding.asset);
+    let left = icon.right() + 12.0;
+    let width = (cell.right() - left - 6.0).max(20.0);
+    let ticker = kit::galley(
+        ui,
+        &item.ticker(),
+        kit::size::BODY,
+        SEMIBOLD,
+        theme::text_primary(),
+        width,
+    );
+    let name = kit::galley(
+        ui,
+        &item.subtitle,
+        kit::size::CAPTION,
+        REGULAR,
+        theme::text_secondary(),
+        width,
+    );
+    TextStack::new(1.0, [ticker, name]).paint(
+        ui.painter(),
+        pos2(left, cell.center().y),
+        Align::Min,
+    );
+}
+
+/// The day's move as a tinted pill.
+fn paint_day_change(ui: &egui::Ui, cell: Rect, change: f64, f: PortfolioValueFormatter) {
+    let color = table::tone_option(f.tone(Some(change))).unwrap_or(theme::text_secondary());
+    let span = grid::text_span(cell, &COLUMNS[2]);
+    let galley = kit::galley(
+        ui,
+        &f.signed_percent(change, 2),
+        kit::size::CAPTION,
+        MEDIUM,
+        color,
+        span.width(),
+    );
+    let middle = cell.center().y;
+    let pill = Rect::from_min_max(
+        pos2(span.right() - galley.size().x - 14.0, middle - 11.0),
+        pos2(span.right(), middle + 11.0),
+    );
+    ui.painter()
+        .rect_filled(pill, 11.0, color.gamma_multiply(0.14));
+    ui.painter().galley(
+        pill.center() - galley.size() / 2.0,
+        galley,
+        Color32::PLACEHOLDER,
+    );
+}
+
+/// The share of the portfolio, and a bar of it against the largest position.
+fn paint_allocation(
+    ui: &egui::Ui,
+    cell: Rect,
+    item: &HoldingRow,
+    f: PortfolioValueFormatter,
+    style: &RowStyle,
+) {
+    let allocation = item.holding.allocation;
+    let span = grid::text_span(cell, &COLUMNS[6]);
+    let share = kit::galley(
+        ui,
+        &f.percent(allocation, 1),
+        kit::size::BODY,
+        REGULAR,
+        theme::text_secondary(),
+        span.width(),
+    );
+    let top = cell.center().y - (share.size().y + 6.0 + 4.0) / 2.0;
+    let track = Rect::from_min_size(
+        pos2(span.left(), top + share.size().y + 6.0),
+        vec2(span.width(), 4.0),
+    );
+    ui.painter().galley(
+        pos2(span.right() - share.size().x, top),
+        share,
+        Color32::PLACEHOLDER,
+    );
+    ui.painter().rect_filled(track, 2.0, theme::ink(10));
+    if style.max_allocation > 0.0 && allocation > 0.0 {
+        let fill = (allocation / style.max_allocation).clamp(0.0, 1.0) as f32;
+        let color = style
+            .colors
+            .get(item.key())
+            .copied()
+            .unwrap_or_else(theme::text_tertiary);
+        let bar = vec2((track.width() * fill).max(3.0), track.height());
+        ui.painter()
+            .rect_filled(Rect::from_min_size(track.min, bar), 2.0, color);
+    }
+}
+
+/// The profit or loss, over the percentage it is of the cost.
+fn paint_pnl(
+    ui: &egui::Ui,
+    cell: Rect,
+    pnl: f64,
+    percent: Option<f64>,
+    f: PortfolioValueFormatter,
+) {
+    let tone = table::tone_option(f.tone(Some(pnl)));
+    let span = grid::text_span(cell, &COLUMNS[7]);
+    let amount = kit::galley(
+        ui,
+        &f.signed_money(pnl),
+        kit::size::BODY,
+        MEDIUM,
+        tone.unwrap_or(theme::text_primary()),
+        span.width(),
+    );
+    let percent = percent.map(|percent| {
+        kit::galley(
+            ui,
+            &f.signed_percent(percent, 2),
+            kit::size::CAPTION,
+            REGULAR,
+            tone.unwrap_or(theme::text_secondary()),
+            span.width(),
+        )
+    });
+    TextStack::new(2.0, [Some(amount), percent].into_iter().flatten()).paint(
+        ui.painter(),
+        pos2(span.right(), cell.center().y),
+        Align::Max,
+    );
 }
 
 fn row_menu(ui: &mut egui::Ui, key: &str, actions: &mut Vec<HoldingsAction>) {

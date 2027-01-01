@@ -3,13 +3,14 @@
 use super::HoldingsInput;
 use crate::i18n::tr;
 use crate::model::portfolio::PortfolioHolding;
+use crate::model::portfolio::format::PortfolioValueFormatter;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::portfolio::blocks::lift;
-use crate::ui::portfolio::charts;
+use crate::ui::portfolio::charts::allocation::{Slice, slices};
 use crate::ui::portfolio::grid::{INSET, put};
 use crate::ui::portfolio::table;
 use crate::ui::theme;
-use eframe::egui::{self, Align2, Color32, Rect, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, Pos2, Rect, Sense, Stroke, pos2, vec2};
 
 const BAND_HEIGHT: f32 = 108.0;
 
@@ -44,7 +45,6 @@ pub fn summarise(holdings: &[PortfolioHolding]) -> Summary {
 /// The total value with its profit, and beside them one bar of how the money divides, in the
 /// colours the Overview's donut gives the same assets.
 pub(super) fn summary_band(ui: &mut egui::Ui, input: &HoldingsInput) {
-    let f = input.formatter;
     let (full, _) = ui.allocate_exact_size(vec2(ui.available_width(), BAND_HEIGHT), Sense::hover());
     let rect = Rect::from_min_max(
         pos2(full.left() + INSET, full.top()),
@@ -52,74 +52,14 @@ pub(super) fn summary_band(ui: &mut egui::Ui, input: &HoldingsInput) {
     );
     lift(ui, rect, 14.0);
     let inner = rect.shrink2(vec2(20.0, 16.0));
-    let secondary = theme::text_secondary();
-    let summary = summarise(input.holdings);
+    let divider = paint_total(ui, inner, input) + 28.0;
 
-    let caption = put(
-        ui,
-        inner.left_top(),
-        Align2::LEFT_TOP,
-        tr!("Total Value"),
-        kit::size::CAPTION,
-        REGULAR,
-        secondary,
-    );
-    let value = put(
-        ui,
-        pos2(inner.left(), inner.top() + 14.0),
-        Align2::LEFT_TOP,
-        &if input.is_loading {
-            "\u{2014}".to_owned()
-        } else {
-            f.money(summary.total_value)
-        },
-        26.0,
-        SEMIBOLD,
-        if input.is_loading {
-            secondary
-        } else {
-            theme::text_primary()
-        },
-    );
-    let mut left_end = caption.right().max(value.right());
-    if let (false, Some(pnl)) = (input.is_loading, summary.pnl) {
-        let colour = table::tone_option(f.tone(Some(pnl))).unwrap_or(secondary);
-        let text = match summary.pnl_percent {
-            Some(percent) => format!(
-                "{} \u{00B7} {}",
-                f.signed_money(pnl),
-                f.signed_percent(percent, 2)
-            ),
-            None => f.signed_money(pnl),
-        };
-        let galley = kit::galley(ui, &text, kit::size::CAPTION, MEDIUM, colour, 400.0);
-        let pill = Rect::from_min_size(
-            pos2(inner.left(), inner.bottom() - 22.0),
-            vec2(galley.size().x + 18.0, 22.0),
-        );
-        ui.painter()
-            .rect_filled(pill, 11.0, colour.gamma_multiply(0.16));
-        ui.painter().galley(
-            pill.center() - galley.size() / 2.0,
-            galley,
-            Color32::PLACEHOLDER,
-        );
-        left_end = left_end.max(pill.right());
-    }
-
-    if input.is_loading {
-        // Where the profit and the allocation will be, until the prices arrive.
-        let pill =
-            Rect::from_min_size(pos2(inner.left(), inner.bottom() - 22.0), vec2(132.0, 22.0));
-        ui.painter().rect_filled(pill, 11.0, theme::ink(10));
-        left_end = left_end.max(pill.right());
-    }
+    // While the prices load there is an empty bar; without any priced holding there is none.
     let slices = if input.is_loading {
         Vec::new()
     } else {
-        charts::allocation::slices(input.holdings)
+        slices(input.holdings)
     };
-    let divider = left_end + 28.0;
     let area = Rect::from_min_max(pos2(divider + 28.0, inner.top()), inner.right_bottom());
     if area.width() < 200.0 || (slices.is_empty() && !input.is_loading) {
         return;
@@ -129,18 +69,85 @@ pub(super) fn summary_band(ui: &mut egui::Ui, input: &HoldingsInput) {
         inner.y_range(),
         Stroke::new(1.0, theme::separator().gamma_multiply(0.7)),
     );
-    put(
+    paint_split(ui, area, &slices, input.formatter);
+}
+
+/// The total over the profit in a pill, at the left of `inner`. Returns where they end.
+fn paint_total(ui: &egui::Ui, inner: Rect, input: &HoldingsInput) -> f32 {
+    let f = input.formatter;
+    let secondary = theme::text_secondary();
+    let summary = summarise(input.holdings);
+    let caption = put(
         ui,
-        area.left_top(),
+        inner.left_top(),
         Align2::LEFT_TOP,
-        tr!("Allocation"),
+        tr!("Total Value"),
         kit::size::CAPTION,
         REGULAR,
         secondary,
     );
+    let (total, color) = if input.is_loading {
+        ("\u{2014}".to_owned(), secondary)
+    } else {
+        (f.money(summary.total_value), theme::text_primary())
+    };
+    let value = put(
+        ui,
+        pos2(inner.left(), inner.top() + 14.0),
+        Align2::LEFT_TOP,
+        &total,
+        26.0,
+        SEMIBOLD,
+        color,
+    );
+    let pill_at = |width: f32| {
+        Rect::from_min_size(pos2(inner.left(), inner.bottom() - 22.0), vec2(width, 22.0))
+    };
+    let pill = if input.is_loading {
+        // Where the profit will be, until the prices arrive.
+        let pill = pill_at(132.0);
+        ui.painter().rect_filled(pill, 11.0, theme::ink(10));
+        Some(pill)
+    } else {
+        summary.pnl.map(|pnl| {
+            let color = table::tone_option(f.tone(Some(pnl))).unwrap_or(secondary);
+            let text = match summary.pnl_percent {
+                Some(percent) => format!(
+                    "{} \u{00B7} {}",
+                    f.signed_money(pnl),
+                    f.signed_percent(percent, 2)
+                ),
+                None => f.signed_money(pnl),
+            };
+            let galley = kit::galley(ui, &text, kit::size::CAPTION, MEDIUM, color, 400.0);
+            let pill = pill_at(galley.size().x + 18.0);
+            ui.painter()
+                .rect_filled(pill, 11.0, color.gamma_multiply(0.16));
+            ui.painter().galley(
+                pill.center() - galley.size() / 2.0,
+                galley,
+                Color32::PLACEHOLDER,
+            );
+            pill
+        })
+    };
+    [Some(caption), Some(value), pill]
+        .into_iter()
+        .flatten()
+        .map(|rect| rect.right())
+        .fold(f32::NEG_INFINITY, f32::max)
+}
+
+/// How the money divides: the largest position named, one bar of every slice, and as many of
+/// their names as fit under it.
+fn paint_split(ui: &egui::Ui, area: Rect, slices: &[Slice], f: PortfolioValueFormatter) {
+    let secondary = theme::text_secondary();
+    let heading = |at: Pos2, anchor: Align2, text: &str| {
+        put(ui, at, anchor, text, kit::size::CAPTION, REGULAR, secondary);
+    };
+    heading(area.left_top(), Align2::LEFT_TOP, tr!("Allocation"));
     if let Some(top) = slices.first() {
-        put(
-            ui,
+        heading(
             area.right_top(),
             Align2::RIGHT_TOP,
             &tr!(
@@ -148,9 +155,6 @@ pub(super) fn summary_band(ui: &mut egui::Ui, input: &HoldingsInput) {
                 name = top.label,
                 share = f.percent(top.share, 1)
             ),
-            kit::size::CAPTION,
-            REGULAR,
-            secondary,
         );
     }
 
@@ -176,7 +180,7 @@ pub(super) fn summary_band(ui: &mut egui::Ui, input: &HoldingsInput) {
 
     let middle = area.top() + 56.0;
     let mut x = area.left();
-    for slice in &slices {
+    for slice in slices {
         let label = format!("{} {}", slice.label, f.percent(slice.share, 0));
         let galley = kit::galley(ui, &label, kit::size::CAPTION, REGULAR, secondary, 300.0);
         let width = 14.0 + galley.size().x;
