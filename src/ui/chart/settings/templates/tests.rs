@@ -366,3 +366,64 @@ fn the_manager_draws_with_a_template_chosen_for_new_charts() {
     run(&mut state, &store, &mut card, None);
     assert!(state.has_dialog());
 }
+
+/// The template dialogs as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
+#[test]
+#[ignore = "writes images for a person to look at"]
+fn gallery_of_the_template_dialogs() {
+    use crate::model::chart::template::ChartAppearanceTemplate;
+    use crate::ui::render_tests::{Screen, gallery_dir};
+    if gallery_dir().is_none() {
+        return;
+    }
+    let (store, mut card) = (shared(), styled_card());
+    let saved = |id, name: &str| ChartAppearanceTemplate {
+        id,
+        name: name.to_owned(),
+        description: (id == 2_000).then(|| "calm".to_owned()),
+        appearance: styled_card().appearance(),
+        created_at: 1_700_000_000_000,
+        updated_at: 1_700_000_000_000,
+    };
+    lock(&store)
+        .replace_chart_templates(&[saved(2_000, "Mine"), saved(2_001, "Other")])
+        .expect("saved");
+    lock(&store)
+        .set_default_chart_template(Some(2_001))
+        .expect("chosen");
+    for (name, dialog) in [
+        (
+            "templates-save",
+            Dialog::Save {
+                name: String::new(),
+                description: String::new(),
+                focus: true,
+                error: None,
+            },
+        ),
+        (
+            "templates-replace",
+            Dialog::Replace {
+                id: 2_000,
+                name: "mine".to_owned(),
+                description: String::new(),
+            },
+        ),
+        ("templates-manage", Dialog::Manage(Manage::default())),
+        ("templates-update", Dialog::Update(2_000)),
+        ("templates-delete", Dialog::Delete(2_000)),
+    ] {
+        let mut state = TemplateState {
+            dialog: Some(dialog),
+            ..TemplateState::default()
+        };
+        let mut screen = Screen::new(vec2(900.0, 700.0));
+        let mut last = None;
+        for _ in 0..4 {
+            last = Some(screen.run(Vec::new(), |ui| {
+                let _ = dialogs(ui.ctx(), &mut state, &store, &mut card);
+            }));
+        }
+        screen.save(name, last.expect("a frame"));
+    }
+}
