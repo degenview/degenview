@@ -6,9 +6,13 @@
 //! on a narrow one everything stacks in one column.
 
 mod bar_break;
-mod lists;
+mod breakpoint_editor;
+mod breakpoints;
+mod call_stack;
+mod console;
 mod toolbar;
 mod tree;
+mod watches;
 mod widgets;
 
 use std::cell::RefCell;
@@ -18,6 +22,7 @@ use eframe::egui::{
 };
 
 use crate::i18n::tr;
+use crate::pine_studio::debug::bars::format_time;
 use crate::pine_studio::debug::{DebugPanel, PanelAction, PanelUi, Section};
 use crate::pine_studio::library::prefs::LayoutPrefs;
 use crate::ui::icons::{self, Icon};
@@ -31,7 +36,6 @@ use degenview_pine::debug::{
 
 pub use toolbar::panel_button;
 
-use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::market::bucket::Calendar;
 use widgets::{ROW, flat_filter, icon_button, mono, placeholder, section_header};
 
@@ -447,19 +451,6 @@ fn bar_when(calendar: Option<Calendar>, time_ms: i64) -> String {
     bar_time::iso_date(calendar, time_ms).unwrap_or_else(|| format_time(time_ms))
 }
 
-/// `2026-10-24 12:00` (UTC).
-fn format_time(ms: i64) -> String {
-    let seconds = ms.div_euclid(1000);
-    let days = seconds.div_euclid(86_400);
-    let rest = seconds.rem_euclid(86_400);
-    let (year, month, day) = civil_from_days(days);
-    format!(
-        "{year:04}-{month:02}-{day:02} {:02}:{:02}",
-        rest / 3600,
-        rest % 3600 / 60
-    )
-}
-
 // MARK: Variables
 
 fn variables_pane(ui: &mut Ui, context: &mut Context<'_>, with_header: bool) {
@@ -702,10 +693,10 @@ fn section(ui: &mut Ui, context: &mut Context<'_>, which: Section) {
         return;
     }
     match which {
-        Section::Watches => lists::watches(ui, panel, context.state, context.actions),
-        Section::Stack => lists::call_stack(ui, panel, context.actions),
+        Section::Watches => watches::watches(ui, panel, context.state, context.actions),
+        Section::Stack => call_stack::call_stack(ui, panel, context.actions),
         Section::Breakpoints => {
-            lists::breakpoints(
+            breakpoints::breakpoints(
                 ui,
                 panel,
                 context.statuses,
@@ -715,33 +706,13 @@ fn section(ui: &mut Ui, context: &mut Context<'_>, which: Section) {
             );
             bar_break::show(ui, context);
         }
-        Section::Console => lists::console(ui, panel, context.state, context.actions),
-    }
-}
-
-/// A bar's open time as a person types it: `2026-10-24 12:00`, with seconds only when it has them.
-pub(in crate::pine_studio) fn bar_time_text(ms: i64) -> String {
-    let base = format_time(ms);
-    match ms.div_euclid(1000).rem_euclid(60) {
-        0 => base,
-        seconds => format!("{base}:{seconds:02}"),
+        Section::Console => console::console(ui, panel, context.state, context.actions),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn times_are_written_in_utc() {
-        assert_eq!(format_time(0), "1970-01-01 00:00");
-        assert_eq!(format_time(1_792_843_200_000), "2026-10-24 12:00");
-        assert_eq!(
-            format_time(951_868_800_000 + 3_600_000 * 5 + 60_000 * 7),
-            "2000-03-01 05:07"
-        );
-        assert_eq!(format_time(-1000), "1969-12-31 23:59");
-    }
 
     #[test]
     fn a_stocks_day_is_written_as_its_trading_date() {
@@ -756,23 +727,5 @@ mod tests {
         assert_eq!(bar_when(hourly, open), "2026-12-22 14:30");
         let crypto = on(Grid::Utc, Timeframe::DAY_1);
         assert_eq!(bar_when(crypto, midnight), "2026-12-22 00:00");
-    }
-
-    #[test]
-    fn a_picked_bar_round_trips_through_the_text_the_break_parses() {
-        use degenview_pine::debug::BarBreak;
-        for ms in [
-            0,
-            1_792_843_200_000,
-            1_792_843_230_000,
-            951_868_800_000 + 60_000 * 7,
-        ] {
-            let text = bar_time_text(ms);
-            assert_eq!(
-                crate::pine_studio::debug::parse_bar_break(&text),
-                Some(BarBreak::Time(ms)),
-                "{text}"
-            );
-        }
     }
 }

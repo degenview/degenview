@@ -703,7 +703,7 @@ fn select_bar_waits_for_a_candle_and_arms_the_stop_at_it() {
     assert!(!rig.manager.preview.is_picking_bar());
     assert_eq!(
         rig.manager.debug.bar_break.as_deref(),
-        Some(super::panel::bar_time_text(sixth).as_str())
+        Some(super::bars::bar_time_text(sixth).as_str())
     );
     rig.run(DebugCommand::Continue);
     rig.paused();

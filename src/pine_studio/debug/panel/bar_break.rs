@@ -5,10 +5,11 @@
 
 use eframe::egui::{self, Align, Layout, Rect, Sense, Ui, Vec2, vec2};
 
+use super::Context;
 use super::widgets::text_field;
-use super::{Context, bar_time_text};
 use crate::i18n::{tr, tr_c};
-use crate::pine_studio::debug::{DebugPanel, PanelAction, parse_bar_break};
+use crate::pine_studio::debug::bars::{bar_time_text, parse_bar_break};
+use crate::pine_studio::debug::{DebugPanel, PanelAction};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::pine::bar_time;

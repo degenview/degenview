@@ -43,7 +43,7 @@ impl PineStudio {
         }
         if let Some(picked) = self.preview.take_picked_bar() {
             self.debug
-                .apply(PanelAction::BreakOnBar(super::panel::bar_time_text(picked)));
+                .apply(PanelAction::BreakOnBar(super::bars::bar_time_text(picked)));
         }
         if let Some(wait) = self.debug.wants_frames() {
             ctx.request_repaint_after(wait);

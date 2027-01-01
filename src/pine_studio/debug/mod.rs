@@ -7,6 +7,7 @@
 //! through [`DebugPanel::apply`]. Nothing here touches the interpreter: it sends commands to a
 //! [`DebugSession`] and reads the events that come back.
 
+pub(in crate::pine_studio) mod bars;
 #[cfg(test)]
 pub(in crate::pine_studio) mod gallery;
 pub(in crate::pine_studio) mod host;
@@ -32,12 +33,13 @@ use degenview_market_core::{Kline, Timeframe};
 use degenview_pine::Diagnostic;
 use degenview_pine::compiler::program::{ChartTheme, InputValue, SymbolInfo};
 use degenview_pine::debug::{
-    BarBreak, BarContext, BreakpointState, BreakpointStatus, DebugCommand, DebugConfig, DebugEvent,
+    BarContext, BreakpointState, BreakpointStatus, DebugCommand, DebugConfig, DebugEvent,
     DebugSession, DebugState, FrameInfo, HitRule, Outcome, PausedSnapshot, SourceMap, StopReason,
     ValueRef, Variable, VariableGroup, WatchRow, Watched, compile_breakpoints, parse_expression,
 };
 use degenview_pine::logs::LogHistory;
 
+use bars::parse_bar_break;
 use marks::{BreakpointMark, DebugMarks, GutterEvent, MarkKind, StopMark};
 use state::{DebugStates, KEY, ScriptDebugState, StoredBreakpoint};
 
@@ -363,7 +365,7 @@ impl DebugPanel {
                     });
                     self.day_labels.push(
                         bar_time::iso_date(calendar, *time)
-                            .unwrap_or_else(|| panel::bar_time_text(*time)[..10].to_owned()),
+                            .unwrap_or_else(|| bars::bar_time_text(*time)[..10].to_owned()),
                     );
                 }
             }
@@ -1180,43 +1182,6 @@ impl Drop for DebugPanel {
     }
 }
 
-/// A bar index (`500`), or a UTC time (`2026-10-24 12:00`, `2026-10-24T12:00`, `2026-10-24`).
-pub fn parse_bar_break(text: &str) -> Option<BarBreak> {
-    let text = text.trim();
-    if let Ok(index) = text.parse::<i64>() {
-        return (index >= 0).then_some(BarBreak::Index(index));
-    }
-    let (date, time) = match text.split_once([' ', 'T']) {
-        Some((date, time)) => (date, time.trim_end_matches('Z')),
-        None => (text, "00:00"),
-    };
-    let mut parts = date.split('-');
-    let year: i64 = parts.next()?.parse().ok()?;
-    let month: i64 = parts.next()?.parse().ok()?;
-    let day: i64 = parts.next()?.parse().ok()?;
-    if parts.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return None;
-    }
-    let mut clock = time.split(':');
-    let hour: i64 = clock.next()?.parse().ok()?;
-    let minute: i64 = clock.next().map_or(Some(0), |m| m.parse().ok())?;
-    let second: i64 = clock.next().map_or(Some(0), |s| s.parse().ok())?;
-    if !(0..24).contains(&hour) || !(0..60).contains(&minute) || !(0..60).contains(&second) {
-        return None;
-    }
-    // Days since 1970-01-01 (Howard Hinnant's civil-from-days, inverted).
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = y.div_euclid(400);
-    let year_of_era = y - era * 400;
-    let month_index = (month + 9) % 12;
-    let day_of_year = (153 * month_index + 2) / 5 + day - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    let days = era * 146_097 + day_of_era - 719_468;
-    Some(BarBreak::Time(
-        (days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000,
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1252,32 +1217,5 @@ mod tests {
             labels(Grid::Utc, Timeframe::WEEK_1, &weeks),
             ["2026-08-31", "2026-09-07"]
         );
-    }
-
-    #[test]
-    fn a_bar_break_is_an_index_or_a_utc_time() {
-        assert_eq!(parse_bar_break("500"), Some(BarBreak::Index(500)));
-        assert_eq!(parse_bar_break(" 0 "), Some(BarBreak::Index(0)));
-        assert_eq!(parse_bar_break("-3"), None);
-        assert_eq!(
-            parse_bar_break("1970-01-02 00:00"),
-            Some(BarBreak::Time(86_400_000))
-        );
-        assert_eq!(
-            parse_bar_break("2026-10-24 12:00"),
-            Some(BarBreak::Time(1_792_843_200_000))
-        );
-        assert_eq!(
-            parse_bar_break("2026-10-24T12:00:30Z"),
-            Some(BarBreak::Time(1_792_843_230_000))
-        );
-        assert_eq!(
-            parse_bar_break("2000-03-01"),
-            Some(BarBreak::Time(951_868_800_000))
-        );
-        assert_eq!(parse_bar_break("2026-13-01"), None);
-        assert_eq!(parse_bar_break("2026-10-24 25:00"), None);
-        assert_eq!(parse_bar_break("soon"), None);
-        assert_eq!(parse_bar_break(""), None);
     }
 }
