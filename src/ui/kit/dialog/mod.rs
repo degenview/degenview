@@ -147,20 +147,20 @@ struct Opened {
     ready: bool,
 }
 
-/// Where [`takes_answers`] keeps the [`Opened`] of `id`.
-fn opened_key(id: Id) -> Id {
-    id.with("opened")
+/// Where [`takes_answers`] keeps the [`Opened`] of `id`, by window: each counts its own frames, and
+/// one question can be open in two.
+fn opened_key(ctx: &egui::Context, id: Id) -> Id {
+    kit::sheet::window_id(ctx, id).with("opened")
 }
 
 /// Whether the question `id` has been on the screen and left alone long enough for its action to be
-/// pressed. Every press starts the wait over, and so does
-/// letting go of it: clicking on and on never gets through, nor does a press that began too early,
-/// however late it ends. Call it once
-/// a frame while the question is drawn. A question drawn without [`show`] asks this too, with an id
-/// that changes when another question takes its place; `id` is of one window ([`kit::sheet::window_id`]),
-/// since each counts its own frames.
+/// pressed. Every press starts the wait over, and so does letting go of it: clicking on and on never
+/// gets through, nor does a press that began too early, however late it ends.
+///
+/// Call it once a frame while the question is drawn. A question drawn without [`show`] asks this
+/// too, with an id that changes when another question takes its place.
 pub(in crate::ui) fn takes_answers(ctx: &egui::Context, id: Id) -> bool {
-    let key = opened_key(id);
+    let key = opened_key(ctx, id);
     let frame = ctx.cumulative_frame_nr();
     let (now, is_busy) = ctx.input(|input| {
         let keys = [egui::Key::Enter, egui::Key::Space];
@@ -221,9 +221,7 @@ pub fn show(
     let first = first.filter(|_| !spec.focus_body);
     let ring = kit::focus::start_on(ctx, id, first);
     ignore_held_presses(ctx);
-    // By window: frames are counted for each, and one dialog can be open in two.
-    let wait_id = kit::sheet::window_id(ctx, id);
-    let is_ready = takes_answers(ctx, wait_id);
+    let is_ready = takes_answers(ctx, id);
 
     let mut outcome = None;
     let width = width_in(ctx);
@@ -385,7 +383,8 @@ pub fn show(
     }
     if outcome.is_some() {
         // What is asked next under the same id is another question, with a wait of its own.
-        ctx.data_mut(|data| data.remove::<Opened>(opened_key(wait_id)));
+        let key = opened_key(ctx, id);
+        ctx.data_mut(|data| data.remove::<Opened>(key));
     }
     outcome
 }

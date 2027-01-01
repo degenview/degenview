@@ -1,6 +1,7 @@
 //! Keyboard focus for the modal dialogs and sheets: where it starts when one opens, the ring drawn
 //! once the keyboard has moved it, and which keys what lies under them may act on.
 
+use crate::ui::kit::sheet::window_id;
 use eframe::egui::{self, Id, Key, Modifiers, Painter, Rect, Response, Stroke, StrokeKind};
 
 /// Whether the field of `response` just lost the focus to Esc, and spends the press, so that
@@ -14,6 +15,12 @@ pub fn left_by_escape(response: &Response) -> bool {
         && response
             .ctx
             .input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
+}
+
+/// Where the modal `id` keeps its `state` in the window drawing now. Every window draws with one
+/// context and counts its own frames, so a modal open in two must not share what goes by them.
+fn state_key(ctx: &egui::Context, id: Id, state: &str) -> Id {
+    window_id(ctx, id).with(state)
 }
 
 /// Whether what was last drawn in frame `last` of this window is still up in `frame`: drawn in this
@@ -35,7 +42,7 @@ pub fn is_still_up(last: u64, frame: u64) -> bool {
 /// Returns whether the keyboard has moved the focus since the modal opened: only then is the ring
 /// drawn, so a mouse user opens a clean modal.
 pub fn start_on(ctx: &egui::Context, id: Id, first: Option<Id>) -> bool {
-    let key = id.with("focus-state");
+    let key = state_key(ctx, id, "focus-state");
     let frame = ctx.cumulative_frame_nr();
     let (last, mut placed, mut keyboard): (u64, bool, bool) = ctx
         .data(|data| data.get_temp(key))
@@ -120,13 +127,15 @@ fn take_press(ctx: &egui::Context, taken: Key) -> bool {
 /// every frame, after drawing what may hold one.
 pub fn note_typing(ctx: &egui::Context, id: Id) {
     let noted = (ctx.cumulative_frame_nr(), ctx.text_edit_focused());
-    ctx.data_mut(|data| data.insert_temp(id.with("typing"), noted));
+    let key = state_key(ctx, id, "typing");
+    ctx.data_mut(|data| data.insert_temp(key, noted));
 }
 
 /// Whether a text field had the focus on the previous frame. egui takes the focus off a field on
 /// the very press of Esc, before anything is drawn, so only this says the press ended typing.
 pub fn was_typing(ctx: &egui::Context, id: Id) -> bool {
-    let noted: Option<(u64, bool)> = ctx.data(|data| data.get_temp(id.with("typing")));
+    let key = state_key(ctx, id, "typing");
+    let noted: Option<(u64, bool)> = ctx.data(|data| data.get_temp(key));
     noted.is_some_and(|(frame, typing)| typing && is_still_up(frame, ctx.cumulative_frame_nr()))
 }
 
@@ -135,8 +144,8 @@ pub fn was_typing(ctx: &egui::Context, id: Id) -> bool {
 pub fn note_modal(ui: &egui::Ui, id: Id) {
     let on_top = ui.memory(|memory| memory.allows_interaction(ui.layer_id()));
     let noted = (ui.ctx().cumulative_frame_nr(), on_top);
-    ui.ctx()
-        .data_mut(|data| data.insert_temp(id.with("modal"), noted));
+    let key = state_key(ui.ctx(), id, "modal");
+    ui.ctx().data_mut(|data| data.insert_temp(key, noted));
 }
 
 /// Whether Return, pressed with nothing else to take it, is the answer of the modal `id`'s main
@@ -150,7 +159,8 @@ pub fn note_modal(ui: &egui::Ui, id: Id) {
 ///
 /// Ask before [`start_on`] in a frame, since both read what the frame before left.
 pub fn default_enter(ctx: &egui::Context, id: Id, ready: bool) -> bool {
-    let noted: Option<(u64, bool)> = ctx.data(|data| data.get_temp(id.with("modal")));
+    let key = state_key(ctx, id, "modal");
+    let noted: Option<(u64, bool)> = ctx.data(|data| data.get_temp(key));
     let live =
         noted.is_some_and(|(frame, on_top)| on_top && frame + 1 == ctx.cumulative_frame_nr());
     live && ready
@@ -310,6 +320,45 @@ mod tests {
             });
             output.textures_delta.clear();
             answered
+        }
+    }
+
+    /// The same sheet up in two windows, typed into in one: Esc ends the typing there, and the other
+    /// window, which drew in between and counts other frames, neither hides that nor takes it on.
+    #[test]
+    fn a_sheet_in_two_windows_is_typed_into_in_one() {
+        use eframe::egui::{RawInput, ViewportId, ViewportInfo};
+        let windows = ["typed in", "other"].map(ViewportId::from_hash_of);
+        let id = Id::unique(SHEET);
+        let ctx = egui::Context::default();
+        let mut text = String::new();
+        let mut frame = |window: ViewportId| {
+            let raw = RawInput {
+                viewport_id: window,
+                viewports: windows
+                    .map(|window| (window, ViewportInfo::default()))
+                    .into_iter()
+                    .collect(),
+                ..Default::default()
+            };
+            let mut typing = false;
+            let mut output = ctx.run_ui(raw, |ui| {
+                typing = was_typing(ui.ctx(), id);
+                let field = ui.text_edit_singleline(&mut text);
+                if window == windows[0] {
+                    field.request_focus();
+                }
+                note_typing(ui.ctx(), id);
+            });
+            output.textures_delta.clear();
+            typing
+        };
+        for _ in 0..5 {
+            frame(windows[0]);
+        }
+        for _ in 0..3 {
+            assert!(!frame(windows[1]), "nobody types here");
+            assert!(frame(windows[0]), "typed into on the frame before");
         }
     }
 

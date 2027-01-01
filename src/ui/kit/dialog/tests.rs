@@ -380,7 +380,7 @@ fn a_dialog_in_a_window_opened_again_is_a_new_one() {
 }
 
 /// The same dialog open in two windows of the app, which count their frames apart: each waits for
-/// itself, and neither keeps the other from being answered.
+/// itself and keeps its own focus, and neither keeps the other from being answered.
 #[test]
 fn a_dialog_waits_in_each_window_by_itself() {
     use egui::ViewportId;
@@ -402,17 +402,22 @@ fn a_dialog_waits_in_each_window_by_itself() {
             events,
             ..Default::default()
         };
-        let mut seen = (None, Rect::NOTHING);
+        let mut outcome = None;
         let mut output = ctx.run_ui(raw, |ui| {
-            seen.0 = show(ui.ctx(), Id::unique(ID), &dialog, |_| {});
-            if let Some(button) = ui.ctx().read_response(Id::unique(ID).with("accept")) {
-                seen.1 = button.rect;
-            }
+            outcome = show(ui.ctx(), Id::unique(ID), &dialog, |_| {});
         });
         output.textures_delta.clear();
-        seen
+        outcome
     };
-    let click = |frame: &mut dyn FnMut(ViewportId, Vec<Event>) -> (Option<Outcome>, Rect),
+    let key = |key, modifiers, pressed| Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed,
+        repeat: false,
+        modifiers,
+    };
+    let enter = |pressed| vec![key(Key::Enter, Modifiers::NONE, pressed)];
+    let click = |frame: &mut dyn FnMut(ViewportId, Vec<Event>) -> Option<Outcome>,
                  window: ViewportId,
                  at: Pos2| {
         let button = |pressed| Event::PointerButton {
@@ -422,24 +427,53 @@ fn a_dialog_waits_in_each_window_by_itself() {
             modifiers: Modifiers::NONE,
         };
         frame(window, vec![Event::PointerMoved(at)]);
-        let pressed = frame(window, vec![button(true)]).0;
-        pressed.or(frame(window, vec![button(false)]).0)
+        let pressed = frame(window, vec![button(true)]);
+        pressed.or(frame(window, vec![button(false)]))
     };
+    // Both drawn in turn, as the app draws its windows, for long enough to be read.
+    let read = |frame: &mut dyn FnMut(ViewportId, Vec<Event>) -> Option<Outcome>| {
+        for _ in 0..20 {
+            for window in windows {
+                assert_eq!(frame(window, Vec::new()), None);
+            }
+        }
+    };
+    // A dialog stands at the same place in every window of one size.
+    let mut rig = Rig::new();
+    rig.settle(&dialog);
+    let at = rig.rect("accept").center();
     // The first window has had it open for long.
     for _ in 0..40 {
         frame(windows[0], Vec::new());
     }
-    let at = frame(windows[0], Vec::new()).1.center();
     // It opens in the second: the wait of the first is not its own.
     frame(windows[1], Vec::new());
     frame(windows[1], Vec::new());
     assert_eq!(click(&mut frame, windows[1], at), None, "too soon there");
-    // Both drawn in turn, as the app draws its windows: both can be answered in the end.
-    for _ in 0..20 {
+    // Return answers from the button each starts on.
+    read(&mut frame);
+    for window in windows {
+        let answer = frame(window, enter(true));
+        assert_eq!(answer, Some(Outcome::Accepted), "{window:?}");
+        frame(window, enter(false));
+    }
+    // And from the one the keyboard moved to, however the windows take turns.
+    read(&mut frame);
+    for pressed in [true, false] {
         for window in windows {
-            assert_eq!(frame(window, Vec::new()).0, None);
+            frame(window, vec![key(Key::Tab, Modifiers::SHIFT, pressed)]);
         }
     }
+    for window in windows {
+        frame(window, Vec::new());
+        frame(window, Vec::new());
+    }
+    for window in windows {
+        let answer = frame(window, enter(true));
+        assert_eq!(answer, Some(Outcome::Dismissed), "{window:?}");
+        frame(window, enter(false));
+    }
+    read(&mut frame);
     for window in windows {
         assert_eq!(
             click(&mut frame, window, at),

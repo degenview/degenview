@@ -145,11 +145,8 @@ pub(super) fn pinned(
                     // By what is asked: a card that goes moves the next one under the pointer.
                     let asked: Vec<u64> = questions.iter().map(|view| view.id).collect();
                     let asked = Id::unique("doji-questions").with(asked);
-                    let is_ready = !questions.is_empty()
-                        && kit::dialog::takes_answers(
-                            ui.ctx(),
-                            kit::sheet::window_id(ui.ctx(), asked),
-                        );
+                    let is_ready =
+                        !questions.is_empty() && kit::dialog::takes_answers(ui.ctx(), asked);
                     for question in questions {
                         if let Some(answer) = approval_card(ui, question, is_ready) {
                             output.answer = Some(answer);
