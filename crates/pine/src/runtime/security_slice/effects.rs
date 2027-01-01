@@ -469,7 +469,7 @@ impl<'w, 'a> Walker<'w, 'a> {
         target: &'a Option<usize>,
     ) {
         // A type's `T.new(…)` and `T.copy(object)` change nothing they are given.
-        if builtin_overloads::type_call(name).is_some() {
+        if builtin_overloads::is_type_call(name) {
             return;
         }
         let functions = self.functions;

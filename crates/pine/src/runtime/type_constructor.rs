@@ -1,6 +1,6 @@
-//! `Type.new(…)` — instantiates a script-defined (or library) type into a `containers::Object`,
-//! and `Type.copy(object)`, ported from `PineRuntimeSession+Objects.swift`. The session wires [`Session::constructor_call`]
-//! into `call`, ahead of the user-function/builtin dispatch.
+//! `Type.new(…)` instantiates a script-defined (or library) type into a `containers::Object`, ported
+//! from `PineRuntimeSession+Objects.swift`; `Type.copy(object)` copies one. The session wires
+//! [`Session::constructor_call`] into `call`, ahead of the user-function/builtin dispatch.
 
 use std::collections::HashMap;
 

@@ -1003,6 +1003,34 @@ fn a_variable_called_like_its_type_is_copied_by_its_method() {
 }
 
 #[test]
+fn a_method_called_copy_takes_the_calls_of_a_variable_called_like_its_type() {
+    for name in ["pivot", "box"] {
+        let session = run(
+            &format!(
+                "type {name}\n    float x = 0\n\
+                 method copy({name} this, float dx) => {name}.new(this.x + dx)\n\
+                 {name} = {name}.new(1.0)\n\
+                 moved = {name}.copy(2.0)\n\
+                 inside() =>\n    {name} = {name}.new(5.0)\n    m = {name}.copy(2.0)\n    m.x\n\
+                 a = moved.x\nb = inside()"
+            ),
+            2,
+        );
+        assert_eq!(value(&session, "a").number(), Some(3.0), "{name}");
+        assert_eq!(value(&session, "b").number(), Some(7.0), "{name}");
+    }
+    // With an object as its argument it is the method's too, not a copy of the argument.
+    let session = run(
+        "type pivot\n    float x = 0\n\
+         method copy(pivot this, pivot from) => pivot.new(this.x * 10 + from.x)\n\
+         pivot = pivot.new(1.0)\nother = pivot.new(2.0)\n\
+         joined = pivot.copy(other)\na = joined.x",
+        2,
+    );
+    assert_eq!(value(&session, "a").number(), Some(12.0));
+}
+
+#[test]
 fn a_librarys_type_named_like_a_builtin_one_is_its_own() {
     struct One;
     impl compiler::LibraryResolver for One {

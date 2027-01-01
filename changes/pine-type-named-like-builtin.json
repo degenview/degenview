@@ -1,6 +1,6 @@
 [
   {
-    "kind": "fixed",
+    "kind": "fixed-rc",
     "rank": 2,
     "text": {
       "en": "Pine scripts that give a type of their own the name of a built-in one, such as box or line, now run.",

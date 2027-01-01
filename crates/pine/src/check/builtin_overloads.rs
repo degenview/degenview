@@ -22,9 +22,10 @@ use std::sync::Arc;
 use super::type_checker::TypeChecker;
 use crate::compiler::program::Overload;
 use crate::compiler::{registry, signatures, symbol_catalog};
-use crate::syntax::ast::{Argument, Expression, Statement};
+use crate::syntax::ast::{Argument, Expression, FunctionKind, Parameter, Statement};
 use crate::syntax::lexer::Lexer;
 use crate::syntax::parser::Parser;
+use crate::syntax::scopes;
 use crate::syntax::token::{DiagnosticCategory, Limits, SourceRange};
 use crate::syntax::traversal;
 
@@ -61,9 +62,10 @@ pub fn split(name: &str) -> (&str, bool) {
     }
 }
 
-/// The type and the member of a call that a declared type of that name answers: `Zone.new(…)`,
-/// `lib.Zone.new(…)`, and, once [`mark`] has marked them, `box.new(…)` and `Zone.copy(zone)`. None
-/// for a builtin's.
+/// The type and the member of a call that a type answers if one of that name is declared, which is
+/// the caller's to look up: `Zone.new(…)` and `lib.Zone.new(…)`, which could also be a method `new`
+/// of a variable, and `box.new(…)` and `Zone.copy(zone)` once [`mark`] has marked them. None for a
+/// builtin's. [`is_type_call`] is the answer without a lookup.
 pub fn type_call(name: &str) -> Option<(&str, &str)> {
     let (written, own) = split(name);
     let (of, member) = written.rsplit_once('.')?;
@@ -73,6 +75,63 @@ pub fn type_call(name: &str) -> Option<(&str, &str)> {
         _ => false,
     };
     declared.then_some((of, member))
+}
+
+/// Whether [`mark`] found the call to mean a type the script declares.
+pub fn is_type_call(name: &str) -> bool {
+    split(name).1 && type_call(name).is_some()
+}
+
+/// The calls on a variable in sight that one of the script's methods `copy` above them takes as
+/// written. Such a call is the method's even where the variable is called like a type
+/// (`pivot.copy(2.0)`).
+fn own_copies(statements: &[Statement]) -> HashSet<scopes::Span> {
+    let methods: Vec<(usize, &[Parameter])> = statements
+        .iter()
+        .filter_map(|statement| match statement {
+            Statement::Function {
+                name,
+                kind: FunctionKind::Method,
+                parameters,
+                range,
+                ..
+            } if name == "copy" => Some((range.start.offset, parameters.get(1..)?)),
+            _ => None,
+        })
+        .collect();
+    let mut found = HashSet::new();
+    if methods.is_empty() {
+        return found;
+    }
+    let bindings = scopes::resolve(statements);
+    traversal::for_each_call_site(statements, &mut |call| {
+        let site = scopes::span(call.range);
+        if call.name.ends_with(".copy")
+            && bindings.is_in_sight(site)
+            && methods.iter().any(|(at, parameters)| {
+                *at <= call.range.start.offset && takes(parameters, call.arguments)
+            })
+        {
+            found.insert(site);
+        }
+    });
+    found
+}
+
+/// Whether `arguments` can be given to `parameters`, by their count and names.
+fn takes(parameters: &[Parameter], arguments: &[Argument]) -> bool {
+    let mut given = vec![false; parameters.len()];
+    arguments.iter().enumerate().all(|(position, argument)| {
+        let slot = match &argument.name {
+            Some(label) => parameters.iter().position(|p| &p.name == label),
+            None => Some(position),
+        };
+        slot.and_then(|slot| given.get_mut(slot))
+            .is_some_and(|taken| !std::mem::replace(taken, true))
+    }) && parameters
+        .iter()
+        .zip(&given)
+        .all(|(parameter, given)| *given || parameter.default_value.is_some())
 }
 
 /// Marks the calls that mean a type `statements` declare, where the name alone does not say so.
@@ -89,6 +148,7 @@ fn mark_type_calls(statements: &mut [Statement]) {
     if declared_at.is_empty() {
         return;
     }
+    let own_copies = own_copies(statements);
     for_each_expression_mut(statements, &mut |expression| {
         let Expression::Call {
             name,
@@ -112,9 +172,12 @@ fn mark_type_calls(statements: &mut [Statement]) {
         }
         match member {
             "new" if registry::is_function(name) => name.push_str(OWN),
-            "copy" if !arguments.is_empty() => name.push_str(OWN),
-            // With nothing to copy it is the method of a variable called like the type.
-            "copy" if registry::is_function(name) => {
+            // With nothing to copy, or where the script's method takes it, it is a method of a
+            // variable called like the type. Under a builtin's name it has to be written as one.
+            "copy" if arguments.is_empty() || own_copies.contains(&scopes::span(*range)) => {
+                if !registry::is_function(name) {
+                    return;
+                }
                 let mut end = range.start;
                 let length = of.encode_utf16().count();
                 end.offset += length;
@@ -126,12 +189,13 @@ fn mark_type_calls(statements: &mut [Statement]) {
                 *expression = Expression::MethodCall {
                     receiver: Box::new(Expression::Identifier(of.to_owned(), head)),
                     name: member.to_owned(),
-                    arguments: Vec::new(),
+                    arguments: std::mem::take(arguments),
                     site: *site,
                     range: *range,
                     target: None,
                 };
             }
+            "copy" => name.push_str(OWN),
             _ => {}
         }
     });

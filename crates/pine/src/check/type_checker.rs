@@ -1263,6 +1263,14 @@ impl TypeChecker {
                     self.check_constructor(of, arguments, range);
                 }
                 let ty = Ty::Udt(of.to_owned());
+                if made == "copy" {
+                    let fits =
+                        matches!(values[..], [value] if ty.accepts(&self.ty_of(value)).is_some());
+                    if !fits {
+                        let message = format!("'{of}.copy' takes one object of type '{of}'.");
+                        self.error("PINE3066", message, range);
+                    }
+                }
                 return self.inferred_of(&ty, Some(Qualifier::Series));
             }
             if !builtin && let Some(receiver) = self.receiver_value(path, member, scope) {

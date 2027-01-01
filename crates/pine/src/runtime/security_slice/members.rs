@@ -128,7 +128,7 @@ pub(super) fn makes_request(name: &str) -> bool {
 /// Whether the callee returns a collection or an object of its own: `array.new_float()`,
 /// `Point.new()`, `Point.copy(point)`, `array.copy(samples)`.
 pub(super) fn returns_reference(callee: &str) -> bool {
-    if builtin_overloads::type_call(callee).is_some() {
+    if builtin_overloads::is_type_call(callee) {
         return true;
     }
     let (namespace, member) = callee.rsplit_once('.').unwrap_or(("", callee));
