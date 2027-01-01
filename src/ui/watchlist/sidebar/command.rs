@@ -1,6 +1,7 @@
 //! What a click in the sidebar's buttons and menus asks for, and how the sidebar answers.
 
-use super::{PromptKind, WatchlistAction, WatchlistSidebarState};
+use super::modals::{Dialog, ImportSheet, Prompt, PromptKind};
+use super::{WatchlistAction, WatchlistSidebarState};
 
 use crate::model::watchlist::{EntryId, WatchlistFlag, WatchlistInstrument};
 
@@ -11,11 +12,8 @@ pub(super) enum Command {
     /// A click on a market's row or tile: pick it and open it.
     OpenRow(WatchlistInstrument),
     ShowList(EntryId),
-    /// Ask for a name, starting from `text`.
-    Prompt {
-        kind: PromptKind,
-        text: String,
-    },
+    /// Ask for a name, starting from the text given.
+    Name(Prompt),
     ConfirmDelete,
     Import,
     /// Show only the markets with this flag, or all of them.
@@ -26,10 +24,12 @@ pub(super) enum Command {
 impl Command {
     /// Ask for a name from an empty field.
     pub(super) fn name(kind: PromptKind) -> Self {
-        Self::Prompt {
-            kind,
-            text: String::new(),
-        }
+        Self::name_from(kind, String::new())
+    }
+
+    /// Ask for a name, starting from `text`.
+    pub(super) fn name_from(kind: PromptKind, text: String) -> Self {
+        Self::Name(Prompt { kind, text })
     }
 }
 
@@ -54,17 +54,15 @@ impl WatchlistSidebarState {
             }
             Some(Command::ShowList(id)) => {
                 self.select_list(id);
-                self.selected_entry = None;
-                self.synced_list = None;
+                self.selection.start_over();
             }
-            Some(Command::Prompt { kind, text }) => self.open_prompt(kind, text),
-            Some(Command::ConfirmDelete) => self.confirm_delete = true,
+            Some(Command::Name(prompt)) => self.dialog = Some(Dialog::Name(prompt)),
+            Some(Command::ConfirmDelete) => self.dialog = Some(Dialog::ConfirmDelete),
             Some(Command::Import) => {
-                self.import_text = Some(String::new());
-                self.import_error = None;
+                self.dialog = Some(Dialog::Import(ImportSheet::default()));
                 actions.push(WatchlistAction::BeginImport);
             }
-            Some(Command::FilterByFlag(flag)) => self.filter.flag = flag,
+            Some(Command::FilterByFlag(flag)) => self.search.filter.flag = flag,
             Some(Command::ToggleDetail) => self.shows_detail = !self.shows_detail,
         }
     }

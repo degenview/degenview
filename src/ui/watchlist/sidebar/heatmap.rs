@@ -258,7 +258,7 @@ fn tile(
     }
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, TILE_RADIUS, face.plate);
-    if state.selected_entry == Some(item.id) {
+    if state.selection.entry() == Some(item.id) {
         painter.rect_stroke(
             rect,
             TILE_RADIUS,

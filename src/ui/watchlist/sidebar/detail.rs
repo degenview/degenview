@@ -148,17 +148,14 @@ pub(super) fn show(
     list: &Watchlist,
     actions: &mut Vec<WatchlistAction>,
 ) {
-    let Some(item) = state
-        .selected_entry
-        .and_then(|id| list.instruments().find(|item| item.id == id))
-    else {
+    let Some(item) = state.selection.item(list) else {
         return;
     };
     let snapshot = (input.fundamentals)(&item.instrument);
     let facts = CardFacts::of(item, input, snapshot.as_ref());
     let bands = bands(&facts);
     let card = height_of(&bands);
-    state.detail_demand = Some(item.instrument.clone());
+    state.demand.detail = Some(item.instrument.clone());
     let stock = snapshot.is_some();
     let panel = egui::Panel::bottom(Id::unique(("watchlist-detail", list.id, stock))).frame(
         egui::Frame::new()

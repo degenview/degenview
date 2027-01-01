@@ -2,9 +2,7 @@
 
 use super::command::Command;
 use super::menus::{fold, instrument_menu, menu_width, section_menu, submenu_width};
-use super::{
-    Drag, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState, centered_message,
-};
+use super::{WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState, centered_message};
 use crate::ui::kit::focus::keys_reach;
 
 use crate::i18n::tr;
@@ -30,7 +28,7 @@ enum Order {
 
 impl WatchlistSidebarState {
     fn order(&self, list: &Watchlist) -> Order {
-        if list.display.sort.key == WatchlistSortKey::Manual && !self.filter.is_active() {
+        if list.display.sort.key == WatchlistSortKey::Manual && !self.search.filter.is_active() {
             Order::Stored
         } else {
             Order::Derived
@@ -68,7 +66,7 @@ pub(super) fn content(
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             for (index, row) in rows.iter().enumerate() {
-                let dragged = state.drag.as_ref().is_some_and(|drag| drag.index == index);
+                let dragged = state.dragged == Some(index);
                 let mut symbol_unlit = false;
                 let response = match row {
                     Row::Section { section, count } => {
@@ -78,7 +76,7 @@ pub(super) fn content(
                         response
                     }
                     Row::Instrument { item, .. } => {
-                        let selected = state.selected_entry == Some(item.id);
+                        let selected = state.selection.entry() == Some(item.id);
                         let style = RowStyle {
                             display: &list.display,
                             flags: input.flags,
@@ -110,21 +108,19 @@ pub(super) fn content(
             }
         });
 
-    if let Some(index) = drag_started {
-        state.drag = Some(Drag { index });
-    }
-    if let Some(drag) = &state.drag {
+    state.dragged = drag_started.or(state.dragged);
+    if let Some(source) = state.dragged {
         let pointer = ui.input(|input| input.pointer.latest_pos());
         let destination = pointer.map(|pointer| insertion_index(&rects, pointer.y));
         if let Some(destination) = destination {
             paint_insertion_line(ui, &rects, destination);
             if drop_requested {
                 let order = state.order(list);
-                actions.extend(dropped(list.id, rows, order, drag.index, destination));
+                actions.extend(dropped(list.id, rows, order, source, destination));
             }
         }
         if drop_requested {
-            state.drag = None;
+            state.dragged = None;
         }
     }
     row_keys(ui, state, list, rows, actions);
@@ -252,9 +248,8 @@ pub(super) fn row_keys(
     actions: &mut Vec<WatchlistAction>,
 ) {
     if keys_reach(ui)
-        && state.keys_armed
-        && !state.filter_blurred
-        && let Some(item) = state.selected_entry.and_then(|id| {
+        && !state.search.blurred
+        && let Some(item) = state.selection.armed().and_then(|id| {
             rows.iter().find_map(|row| match row {
                 Row::Instrument { item, .. } if item.id == id => Some(item),
                 _ => None,
@@ -271,7 +266,7 @@ pub(super) fn row_keys(
                 list: list.id,
                 entry: item.id,
             });
-            state.selected_entry = None;
+            state.selection.clear();
         }
     }
 }
@@ -308,7 +303,7 @@ pub(super) fn empty_state(
     list: &Watchlist,
     actions: &mut Vec<WatchlistAction>,
 ) {
-    if state.filter.is_active() {
+    if state.search.filter.is_active() {
         centered_message(
             ui,
             Icon::Magnifier,
@@ -317,7 +312,7 @@ pub(super) fn empty_state(
         );
         ui.vertical_centered(|ui| {
             if ui.button(tr!("Clear Filter")).clicked() {
-                state.clear_filter();
+                state.search.clear();
             }
         });
     } else {

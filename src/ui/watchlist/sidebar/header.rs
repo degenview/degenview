@@ -2,8 +2,9 @@
 
 use super::command::Command;
 use super::menus::{self, MENU_FRAME};
+use super::modals::PromptKind;
 use super::options::options_button;
-use super::{PromptKind, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState};
+use super::{Search, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState};
 
 use crate::i18n::tr;
 use crate::model::watchlist::Watchlist;
@@ -58,7 +59,7 @@ pub(super) fn header(
             list: list.map(|list| list.id),
         });
     }
-    let filtering = state.filter_visible || state.filter.is_active();
+    let filtering = state.search.visible || state.search.filter.is_active();
     let filter = ui.interact(
         filter_rect,
         Id::unique("watchlist-filter-toggle"),
@@ -80,12 +81,7 @@ pub(super) fn header(
         theme::text_primary(),
     );
     if filter.clicked() {
-        state.filter_visible = !state.filter_visible;
-        if state.filter_visible {
-            state.focus_filter = true;
-        } else {
-            state.clear_filter();
-        }
+        state.search.toggle();
     }
     // The button shows the view it leads to.
     let (icon, words) = if state.heatmap {
@@ -231,16 +227,16 @@ fn list_menu(
         return picked;
     };
     if menus::item(ui, Icon::Pencil, tr!("Rename Watchlist…")) {
-        picked = Some(Command::Prompt {
-            kind: PromptKind::RenameList(list.id),
-            text: list.name.clone(),
-        });
+        picked = Some(Command::name_from(
+            PromptKind::RenameList(list.id),
+            list.name.clone(),
+        ));
     }
     if menus::item(ui, Icon::CopyDoc, tr!("Make a Copy…")) {
-        picked = Some(Command::Prompt {
-            kind: PromptKind::CopyList(list.id),
-            text: tr!("{name} copy", name = list.name),
-        });
+        picked = Some(Command::name_from(
+            PromptKind::CopyList(list.id),
+            tr!("{name} copy", name = list.name),
+        ));
     }
     kit::menu_separator(ui);
     let deletable = !list.is_favorites;
@@ -282,7 +278,7 @@ fn list_rows(ui: &mut egui::Ui, lists: &[Watchlist], shown: Option<&Watchlist>) 
     picked
 }
 
-pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState) {
+pub(super) fn filter_field(ui: &mut egui::Ui, search: &mut Search) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 32.0), Sense::hover());
     icons::paint(
         ui.painter(),
@@ -293,8 +289,8 @@ pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState)
         Icon::Magnifier,
         theme::text_secondary(),
     );
-    let clear_width = if state.filter.is_active() { 24.0 } else { 0.0 };
-    let flag_width = if state.filter.flag.is_some() {
+    let clear_width = if search.filter.is_active() { 24.0 } else { 0.0 };
+    let flag_width = if search.filter.flag.is_some() {
         14.0
     } else {
         0.0
@@ -308,21 +304,20 @@ pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState)
     );
     let response = ui.put(
         text_rect,
-        crate::ui::kit::TextEdit::singleline(&mut state.filter.text)
+        crate::ui::kit::TextEdit::singleline(&mut search.filter.text)
             .hint_text(tr!("Filter symbols"))
             .frame(egui::Frame::NONE),
     );
     if response.lost_focus() {
-        state.filter_blurred = true;
+        search.blurred = true;
     }
-    if std::mem::take(&mut state.focus_filter) {
+    if std::mem::take(&mut search.takes_focus) {
         response.request_focus();
     }
     if kit::focus::left_by_escape(&response) {
-        state.filter_visible = false;
-        state.clear_filter();
+        search.close();
     }
-    if let Some(flag) = state.filter.flag {
+    if let Some(flag) = search.filter.flag {
         style::paint_flag(
             ui.painter(),
             rect.right() - TRAILING_INSET - clear_width - 8.0,
@@ -330,7 +325,7 @@ pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState)
             flag,
         );
     }
-    if state.filter.is_active() {
+    if search.filter.is_active() {
         let clear_rect = Rect::from_center_size(
             Pos2::new(rect.right() - TRAILING_INSET - 10.0, rect.top() + 12.0),
             Vec2::splat(20.0),
@@ -346,7 +341,7 @@ pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState)
         )
         .clicked()
         {
-            state.clear_filter();
+            search.clear();
             response.request_focus();
         }
     }

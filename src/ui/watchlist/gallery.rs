@@ -282,7 +282,9 @@ fn gallery_of_the_sidebar() {
                 egui::ThemePreference::Dark
             });
             let mut state = WatchlistSidebarState::default();
-            state.selected_entry = second;
+            if let Some(id) = second {
+                state.select_entry(id);
+            }
             state.set_shows_heatmap(case.heatmap);
             let input = WatchlistSidebarInput {
                 volume: &|_| None,

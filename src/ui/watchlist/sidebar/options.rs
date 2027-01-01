@@ -5,7 +5,8 @@ use super::command::Command;
 use super::menus::{
     self, MENU_FRAME, check, flag_rows, menu_width, menu_width_now, pick, submenu_width_now,
 };
-use super::{PromptKind, WatchlistAction, WatchlistSidebarState};
+use super::modals::PromptKind;
+use super::{WatchlistAction, WatchlistSidebarState};
 
 use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::{
@@ -80,7 +81,7 @@ fn options(ui: &mut egui::Ui, state: &WatchlistSidebarState, list: &Watchlist) -
         Icon::Tag,
         tr!("Filter by Flag"),
         width,
-        |ui| flag_rows(ui, state.filter.flag, tr!("Show All")).map(Command::FilterByFlag),
+        |ui| flag_rows(ui, state.search.filter.flag, tr!("Show All")).map(Command::FilterByFlag),
     ));
     let details = MenuRow {
         icon: Some(Icon::Eye),

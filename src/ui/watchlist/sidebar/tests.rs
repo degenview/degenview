@@ -2,7 +2,7 @@ use super::command::Command;
 use super::content::insertion_index;
 use super::header::list_selector;
 use super::menus::{MENU_WIDTH, SUBMENU_WIDTH};
-use super::modals::import_window;
+use super::modals::{Dialog, ImportSheet, PromptKind, modals};
 use super::*;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::WatchlistQuote;
@@ -79,6 +79,13 @@ fn menu_widths_fit_their_rows() {
     }
 }
 
+fn import_dialog(text: String) -> Dialog {
+    Dialog::Import(ImportSheet {
+        text,
+        ..Default::default()
+    })
+}
+
 /// The sheet's height once it has settled, with `text` pasted in, and where its Import button
 /// ended up relative to the sheet.
 fn import_sheet_height(text: String) -> f32 {
@@ -86,7 +93,7 @@ fn import_sheet_height(text: String) -> f32 {
     crate::ui::theme::install_offscreen(&ctx);
     let lists = lists();
     let mut state = WatchlistSidebarState {
-        import_text: Some(text),
+        dialog: Some(import_dialog(text)),
         ..Default::default()
     };
     let flags = Flags::default();
@@ -114,7 +121,7 @@ fn import_sheet_height(text: String) -> f32 {
                 )),
                 ..Default::default()
             },
-            |ui| import_window(ui.ctx(), &mut state, &input, Some(&lists[0]), &mut actions),
+            |ui| modals(ui.ctx(), &mut state, &input, Some(&lists[0]), &mut actions),
         );
         output.textures_delta.clear();
     }
@@ -146,7 +153,7 @@ fn the_import_box_takes_a_click_below_its_text_and_typing() {
     crate::ui::theme::install_offscreen(&ctx);
     let lists = lists();
     let mut state = WatchlistSidebarState {
-        import_text: Some("BINANCE:BTCUSDT\n".into()),
+        dialog: Some(import_dialog("BINANCE:BTCUSDT\n".into())),
         ..Default::default()
     };
     let flags = Flags::default();
@@ -175,7 +182,7 @@ fn the_import_box_takes_a_click_below_its_text_and_typing() {
                 events,
                 ..Default::default()
             },
-            |ui| import_window(ui.ctx(), state, &input, Some(&lists[0]), &mut actions),
+            |ui| modals(ui.ctx(), state, &input, Some(&lists[0]), &mut actions),
         );
         output.textures_delta.clear();
     };
@@ -201,7 +208,9 @@ fn the_import_box_takes_a_click_below_its_text_and_typing() {
         vec![egui::Event::Text("COINBASE:ETH-USD".into())],
     );
     frame(&mut state, Vec::new());
-    let text = state.import_text.as_deref().unwrap_or_default();
+    let Some(Dialog::Import(ImportSheet { text, .. })) = &state.dialog else {
+        panic!("the sheet is open");
+    };
     assert!(
         text.contains("COINBASE:ETH-USD"),
         "a click in the box, below its text, focuses it for typing; the box holds {text:?}"
@@ -281,20 +290,20 @@ fn highlight_follows_the_focused_chart_and_only_resyncs_on_change() {
 
     let mut state = WatchlistSidebarState::default();
     let focused = InstrumentId::new(DataSource::Binance, "ethusdt");
-    state.sync_selection(&list, Some(&focused));
-    assert_eq!(state.selected_entry, Some(eth_id));
+    state.selection.follow(&list, Some(&focused));
+    assert_eq!(state.selection.entry(), Some(eth_id));
 
     // A click selects BTC; with the same focus the next frame must not undo it.
-    state.selected_entry = Some(btc_id);
-    state.sync_selection(&list, Some(&focused));
-    assert_eq!(state.selected_entry, Some(btc_id));
+    state.selection.pick(btc_id);
+    state.selection.follow(&list, Some(&focused));
+    assert_eq!(state.selection.entry(), Some(btc_id));
 
     // Focus moves to a market not in the list: nothing is highlighted.
     let elsewhere = InstrumentId::new(DataSource::Coinbase, "BTC-USD");
-    state.sync_selection(&list, Some(&elsewhere));
-    assert_eq!(state.selected_entry, None);
-    state.sync_selection(&list, None);
-    assert_eq!(state.selected_entry, None);
+    state.selection.follow(&list, Some(&elsewhere));
+    assert_eq!(state.selection.entry(), None);
+    state.selection.follow(&list, None);
+    assert_eq!(state.selection.entry(), None);
 }
 
 #[test]
@@ -329,12 +338,14 @@ fn new_list_prompt_can_carry_a_market() {
     let mut state = WatchlistSidebarState::default();
     let kind = PromptKind::NewListWith(Box::new(item("SOLUSDT")));
     state.carry_out(Some(Command::name(kind)), &mut Vec::new());
-    assert!(matches!(state.prompt, Some(PromptKind::NewListWith(_))));
+    let Some(Dialog::Name(prompt)) = &state.dialog else {
+        panic!("the prompt is open");
+    };
     assert_eq!(
-        state.prompt.as_ref().unwrap().message(),
+        prompt.kind.message(),
         "Name the new watchlist. SOLUSDT will be added to it."
     );
-    assert!(state.prompt_text.is_empty());
+    assert!(prompt.text.is_empty());
 }
 
 /// The header's list selector, driven by pointer events.
@@ -452,7 +463,10 @@ fn the_list_menu_asks_for_a_name_before_creating_a_list() {
     // Two lists, then the separator: the create row is the first row below them.
     let create = rig.list_row(2) + egui::vec2(0.0, 9.0);
     rig.click(create);
-    assert!(matches!(rig.state.prompt, Some(PromptKind::NewList)));
+    let Some(Dialog::Name(prompt)) = &rig.state.dialog else {
+        panic!("the prompt is open");
+    };
+    assert!(matches!(prompt.kind, PromptKind::NewList));
 }
 
 /// The whole sidebar for one frame, with `events`; returns what it asked for.
@@ -568,11 +582,11 @@ fn only_drawn_market_rows_ask_for_quotes() {
     show_frame(&ctx, &mut state, &collapsed, Vec::new());
     assert_eq!(demanded(&state), ["BTCUSDT", "ETHUSDT"]);
 
-    state.filter.text = "eth".to_owned();
+    state.search.filter.text = "eth".to_owned();
     show_frame(&ctx, &mut state, &collapsed, Vec::new());
     assert_eq!(demanded(&state), ["ETHUSDT"]);
 
-    state.filter.text = "nothing".to_owned();
+    state.search.filter.text = "nothing".to_owned();
     show_frame(&ctx, &mut state, &collapsed, Vec::new());
     assert!(demanded(&state).is_empty());
 }
@@ -589,7 +603,7 @@ fn keys_never_reach_a_row_that_only_follows_the_chart() {
         let mut state = WatchlistSidebarState::default();
         state.select_list(lists[0].id);
         show_frame_following(&ctx, &mut state, &lists, Some(&focused), Vec::new());
-        assert_eq!(state.selected_entry, Some(btc));
+        assert_eq!(state.selection.entry(), Some(btc));
         let actions = show_frame_following(&ctx, &mut state, &lists, Some(&focused), key(pressed));
         assert!(
             !actions.iter().any(|action| matches!(
@@ -611,7 +625,7 @@ fn a_picked_row_gives_the_keys_back() {
     let ctx = egui::Context::default();
     let mut state = primed(&ctx, &lists, btc);
     show_frame_following(&ctx, &mut state, &lists, Some(&elsewhere), Vec::new());
-    assert_ne!(state.selected_entry, Some(btc));
+    assert_ne!(state.selection.entry(), Some(btc));
     let actions = show_frame_following(
         &ctx,
         &mut state,
@@ -654,7 +668,7 @@ fn keys_never_reach_a_row_a_filter_hides() {
     for hidden_key in [egui::Key::Delete, egui::Key::Backspace, egui::Key::Enter] {
         let ctx = egui::Context::default();
         let mut state = primed(&ctx, &lists, btc);
-        state.filter.text = "eth".to_owned();
+        state.search.filter.text = "eth".to_owned();
         let actions = show_frame(&ctx, &mut state, &lists, key(hidden_key));
         assert!(
             !actions.iter().any(|action| matches!(
@@ -663,13 +677,13 @@ fn keys_never_reach_a_row_a_filter_hides() {
             )),
             "{hidden_key:?} acted on a hidden row"
         );
-        assert_eq!(state.selected_entry, None, "a hidden row stays selected");
+        assert_eq!(state.selection.entry(), None, "a hidden row stays selected");
     }
 
     // The same key on a drawn row still works.
     let ctx = egui::Context::default();
     let mut state = primed(&ctx, &lists, eth);
-    state.filter.text = "eth".to_owned();
+    state.search.filter.text = "eth".to_owned();
     let actions = show_frame(&ctx, &mut state, &lists, key(egui::Key::Delete));
     assert!(actions.iter().any(
         |action| matches!(action, WatchlistAction::RemoveEntry { entry, .. } if *entry == eth)
@@ -762,7 +776,7 @@ fn keys_never_reach_a_row_inside_a_collapsed_section() {
             .iter()
             .any(|action| matches!(action, WatchlistAction::RemoveEntry { .. }))
     );
-    assert_eq!(state.selected_entry, None);
+    assert_eq!(state.selection.entry(), None);
 }
 
 #[test]
@@ -771,10 +785,10 @@ fn a_filter_with_no_matches_leaves_nothing_selected() {
     let lists = vec![list.clone()];
     let ctx = egui::Context::default();
     let mut state = primed(&ctx, &lists, btc);
-    state.filter.text = "nothing".to_owned();
+    state.search.filter.text = "nothing".to_owned();
     let actions = show_frame(&ctx, &mut state, &lists, key(egui::Key::Delete));
     assert!(actions.is_empty());
-    assert_eq!(state.selected_entry, None);
+    assert_eq!(state.selection.entry(), None);
 }
 
 #[test]
@@ -795,9 +809,9 @@ fn a_selected_row_names_the_market_a_focused_socket_follows() {
 
     // A filter that hides the selected row reconciles the selection away, and no market is
     // followed: a socket must not stream a row the person cannot see.
-    state.filter.text = "nothing".to_owned();
+    state.search.filter.text = "nothing".to_owned();
     show_frame(&ctx, &mut state, &lists, Vec::new());
-    assert_eq!(state.selected_entry, None);
+    assert_eq!(state.selection.entry(), None);
     assert_eq!(state.selected_instrument(&list), None);
 }
 /// The words the sidebar paints with `symbol` of `source` highlighted and fundamentals on offer
@@ -875,8 +889,8 @@ fn only_a_stock_has_fundamentals_under_its_card() {
 fn escape_in_the_filter_closes_and_clears_it() {
     use crate::ui::kit::focus::testing::{key, type_into};
     let ctx = egui::Context::default();
-    let mut state = WatchlistSidebarState {
-        filter_visible: true,
+    let mut search = Search {
+        visible: true,
         ..Default::default()
     };
     // The field takes an id of its own from egui: read it off the focus it asks for.
@@ -887,13 +901,13 @@ fn escape_in_the_filter_closes_and_clears_it() {
         };
         let mut left_over = false;
         let mut output = ctx.run_ui(raw, |ui| {
-            if state.filter_visible {
-                super::header::filter_field(ui, &mut state);
+            if search.visible {
+                super::header::filter_field(ui, &mut search);
             }
             left_over = ui.input(|input| input.key_pressed(egui::Key::Escape));
         });
         output.textures_delta.clear();
-        (state.filter_visible, state.filter.text.clone(), left_over)
+        (search.visible, search.filter.text.clone(), left_over)
     };
     let press = |pressed| vec![key(pressed, egui::Modifiers::NONE)];
     frame(Vec::new());
@@ -960,7 +974,7 @@ fn the_header_button_swaps_the_rows_for_tiles_that_open_their_market() {
         matches!(actions.as_slice(), [WatchlistAction::Open(item)] if item.id == eth),
         "{actions:?}"
     );
-    assert_eq!(state.selected_entry, Some(eth));
+    assert_eq!(state.selection.entry(), Some(eth));
 
     // A tile has the row's right-click menu.
     assert!(!egui::Popup::is_any_open(&ctx));

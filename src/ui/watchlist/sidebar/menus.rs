@@ -2,7 +2,8 @@
 //! returns what was picked in it.
 
 use super::command::Command;
-use super::{PromptKind, WatchlistAction, WatchlistSidebarInput};
+use super::modals::PromptKind;
+use super::{WatchlistAction, WatchlistSidebarInput};
 
 use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::{
@@ -204,13 +205,13 @@ pub(super) fn section_menu(
         picked = Some(fold(list, section));
     }
     if item(ui, Icon::Pencil, tr!("Rename Section…")) {
-        picked = Some(Command::Prompt {
-            kind: PromptKind::RenameSection {
+        picked = Some(Command::name_from(
+            PromptKind::RenameSection {
                 list: list.id,
                 section: section.id,
             },
-            text: section.title.clone(),
-        });
+            section.title.clone(),
+        ));
     }
     if item(ui, Icon::Plus, tr!("Add Section…")) {
         picked = Some(Command::name(PromptKind::NewSection(list.id)));

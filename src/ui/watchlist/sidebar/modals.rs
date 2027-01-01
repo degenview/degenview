@@ -1,14 +1,132 @@
 //! The sidebar's modals: the name prompt, the delete confirmation and the import sheet.
 
-use super::{PromptKind, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState};
+use super::{WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState};
 
 use crate::i18n::tr;
-use crate::model::watchlist::Watchlist;
+use crate::model::watchlist::text::ImportReport;
+use crate::model::watchlist::{EntryId, Watchlist, WatchlistInstrument};
+use crate::service::work_queue::Pending;
 use crate::ui::icons::Icon;
 use crate::ui::kit::sheet;
 use crate::ui::kit::{self, Confirm, ConfirmOutcome};
 use crate::ui::theme;
 use eframe::egui::{self, Align, Id, Layout, RichText};
+
+/// The sidebar's dialogs, of which one can be open.
+pub(super) enum Dialog {
+    Name(Prompt),
+    ConfirmDelete,
+    Import(ImportSheet),
+}
+
+/// What a name is asked for.
+#[derive(Clone, Debug)]
+pub(super) enum PromptKind {
+    NewList,
+    RenameList(EntryId),
+    CopyList(EntryId),
+    NewSection(EntryId),
+    RenameSection { list: EntryId, section: EntryId },
+    NewListWith(Box<WatchlistInstrument>),
+}
+
+impl PromptKind {
+    pub(super) fn title(&self) -> &'static str {
+        match self {
+            Self::NewList | Self::NewListWith(_) => tr!("New Watchlist"),
+            Self::RenameList(_) => tr!("Rename Watchlist"),
+            Self::CopyList(_) => tr!("Make a Copy"),
+            Self::NewSection(_) => tr!("New Section"),
+            Self::RenameSection { .. } => tr!("Rename Section"),
+        }
+    }
+
+    pub(super) fn message(&self) -> String {
+        match self {
+            Self::NewList => tr!("Name the new watchlist.").to_owned(),
+            Self::NewListWith(item) => {
+                tr!(
+                    "Name the new watchlist. {name} will be added to it.",
+                    name = item.shown_name()
+                )
+            }
+            Self::RenameList(_) => tr!("Enter a new name.").to_owned(),
+            Self::CopyList(_) => tr!("Name the copy.").to_owned(),
+            Self::NewSection(_) => tr!("Sections group symbols under a heading.").to_owned(),
+            Self::RenameSection { .. } => tr!("Enter a new name.").to_owned(),
+        }
+    }
+
+    pub(super) fn confirm(&self) -> &'static str {
+        match self {
+            Self::NewList | Self::NewListWith(_) => tr!("Create"),
+            Self::RenameList(_) | Self::RenameSection { .. } => tr!("Rename"),
+            Self::CopyList(_) => tr!("Copy"),
+            Self::NewSection(_) => tr!("Create"),
+        }
+    }
+}
+
+/// The sheet that asks for a name.
+pub(super) struct Prompt {
+    pub kind: PromptKind,
+    pub text: String,
+}
+
+impl Prompt {
+    /// The sheet's answer, with its name as it was typed.
+    fn action(&self) -> WatchlistAction {
+        let name = self.text.trim().to_owned();
+        match &self.kind {
+            PromptKind::NewList => WatchlistAction::CreateList { name, with: None },
+            PromptKind::NewListWith(item) => WatchlistAction::CreateList {
+                name,
+                with: Some((**item).clone()),
+            },
+            PromptKind::RenameList(id) => WatchlistAction::RenameList { id: *id, name },
+            PromptKind::CopyList(id) => WatchlistAction::DuplicateList { id: *id, name },
+            PromptKind::NewSection(list) => WatchlistAction::AddSection {
+                list: *list,
+                title: name,
+            },
+            PromptKind::RenameSection { list, section } => WatchlistAction::RenameSection {
+                list: *list,
+                section: *section,
+                title: name,
+            },
+        }
+    }
+}
+
+/// The sheet that reads symbols from text.
+#[derive(Default)]
+pub(super) struct ImportSheet {
+    pub text: String,
+    /// The file being chosen and read.
+    pub picker: Option<Pending<Result<Option<String>, String>>>,
+    pub error: Option<String>,
+}
+
+impl ImportSheet {
+    pub(super) fn read(&mut self, job: Pending<Result<Option<String>, String>>) {
+        self.picker = Some(job);
+    }
+
+    /// Takes the chosen file's text once it is read.
+    pub(super) fn poll(&mut self) {
+        let Some(picker) = &mut self.picker else {
+            return;
+        };
+        match picker.poll() {
+            Some(Ok(Some(text))) => self.text = text,
+            Some(Ok(None)) | None => {}
+            Some(Err(error)) => self.error = Some(error),
+        }
+        if !picker.is_pending() {
+            self.picker = None;
+        }
+    }
+}
 
 pub(super) fn modals(
     ctx: &egui::Context,
@@ -17,9 +135,17 @@ pub(super) fn modals(
     list: Option<&Watchlist>,
     actions: &mut Vec<WatchlistAction>,
 ) {
-    prompt_window(ctx, state, actions);
-    delete_window(ctx, state, list, actions);
-    import_window(ctx, state, input, list, actions);
+    let done = match &mut state.dialog {
+        None => false,
+        Some(Dialog::Name(prompt)) => prompt_window(ctx, prompt, actions),
+        Some(Dialog::ConfirmDelete) => list.is_none_or(|list| delete_window(ctx, list, actions)),
+        Some(Dialog::Import(sheet)) => {
+            list.is_some_and(|list| import_window(ctx, sheet, input, list, actions))
+        }
+    };
+    if done {
+        state.dialog = None;
+    }
     if let Some(notice) = input.error {
         let dismissed = kit::notice(
             ctx,
@@ -37,61 +163,27 @@ pub(super) fn modals(
     }
 }
 
-pub(super) const PROMPT_WIDTH: f32 = 400.0;
+const PROMPT_WIDTH: f32 = 400.0;
 
-pub(super) fn prompt_window(
+/// The sheet that asks for a name. Returns whether it is done with.
+fn prompt_window(
     ctx: &egui::Context,
-    state: &mut WatchlistSidebarState,
+    prompt: &mut Prompt,
     actions: &mut Vec<WatchlistAction>,
-) {
-    let Some(kind) = state.prompt.clone() else {
-        return;
-    };
+) -> bool {
     let mut commit = false;
     let mut cancel = false;
-    let message = kind.message();
     let field_id = Id::unique("watchlist-prompt-name");
-    let valid = Watchlist::validated(&state.prompt_text).is_ok();
+    let valid = Watchlist::validated(&prompt.text).is_ok();
     let fresh = ctx.data_mut(|data| data.get_temp::<bool>(field_id).is_none());
     sheet::show(ctx, Id::unique("watchlist-prompt"), PROMPT_WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
-            sheet::header(ui, Icon::List, kind.title(), &message, theme::accent());
+            let kind = &prompt.kind;
+            let tint = theme::accent();
+            sheet::header(ui, Icon::List, kind.title(), &kind.message(), tint);
             ui.add_space(20.0);
-            let focused = ui.memory(|memory| memory.has_focus(field_id));
-            kit::field_frame(focused).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let width = ui.available_width();
-                let response = kit::plain_field(
-                    ui,
-                    field_id,
-                    &mut state.prompt_text,
-                    tr!("Name"),
-                    kit::size::BODY,
-                    kit::REGULAR,
-                    width,
-                );
-                // A name is at most `MAX_NAME_CHARS`; a longer paste is cut, not refused.
-                if let Some((end, _)) = state
-                    .prompt_text
-                    .char_indices()
-                    .nth(crate::model::watchlist::MAX_NAME_CHARS)
-                {
-                    state.prompt_text.truncate(end);
-                }
-                if fresh {
-                    response.request_focus();
-                    // Select the current name so typing replaces it.
-                    if let Some(mut edit) = egui::TextEdit::load_state(ui.ctx(), field_id) {
-                        edit.cursor
-                            .set_char_range(Some(egui::text::CCursorRange::two(
-                                egui::text::CCursor::new(0),
-                                egui::text::CCursor::new(state.prompt_text.chars().count()),
-                            )));
-                        edit.store(ui.ctx(), field_id);
-                    }
-                }
-            });
+            name_field(ui, field_id, &mut prompt.text, fresh);
             ui.add_space(22.0);
         });
         ui.separator();
@@ -100,12 +192,8 @@ pub(super) fn prompt_window(
             ui.horizontal(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 12.0;
-                    if kit::sheet_button(ui, kind.confirm(), true, valid).clicked() {
-                        commit = true;
-                    }
-                    if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
-                        cancel = true;
-                    }
+                    commit = kit::sheet_button(ui, prompt.kind.confirm(), true, valid).clicked();
+                    cancel = kit::sheet_button(ui, tr!("Cancel"), false, true).clicked();
                 });
             });
             ui.add_space(14.0);
@@ -117,51 +205,55 @@ pub(super) fn prompt_window(
     } else if valid && ctx.input(|input| input.key_pressed(egui::Key::Enter)) {
         commit = true;
     }
-    if commit || cancel {
+    let done = commit || cancel;
+    if done {
         ctx.data_mut(|data| data.remove::<bool>(field_id));
     }
     if commit {
-        let name = state.prompt_text.trim().to_owned();
-        match kind {
-            PromptKind::NewList => actions.push(WatchlistAction::CreateList { name, with: None }),
-            PromptKind::NewListWith(item) => actions.push(WatchlistAction::CreateList {
-                name,
-                with: Some(*item),
-            }),
-            PromptKind::RenameList(id) => actions.push(WatchlistAction::RenameList { id, name }),
-            PromptKind::CopyList(id) => actions.push(WatchlistAction::DuplicateList { id, name }),
-            PromptKind::NewSection(list) => {
-                actions.push(WatchlistAction::AddSection { list, title: name })
-            }
-            PromptKind::RenameSection { list, section } => {
-                actions.push(WatchlistAction::RenameSection {
-                    list,
-                    section,
-                    title: name,
-                });
-            }
-        }
-        state.prompt = None;
-    } else if cancel {
-        state.prompt = None;
+        actions.push(prompt.action());
     }
+    done
 }
 
+/// The box the name is typed in. A `fresh` one takes the keyboard, with the name in it selected so
+/// that typing replaces it.
+fn name_field(ui: &mut egui::Ui, id: Id, text: &mut String, fresh: bool) {
+    let focused = ui.memory(|memory| memory.has_focus(id));
+    kit::field_frame(focused).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let width = ui.available_width();
+        let (size, weight) = (kit::size::BODY, kit::REGULAR);
+        let response = kit::plain_field(ui, id, text, tr!("Name"), size, weight, width);
+        // A name is at most `MAX_NAME_CHARS`; a longer paste is cut, not refused.
+        if let Some((end, _)) = text
+            .char_indices()
+            .nth(crate::model::watchlist::MAX_NAME_CHARS)
+        {
+            text.truncate(end);
+        }
+        if !fresh {
+            return;
+        }
+        response.request_focus();
+        if let Some(mut edit) = egui::TextEdit::load_state(ui.ctx(), id) {
+            edit.cursor
+                .set_char_range(Some(egui::text::CCursorRange::two(
+                    egui::text::CCursor::new(0),
+                    egui::text::CCursor::new(text.chars().count()),
+                )));
+            edit.store(ui.ctx(), id);
+        }
+    });
+}
+
+/// Asks before the list goes. Returns whether it is done with.
 fn delete_window(
     ctx: &egui::Context,
-    state: &mut WatchlistSidebarState,
-    list: Option<&Watchlist>,
+    list: &Watchlist,
     actions: &mut Vec<WatchlistAction>,
-) {
-    if !state.confirm_delete {
-        return;
-    }
-    let Some(list) = list else {
-        state.confirm_delete = false;
-        return;
-    };
+) -> bool {
     let title = tr!("Delete “{name}”?", name = list.name);
-    let result = kit::confirm(
+    let answer = kit::confirm(
         ctx,
         Id::unique("watchlist-delete"),
         &Confirm {
@@ -173,12 +265,10 @@ fn delete_window(
             destructive: tr!("Delete"),
         },
     );
-    if result == Some(ConfirmOutcome::Confirmed) {
+    if answer == Some(ConfirmOutcome::Confirmed) {
         actions.push(WatchlistAction::DeleteList(list.id));
     }
-    if result.is_some() {
-        state.confirm_delete = false;
-    }
+    answer.is_some()
 }
 
 /// Height of the box the symbols are pasted into. Fixed: the sheet is a fixed height, and a box
@@ -215,18 +305,16 @@ fn import_editor(ui: &mut egui::Ui, text: &mut String) {
         });
 }
 
+/// The sheet that reads symbols from text, and then says what it read. Returns whether it is done
+/// with.
 pub(super) fn import_window(
     ctx: &egui::Context,
-    state: &mut WatchlistSidebarState,
+    import: &mut ImportSheet,
     input: &WatchlistSidebarInput,
-    list: Option<&Watchlist>,
+    list: &Watchlist,
     actions: &mut Vec<WatchlistAction>,
-) {
-    let (Some(text), Some(list)) = (state.import_text.as_mut(), list) else {
-        return;
-    };
+) -> bool {
     let mut close = false;
-    let mut submit = false;
     sheet::show(ctx, Id::unique("watchlist-import"), 460.0, |ui| {
         ui.set_height(380.0);
         ui.add_space(20.0);
@@ -239,47 +327,9 @@ pub(super) fn import_window(
                 theme::accent(),
             );
             ui.add_space(14.0);
-            if let Some(report) = input.import_report {
-                ui.label(RichText::new(report.summary()).strong().color(
-                    if report.skipped.is_empty() {
-                        theme::up()
-                    } else {
-                        theme::ORANGE
-                    },
-                ));
-                if !report.skipped.is_empty() {
-                    ui.add_space(10.0);
-                    ui.label(
-                        RichText::new(tr!("Skipped").to_uppercase())
-                            .small()
-                            .strong()
-                            .color(ui.visuals().weak_text_color()),
-                    );
-                    egui::ScrollArea::vertical()
-                        .max_height(190.0)
-                        .show(ui, |ui| {
-                            for skipped in &report.skipped {
-                                ui.label(RichText::new(&skipped.text).monospace().small());
-                                ui.label(
-                                    RichText::new(tr!(
-                                        "Line {line} · {reason}",
-                                        line = skipped.line,
-                                        reason = skipped.reason
-                                    ))
-                                    .small()
-                                    .color(ui.visuals().weak_text_color()),
-                                );
-                                ui.add_space(7.0);
-                            }
-                        });
-                }
-            } else {
-                ui.label(RichText::new(tr!("One symbol per line as SOURCE:SYMBOL, for example BINANCE:BTCUSDT or COINBASE:ETH-USD. Lines starting with ### become sections. A single comma-separated line from TradingView is read too; markets DegenView has no provider for are skipped.")).small().color(ui.visuals().weak_text_color()));
-                ui.add_space(10.0);
-                import_editor(ui, text);
-                if let Some(error) = &state.import_error {
-                    ui.label(RichText::new(error).small().color(theme::down()));
-                }
+            match input.import_report {
+                Some(report) => import_report(ui, report),
+                None => import_form(ui, import),
             }
             ui.add_space(14.0);
         });
@@ -287,46 +337,86 @@ pub(super) fn import_window(
         sheet::inset(ui, |ui| {
             ui.add_space(12.0);
             ui.horizontal(|ui| {
-                if input.import_report.is_none()
-                    && ui
-                        .add_enabled(
-                            state.import_picker.is_none(),
-                            egui::Button::new(tr!("Open File…")),
-                        )
-                        .clicked()
-                {
-                    actions.push(WatchlistAction::ChooseImportFile);
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if input.import_report.is_some() {
-                        if ui.button(tr!("Done")).clicked() {
-                            close = true;
-                        }
-                    } else {
-                        if ui
-                            .add_enabled(!text.trim().is_empty(), egui::Button::new(tr!("Import")))
-                            .clicked()
-                        {
-                            submit = true;
-                        }
-                        if ui.button(tr!("Cancel")).clicked() {
-                            close = true;
-                        }
-                    }
-                });
+                close = if input.import_report.is_some() {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.button(tr!("Done")).clicked()
+                    })
+                    .inner
+                } else {
+                    import_buttons(ui, import, list, actions)
+                };
             });
             ui.add_space(12.0);
         });
     });
-    if submit {
-        actions.push(WatchlistAction::Import {
-            list: list.id,
-            text: text.clone(),
+    close || ctx.input(|input| input.key_pressed(egui::Key::Escape))
+}
+
+/// What an import did: how many symbols it read, and the lines it did not.
+fn import_report(ui: &mut egui::Ui, report: &ImportReport) {
+    let weak = ui.visuals().weak_text_color();
+    let colour = if report.skipped.is_empty() {
+        theme::up()
+    } else {
+        theme::ORANGE
+    };
+    ui.label(RichText::new(report.summary()).strong().color(colour));
+    if report.skipped.is_empty() {
+        return;
+    }
+    ui.add_space(10.0);
+    let heading = RichText::new(tr!("Skipped").to_uppercase());
+    ui.label(heading.small().strong().color(weak));
+    egui::ScrollArea::vertical()
+        .max_height(190.0)
+        .show(ui, |ui| {
+            for skipped in &report.skipped {
+                ui.label(RichText::new(&skipped.text).monospace().small());
+                let reason = tr!(
+                    "Line {line} · {reason}",
+                    line = skipped.line,
+                    reason = skipped.reason
+                );
+                ui.label(RichText::new(reason).small().color(weak));
+                ui.add_space(7.0);
+            }
         });
+}
+
+fn import_form(ui: &mut egui::Ui, import: &mut ImportSheet) {
+    let weak = ui.visuals().weak_text_color();
+    let help = tr!(
+        "One symbol per line as SOURCE:SYMBOL, for example BINANCE:BTCUSDT or COINBASE:ETH-USD. Lines starting with ### become sections. A single comma-separated line from TradingView is read too; markets DegenView has no provider for are skipped."
+    );
+    ui.label(RichText::new(help).small().color(weak));
+    ui.add_space(10.0);
+    import_editor(ui, &mut import.text);
+    if let Some(error) = &import.error {
+        ui.label(RichText::new(error).small().color(theme::down()));
     }
-    if close || ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
-        state.import_text = None;
-        state.import_picker = None;
-        state.import_error = None;
+}
+
+/// Open File…, Import and Cancel. Returns whether the sheet was cancelled.
+fn import_buttons(
+    ui: &mut egui::Ui,
+    import: &ImportSheet,
+    list: &Watchlist,
+    actions: &mut Vec<WatchlistAction>,
+) -> bool {
+    let open = egui::Button::new(tr!("Open File…"));
+    if ui.add_enabled(import.picker.is_none(), open).clicked() {
+        actions.push(WatchlistAction::ChooseImportFile);
     }
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        let submit = egui::Button::new(tr!("Import"));
+        let filled = !import.text.trim().is_empty();
+        if ui.add_enabled(filled, submit).clicked() {
+            actions.push(WatchlistAction::Import {
+                list: list.id,
+                text: import.text.clone(),
+            });
+        }
+        ui.button(tr!("Cancel")).clicked()
+    })
+    .inner
 }

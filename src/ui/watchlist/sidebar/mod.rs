@@ -24,10 +24,11 @@ use content::{content, empty_state};
 use degenview_fundamentals::{Day, Snapshot};
 use degenview_market_core::InstrumentId;
 use degenview_market_core::market::trend::{DayVolume, Trend};
-use eframe::egui::{self, Align, Rect, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align, RichText, Sense, Stroke, Vec2};
 use header::{filter_field, header};
 use heatmap::heatmap;
-use modals::modals;
+use modals::{Dialog, modals};
+use selection::Selection;
 use std::collections::HashMap;
 
 mod command;
@@ -38,6 +39,7 @@ mod heatmap;
 mod menus;
 mod modals;
 mod options;
+mod selection;
 
 /// What the workspace should do on the sidebar's behalf.
 #[derive(Clone, Debug, PartialEq)]
@@ -183,118 +185,75 @@ pub struct WatchlistSidebarInput<'a> {
     pub volume: &'a dyn Fn(&InstrumentId) -> Option<DayVolume>,
 }
 
-#[derive(Clone, Debug)]
-enum PromptKind {
-    NewList,
-    RenameList(EntryId),
-    CopyList(EntryId),
-    NewSection(EntryId),
-    RenameSection { list: EntryId, section: EntryId },
-    NewListWith(Box<WatchlistInstrument>),
+#[derive(Default)]
+struct Search {
+    filter: Filter,
+    visible: bool,
+    /// The field just opened and takes the keyboard.
+    takes_focus: bool,
+    /// The field gave up focus this frame, so its Enter must not reach the rows.
+    blurred: bool,
 }
 
-impl PromptKind {
-    fn title(&self) -> &'static str {
-        match self {
-            Self::NewList | Self::NewListWith(_) => tr!("New Watchlist"),
-            Self::RenameList(_) => tr!("Rename Watchlist"),
-            Self::CopyList(_) => tr!("Make a Copy"),
-            Self::NewSection(_) => tr!("New Section"),
-            Self::RenameSection { .. } => tr!("Rename Section"),
-        }
+impl Search {
+    fn clear(&mut self) {
+        self.filter = Filter::default();
     }
 
-    fn message(&self) -> String {
-        match self {
-            Self::NewList => tr!("Name the new watchlist.").to_owned(),
-            Self::NewListWith(item) => {
-                tr!(
-                    "Name the new watchlist. {name} will be added to it.",
-                    name = item.shown_name()
-                )
-            }
-            Self::RenameList(_) => tr!("Enter a new name.").to_owned(),
-            Self::CopyList(_) => tr!("Name the copy.").to_owned(),
-            Self::NewSection(_) => tr!("Sections group symbols under a heading.").to_owned(),
-            Self::RenameSection { .. } => tr!("Enter a new name.").to_owned(),
-        }
+    fn close(&mut self) {
+        self.visible = false;
+        self.clear();
     }
 
-    fn confirm(&self) -> &'static str {
-        match self {
-            Self::NewList | Self::NewListWith(_) => tr!("Create"),
-            Self::RenameList(_) | Self::RenameSection { .. } => tr!("Rename"),
-            Self::CopyList(_) => tr!("Copy"),
-            Self::NewSection(_) => tr!("Create"),
+    fn toggle(&mut self) {
+        if self.visible {
+            self.close();
+        } else {
+            self.visible = true;
+            self.takes_focus = true;
         }
     }
 }
 
-struct Drag {
-    /// Index into the rows as shown.
-    index: usize,
+/// What was drawn this frame, for the feeds to fetch.
+#[derive(Default)]
+struct Demand {
+    /// Markets of the rows.
+    rows: Vec<InstrumentId>,
+    /// The rows show the month's chart, so their markets also want closes.
+    trends: bool,
+    /// The market of the detail card, for its volume.
+    detail: Option<InstrumentId>,
 }
 
 pub struct WatchlistSidebarState {
     selected_list: Option<EntryId>,
-    pub filter: Filter,
-    pub filter_visible: bool,
-    focus_filter: bool,
-    pub selected_entry: Option<EntryId>,
-    /// Whether Enter and Delete act on the selected row. Only the person's own pick arms it: a
-    /// row lit because the focused chart shows that market is not theirs to remove, or the key
-    /// that deletes a drawing would also drop the symbol from its list. A press outside the
-    /// sidebar takes it back.
-    keys_armed: bool,
-    prompt: Option<PromptKind>,
-    prompt_text: String,
-    confirm_delete: bool,
-    import_text: Option<String>,
-    import_picker: Option<Pending<Result<Option<String>, String>>>,
-    import_error: Option<String>,
+    selection: Selection,
+    search: Search,
+    /// The one dialog that is open.
+    dialog: Option<Dialog>,
     shows_detail: bool,
     /// Tiles coloured by the day's move in place of the rows.
     heatmap: bool,
     /// The fundamentals under the detail card.
     summary: SummaryState,
-    /// The market the detail card drew this frame, for the volume feed.
-    detail_demand: Option<InstrumentId>,
-    drag: Option<Drag>,
-    synced_focus: Option<String>,
-    synced_list: Option<EntryId>,
-    /// Markets of the rows drawn this frame, for the quote feed.
-    demand: Vec<InstrumentId>,
-    /// The filter box gave up focus this frame, so its Enter must not reach the rows.
-    /// The list drawn this frame shows the month's chart, so `demand` also wants closes.
-    demands_trends: bool,
-    filter_blurred: bool,
+    /// The row being dragged: its place among the rows as shown.
+    dragged: Option<usize>,
+    demand: Demand,
 }
 
 impl Default for WatchlistSidebarState {
     fn default() -> Self {
         Self {
             selected_list: None,
-            filter: Filter::default(),
-            filter_visible: false,
-            focus_filter: false,
-            selected_entry: None,
-            keys_armed: false,
-            prompt: None,
-            prompt_text: String::new(),
-            confirm_delete: false,
-            import_text: None,
-            import_picker: None,
-            import_error: None,
+            selection: Selection::default(),
+            search: Search::default(),
+            dialog: None,
             shows_detail: Self::default_shows_detail(),
             heatmap: false,
             summary: SummaryState::default(),
-            detail_demand: None,
-            drag: None,
-            synced_focus: None,
-            synced_list: None,
-            demand: Vec::new(),
-            demands_trends: false,
-            filter_blurred: false,
+            dragged: None,
+            demand: Demand::default(),
         }
     }
 }
@@ -308,7 +267,9 @@ impl WatchlistSidebarState {
     /// The import sheet's file being chosen and read, as the host started it for
     /// [`WatchlistAction::ChooseImportFile`]; its text fills the sheet when it arrives.
     pub fn read_import_file(&mut self, job: Pending<Result<Option<String>, String>>) {
-        self.import_picker = Some(job);
+        if let Some(Dialog::Import(sheet)) = &mut self.dialog {
+            sheet.read(job);
+        }
     }
 
     pub fn minimum_width(&self, lists: &[Watchlist]) -> f32 {
@@ -336,7 +297,7 @@ impl WatchlistSidebarState {
     /// Sets whether the list shows as a heatmap.
     pub fn set_shows_heatmap(&mut self, shows: bool) {
         self.heatmap = shows;
-        self.drag = None;
+        self.dragged = None;
     }
 
     pub fn selected_list_id(&self) -> Option<EntryId> {
@@ -350,36 +311,11 @@ impl WatchlistSidebarState {
 
     /// Selects a row the person picked, so that Enter and Delete act on it.
     pub fn select_entry(&mut self, id: EntryId) {
-        self.selected_entry = Some(id);
-        self.keys_armed = true;
-    }
-
-    /// Takes the keys back from the rows when a press lands outside `panel`: the person is
-    /// working somewhere else, and Delete there is not for a symbol.
-    fn disarm_keys_outside(&mut self, ui: &egui::Ui, panel: Rect) {
-        let pressed_elsewhere = ui.input(|input| {
-            input.pointer.any_pressed()
-                && input
-                    .pointer
-                    .interact_pos()
-                    .is_some_and(|pos| !panel.contains(pos))
-        });
-        if pressed_elsewhere {
-            self.keys_armed = false;
-        }
+        self.selection.pick(id);
     }
 
     pub fn select_list(&mut self, id: EntryId) {
         self.selected_list = Some(id);
-    }
-
-    fn open_prompt(&mut self, kind: PromptKind, text: String) {
-        self.prompt_text = text;
-        self.prompt = Some(kind);
-    }
-
-    fn clear_filter(&mut self) {
-        self.filter = Filter::default();
     }
 
     /// The list this window shows: its pick if it exists, else Favorites, else the first. The
@@ -394,18 +330,18 @@ impl WatchlistSidebarState {
     /// The markets whose quotes the rows drawn last frame need: nothing for a hidden row,
     /// a collapsed section, a filtered-out row or a portfolio card.
     pub fn quote_demand(&self) -> &[InstrumentId] {
-        &self.demand
+        &self.demand.rows
     }
 
     /// The market whose daily candles the detail card drawn last frame needs, for its volume.
     pub fn detail_demand(&self) -> Option<&InstrumentId> {
-        self.detail_demand.as_ref()
+        self.demand.detail.as_ref()
     }
 
     /// Markets whose month of closes the rows drawn this frame chart; none when the chart is off.
     pub fn trend_demand(&self) -> &[InstrumentId] {
-        if self.demands_trends {
-            &self.demand
+        if self.demand.trends {
+            &self.demand.rows
         } else {
             &[]
         }
@@ -414,41 +350,8 @@ impl WatchlistSidebarState {
     /// The market the person's highlighted row names, once drawn: what a socket that follows the
     /// focused row streams, and nothing for an unselected or filtered-out row.
     pub fn selected_instrument(&self, list: &Watchlist) -> Option<InstrumentId> {
-        let id = self.selected_entry?;
-        list.instruments()
-            .find(|item| item.id == id)
-            .map(|item| item.instrument.clone())
-    }
-
-    /// Keeps the highlight on a row that is drawn: a filter, a collapsed section or
-    /// another list can hide it, and Enter/Delete and the detail card act on it.
-    fn reconcile_selection(&mut self, rows: &[Row]) {
-        if let Some(id) = self.selected_entry
-            && !rows
-                .iter()
-                .any(|row| matches!(row, Row::Instrument { item, .. } if item.id == id))
-        {
-            self.selected_entry = None;
-        }
-    }
-
-    /// The highlighted row follows the focused chart's market.
-    fn sync_selection(&mut self, list: &Watchlist, focused: Option<&InstrumentId>) {
-        let key = focused.map(InstrumentId::key);
-        if self.synced_focus == key && self.synced_list == Some(list.id) {
-            return;
-        }
-        self.synced_focus = key.clone();
-        self.synced_list = Some(list.id);
-        let followed = key.and_then(|key| {
-            list.instruments()
-                .find(|item| item.instrument.key() == key)
-                .map(|item| item.id)
-        });
-        if followed != self.selected_entry {
-            self.keys_armed = false;
-        }
-        self.selected_entry = followed;
+        let item = self.selection.item(list)?;
+        Some(item.instrument.clone())
     }
 }
 
@@ -458,27 +361,17 @@ pub fn show(
     input: &WatchlistSidebarInput,
 ) -> Vec<WatchlistAction> {
     let mut actions = Vec::new();
-    if let Some(picker) = &mut state.import_picker {
-        match picker.poll() {
-            Some(Ok(Some(text))) => state.import_text = Some(text),
-            Some(Ok(None)) => {}
-            Some(Err(error)) => state.import_error = Some(error),
-            None => {}
-        }
-        if !picker.is_pending() {
-            state.import_picker = None;
-        }
+    if let Some(Dialog::Import(sheet)) = &mut state.dialog {
+        sheet.poll();
     }
-    state.demand.clear();
-    state.demands_trends = false;
-    state.detail_demand = None;
-    state.filter_blurred = false;
-    state.disarm_keys_outside(ui, ui.max_rect());
+    state.demand = Demand::default();
+    state.search.blurred = false;
+    state.selection.disarm_outside(ui, ui.max_rect());
     let list = state.shown_list(input.lists);
 
     header(ui, state, input, list, &mut actions);
-    if state.filter_visible {
-        filter_field(ui, state);
+    if state.search.visible {
+        filter_field(ui, &mut state.search);
     }
     let separator = ui.painter().clone();
     let rect = ui.available_rect_before_wrap();
@@ -496,17 +389,17 @@ pub fn show(
             &WatchlistError::PersistenceUnavailable.to_string(),
         );
     } else if let Some(list) = list {
-        state.sync_selection(list, input.focused_market);
+        state.selection.follow(list, input.focused_market);
         let rows = watchlist::layout::rows(
             list,
-            &state.filter,
+            &state.search.filter,
             input.flags,
             list.display.sort,
             input.quote,
         );
-        state.reconcile_selection(&rows);
-        state.demands_trends = list.display.shows_chart && !state.heatmap;
-        state.demand = rows
+        state.selection.keep_to(&rows);
+        state.demand.trends = list.display.shows_chart && !state.heatmap;
+        state.demand.rows = rows
             .iter()
             .filter_map(|row| match row {
                 Row::Instrument { item, .. } if item.card.is_none() => {
