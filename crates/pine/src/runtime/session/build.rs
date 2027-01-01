@@ -40,12 +40,7 @@ impl Session {
         let supplied_mintick = mintick
             .or(symbol.min_tick)
             .filter(|m| *m > 0.0 && m.is_finite());
-        let drawing_limits = drawings::DrawingLimits {
-            max_lines: program.declaration.max_lines_count,
-            max_labels: program.declaration.max_labels_count,
-            max_boxes: program.declaration.max_boxes_count,
-            max_polylines: program.declaration.max_polylines_count,
-        };
+        let drawing_limits = drawings::DrawingLimits::declared(&program.declaration);
         let mut loop_initialized = FastMap::default();
         loop_initializers(&mut program, &mut loop_initialized);
         let mut functions = FastMap::default();

@@ -35,7 +35,7 @@ fn run(state: &mut RuntimeState, name: &str, args: &[Arg]) -> Result<RuntimeValu
         args,
         state,
         &RuntimeContext::new(bar(0, 0.0), Default::default()),
-        &DrawingLimits::default(),
+        &DrawingLimits::declared(&DeclarationMetadata::default()),
         SourceRange::ZERO,
     )
 }

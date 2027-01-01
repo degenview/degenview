@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use super::coordinates::{is_time_anchored, point_coordinates, x_value, y_value};
 use super::names::size_of;
 use super::{
-    Arg, CHART_POINT_TYPE, DEFAULT_COLOR, DrawingLimits, OPAQUE_BLACK, allocate, bind,
-    bind_overload, cap, force_overlay, handle, parameters, parse, text, width_or,
+    Arg, CHART_POINT_TYPE, DEFAULT_COLOR, DEFAULT_DRAWING_LIMIT, DrawingLimits, OPAQUE_BLACK,
+    allocate, bind, bind_overload, cap, force_overlay, handle, parameters, parse, text, width_or,
 };
 use crate::outputs::{
     BoxOutput, FontFamily, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle,
@@ -250,7 +250,7 @@ pub(super) fn new_linefill(
             color: color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0),
         },
     );
-    cap(&mut state.linefills, None);
+    cap(&mut state.linefills, DEFAULT_DRAWING_LIMIT);
     Ok(RuntimeValue::Ref(RefKind::Linefill, id))
 }
 

@@ -161,6 +161,73 @@ fn drawing_calls_honor_the_limits_from_the_script_declaration() {
     assert_eq!(session.output().lines[1].x1, 2);
 }
 
+/// Every kind, in both declarations: a count outside 1 to 500 (polylines: 100) is the nearest end,
+/// the newest drawings stay, and `line.all` and its siblings list what is drawn.
+#[test]
+fn declared_drawing_limits_stay_within_the_documented_range() {
+    let kinds = [
+        ("line", "lines", "line.new(0, i, 1, i)", 500),
+        ("label", "labels", "label.new(0, i)", 500),
+        ("box", "boxes", "box.new(0, i, 1, 0)", 500),
+        (
+            "polyline",
+            "polylines",
+            "polyline.new(array.from(chart.point.from_index(0, i), chart.point.from_index(1, i)))",
+            100,
+        ),
+    ];
+    for (kind, plural, create, most) in kinds {
+        let over = most + 1;
+        let cases = [
+            (format!("{over}"), most),
+            ("200000".to_owned(), most),
+            ("BIG".to_owned(), most),
+            ("BIG * 2".to_owned(), most),
+            (format!("{most}"), most),
+            ("3".to_owned(), 3),
+            ("1".to_owned(), 1),
+            ("0".to_owned(), 1),
+            ("-5".to_owned(), 1),
+        ];
+        for declaration in ["indicator", "strategy"] {
+            for (count, kept) in &cases {
+                let source = format!(
+                    "//@version=6\nBIG = 1000\n\
+                     {declaration}(\"T\", overlay = true, max_{plural}_count = {count})\n\
+                     for i = 1 to {over}\n    {create}\n\
+                     plot({kind}.all.size())"
+                );
+                let session = run_over(&source, &[hourly(0)]);
+                let output = session.output();
+                let prices: Vec<f64> = match kind {
+                    "line" => output.lines.iter().map(|line| line.y1).collect(),
+                    "label" => output.labels.iter().map(|label| label.y).collect(),
+                    "box" => output.boxes.iter().map(|drawn| drawn.top).collect(),
+                    _ => output
+                        .polylines
+                        .iter()
+                        .map(|drawn| drawn.points[0].price)
+                        .collect(),
+                };
+                let newest: Vec<f64> = (over - kept + 1..=over).map(f64::from).collect();
+                assert_eq!(prices, newest, "{source}");
+                assert_eq!(output.plots[0].values, [Some(f64::from(*kept))], "{source}");
+            }
+        }
+    }
+}
+
+/// The counts are constants: one that an input gives is not known when the script is compiled.
+#[test]
+fn a_drawing_limit_from_an_input_is_the_default() {
+    let source = "//@version=6\nn = input.int(700, \"n\")\n\
+        indicator(\"T\", overlay = true, max_labels_count = n)\n\
+        for i = 1 to 600\n    label.new(0, i)";
+    let session = run_over(source, &[hourly(0)]);
+
+    assert_eq!(session.output().labels.len(), 50);
+}
+
 #[test]
 fn array_call_arguments_are_evaluated_once() {
     let source = "//@version=6\nindicator(\"T\")\n\

@@ -527,6 +527,11 @@ workers that fetch candles.
   own (`SymbolInfo::bar_grid`). Coordinate setters and `set_xloc` store `na`; a `chart.point`'s `time` and `index` never
   stand in for each other. Label `yloc` stored with its price, ignored (may be `na`) above/below the
   bar; `PineLayer::label_y` resolves it against the candle, price scale unaffected.
+- `max_lines_count`, `max_labels_count`, `max_boxes_count` and `max_polylines_count` are held to
+  TradingView's documented range, 1 to 500 and for polylines 1 to 100, by
+  `DrawingLimits::declared`; 50 when not given or not a constant. Whether TradingView refuses a
+  number outside the range is not measured (its public compile check answered 403 on 2027-01-01), so
+  the script runs with the nearest end.
 - One table per position (`drawings::table::place_table`, measured on TradingView 2026-12-03):
   `table.new` and a `table.set_position` that moves a table delete the script's other table there,
   even when the newcomer has no cells; the deleted one leaves `table.all`, and deleting the newer one

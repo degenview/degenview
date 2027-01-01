@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "A Pine script now keeps at most 500 lines, labels and boxes and 100 polylines, TradingView's documented limits, whatever larger number it asks for.",
+      "de": "Ein Pine-Skript behält jetzt höchstens 500 Linien, Beschriftungen und Boxen sowie 100 Polylinien, die von TradingView dokumentierten Grenzen, auch wenn es mehr verlangt.",
+      "es": "Un script de Pine conserva ahora como máximo 500 líneas, etiquetas y cajas y 100 polilíneas, los límites documentados de TradingView, aunque pida más.",
+      "ru": "Скрипт Pine теперь хранит не более 500 линий, меток и прямоугольников и 100 полилиний, как указано в документации TradingView, даже если запрашивает больше.",
+      "zh": "Pine 脚本现在最多保留 500 条线、500 个标签、500 个方框和 100 条折线，即 TradingView 文档规定的上限，即使脚本要求更多也是如此。",
+      "hi": "Pine स्क्रिप्ट अब अधिकतम 500 लाइनें, 500 लेबल, 500 बॉक्स और 100 पॉलीलाइन रखती है, जो TradingView की दस्तावेज़ित सीमाएँ हैं, चाहे वह इससे ज़्यादा माँगे।",
+      "pl": "Skrypt Pine zachowuje teraz najwyżej 500 linii, etykiet i ramek oraz 100 polilinii, czyli tyle, ile podaje dokumentacja TradingView, nawet jeśli żąda więcej.",
+      "zh-Hant": "Pine 指令碼現在最多保留 500 條線、500 個標籤、500 個方框和 100 條折線，即 TradingView 文件規定的上限，即使指令碼要求更多也是如此。"
+    }
+  }
+]
