@@ -27,7 +27,10 @@ impl Clocks {
 #[cfg(test)]
 #[derive(Clone, Copy)]
 pub(super) struct Probe {
+    /// The price chart's plot area.
     pub(super) plot: Rect,
+    /// The card above its script panes: plot + time axis, above the bottom row.
+    pub(super) main: Rect,
     pub(super) start: usize,
     pub(super) lead: f32,
     pub(super) slot_width: f32,

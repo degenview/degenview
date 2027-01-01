@@ -821,6 +821,7 @@ impl ChartCard {
         {
             self.probe = Some(Probe {
                 plot,
+                main: layout.rect,
                 start: view.start,
                 lead: view.lead,
                 slot_width: view.slot_width,
