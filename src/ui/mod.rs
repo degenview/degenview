@@ -32,7 +32,6 @@ pub mod window;
 pub mod workspace;
 
 pub use alert::lines::AlertMove;
-#[cfg(test)]
 pub use chart::card::ChartPointer;
 #[cfg(test)]
 pub use chart::card::HoverLevel;

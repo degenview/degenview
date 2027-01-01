@@ -6,8 +6,8 @@ implements is the "Linked Chart Zoom and Horizontal Position" document; this fil
 built, what is verified, and what is not.
 
 Code: `model::chart::sync` (pure model and tests), `ui/chart/card/sync.rs` (a chart's side),
-`ui/workspace/link_charts.rs` (the switches), `ui/workspace/grid/menu.rs` (the menu that holds them), and the loop in
-`workspace::ChartWorkspace::render_grid`. Tests: `model/chart/sync/tests.rs` and
+`ui/workspace/link_charts.rs` (the switches), `ui/workspace/grid/menu.rs` (the menu that holds them), and
+`workspace/grid/navigation.rs` (who follows whom in a frame). Tests: `model/chart/sync/tests.rs` and
 `ui/chart/card/sync_tests.rs` (several charts through egui's real pointer pipeline).
 
 ## What TradingView does, and what is ours
