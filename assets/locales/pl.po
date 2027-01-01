@@ -29938,8 +29938,8 @@ msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two progr
 msgstr "Zostaw puste, aby szukać na portach 7496, 7497, 4001 i 4002, których używają oba programy."
 
 #: src/ui/settings/ibkr.rs
-msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
-msgstr "Wykresy i ceny pochodzą z danych rynkowych programu: w czasie rzeczywistym tam, gdzie Twoje konto Interactive Brokers ma subskrypcję, w pozostałych przypadkach z opóźnieniem. Akcje i fundusze z USA, sesja regularna. DegenView nie przechowuje żadnego klucza ani hasła do Interactive Brokers."
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US stocks and ETFs include pre-market and after-hours trading. DegenView holds no key or password for Interactive Brokers."
+msgstr "Wykresy i ceny pochodzą z danych rynkowych programu: w czasie rzeczywistym tam, gdzie Twoje konto Interactive Brokers ma subskrypcję, w pozostałych przypadkach z opóźnieniem. Dane dla akcji i funduszy ETF z USA obejmują też handel przed sesją i po niej. DegenView nie przechowuje żadnego klucza ani hasła do Interactive Brokers."
 
 #: src/ui/settings/ibkr.rs
 msgid "Connected to Trader Workstation or IB Gateway."

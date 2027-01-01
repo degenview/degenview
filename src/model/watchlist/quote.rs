@@ -9,7 +9,9 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::custom;
-use degenview_market_core::market::quote::{ExtendedQuote, OwnReading, SourceQuote, VolumeKind};
+use degenview_market_core::market::quote::{
+    ExtendedQuote, ExtendedTrade, OwnReading, SourceQuote, VolumeKind,
+};
 use degenview_market_core::market::session::{self, SessionMode, forex};
 
 /// Text for a value the provider did not supply.
@@ -114,6 +116,7 @@ pub struct WatchlistQuote {
     pub volume: Option<f64>,
     pub volume_kind: Option<VolumeKind>,
     pub timestamp_ms: Option<i64>,
+    pub feed_delay: Option<std::time::Duration>,
     pub freshness: Freshness,
     /// Why a quote is missing, when the provider said ("Add your Alpaca API key in Settings").
     pub note: Option<String>,
@@ -143,6 +146,7 @@ impl Default for WatchlistQuote {
             volume: None,
             volume_kind: None,
             timestamp_ms: None,
+            feed_delay: None,
             freshness: Freshness::Unavailable,
             note: None,
             extended: None,
@@ -151,7 +155,39 @@ impl Default for WatchlistQuote {
     }
 }
 
+/// A per-subscription delay takes precedence over the venue's fixed schedule.
+pub fn quote_delay(
+    quote: Option<&WatchlistQuote>,
+    instrument: &degenview_market_core::InstrumentId,
+) -> Option<std::time::Duration> {
+    quote
+        .and_then(|q| q.feed_delay)
+        .or_else(|| instrument.source.data_delay(&instrument.symbol))
+}
+
 impl WatchlistQuote {
+    pub fn alert_age_limit_secs(&self, instrument: &degenview_market_core::InstrumentId) -> i64 {
+        self.feed_delay.map_or_else(
+            || maximum_price_age_secs((&instrument.symbol, instrument.source)),
+            |delay| delay.as_secs() as i64 + 60,
+        )
+    }
+
+    /// The price tag needs only the trade. IBKR delivers its dated closes
+    /// separately, so waiting for a percentage would cost another quote round.
+    pub fn extended_trade(&self, source: DataSource, now_ms: i64) -> Option<ExtendedTrade> {
+        if !self.freshness.is_current() {
+            return None;
+        }
+        if let Some(quote) = self.extended {
+            return quote.holds_at(now_ms).then(|| quote.into());
+        }
+        if source == DataSource::Ibkr && self.freshness == Freshness::MarketClosed {
+            return ExtendedTrade::outside_regular(self.last?, self.timestamp_ms?, now_ms);
+        }
+        None
+    }
+
     pub fn shown(&self) -> ShownFigures {
         let Some(extended) = &self.extended else {
             return ShownFigures {
@@ -274,6 +310,7 @@ impl WatchlistQuote {
             change_basis: Some(ChangeBasis::for_source(source)),
             volume: quote.volume_24h,
             volume_kind: quote.volume_kind,
+            feed_delay: quote.feed_delay,
             // When the price was last the market's; unknown stays unknown.
             timestamp_ms: (!quote.trade_time_unknown)
                 .then(|| outdated.or(quote.timestamp_ms).unwrap_or(received_at_ms)),
@@ -1168,6 +1205,7 @@ mod tests {
                 extended: None,
                 market_closed: false,
                 trade_time_unknown: false,
+                feed_delay: None,
                 own: Vec::new(),
             };
             WatchlistQuote::from_source(("X", source), &quote, wednesday).freshness
@@ -1339,6 +1377,43 @@ mod tests {
             assert_eq!(compact_number(99_999_999.0), "1亿");
             assert_eq!(compact_number(9_999.999), "1万");
         });
+    }
+
+    #[test]
+    fn a_chart_can_show_an_ibkr_trade_before_the_dated_close_arrives() {
+        let close = session::close_ms(20_770); // Friday 2026-11-13
+        let at = close + 60_000;
+        let mut source = source_quote(135.87, Some(140.11));
+        source.market_closed = true;
+        source.timestamp_ms = Some(at);
+        let row = |q: &SourceQuote| WatchlistQuote::from_source(("NVDA", DataSource::Ibkr), q, at);
+        let quote = row(&source);
+        let trade = quote.extended_trade(DataSource::Ibkr, at).unwrap();
+        assert_eq!(trade.session, ExtendedSession::Post);
+        assert_eq!(trade.price, 135.87);
+        assert_eq!(trade.regular_close_ms, close);
+        assert!(extended_percent(Some(&quote)).is_none());
+        assert!(
+            quote
+                .extended_trade(DataSource::Ibkr, session::next_open_ms(close))
+                .is_none()
+        );
+        assert!(quote.extended_trade(DataSource::Yahoo, at).is_none());
+        source.trade_time_unknown = true;
+        assert!(row(&source).extended_trade(DataSource::Ibkr, at).is_none());
+        source.trade_time_unknown = false;
+        source.timestamp_ms = Some(close - 1);
+        assert!(row(&source).extended_trade(DataSource::Ibkr, at).is_none());
+        // Wednesday at 20:01 and Thursday at 03:59 both use Wednesday's close.
+        let wednesday = session::close_ms(20_768);
+        for minutes in [241, 719] {
+            let night = wednesday + minutes * 60_000;
+            source.timestamp_ms = Some(night);
+            let quote = WatchlistQuote::from_source(("NVDA", DataSource::Ibkr), &source, night);
+            let tag = quote.extended_trade(DataSource::Ibkr, night).unwrap();
+            assert_eq!(tag.session, ExtendedSession::Overnight);
+            assert_eq!(tag.regular_close_ms, wednesday);
+        }
     }
 
     #[test]

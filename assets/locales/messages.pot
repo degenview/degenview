@@ -4174,9 +4174,9 @@ msgstr ""
 #: src/ui/settings/ibkr.rs
 msgid ""
 "Charts and prices come from the program's market data: real-time where your "
-"Interactive Brokers account has the subscription, delayed otherwise. US shares"
-" and funds, regular session. DegenView holds no key or password for "
-"Interactive Brokers."
+"Interactive Brokers account has the subscription, delayed otherwise. US stocks"
+" and ETFs include pre-market and after-hours trading. DegenView holds no key "
+"or password for Interactive Brokers."
 msgstr ""
 
 #: src/ui/settings/metatrader.rs

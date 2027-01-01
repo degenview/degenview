@@ -1687,16 +1687,23 @@ mod tests {
                 DataSource::Moex
             ]
         );
-        // Their markets share the US session, which is what makes a source a stock's. Interactive
-        // Brokers' bars are the regular session's alone, so it has no pre or post market; nor has
-        // Twelve Data, which is no US-session source.
         assert!(
             stocks
                 .iter()
-                .filter(|source| !matches!(source, DataSource::Ibkr | DataSource::DxFeed))
+                .filter(|source| !matches!(source, DataSource::DxFeed))
                 .all(|source| source.has_extended_hours("AAPL"))
         );
-        assert!(!DataSource::Ibkr.has_extended_hours("AAPL"));
+        assert_eq!(
+            DataSource::Ibkr.sessions("AAPL"),
+            &[
+                SessionMode::Regular,
+                SessionMode::Extended,
+                SessionMode::Hours24,
+                SessionMode::Hours23
+            ]
+        );
+        assert!(DataSource::Ibkr.sessions("AAPL261218C00200000").is_empty());
+        assert!(DataSource::Ibkr.trades_at("AAPL", SessionMode::Extended, 1_797_940_800_000));
         // Its bars close on the New York session's clock, which a countdown follows.
         assert!(DataSource::Ibkr.counts_down_bars_of("AAPL"));
         assert!(DataSource::Ibkr.trades_at(

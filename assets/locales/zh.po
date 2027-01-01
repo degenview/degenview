@@ -27141,8 +27141,8 @@ msgid "Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two progr
 msgstr "留空则在 7496、7497、4001 和 4002 上查找，这是两个程序使用的端口。"
 
 #: src/ui/settings/ibkr.rs
-msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US shares and funds, regular session. DegenView holds no key or password for Interactive Brokers."
-msgstr "图表和价格来自该程序的行情数据：你的 Interactive Brokers 账户有订阅的显示实时数据，否则为延迟数据。美国股票和基金，常规交易时段。DegenView 不保存 Interactive Brokers 的密钥或密码。"
+msgid "Charts and prices come from the program's market data: real-time where your Interactive Brokers account has the subscription, delayed otherwise. US stocks and ETFs include pre-market and after-hours trading. DegenView holds no key or password for Interactive Brokers."
+msgstr "图表和价格来自该程序的行情数据：你的 Interactive Brokers 账户有订阅的显示实时数据，否则为延迟数据。美股和美国 ETF 的行情包含盘前和盘后交易。DegenView 不保存 Interactive Brokers 的密钥或密码。"
 
 #: src/ui/settings/ibkr.rs
 msgid "Connected to Trader Workstation or IB Gateway."

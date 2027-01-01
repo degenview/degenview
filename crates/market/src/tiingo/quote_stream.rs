@@ -24,6 +24,7 @@ fn parse_ticks(text: &str) -> Vec<StreamTick> {
                 extended: None,
                 market_closed: false,
                 trade_time_unknown: false,
+                feed_delay: None,
                 own: Vec::new(),
             },
             product_id: tick.symbol,

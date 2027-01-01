@@ -296,6 +296,7 @@ fn changing_the_unit_drops_the_old_price_and_reference() {
     assert_eq!(state.current_price(), Some(100.0), "same unit, kept");
     state.set_unit(PriceUnit::Converted(AlertCurrency::Eur));
     assert_eq!(state.current_price(), None);
+    assert_eq!(state.current_delay(), None);
     assert_eq!(state.reference, None);
     state.set_current_price(Some(92.0));
     assert_eq!(state.reference, Some(92.0));

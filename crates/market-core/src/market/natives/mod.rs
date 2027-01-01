@@ -958,11 +958,9 @@ impl DataSource {
     /// calculated in the session, and an option trades in it.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
         // A formula keeps a leg's hours, and has no price of its own outside them.
-        // Interactive Brokers' bars are asked for the regular session only, so it has no pre or
-        // post market to show; Twelve Data serves the regular session only too.
         !matches!(
             self,
-            Self::Formula | Self::Custom | Self::Ibkr | Self::TwelveData | Self::DxFeed
+            Self::Formula | Self::Custom | Self::TwelveData | Self::DxFeed
         ) && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
@@ -977,7 +975,7 @@ impl DataSource {
             return &[];
         }
         match self {
-            Self::Alpaca => &[Regular, Extended, Hours24, Hours23],
+            Self::Alpaca | Self::Ibkr => &[Regular, Extended, Hours24, Hours23],
             Self::Yahoo => &[Regular, Extended],
             _ => &[],
         }

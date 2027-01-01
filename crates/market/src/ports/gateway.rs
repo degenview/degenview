@@ -10,6 +10,9 @@
 
 use degenview_market_core::Timeframe;
 
+/// The publication lag for delayed US equity data from TWS and IB Gateway.
+pub const US_EQUITY_DELAY: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
 /// When a bar opened, as the program states it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Stamp {
@@ -19,7 +22,7 @@ pub enum Stamp {
     Day(i64),
 }
 
-/// One bar as the program sends it. The prices are the trades' of the regular session.
+/// One bar as the program sends it. The prices are the trades' of the requested session.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bar {
     pub stamp: Stamp,
@@ -38,6 +41,8 @@ pub struct BarsRequest<'a> {
     pub ticker: &'a str,
     /// A length the program serves itself (`DataSource::natives`).
     pub length: Timeframe,
+    /// The selected intraday session for shares, regular for days and options.
+    pub session: degenview_market_core::market::session::SessionMode,
     /// Only the bars that opened before this moment (milliseconds), or the newest, which the app
     /// keeps current while a chart asks for them.
     pub before_ms: Option<i64>,
@@ -68,7 +73,9 @@ pub struct Price {
     /// The close of the session before the one the last price is in, where the program says.
     pub previous_close: Option<f64>,
     /// When the last price was made, in milliseconds since 1970.
-    pub at_ms: i64,
+    pub at_ms: Option<i64>,
+    /// Whether the gateway supplied delayed ticks for this share.
+    pub delayed: bool,
     /// Whether the exchange is shut.
     pub closed: bool,
 }
@@ -107,6 +114,17 @@ pub enum Error {
     /// An answer that is not what the protocol says.
     #[error("{0}")]
     Malformed(String),
+}
+
+impl Error {
+    /// The history farm has no rows for the requested period on this exchange.
+    pub fn is_no_data(&self) -> bool {
+        let Self::Refused { code: 162, message } = self else {
+            return false;
+        };
+        let lower = message.to_ascii_lowercase();
+        lower.contains("no data") && !lower.contains("permission") && !lower.contains("pacing")
+    }
 }
 
 pub trait Gateway: Send + Sync {

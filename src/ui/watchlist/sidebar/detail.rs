@@ -424,9 +424,7 @@ pub(super) fn detail_panel(
     let mut x = left + price.size().x + 4.0;
     ui.painter()
         .galley(Pos2::new(left, y), price, theme::text_primary());
-    let delay = source
-        .data_delay(&item.instrument.symbol)
-        .filter(|_| item.card.is_none());
+    let delay = quote::quote_delay(shown, &item.instrument).filter(|_| item.card.is_none());
     if let Some(delay) = delay {
         let badge = kit::paint_delay_badge(ui, ui.painter(), x, baseline - 10.0);
         ui.interact(

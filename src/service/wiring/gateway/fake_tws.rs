@@ -1,11 +1,11 @@
 //! A fake Trader Workstation: a TCP server that speaks the part of the TWS API protocol the
-//! gateway uses (`ibapi` 6.2, protobuf framing, server version 228), so the real client in
+//! gateway uses (`ibapi` 6.3.1, protobuf framing, server version 228), so the real client in
 //! `service::wiring::gateway` can be tried without Interactive Brokers.
 //!
 //! It serves a few US shares (and some listings the gateway must leave out) with prices that are
 //! a pure function of time, so every bar size agrees with the others: a 5 minute bar is exactly
-//! the five 1 minute bars it holds, in shares of volume. Days are the NYSE's (09:30 to 16:00 New
-//! York, weekends and the full holidays shut; half days are not modelled).
+//! the five 1 minute bars it holds, in shares of volume. Regular hours are 09:30 to 16:00, SMART
+//! 21:00 to 20:00 and EARLY 20:00 to 21:00 New York. Weekends and full holidays are shut. Half days are not modelled.
 //!
 //! What it is not: a model of the program's real behaviour. Everything it does is what the
 //! protocol says or what `docs/interactive-brokers.md` assumed, so a green run against it proves
@@ -28,6 +28,7 @@ const PROTOBUF: i32 = 200;
 
 // Incoming (server to client) message ids.
 const TICK_PRICE: i32 = 1;
+const TICK_STRING: i32 = 46;
 const TICK_SIZE: i32 = 2;
 const ERROR: i32 = 4;
 const NEXT_VALID_ID: i32 = 9;
@@ -290,6 +291,15 @@ mod wire {
         pub market_data_type: Option<i32>,
     }
     #[derive(Clone, PartialEq, prost::Message)]
+    pub struct TickString {
+        #[prost(int32, optional, tag = "1")]
+        pub req_id: Option<i32>,
+        #[prost(int32, optional, tag = "2")]
+        pub tick_type: Option<i32>,
+        #[prost(string, optional, tag = "3")]
+        pub value: Option<String>,
+    }
+    #[derive(Clone, PartialEq, prost::Message)]
     pub struct TickPrice {
         #[prost(int32, optional, tag = "1")]
         pub req_id: Option<i32>,
@@ -426,6 +436,29 @@ fn open_of(days: i64) -> i64 {
 
 fn close_of(days: i64) -> i64 {
     open_of(days) + SESSION_MINUTES * MINUTE
+}
+
+#[derive(Clone, Copy)]
+enum Hours {
+    Regular,
+    Smart,
+    Early,
+}
+
+impl Hours {
+    fn day(self, at: i64) -> i64 {
+        let day = local_days(at);
+        day + i64::from(!matches!(self, Self::Regular) && at >= close_of(day) + 240 * MINUTE)
+    }
+
+    fn bounds(self, day: i64) -> (i64, i64) {
+        let evening = close_of(day - 1) + 240 * MINUTE;
+        match self {
+            Self::Regular => (open_of(day), close_of(day)),
+            Self::Smart => (evening + 3600, close_of(day) + 240 * MINUTE),
+            Self::Early => (evening, evening + 3600),
+        }
+    }
 }
 
 /// The date a Unix time falls on in New York.
@@ -694,15 +727,22 @@ fn parse_bar_size(text: &str) -> Option<i64> {
 
 /// The bars a history request for `stock` answers, oldest first, as the program cuts them: from
 /// the session's open in steps of `size`, the last only as far as `now` has seen.
-fn history(stock: &Stock, size: i64, end: i64, window: Window, now: i64) -> Vec<(bool, Candle)> {
+fn history(
+    stock: &Stock,
+    size: i64,
+    end: i64,
+    window: Window,
+    now: i64,
+    hours: Hours,
+) -> Vec<(bool, Candle)> {
     let mut days = Vec::new();
-    let mut day = local_days(end);
+    let mut day = hours.day(end);
     let floor = day - 4000;
     while day > floor {
-        if is_session_day(day) && open_of(day) < end {
+        if is_session_day(day) && hours.bounds(day).0 < end {
             let wanted = match window {
                 Window::Days(n) => (days.len() as i64) < n,
-                Window::Seconds(n) => close_of(day) > end - n,
+                Window::Seconds(n) => hours.bounds(day).1 > end - n,
             };
             if !wanted {
                 break;
@@ -714,7 +754,7 @@ fn history(stock: &Stock, size: i64, end: i64, window: Window, now: i64) -> Vec<
     days.reverse();
     let mut bars = Vec::new();
     for day in days {
-        let (open, close) = (open_of(day), close_of(day));
+        let (open, close) = hours.bounds(day);
         if size == 0 {
             if let Some(candle) = bar_of(stock, open, SESSION_MINUTES * MINUTE, close, end.min(now))
             {
@@ -773,6 +813,8 @@ pub struct Options {
     /// History is answered and kept bars never update, without a word: what the program does with
     /// no real-time permission.
     pub silent_updates: bool,
+    /// EARLY has no history for this symbol, while SMART still answers.
+    pub no_early_data: bool,
     /// No data is served at all, as for an account with no subscription and no delayed data:
     /// requests for prices and for history are refused.
     pub refuse_market_data: bool,
@@ -792,6 +834,7 @@ impl Default for Options {
             delayed_only: false,
             untraded_options: false,
             silent_updates: false,
+            no_early_data: false,
             refuse_market_data: false,
             pacing_gap: None,
             update_every: Duration::from_millis(300),
@@ -1001,8 +1044,16 @@ fn read_frame(stream: &mut TcpStream) -> std::io::Result<Vec<u8>> {
 }
 
 enum Sub {
-    Bars { stock: Stock, size: i64, sent: i64 },
-    Ticks { stock: Stock, delayed: bool },
+    Bars {
+        stock: Stock,
+        size: i64,
+        sent: i64,
+        hours: Hours,
+    },
+    Ticks {
+        stock: Stock,
+        delayed: bool,
+    },
 }
 
 fn find(contract: &wire::Contract) -> Vec<&'static Stock> {
@@ -1304,9 +1355,10 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                 shared.note(
                     "historical",
                     format!(
-                        "{} {size_text} {duration_text} end={:?} keep={keep}",
+                        "{} {size_text} {duration_text} end={:?} keep={keep} exchange={}",
                         contract.symbol.clone().unwrap_or_default(),
-                        request.end_date_time.clone().unwrap_or_default()
+                        request.end_date_time.clone().unwrap_or_default(),
+                        contract.exchange.as_deref().unwrap_or_default()
                     ),
                 );
                 let (gap, refused) = {
@@ -1360,7 +1412,25 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                     .as_deref()
                     .and_then(parse_end)
                     .unwrap_or(now);
-                let bars = history(stock, size, end, window, now);
+                // ibapi omits a false protobuf flag.
+                let hours = if size == 0 || request.use_rth.unwrap_or_default() {
+                    Hours::Regular
+                } else if contract.exchange.as_deref() == Some("EARLY") {
+                    Hours::Early
+                } else {
+                    Hours::Smart
+                };
+                if matches!(hours, Hours::Early) && shared.options.lock().unwrap().no_early_data {
+                    send_error(
+                        &writer,
+                        &shared,
+                        req_id,
+                        PACING_VIOLATION,
+                        "Historical Market Data Service error message:HMDS query returned no data",
+                    )?;
+                    continue;
+                }
+                let bars = history(stock, size, end, window, now, hours);
                 let start = bars.first().map_or(end, |(_, candle)| candle.start);
                 send(
                     &writer,
@@ -1373,13 +1443,24 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                             .collect(),
                     },
                 )?;
+                // Gateway 10.54 uses the first and last bar's own timestamps
+                // for the end marker. A zoned string here hid a parser failure
+                // that lost older pages and the watchlist's daily closes.
+                let marker = |at: i64| {
+                    if size == 0 {
+                        day_string(local_days(at))
+                    } else {
+                        at.to_string()
+                    }
+                };
+                let last = bars.last().map_or(end, |(_, candle)| candle.start);
                 send(
                     &writer,
                     HISTORICAL_DATA_END,
                     &wire::HistoricalDataEnd {
                         req_id: Some(req_id),
-                        start_date_str: Some(clock_string(start)),
-                        end_date_str: Some(clock_string(end)),
+                        start_date_str: Some(marker(start)),
+                        end_date_str: Some(marker(last)),
                     },
                 )?;
                 if keep {
@@ -1389,6 +1470,7 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                         Sub::Bars {
                             stock: stock.clone(),
                             size,
+                            hours,
                             sent,
                         },
                     );
@@ -1490,7 +1572,14 @@ fn send_ticks(
     delayed: bool,
     now: i64,
 ) -> std::io::Result<()> {
-    let seen = traded_until(now);
+    let date = Hours::Smart.day(now);
+    let (start, _) = Hours::Early.bounds(date);
+    let (_, end) = Hours::Smart.bounds(date);
+    let seen = if is_session_day(date) && (start..end).contains(&now) {
+        now
+    } else {
+        traded_until(now)
+    };
     let (last, close, size) = if delayed { (68, 75, 71) } else { (4, 9, 5) };
     // The close of the session before the one `seen` is in.
     let mut day = local_days(seen - 1) - 1;
@@ -1518,6 +1607,15 @@ fn send_ticks(
             price: Some(price_at(stock.base, seen as f64)),
             size: Some("100".to_owned()),
             attr_mask: Some(0),
+        },
+    )?;
+    send(
+        writer,
+        TICK_STRING,
+        &wire::TickString {
+            req_id: Some(req_id),
+            tick_type: Some(if delayed { 88 } else { 45 }),
+            value: Some(seen.to_string()),
         },
     )?;
     send(
@@ -1608,12 +1706,18 @@ fn ticker(
         let mut subs = subs.lock().unwrap();
         for (req_id, sub) in subs.iter_mut() {
             let result = match sub {
-                Sub::Bars { stock, size, sent } => {
-                    let days = local_days(now);
-                    if silent || !is_open(now) {
+                Sub::Bars {
+                    stock,
+                    size,
+                    sent,
+                    hours,
+                } => {
+                    let days = hours.day(now);
+                    let (open, close) = hours.bounds(days);
+                    if silent || !is_session_day(days) || !(open..close).contains(&now) {
                         continue;
                     }
-                    let (open, close) = (open_of(days), close_of(days));
+
                     let (daily, size) = if *size == 0 {
                         (true, SESSION_MINUTES * MINUTE)
                     } else {
@@ -1669,8 +1773,8 @@ mod tests {
         let stock = &STOCKS[0];
         let day = days_from_civil(2026, 12, 16);
         let end = close_of(day);
-        let ones = history(stock, 60, end, Window::Days(1), end + 3600);
-        let fives = history(stock, 300, end, Window::Days(1), end + 3600);
+        let ones = history(stock, 60, end, Window::Days(1), end + 3600, Hours::Regular);
+        let fives = history(stock, 300, end, Window::Days(1), end + 3600, Hours::Regular);
         assert_eq!(ones.len() as i64, SESSION_MINUTES);
         assert_eq!(fives.len() as i64, SESSION_MINUTES / 5);
         for (index, (_, five)) in fives.iter().enumerate() {

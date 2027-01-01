@@ -423,16 +423,13 @@ mod placement {
 
 #[test]
 fn an_extended_price_has_its_own_tag_and_name_clear_of_the_last_prices() {
-    use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+    use degenview_market_core::market::quote::{ExtendedSession, ExtendedTrade};
     let mut harness = harness_with(None);
     let last = harness.candles.last().expect("candles").close;
     // On the last price itself, so its tag has to step aside.
-    harness.card.set_extended_quote(Some(ExtendedQuote {
+    harness.card.set_extended_quote(Some(ExtendedTrade {
         session: ExtendedSession::Pre,
         price: last,
-        timestamp_ms: 0,
-        regular_close: last,
-        previous_close: None,
         regular_close_ms: 0,
     }));
     let (drawn, _) = harness.draw();
@@ -456,16 +453,13 @@ fn an_extended_price_has_its_own_tag_and_name_clear_of_the_last_prices() {
 
 #[test]
 fn an_extended_price_far_from_the_candles_is_still_drawn() {
-    use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+    use degenview_market_core::market::quote::{ExtendedSession, ExtendedTrade};
     let mut harness = harness_with(None);
     let last = harness.candles.last().expect("candles").close;
     // An earnings move: well above anything on screen.
-    harness.card.set_extended_quote(Some(ExtendedQuote {
+    harness.card.set_extended_quote(Some(ExtendedTrade {
         session: ExtendedSession::Post,
         price: last * 1.5,
-        timestamp_ms: 0,
-        regular_close: last,
-        previous_close: None,
         regular_close_ms: 0,
     }));
     let (drawn, _) = harness.draw();

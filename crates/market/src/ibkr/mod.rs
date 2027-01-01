@@ -1,7 +1,7 @@
 //! Interactive Brokers, read from the program the person runs on this computer (Trader
 //! Workstation or IB Gateway) through `ports::gateway`: US shares, funds and their options on the
-//! SMART router, in dollars, for the regular session. The person's own brokerage session is the program's, so the
-//! app holds no key, and what it may show is what their market data subscriptions allow.
+//! SMART router, in dollars. Shares and funds can include extended hours. The program owns
+//! the brokerage session. The app holds no key and shows what the subscriptions allow.
 //!
 //! Its concerns are beside this file: `klines` (bars), `search` (the shares the program lists),
 //! `quotes` (watchlist prices), `options` (chains) and `wire` (the program's error codes and how a share is named).
@@ -33,6 +33,7 @@ use std::time::Duration;
 pub struct Ibkr {
     gateway: Arc<dyn Gateway>,
     clock: Arc<dyn Clock>,
+    closes: quotes::Closes,
 }
 
 impl Ibkr {
@@ -40,6 +41,7 @@ impl Ibkr {
         Self {
             gateway: context.gateway.clone(),
             clock: context.clock.clone(),
+            closes: Default::default(),
         }
     }
 

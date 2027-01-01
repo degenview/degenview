@@ -450,9 +450,7 @@ pub fn quote_info(instrument: &InstrumentId, quote: Option<&WatchlistQuote>) -> 
         volume_unit: quote.volume_kind.map(|kind| volume_unit(kind).to_owned()),
         as_of: last_ms.map(iso),
         status: status(quote.freshness).to_owned(),
-        delay_minutes: instrument
-            .source
-            .data_delay(&instrument.symbol)
+        delay_minutes: crate::model::watchlist::quote::quote_delay(Some(quote), instrument)
             .map(|delay| delay.as_secs().div_ceil(60)),
         extended_hours: extended.as_ref().map(extended_hours),
         note: quote.note.clone(),
@@ -704,6 +702,7 @@ mod tests {
             volume: Some(1_000.0),
             volume_kind: Some(VolumeKind::Shares),
             timestamp_ms: Some(1_760_918_400_000),
+            feed_delay: None,
             freshness: Freshness::MarketClosed,
             note: None,
             extended: None,
@@ -751,6 +750,13 @@ mod tests {
         assert_eq!(late.delay_minutes, Some(15));
         let on_time = quote_info(&InstrumentId::new(DataSource::Yahoo, "^GSPC"), None);
         assert_eq!(on_time.delay_minutes, None);
+        let id = InstrumentId::new(DataSource::Ibkr, "NVDA");
+        let delayed = WatchlistQuote {
+            feed_delay: Some(std::time::Duration::from_secs(900)),
+            ..WatchlistQuote::default()
+        };
+        assert_eq!(quote_info(&id, Some(&delayed)).delay_minutes, Some(15));
+        assert_eq!(quote_info(&id, None).delay_minutes, None);
     }
 
     fn list() -> Watchlist {

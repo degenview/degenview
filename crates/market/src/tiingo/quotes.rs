@@ -72,6 +72,7 @@ impl QuoteSource for Tiingo {
                     extended: None,
                     market_closed: false,
                     trade_time_unknown: false,
+                    feed_delay: None,
                     own: Vec::new(),
                 },
             );

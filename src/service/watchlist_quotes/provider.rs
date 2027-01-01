@@ -90,7 +90,9 @@ impl LiveProvider<'static> {
     /// (Oanda's prices a day ago) cannot hold this round's prices back.
     pub fn app() -> Self {
         Self::over(wiring::venues(), |source, job| {
-            work_queue::submit_for(source, move || job.run());
+            for lookup in job.into_jobs() {
+                work_queue::submit_quote_background(source, lookup);
+            }
         })
     }
 }

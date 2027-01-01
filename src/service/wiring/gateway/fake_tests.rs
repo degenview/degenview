@@ -8,6 +8,7 @@ use super::{Connection, TwsGateway};
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Gateway, Stamp};
 use degenview_market_core::Timeframe;
 use degenview_market_core::market::option::{self, Right};
+use degenview_market_core::market::session::SessionMode;
 use std::time::{Duration, Instant};
 
 /// Wednesday 2026-12-16 10:31:30 in New York: an hour into a session, no holiday near.
@@ -31,6 +32,7 @@ fn newest(ticker: &str, length: Timeframe, count: usize) -> BarsRequest<'_> {
     BarsRequest {
         ticker,
         length,
+        session: SessionMode::Regular,
         before_ms: None,
         count,
     }
@@ -202,6 +204,7 @@ fn older_pages_end_where_the_chart_begins_and_fold_to_the_same_numbers() {
             .bars(&BarsRequest {
                 ticker: "AAPL",
                 length,
+                session: SessionMode::Regular,
                 before_ms: Some(end_ms),
                 count: 390,
             })
@@ -262,6 +265,15 @@ fn days_are_dated_by_their_trading_date_and_the_forming_day_is_last() {
             .all(|bar| matches!(bar.stamp, Stamp::Day(day) if day % 7 != 2 && day % 7 != 3)),
         "no weekend"
     );
+    // Watchlist closes are fetched as a completed history request. Its end
+    // marker carries bare trading dates even when minutes use epoch seconds.
+    let prior = gateway
+        .bars(&BarsRequest {
+            before_ms: Some((MIDSESSION - 86400 + 6 * 3600) * 1000),
+            ..newest("SPY", Timeframe::DAY_1, 2)
+        })
+        .unwrap();
+    assert_eq!(prior.last().unwrap().stamp, Stamp::Day(DAY - 1));
     // The forming day holds only the trading so far: an hour of the session.
     let full = bars[bars.len() - 2];
     assert!(last.volume.unwrap() < full.volume.unwrap());
@@ -274,12 +286,22 @@ fn prices_are_the_last_trade_and_the_close_before_it() {
     assert_eq!(prices.len(), 2);
     for price in &prices {
         assert!(price.last > 0.0);
+        assert!(!price.delayed);
+        assert_eq!(price.at_ms, Some(MIDSESSION * 1000));
         let close = price.previous_close.expect("the close before");
         assert_ne!(close, price.last);
     }
     // Each stream is cancelled when its answer is in.
     assert_eq!(fake.requests_of("market-data").len(), 2);
     assert_eq!(fake.wait_for("cancel-market-data", 2).len(), 2);
+    // A round starts both quotes before waiting for either to finish.
+    let requests = fake.requests();
+    let opened = requests
+        .iter()
+        .take_while(|r| r.kind != "cancel-market-data")
+        .filter(|r| r.kind == "market-data")
+        .count();
+    assert_eq!(opened, 2);
 }
 
 #[test]
@@ -288,6 +310,8 @@ fn delayed_data_serves_prices_to_an_account_without_a_subscription() {
     fake.options().delayed_only = true;
     let prices = gateway.prices(&["AAPL"]).expect("delayed prices");
     assert_eq!(prices.len(), 1);
+    assert!(prices[0].delayed);
+    assert_eq!(prices[0].at_ms, Some(MIDSESSION * 1000));
     assert!(prices[0].last > 0.0 && prices[0].previous_close.is_some());
 }
 
@@ -603,6 +627,17 @@ fn a_live_request_that_says_nothing_is_asked_again() {
     assert_eq!(fake.requests_of("historical").len(), 2);
     // The one replaced is given back: the program limits what a connection streams.
     fake.wait_for("cancel-historical", 1);
+
+    // After the regular close, silence is still a lost feed on an ETH chart.
+    let (fake, gateway) = silent_rig(|| AFTER_CLOSE * 1000);
+    let request = BarsRequest {
+        session: SessionMode::Extended,
+        ..newest("AAPL", Timeframe::MINUTE_5, 40)
+    };
+    gateway.bars(&request).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    gateway.bars(&request).unwrap();
+    assert_eq!(fake.requests_of("historical").len(), 2);
 }
 
 /// A shut market updates nothing, which is no reason to ask again: after the close, after a half
@@ -637,4 +672,225 @@ fn a_silent_request_that_cannot_be_replaced_keeps_its_bars() {
     // Not tried again until it has been quiet for as long once more.
     assert_eq!(newest_start(&gateway), first);
     assert_eq!(fake.requests_of("historical").len(), 2);
+}
+
+#[test]
+fn extended_and_regular_bars_keep_separate_streams_and_history() {
+    let (fake, gateway) = rig();
+    fake.set_now(AFTER_CLOSE + 30);
+    let regular = newest("AAPL", Timeframe::MINUTE_5, 200);
+    let extended = BarsRequest {
+        session: SessionMode::Extended,
+        ..regular
+    };
+    let last = |request: &BarsRequest<'_>| {
+        let bars = gateway.bars(request).unwrap();
+        let bar = bars.last().unwrap();
+        assert!(bar.volume.unwrap() > 0.0);
+        start_ms(bar)
+    };
+    let close = AFTER_CLOSE - 30 * 60;
+    assert_eq!(last(&regular), (close - 300) * 1000);
+    assert_eq!(last(&extended), AFTER_CLOSE * 1000);
+    fake.set_now(AFTER_CLOSE + 330);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while last(&extended) == AFTER_CLOSE * 1000 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(last(&extended), (AFTER_CLOSE + 300) * 1000);
+    assert_eq!(last(&regular), (close - 300) * 1000);
+    assert_eq!(fake.requests_of("historical").len(), 2);
+    assert_eq!(
+        last(&BarsRequest {
+            before_ms: Some(AFTER_CLOSE * 1000),
+            ..extended
+        }),
+        (AFTER_CLOSE - 300) * 1000
+    );
+}
+
+#[test]
+fn overnight_history_joins_early_and_smart_without_leaking_into_extended() {
+    let (fake, gateway) = rig();
+    let evening = AFTER_CLOSE + 210 * 60; // Wednesday 20:00 New York
+    fake.set_now(evening + 30 * 60 + 10);
+    let request = |session, count, before_ms| BarsRequest {
+        session,
+        before_ms,
+        ..newest("AAPL", Timeframe::MINUTE_5, count)
+    };
+    let all = gateway
+        .bars(&request(SessionMode::Hours24, 12, None))
+        .unwrap();
+    assert_eq!(start_ms(all.last().unwrap()), (evening + 1800) * 1000);
+    let smart = gateway
+        .bars(&request(SessionMode::Hours23, 12, None))
+        .unwrap();
+    assert_eq!(start_ms(smart.last().unwrap()), (evening - 300) * 1000);
+    assert_eq!(fake.requests_of("historical").len(), 2);
+    let end = (evening + 7 * 3600) * 1000;
+    fake.set_now(end / 1000);
+    let history = gateway
+        .bars(&request(SessionMode::Hours24, 288, Some(end)))
+        .unwrap();
+    let night: Vec<_> = history
+        .iter()
+        .filter(|b| start_ms(b) >= evening * 1000)
+        .collect();
+    assert_eq!(night.len(), 84);
+    for (i, bar) in night.iter().enumerate() {
+        assert_eq!(start_ms(bar), (evening + i as i64 * 300) * 1000);
+        assert!(bar.volume.unwrap() > 0.0);
+    }
+    let extended = gateway
+        .bars(&request(SessionMode::Extended, 6, Some(end)))
+        .unwrap();
+    assert_eq!(start_ms(extended.last().unwrap()), (evening - 300) * 1000);
+}
+
+#[test]
+fn silent_feeds_reconcile_their_last_delayed_bars_once() {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    static NOW: AtomicI64 = AtomicI64::new(0);
+    let regular_close = AFTER_CLOSE - 30 * 60;
+    for (session, offset, exchange) in [
+        (SessionMode::Regular, 0, "SMART"),
+        (SessionMode::Hours24, 4, "SMART"),
+        (SessionMode::Hours24, 5, "EARLY"),
+    ] {
+        let (fake, mut gateway) = silent_rig(|| NOW.load(Ordering::Relaxed));
+        gateway.patience.quiet = Duration::ZERO;
+        let close = regular_close + offset * 3600;
+        let request = BarsRequest {
+            session,
+            ..newest("AAPL", Timeframe::MINUTE_5, 20)
+        };
+        let poll = |seconds: i64| {
+            NOW.store((close + seconds) * 1000, Ordering::Relaxed);
+            fake.set_now(close + seconds - 900);
+            gateway.bars(&request).unwrap()
+        };
+        let calls = || {
+            fake.requests_of("historical")
+                .iter()
+                .filter(|r| r.detail.ends_with(exchange))
+                .count()
+        };
+        let final_bar = |rows: &[Bar]| {
+            rows.iter()
+                .find(|b| start_ms(b) == (close - 300) * 1000)
+                .and_then(|bar| bar.volume)
+        };
+        assert_eq!(final_bar(&poll(-60)), None);
+        let partial = final_bar(&poll(13 * 60)).expect("late partial bar");
+        let complete = poll(16 * 60);
+        assert!(final_bar(&complete).unwrap() > partial);
+        for n in 1..=3 {
+            assert!(
+                complete
+                    .iter()
+                    .any(|bar| start_ms(bar) == (close - n * 300) * 1000)
+            );
+        }
+        assert_eq!(calls(), 3);
+        poll(17 * 60);
+        assert_eq!(calls(), 3, "no more requests to the reconciled feed");
+    }
+}
+
+#[test]
+fn early_no_data_preserves_smart_and_backs_off_until_recovery() {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    static NOW: AtomicI64 = AtomicI64::new(0);
+    let (fake, mut gateway) = rig();
+    gateway.patience.now_ms = || NOW.load(Ordering::Relaxed);
+    fake.options().no_early_data = true;
+    let evening = AFTER_CLOSE + 210 * 60;
+    let request = BarsRequest {
+        session: SessionMode::Hours24,
+        ..newest("AAPL", Timeframe::MINUTE_5, 10)
+    };
+    let poll = |elapsed: i64| {
+        let now = evening + 300 + elapsed;
+        NOW.store(now * 1000, Ordering::Relaxed);
+        fake.set_now(now);
+        let bars = gateway.bars(&request).unwrap();
+        start_ms(bars.last().unwrap())
+    };
+    let early_calls = || {
+        fake.requests_of("historical")
+            .iter()
+            .filter(|r| r.detail.ends_with("EARLY"))
+            .count()
+    };
+    for elapsed in (0..60).step_by(5) {
+        assert_eq!(poll(elapsed), (evening - 300) * 1000);
+    }
+    assert_eq!(early_calls(), 1);
+    poll(60);
+    assert_eq!(early_calls(), 2);
+    fake.options().no_early_data = false;
+    poll(175);
+    assert_eq!(early_calls(), 2);
+    assert!(poll(180) >= evening * 1000);
+    assert_eq!(early_calls(), 3);
+    poll(185);
+    assert_eq!(early_calls(), 3);
+}
+
+#[test]
+fn an_empty_early_tail_does_not_hide_older_trades() {
+    let (fake, gateway) = rig();
+    let evening = AFTER_CLOSE + 210 * 60;
+    fake.set_now(evening + 310);
+    let short = BarsRequest {
+        session: SessionMode::Hours24,
+        ..newest("AAPL", Timeframe::MINUTE_5, 10)
+    };
+    fake.options().no_early_data = true;
+    gateway.bars(&short).unwrap();
+    fake.options().no_early_data = false;
+    // Another count asking the same three days should stay backed off.
+    gateway.bars(&BarsRequest { count: 12, ..short }).unwrap();
+    let early_calls = || {
+        fake.requests_of("historical")
+            .iter()
+            .filter(|r| r.detail.ends_with("EARLY"))
+            .count()
+    };
+    assert_eq!(early_calls(), 1);
+    assert_eq!(
+        fake.requests_of("historical").len(),
+        2,
+        "same SMART duration"
+    );
+    let wider = gateway
+        .bars(&BarsRequest {
+            count: 500,
+            ..short
+        })
+        .unwrap();
+    assert_eq!(early_calls(), 2);
+    assert!(
+        wider
+            .iter()
+            .any(|bar| start_ms(bar) == (evening - 86_400) * 1000)
+    );
+}
+
+#[test]
+fn four_around_the_clock_charts_keep_both_feeds_across_refreshes() {
+    let (fake, gateway) = rig();
+    for _ in 0..2 {
+        for symbol in ["AAPL", "MSFT", "SPY", "BRK B"] {
+            let bars = gateway
+                .bars(&BarsRequest {
+                    session: SessionMode::Hours24,
+                    ..newest(symbol, Timeframe::MINUTE_5, 10)
+                })
+                .unwrap();
+            assert!(!bars.is_empty());
+        }
+        assert_eq!(fake.requests_of("historical").len(), 8);
+    }
 }

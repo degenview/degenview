@@ -462,7 +462,7 @@ fn price_card(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
     );
     let (label, tone) = price_badge(
         state.draft.current_price().is_some(),
-        state.draft.asset().data_delay(),
+        state.draft.current_delay(),
     );
     kit::paint_status_badge(ui, rect.right() - 14.0, rect.center().y, &label, tone);
 }
@@ -811,6 +811,30 @@ mod tests {
         assert_eq!(price_badge(true, late).0, "15 min delayed");
         assert_eq!(price_badge(true, None).0, "Live");
         assert_eq!(price_badge(false, late).0, "No price yet");
+
+        use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
+        let asset = AlertAsset::new(
+            InstrumentId::new(DataSource::Ibkr, "NVDA"),
+            "NVDA",
+            "Nvidia",
+        );
+        let mut draft = PriceAlertDraft::new(asset, None);
+        let mut quote = WatchlistQuote {
+            last: Some(135.0),
+            freshness: Freshness::Live,
+            feed_delay: late,
+            ..Default::default()
+        };
+        let badge = |draft: &PriceAlertDraft| {
+            price_badge(draft.current_price().is_some(), draft.current_delay()).0
+        };
+        draft.feed_quote(Some(&quote), &FxRates::default());
+        assert_eq!(badge(&draft), "15 min delayed");
+        draft.feed_quote(None, &FxRates::default());
+        assert_eq!(badge(&draft), "15 min delayed");
+        quote.feed_delay = None;
+        draft.feed_quote(Some(&quote), &FxRates::default());
+        assert_eq!(badge(&draft), "Live");
     }
 
     fn asset() -> AlertAsset {

@@ -240,6 +240,7 @@ pub(super) fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                 let quote = env.quote_book.get_by_key(key)?;
                 Some(QuoteSummary {
                     price: quote.last?,
+                    feed_delay: quote.feed_delay,
                     unit: PriceUnit::Quote,
                     fresh: quote.freshness == Freshness::Live,
                 })

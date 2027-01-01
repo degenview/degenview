@@ -24,6 +24,66 @@ pub enum ExtendedSession {
     Overnight,
 }
 
+/// A trade that can be shown on a chart before the closing prices needed
+/// to calculate watchlist changes have arrived.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ExtendedTrade {
+    pub session: ExtendedSession,
+    pub price: f64,
+    pub regular_close_ms: i64,
+}
+
+impl ExtendedTrade {
+    /// A timestamped pre-market, post-market or overnight trade, valid until the next open.
+    pub fn outside_regular(price: f64, at: i64, now: i64) -> Option<Self> {
+        if at > now {
+            return None;
+        }
+        let session = session::extended_session(at)?;
+        // A night belongs to the trading date it leads into, including
+        // Sunday evening and the hours on either side of midnight.
+        let mut day = session::trade_date(at);
+        match session {
+            // The trade calendar admits the final print at 20:00 and late
+            // Friday reports. A half day has its own earlier post-market end.
+            ExtendedSession::Post
+                if session::is_early_close(day)
+                    && at > session::SessionMode::Extended.grid().day_close_ms(day) =>
+            {
+                return None;
+            }
+            ExtendedSession::Post => {}
+            ExtendedSession::Pre | ExtendedSession::Overnight => {
+                day -= 1;
+                while !session::is_trading_day(day) {
+                    day -= 1;
+                }
+            }
+        }
+        let regular_close_ms = session::close_ms(day);
+        let trade = Self {
+            session,
+            price,
+            regular_close_ms,
+        };
+        trade.holds_at(now).then_some(trade)
+    }
+
+    pub fn holds_at(self, now_ms: i64) -> bool {
+        now_ms < session::next_open_ms(self.regular_close_ms)
+    }
+}
+
+impl From<ExtendedQuote> for ExtendedTrade {
+    fn from(quote: ExtendedQuote) -> Self {
+        Self {
+            session: quote.session,
+            price: quote.price,
+            regular_close_ms: quote.regular_close_ms,
+        }
+    }
+}
+
 /// A stock's latest price outside its regular session, beside the session it moved from. Only
 /// there while that session is shut.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,7 +103,7 @@ impl ExtendedQuote {
     /// Whether the price is still of the break it was traded in at `now_ms`: no regular session
     /// has opened since the close it moves from. A price kept across one is yesterday's.
     pub fn holds_at(&self, now_ms: i64) -> bool {
-        now_ms < session::next_open_ms(self.regular_close_ms)
+        ExtendedTrade::from(*self).holds_at(now_ms)
     }
 
     /// The move from the regular close, as a price and in percent.
@@ -76,6 +136,8 @@ pub struct SourceQuote {
     /// `timestamp_ms` is when the source answered, not when `price` was traded, which may be long
     /// before (Bitstamp's ticker). The price is shown, and no price alert judges it by that time.
     pub trade_time_unknown: bool,
+    /// Delay reported for this subscription, where it varies by entitlement.
+    pub feed_delay: Option<std::time::Duration>,
     /// The price outside the regular session, from a source whose markets have one.
     pub extended: Option<ExtendedQuote>,
     /// The source says the market is shut, so the price is its last one. False where a source

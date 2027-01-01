@@ -508,6 +508,8 @@ struct Lanes {
     /// requests, and a call waits as long as the program takes to answer or to be found: no chart
     /// of another provider waits behind it.
     ibkr: WorkQueue,
+    /// Closing prices share Gateway pacing but cannot occupy chart workers.
+    ibkr_closes: WorkQueue,
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
@@ -540,6 +542,7 @@ impl Lanes {
             deriv_older: WorkQueue::new(1),
             metatrader: WorkQueue::set_aside(2),
             ibkr: WorkQueue::set_aside(2),
+            ibkr_closes: WorkQueue::set_aside(1),
             alpaca: WorkQueue::set_aside(4),
             binance: WorkQueue::set_aside(4),
             binance_futures: WorkQueue::set_aside(4),
@@ -589,6 +592,14 @@ impl Lanes {
         self.of(source)
     }
 
+    fn quote_background(&self, source: DataSource) -> &WorkQueue {
+        if source == DataSource::Ibkr {
+            &self.ibkr_closes
+        } else {
+            self.of(source)
+        }
+    }
+
     /// [`Self::of_market`] for the candles before the ones a chart holds.
     fn of_older(&self, source: DataSource, symbol: &str) -> &WorkQueue {
         if source == DataSource::Deriv {
@@ -634,6 +645,11 @@ pub fn start<T: Send + 'static>(
     job: impl FnOnce() -> T + Send + 'static,
 ) -> Pending<T> {
     LANES.general.start(notify, job)
+}
+
+/// Follow-up lookups must leave room for a chart to request its newest bars.
+pub fn submit_quote_background(source: DataSource, job: impl FnOnce() + Send + 'static) {
+    LANES.quote_background(source).submit(job);
 }
 
 /// Runs a request to `source`'s provider on the workers that suit it.
@@ -698,6 +714,11 @@ mod tests {
     #[test]
     fn old_history_that_waits_for_its_allowance_holds_up_no_newest_candles() {
         let lanes = Lanes::new();
+        assert!(!std::ptr::eq(
+            lanes.quote_background(DataSource::Ibkr),
+            lanes.of_market(DataSource::Ibkr, "NVDA")
+        ));
+        assert_eq!(lanes.quote_background(DataSource::Ibkr).workers, 1);
         let newest = lanes.of_market(DataSource::Deriv, "R_75");
         assert!(!std::ptr::eq(
             lanes.of_older(DataSource::Deriv, "R_75"),

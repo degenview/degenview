@@ -3,7 +3,7 @@
 //! its paging, its name of a market and how one page is asked for. What every one of them shares
 //! is here: the fold plan, the cap before the fold, the pages and the shape of the answer.
 
-use super::candles::plan;
+use super::candles::market_plan;
 use super::paging::{HistoryStart, Paging};
 use super::venue::candles::{CandleRequest, Span};
 use crate::error::ProviderError;
@@ -55,6 +55,7 @@ pub(crate) fn candles<E: KlineEndpoint>(
         timeframe,
         span,
     } = *request;
+    debug_assert_eq!(symbol.source(), E::SOURCE);
     match span {
         Span::Latest(count) => latest(endpoint, now_ms, symbol, timeframe, count),
         Span::Between {
@@ -74,7 +75,7 @@ fn latest<E: KlineEndpoint>(
     timeframe: Timeframe,
     limit: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
-    let plan = plan(E::SOURCE, timeframe)?;
+    let plan = market_plan(symbol, timeframe)?;
     let id = symbol.as_str();
     let requested = E::PAGING.requested(plan, limit);
     let windowed = matches!(
@@ -102,7 +103,7 @@ fn range<E: KlineEndpoint>(
     end_ms: i64,
     max: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
-    let plan = plan(E::SOURCE, timeframe)?;
+    let plan = market_plan(symbol, timeframe)?;
     page_back(endpoint, symbol.as_str(), plan, start_ms, end_ms, max)
 }
 

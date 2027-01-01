@@ -33,6 +33,7 @@ pub(super) fn id(ticker: &str) -> String {
 /// What the failure `error` of the program is, to the app.
 pub(super) fn provider_error(error: Error) -> ProviderError {
     let kind = match error {
+        ref e if e.is_no_data() => ErrorKind::NoData,
         Error::NotRunning(_) => ErrorKind::NotListening,
         Error::Disconnected => ErrorKind::SignedOut,
         Error::TimedOut => ErrorKind::Interrupted,
@@ -50,8 +51,6 @@ fn refusal(code: i32, message: String) -> ErrorKind {
         ErrorKind::NotInPlan
     } else if code == HISTORICAL_DATA && lower.contains("pacing") {
         ErrorKind::RateLimited
-    } else if code == HISTORICAL_DATA && lower.contains("no data") {
-        ErrorKind::NoData
     } else if code == HISTORICAL_DATA && lower.contains("permission") {
         ErrorKind::NotInPlan
     } else {

@@ -115,6 +115,8 @@ pub struct PriceAlertDraft {
     reference: Option<f64>,
     /// The market now, in the chosen unit; the host refreshes it while the sheet is open.
     current_price: Option<f64>,
+    /// Kept with the displayed price through a temporary loss of quotes or FX rates.
+    current_delay: Option<std::time::Duration>,
 }
 
 impl PriceAlertDraft {
@@ -135,6 +137,7 @@ impl PriceAlertDraft {
             picked_sound: AlertSoundChoice::default(),
             reference: None,
             current_price: None,
+            current_delay: None,
             existing: None,
         };
         if let Some(alert) = existing {
@@ -198,21 +201,26 @@ impl PriceAlertDraft {
         self.current_price
     }
 
+    pub fn current_delay(&self) -> Option<std::time::Duration> {
+        self.current_delay.or_else(|| self.asset.data_delay())
+    }
+
     /// Picks the unit. The price and the percentage reference were in the old one, so both
     /// are dropped until the host feeds a price in the new one.
     pub fn set_unit(&mut self, unit: PriceUnit) {
         if unit != self.unit {
             self.unit = unit;
             self.current_price = None;
+            self.current_delay = None;
             self.reference = None;
         }
     }
 
-    /// Feeds the market price (the sheet's host calls this every frame while it is open). A
-    /// percentage alert counts from the first price it sees, and again after a unit change.
+    /// A percentage alert counts from the first price it sees, and again after a unit change.
     pub fn set_current_price(&mut self, price: Option<f64>) {
         if let Some(price) = price {
             self.current_price = Some(price);
+            self.current_delay = None;
             // A percentage of nothing is no distance, nor of less where that is no price.
             if self.reference.is_none() && price != 0.0 && self.asset.accepts_level(price) {
                 self.reference = Some(price);
@@ -220,10 +228,12 @@ impl PriceAlertDraft {
         }
     }
 
-    /// Feeds the market's quote. A price that is not live, or a conversion with no FX rate yet,
-    /// leaves the draft without one rather than a wrong number.
+    /// Only change the displayed price and its delay together.
     pub fn feed_quote(&mut self, quote: Option<&WatchlistQuote>, rates: &FxRates) {
-        self.set_current_price(converted_price(quote, &self.asset, self.unit, rates));
+        if let Some(price) = converted_price(quote, &self.asset, self.unit, rates) {
+            self.set_current_price(Some(price));
+            self.current_delay = quote.and_then(|q| q.feed_delay);
+        }
     }
 
     /// The chosen unit is not the quote's own, so the draft's host needs FX rates.

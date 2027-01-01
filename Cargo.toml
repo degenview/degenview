@@ -163,7 +163,7 @@ rusqlite.workspace = true
 tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
 # Interactive Brokers' Trader Workstation / IB Gateway socket (`service::wiring::gateway`): the
 # blocking client only, no async runtime. Pinned exactly like the other broker client.
-ibapi = { version = "=6.2.0", default-features = false, features = ["sync"] }
+ibapi = { version = "=6.3.1", default-features = false, features = ["sync"] }
 # The date type `ibapi` takes and returns (already in the tree through it).
 time = { version = "0.3", default-features = false }
 # 3.5.1 percent-encodes proxy credentials; `Spec::build` relies on it (3.4.x mangles `@`, `:`, `/`).
