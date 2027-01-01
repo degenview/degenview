@@ -112,7 +112,7 @@ fn the_open_alerts_window_draws_again_with_no_input() {
         quote_book,
         settings_host: Arc::default(),
         pine_host: Arc::new(Mutex::new(pine_host)),
-        app_actions: Arc::default(),
+        app_actions: Default::default(),
         market: None,
     };
     let mut screen = Screen::new(egui::vec2(880.0, 600.0));

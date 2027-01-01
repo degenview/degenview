@@ -140,7 +140,7 @@ Settings window.
 ## Shared forms
 
 Settings and the assistant edit **one** `SharedForms` (`host::settings::forms`), built in
-`app/mod.rs` and cloned into `SettingsHost` and `SetupAssistant`. It holds `KeyForms`
+`app/startup.rs` and cloned into `SettingsHost` and `SetupAssistant`. It holds `KeyForms`
 (`ui::settings::forms`: the Alpaca, Oanda, CoinMarketCap, Tiingo, Twelve Data and Bitpanda key forms, the AI form, which
 only Settings draws, and the SEC EDGAR form) and the saved values the forms show (`FormInputs`: the
 AI prefs and the contact address). A key half-typed in one view is still there in the other.
@@ -152,8 +152,8 @@ AI prefs and the contact address). A key half-typed in one view is still there i
   puts a failure on the form it came from. Both views send `FormAction`s; neither saves on its own.
 
 **Lock order:** the assistant's state, then the store, then the forms. Settings: the store, then the
-forms. Because `with` never takes the store, a view drawing under the store's lock (Settings does)
-can draw a form. The assistant draws under its own state's lock and under neither of the others.
+forms, and it draws them with the store free. Because `with` never takes the store, a view drawing
+under the store's lock can draw a form too. The assistant draws under its own state's lock and under neither of the others.
 
 ## Page anatomy
 

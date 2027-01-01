@@ -281,8 +281,8 @@ impl TradingHub {
         }
     }
 
-    /// Saves the newest choices on a thread of their own: Settings calls this while the shared
-    /// store is locked. Each thread reads the choices once it holds the lock, so whichever runs last
+    /// Saves the newest choices on a thread of their own: a page calls this while it draws, which
+    /// must not wait for the store. Each thread reads the choices once it holds the lock, so whichever runs last
     /// writes the latest, and two quick changes cannot reorder.
     fn save_enabled(self: &Arc<Self>) {
         let Some(store) = self.store.clone() else {

@@ -28,7 +28,8 @@ every six hours, then exposes availability, byte progress, failure, and restart 
   threads and channels. Hidden/occluded workspaces suspend feeds.
 - App-wide state uses `Arc<Mutex<...>>`, held by the app's parts, which hand each window callback
   one cheap `Clone` handle (see [Modules](modules.md)); per-tab content is `Arc<Mutex<TabContent>>`.
-  Hold the store lock only for short operations. Portfolio/paper compute candidates first, then transact.
+  Hold the store lock only for short operations; the order the app and its windows take their locks
+  in is in [Modules](modules.md). Portfolio/paper compute candidates first, then transact.
 
 ## Market and chart flow
 

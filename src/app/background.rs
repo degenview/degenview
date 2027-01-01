@@ -61,7 +61,7 @@ impl DegenViewApp {
     /// Plays the fill sound for paper orders this Mac filled since the last frame. A burst of fills
     /// is one sound, and one the user muted is none.
     pub(super) fn tick_paper_sound(&self) {
-        degenview_market_core::lock::lock(&self.paper).announce_fills(&SystemSounder);
+        degenview_market_core::lock::lock(&self.charts.paper).announce_fills(&SystemSounder);
     }
 
     /// Quits, but first lets each Pine Studio window ask about its unsaved scripts, one window
@@ -125,7 +125,7 @@ impl DegenViewApp {
                     .each_chart(|workspace| workspace.merge_stored_layout());
             }
             if report.tables.contains("paper_account")
-                && let Ok(mut paper) = self.paper.lock()
+                && let Ok(mut paper) = self.charts.paper.lock()
             {
                 paper.reload();
             }

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "Adding a script from the Pine Studio that asks for clicks on the chart no longer freezes DegenView.",
+      "de": "Ein Skript aus dem Pine Studio, das nach Klicks im Chart fragt, friert DegenView beim Hinzufügen nicht mehr ein.",
+      "es": "Añadir desde Pine Studio un script que pide clics en el gráfico ya no congela DegenView.",
+      "hi": "Pine Studio से ऐसी स्क्रिप्ट जोड़ने पर, जो चार्ट पर क्लिक माँगती है, DegenView अब अटकता नहीं है।",
+      "pl": "Dodanie z Pine Studio skryptu, który prosi o kliknięcia na wykresie, nie zawiesza już DegenView.",
+      "ru": "Добавление из Pine Studio скрипта, который просит щёлкнуть по графику, больше не приводит к зависанию DegenView.",
+      "zh": "从 Pine Studio 添加需要在图表上点击的脚本时，DegenView 不再卡死。",
+      "zh-Hant": "從 Pine Studio 加入需要在圖表上點擊的腳本時，DegenView 不再當掉。"
+    }
+  }
+]

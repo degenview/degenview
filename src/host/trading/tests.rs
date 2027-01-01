@@ -1,5 +1,5 @@
-//! Which venues are enabled, what an upgrade keeps, and that choosing from Settings never waits on
-//! the lock the Settings window holds.
+//! Which venues are enabled, what an upgrade keeps, and that choosing from Settings never waits
+//! for the store.
 
 use crate::service::work_queue::{JOB_DEADLINE, wait_until};
 use std::sync::{Arc, Mutex};
@@ -377,8 +377,8 @@ fn disabling_a_broker_disconnects_it_and_removes_its_key() {
     assert!(!rig.secrets.is_configured(COINBASE, "default"));
 }
 
-/// Settings is drawn while the shared store is locked, and enabling a venue from it saves and
-/// starts things that take that lock: on the interface thread it would wait for itself.
+/// Enabling a venue from Settings saves and starts things that take the shared store's lock: on the
+/// interface thread that would wait for whatever holds it.
 #[test]
 fn choosing_a_venue_while_the_caller_holds_the_store_does_not_wait_for_it() {
     let rig = Rig::new();

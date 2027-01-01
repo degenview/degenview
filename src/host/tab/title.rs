@@ -51,7 +51,7 @@ impl TabTitleHost {
     }
 
     /// Applies the choice and saves it. `held` is the store when the caller already has it
-    /// locked (the Settings window draws under that lock); `None` locks the host's own.
+    /// locked (the Settings window applies its changes under that lock); `None` locks the host's own.
     pub fn set(&self, held: Option<&Store>, style: TabTitleStyle) -> Result<(), String> {
         let mut current = lock(&self.style);
         if *current == style {

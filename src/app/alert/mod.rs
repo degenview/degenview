@@ -9,6 +9,7 @@ mod tests;
 mod window;
 
 pub(super) use fx::SharedFxRates;
+pub(super) use registration::AlertRegistration;
 
 use super::DegenViewApp;
 use super::now_ms;
@@ -29,7 +30,7 @@ use crate::ui::alert::banner::{self, SharedAlertBanner};
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use fx::AlertFxFeed;
-use registration::{AlertRegistration, AlertRuntimeControl};
+use registration::AlertRuntimeControl;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use window::{AlertsWindow, AlertsWindowEnv};
@@ -261,7 +262,7 @@ impl DegenViewApp {
                 quote_coordinator: self.quote_coordinator.clone(),
                 settings_host: Arc::clone(&self.settings_host),
                 pine_host: Arc::clone(&self.pine_host),
-                app_actions: Arc::clone(&self.actions),
+                app_actions: self.actions.clone(),
             },
         );
     }

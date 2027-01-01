@@ -1,6 +1,6 @@
 use super::DegenViewApp;
 use super::tabs::{TabContent, TabState};
-use crate::store::SharedStore;
+use crate::store::{SharedStore, Store};
 use crate::workspace::PersistedWorkspace;
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -51,10 +51,44 @@ impl PersistedTab {
 
 /// The id the next new tab gets: above the saved counter and above every kept row, so a new tab
 /// never shares a document id with a row this version cannot read.
-pub(super) fn next_tab_id(saved_next_id: u64, kept: &[PersistedTab]) -> u64 {
+fn next_tab_id(saved_next_id: u64, kept: &[PersistedTab]) -> u64 {
     kept.iter()
         .map(|tab| tab.id().saturating_add(1))
         .fold(saved_next_id.max(2), u64::max)
+}
+
+/// The tabs the last session left, and the id the next new tab gets.
+pub(super) struct SavedTabs {
+    /// The rows this version reads, in order.
+    pub(super) tabs: Vec<PersistedTab>,
+    /// Rows a newer version wrote, which stay in the table untouched; see [`UnknownTab`].
+    pub(super) kept: Vec<PersistedTab>,
+    pub(super) next_id: u64,
+}
+
+impl SavedTabs {
+    pub(super) fn load(store: &Store) -> Self {
+        let (kept, tabs): (Vec<_>, Vec<_>) = store
+            .documents::<PersistedTab>("tab")
+            .into_iter()
+            .partition(|tab| matches!(tab, PersistedTab::Unknown(_)));
+        let next_id = next_tab_id(store.setting::<u64>("session.next_id").unwrap_or(2), &kept);
+        Self {
+            tabs,
+            kept,
+            next_id,
+        }
+    }
+
+    /// For a session with no tab to restore: the id of the first tab, and the next one's. The first
+    /// is 1 unless a kept row has it.
+    pub(super) fn first_tab(&self) -> (u64, u64) {
+        if self.kept.iter().any(|tab| tab.id() == 1) {
+            (self.next_id, self.next_id + 1)
+        } else {
+            (1, self.next_id)
+        }
+    }
 }
 
 impl crate::store::Document for PersistedTab {
@@ -205,7 +239,6 @@ impl DegenViewApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::Store;
     use serde_json::json;
 
     fn decode(row: serde_json::Value) -> PersistedTab {
@@ -262,6 +295,19 @@ mod tests {
         assert_eq!(next_tab_id(3, &kept), 5);
         assert_eq!(next_tab_id(9, &kept), 9);
         assert_eq!(next_tab_id(0, &[]), 2);
+    }
+
+    #[test]
+    fn a_session_with_nothing_to_restore_starts_clear_of_the_kept_rows() {
+        let store = Store::open_in_memory().unwrap();
+        assert_eq!(SavedTabs::load(&store).first_tab(), (1, 2));
+
+        let kept = [unknown(json!({ "id": 1, "kind": "journal" }))];
+        store.replace_documents("tab", &kept).unwrap();
+        store.set_setting("session.next_id", &5_u64).unwrap();
+        let saved = SavedTabs::load(&store);
+        assert_eq!((saved.tabs.len(), saved.kept.as_slice()), (0, &kept[..]));
+        assert_eq!(saved.first_tab(), (5, 6));
     }
 
     #[test]

@@ -25,8 +25,8 @@ impl DnsChecker {
         });
     }
 
-    /// The latest check, with its answer once there is one.
-    pub(super) fn collect(&mut self) -> Option<&DnsCheck> {
+    /// Takes the answer of a check that has finished.
+    pub(super) fn collect(&mut self) {
         if let Some(pending) = &mut self.pending
             && let Some(answer) = pending.poll_or(|| Err(DnsError::Malformed))
         {
@@ -35,6 +35,10 @@ impl DnsChecker {
                 shown.outcome = Some(answer);
             }
         }
+    }
+
+    /// The latest check, with its answer once there is one.
+    pub(super) fn shown(&self) -> Option<&DnsCheck> {
         self.shown.as_ref()
     }
 }

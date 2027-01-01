@@ -216,7 +216,7 @@ pub fn card_summary(descriptor: &Descriptor, connection: &Connection) -> String 
 }
 
 /// The Brokers page. Returns the paper-trading choices when the user changed them: that setting
-/// is saved through the store, which this page is drawn under, so the caller saves it.
+/// is saved through the store, which a page never takes, so the caller saves it.
 pub fn body(
     ui: &mut egui::Ui,
     state: &mut BrokersState,

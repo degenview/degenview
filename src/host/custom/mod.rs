@@ -63,20 +63,24 @@ pub struct DataSourcesHost {
 }
 
 impl DataSourcesHost {
-    /// What the page shows now.
-    pub fn input(
+    /// Reads what the page shows.
+    pub fn refresh(
         &mut self,
         ctx: &egui::Context,
         store: &Store,
         view: Option<&DetailView>,
         now_ms: i64,
-    ) -> &Input {
+    ) {
         if self.read_at.is_none_or(|at| at.elapsed() >= ROWS_FOR) {
             self.input.rows = rows(store);
             self.read_at = Some(Instant::now());
         }
         self.input.detail = self.detail.shown(ctx, view, &self.input.rows, now_ms);
         self.input.now_ms = now_ms;
+    }
+
+    /// What the page shows, as it was last read.
+    pub fn input(&self) -> &Input {
         &self.input
     }
 

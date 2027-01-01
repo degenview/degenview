@@ -295,8 +295,7 @@ impl BrokerHost {
     }
 
     /// Applies the choices for `id` at once and saves them (to this Mac only) on a thread of their
-    /// own. The Settings page calls this while the shared store is locked, so saving here would wait
-    /// for the lock the caller holds. A save that fails leaves the choices applied for this session.
+    /// own. The Settings page calls this while it draws, which must not wait for the store. A save that fails leaves the choices applied for this session.
     pub fn set_prefs(self: &Arc<Self>, id: BrokerId, prefs: BrokerPrefs) {
         lock(&self.prefs).set(id.as_str(), prefs);
         self.changed();

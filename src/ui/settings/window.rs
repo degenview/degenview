@@ -182,7 +182,6 @@ pub enum SettingsAction {
     Snapshots(crate::ui::settings::snapshots::SnapshotsAction),
     /// The MCP Server page asked the MCP host to change something.
     Mcp(McpAction),
-    /// Doji's source was switched on the AI Assistant page.
     /// A key or address form (AI Assistant, SEC EDGAR) asked for something.
     Form(FormAction),
     /// The Network page changed the proxy.
@@ -204,6 +203,8 @@ pub struct SettingsInput<'a> {
     pub mcp: McpSettingsInput<'a>,
     /// Where Doji's answers come from; `None` where Claude Code cannot be run.
     pub doji: Option<crate::ui::settings::ai::DojiEngine>,
+    /// The saved values the key and address forms show.
+    pub forms: &'a FormInputs,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
     pub data_sources: &'a crate::ui::settings::data_sources::Input,
     pub metatrader: crate::ui::settings::metatrader::MetaTraderInput,
@@ -237,6 +238,27 @@ pub struct SettingsState {
     pub pine_studio: crate::ui::settings::pine_studio::PineStudioState,
     /// The question "restart to change the language?" is waiting for an answer.
     pub restart_prompt: bool,
+}
+
+impl SettingsState {
+    /// Tells the pages that are not on screen, so that coming back to one starts it afresh.
+    fn leave_hidden_pages(&mut self) {
+        let section = self.section;
+        if section != SettingsSection::Storage {
+            // Coming back to the page reads the sizes again.
+            self.storage.leave();
+        }
+        if section != SettingsSection::MarketData {
+            self.tiingo.leave();
+        }
+        if section != SettingsSection::Appearance {
+            self.app_themes.leave();
+        }
+        if section != SettingsSection::PineStudio {
+            // Coming back to the page starts at the themes, not in the middle of an edit.
+            self.pine_studio.leave();
+        }
+    }
 }
 
 // MARK: Pure labels
@@ -440,14 +462,13 @@ pub(in crate::ui) fn status_message_height(ui: &egui::Ui, text: &str, width: f32
         .max(STATUS_ICON)
 }
 
+/// The window: the sidebar, and the page of the section it has selected.
 pub fn show(
     ui: &mut egui::Ui,
     state: &mut SettingsState,
     forms: &mut KeyForms,
     input: &SettingsInput,
-    form_inputs: &FormInputs,
 ) -> Vec<SettingsAction> {
-    let mut actions = Vec::new();
     let full = ui.ctx().content_rect();
     ui.ctx()
         .layer_painter(egui::LayerId::background())
@@ -464,283 +485,238 @@ pub fn show(
     sidebar(&mut side, state);
 
     let content = Rect::from_min_max(Pos2::new(sidebar_rect.right() + 1.0, full.top()), full.max);
-    let mut page = ui.new_child(egui::UiBuilder::new().max_rect(content));
-    let section = state.section;
-    if section != SettingsSection::Storage {
-        // Coming back to the page reads the sizes again.
-        state.storage.leave();
-    }
-    if section != SettingsSection::MarketData {
-        state.tiingo.leave();
-    }
-    if section != SettingsSection::Appearance {
-        state.app_themes.leave();
-    }
-    if section != SettingsSection::PineStudio {
-        // Coming back to the page starts at the themes, not in the middle of an edit.
-        state.pine_studio.leave();
-    }
-    match section {
-        SettingsSection::Appearance => {
-            crate::ui::settings::app_themes::page(
-                &mut page,
-                section,
-                &mut state.app_themes,
-                input.app_themes,
-                |ui| {
-                    if let Some(style) =
-                        crate::ui::settings::appearance::tabs(ui, input.tab_title_style)
-                    {
-                        actions.push(SettingsAction::SetTabTitleStyle(style));
-                    }
-                    if let Some(language) =
-                        crate::ui::settings::appearance::language(ui, input.language)
-                    {
-                        actions.push(SettingsAction::SetLanguage(language));
-                        // Going back to the language in use asks nothing.
-                        state.restart_prompt = language != crate::i18n::preference();
-                    }
-                    if let Some(timezone) = crate::ui::settings::appearance::timezone(
-                        ui,
-                        crate::model::timezone::active_timezone(),
-                    ) {
-                        actions.push(SettingsAction::SetChartTimezone(timezone));
-                    }
-                    if let Some(choice) = crate::ui::settings::appearance::daily_change(
-                        ui,
-                        crate::model::watchlist::daily_change::active(),
-                    ) {
-                        actions.push(SettingsAction::SetDailyChange(choice));
-                    }
-                },
-            );
-        }
-        SettingsSection::Graphics => {
-            let mut graphics_actions = Vec::new();
-            page_shell(
-                &mut page,
-                section,
-                tr!("If the mouse feels sticky inside DegenView, try turning VSync off."),
-                |ui| {
-                    crate::ui::settings::graphics::body(
-                        ui,
-                        &mut state.graphics,
-                        &input.graphics,
-                        &mut graphics_actions,
-                    )
-                },
-            );
-            actions.extend(graphics_actions.into_iter().map(SettingsAction::Graphics));
-        }
-        SettingsSection::PineStudio => {
-            crate::ui::settings::pine_studio::page(
-                &mut page,
-                section,
+    let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(content));
+    state.leave_hidden_pages();
+    let mut page = Page {
+        section: state.section,
+        ui: &mut ui,
+        actions: Vec::new(),
+    };
+    page.show(state, forms, input);
+    let mut actions = page.actions;
+    ask_to_restart(ui.ctx(), state, &mut actions);
+    actions
+}
+
+/// The selected page while it is drawn, and what it has asked for.
+struct Page<'a> {
+    section: SettingsSection,
+    ui: &'a mut egui::Ui,
+    actions: Vec<SettingsAction>,
+}
+
+impl Page<'_> {
+    fn show(&mut self, state: &mut SettingsState, forms: &mut KeyForms, input: &SettingsInput) {
+        use crate::ui::settings as pages;
+        match self.section {
+            SettingsSection::Appearance => self.appearance(state, input),
+            SettingsSection::PineStudio => pages::pine_studio::page(
+                self.ui,
+                self.section,
                 &mut state.pine_studio,
                 input.editor_themes,
-            );
-        }
-        SettingsSection::MarketData => {
-            let mut asked = market_data::Asked::default();
-            page_shell(
-                &mut page,
-                section,
-                tr!("Connect the services DegenView reads market data and company filings from."),
-                |ui| {
-                    asked = market_data::body(
-                        ui,
-                        &mut market_data::Page {
-                            state: &mut state.market_data,
-                            forms: &mut *forms,
-                            tiingo: &mut state.tiingo,
-                            inputs: form_inputs,
-                        },
-                    );
-                },
-            );
-            actions.extend(asked.forms.into_iter().map(SettingsAction::Form));
-            actions.extend(asked.tiingo.into_iter().map(SettingsAction::Tiingo));
-        }
-        SettingsSection::Brokers => {
-            page_shell(
-                &mut page,
-                section,
+            ),
+            SettingsSection::MarketData => self.market_data(state, forms, input.forms),
+            SettingsSection::MetaTrader => self.body(
+                tr!("Live prices and history from MetaTrader 5 on this computer."),
+                SettingsAction::MetaTrader,
+                |ui, actions| pages::metatrader::body(ui, &input.metatrader, actions),
+            ),
+            SettingsSection::Brokers => self.body(
                 tr!(
                     "Connect a broker to trade for real from your charts. Paper trading is separate."
                 ),
-                |ui| {
-                    if let Some(prefs) = crate::ui::settings::brokers::body(
+                SettingsAction::SetPaperPrefs,
+                |ui, actions| {
+                    actions.extend(pages::brokers::body(
                         ui,
                         &mut state.brokers,
                         input.trading_hub,
-                    ) {
-                        actions.push(SettingsAction::SetPaperPrefs(prefs));
-                    }
+                    ));
                 },
-            );
-        }
-        SettingsSection::Ai => {
-            let mut ai_actions = Vec::new();
-            page_shell(
-                &mut page,
-                section,
-                tr!(
-                    "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
-                ),
-                |ui| {
-                    crate::ui::settings::ai::body(
-                        ui,
-                        &mut forms.ai,
-                        &AiSettingsInput {
-                            prefs: &form_inputs.ai_prefs,
-                            doji_always_allow: input.mcp.settings.in_app_always_allow,
-                            doji: input.doji.clone(),
-                        },
-                        &mut ai_actions,
-                    )
-                },
-            );
-            actions.extend(ai_actions.into_iter().map(|action| match action {
-                // Sealed with the MCP settings, so it goes where those are kept.
-                crate::ui::settings::ai::AiAction::SetDojiAlwaysAllow(always) => {
-                    SettingsAction::Mcp(crate::model::mcp::McpAction::SetInAppAlwaysAllow(always))
-                }
-                action => SettingsAction::Form(FormAction::Ai(action)),
-            }));
-        }
-        SettingsSection::DataSources => {
-            let mut data_actions = Vec::new();
-            page_shell(
-                &mut page,
-                section,
+            ),
+            SettingsSection::DataSources => self.body(
                 tr!("Chart your own data. Each series is a symbol like CUSTOM:NAME."),
-                |ui| {
-                    crate::ui::settings::data_sources::body(
+                SettingsAction::DataSources,
+                |ui, actions| {
+                    pages::data_sources::body(
                         ui,
                         &mut state.data_sources,
                         input.data_sources,
-                        &mut data_actions,
-                    )
+                        actions,
+                    );
                 },
-            );
-            actions.extend(data_actions.into_iter().map(SettingsAction::DataSources));
-        }
-        SettingsSection::MetaTrader => {
-            let mut metatrader_actions = Vec::new();
-            page_shell(
-                &mut page,
-                section,
-                tr!("Live prices and history from MetaTrader 5 on this computer."),
-                |ui| {
-                    crate::ui::settings::metatrader::body(
-                        ui,
-                        &input.metatrader,
-                        &mut metatrader_actions,
-                    )
-                },
-            );
-            actions.extend(
-                metatrader_actions
-                    .into_iter()
-                    .map(SettingsAction::MetaTrader),
-            );
-        }
-        SettingsSection::Network => {
-            let mut network_actions = Vec::new();
-            page_shell(
-                &mut page,
-                section,
-                tr!("Configure the proxy and DNS resolver DegenView uses for network connections."),
-                |ui| {
-                    crate::ui::settings::network::body(
-                        ui,
-                        &mut state.network,
-                        &input.network,
-                        &mut network_actions,
-                    )
-                },
-            );
-            actions.extend(network_actions.into_iter().map(SettingsAction::Network));
-        }
-        SettingsSection::Notifications => {
-            page_shell(
-                &mut page,
-                section,
+            ),
+            SettingsSection::Ai => self.assistant(forms, input),
+            SettingsSection::Notifications => self.body(
                 tr!("Choose how DegenView delivers price alerts and check on background delivery."),
-                |ui| notifications_page(ui, input, &mut actions),
-            );
-        }
-        SettingsSection::Storage => {
-            let mut storage_actions = Vec::new();
-            page_shell(
-                &mut page,
-                section,
-                tr!("Logos and lookups saved on this computer so they appear instantly."),
-                |ui| storage::body(ui, &mut state.storage, &mut storage_actions),
-            );
-            actions.extend(storage_actions.into_iter().map(SettingsAction::Storage));
-        }
-        SettingsSection::Mcp => {
-            let mut mcp_actions = Vec::new();
-            page_shell(&mut page, section, crate::platform::mcp_page_hint(), |ui| {
-                mcp::body(ui, &mut state.mcp, &input.mcp, &mut mcp_actions)
-            });
-            actions.extend(mcp_actions.into_iter().map(SettingsAction::Mcp));
-        }
-        SettingsSection::Snapshots => {
-            let mut snapshot_actions = Vec::new();
-            page_shell(
-                &mut page,
-                section,
-                tr!("Share a picture of a chart, and choose what it shows."),
-                |ui| {
-                    crate::ui::settings::snapshots::body(
-                        ui,
-                        &mut state.snapshots,
-                        &input.snapshots,
-                        &mut snapshot_actions,
-                    )
-                },
-            );
-            actions.extend(snapshot_actions.into_iter().map(SettingsAction::Snapshots));
-        }
-        SettingsSection::About => {
-            let about = crate::ui::settings::about::show(&mut page, input.updates);
-            if about.quit {
-                actions.push(SettingsAction::QuitForUpdate);
-            }
-            if let Some(channel) = about.channel {
-                actions.push(SettingsAction::SetUpdateChannel(channel));
-            }
-            if about.open_setup {
-                actions.push(SettingsAction::OpenSetupAssistant);
-            }
-        }
-        SettingsSection::Sync => {
-            page_shell(
-                &mut page,
-                section,
-                tr!(
-                    "Keep your watchlists, layouts, drawings, templates, scripts, portfolios and paper trading the same on every Mac."
-                ),
-                |ui| crate::ui::settings::sync::body(ui, input.sync, input.now_ms),
-            );
-        }
-        SettingsSection::Webhooks => {
-            let mut webhook_actions = Vec::new();
-            page_shell(
-                &mut page,
-                section,
+                std::convert::identity,
+                |ui, actions| notifications_page(ui, input, actions),
+            ),
+            SettingsSection::Webhooks => self.body(
                 tr!(
                     "Send alert messages to external HTTP endpoints, such as a trading bot or a chat channel."
                 ),
-                |ui| webhook_actions = settings::body(ui, &mut state.webhooks, &input.webhooks),
-            );
-            actions.extend(webhook_actions.into_iter().map(SettingsAction::Webhook));
+                SettingsAction::Webhook,
+                |ui, actions| {
+                    actions.extend(settings::body(ui, &mut state.webhooks, &input.webhooks));
+                },
+            ),
+            SettingsSection::Snapshots => self.body(
+                tr!("Share a picture of a chart, and choose what it shows."),
+                SettingsAction::Snapshots,
+                |ui, actions| {
+                    pages::snapshots::body(ui, &mut state.snapshots, &input.snapshots, actions);
+                },
+            ),
+            SettingsSection::Mcp => self.body(
+                platform::mcp_page_hint(),
+                SettingsAction::Mcp,
+                |ui, actions| mcp::body(ui, &mut state.mcp, &input.mcp, actions),
+            ),
+            SettingsSection::Sync => page_shell(
+                self.ui,
+                self.section,
+                tr!(
+                    "Keep your watchlists, layouts, drawings, templates, scripts, portfolios and paper trading the same on every Mac."
+                ),
+                |ui| pages::sync::body(ui, input.sync, input.now_ms),
+            ),
+            SettingsSection::Network => self.body(
+                tr!("Configure the proxy and DNS resolver DegenView uses for network connections."),
+                SettingsAction::Network,
+                |ui, actions| {
+                    pages::network::body(ui, &mut state.network, &input.network, actions);
+                },
+            ),
+            SettingsSection::Graphics => self.body(
+                tr!("If the mouse feels sticky inside DegenView, try turning VSync off."),
+                SettingsAction::Graphics,
+                |ui, actions| {
+                    pages::graphics::body(ui, &mut state.graphics, &input.graphics, actions);
+                },
+            ),
+            SettingsSection::Storage => self.body(
+                tr!("Logos and lookups saved on this computer so they appear instantly."),
+                SettingsAction::Storage,
+                |ui, actions| storage::body(ui, &mut state.storage, actions),
+            ),
+            SettingsSection::About => self.about(input),
         }
     }
-    ask_to_restart(ui.ctx(), state, &mut actions);
-    actions
+
+    /// A page that is a header over a scrolling body. What the body asks for, in the page's own
+    /// actions, goes to the host as `wrap` makes it.
+    fn body<A>(
+        &mut self,
+        subtitle: &str,
+        wrap: impl FnMut(A) -> SettingsAction,
+        draw: impl FnOnce(&mut egui::Ui, &mut Vec<A>),
+    ) {
+        let mut asked = Vec::new();
+        page_shell(self.ui, self.section, subtitle, |ui| draw(ui, &mut asked));
+        self.actions.extend(asked.into_iter().map(wrap));
+    }
+
+    fn appearance(&mut self, state: &mut SettingsState, input: &SettingsInput) {
+        use crate::ui::settings::appearance;
+        let actions = &mut self.actions;
+        let restart_prompt = &mut state.restart_prompt;
+        crate::ui::settings::app_themes::page(
+            self.ui,
+            self.section,
+            &mut state.app_themes,
+            input.app_themes,
+            |ui| {
+                if let Some(style) = appearance::tabs(ui, input.tab_title_style) {
+                    actions.push(SettingsAction::SetTabTitleStyle(style));
+                }
+                if let Some(language) = appearance::language(ui, input.language) {
+                    actions.push(SettingsAction::SetLanguage(language));
+                    // Going back to the language in use asks nothing.
+                    *restart_prompt = language != crate::i18n::preference();
+                }
+                let timezone = crate::model::timezone::active_timezone();
+                if let Some(timezone) = appearance::timezone(ui, timezone) {
+                    actions.push(SettingsAction::SetChartTimezone(timezone));
+                }
+                let choice = crate::model::watchlist::daily_change::active();
+                if let Some(choice) = appearance::daily_change(ui, choice) {
+                    actions.push(SettingsAction::SetDailyChange(choice));
+                }
+            },
+        );
+    }
+
+    fn market_data(
+        &mut self,
+        state: &mut SettingsState,
+        forms: &mut KeyForms,
+        inputs: &FormInputs,
+    ) {
+        let mut asked = market_data::Asked::default();
+        page_shell(
+            self.ui,
+            self.section,
+            tr!("Connect the services DegenView reads market data and company filings from."),
+            |ui| {
+                asked = market_data::body(
+                    ui,
+                    &mut market_data::Page {
+                        state: &mut state.market_data,
+                        forms,
+                        tiingo: &mut state.tiingo,
+                        inputs,
+                    },
+                );
+            },
+        );
+        self.actions
+            .extend(asked.forms.into_iter().map(SettingsAction::Form));
+        self.actions
+            .extend(asked.tiingo.into_iter().map(SettingsAction::Tiingo));
+    }
+
+    fn assistant(&mut self, forms: &mut KeyForms, input: &SettingsInput) {
+        use crate::ui::settings::ai::{self, AiAction};
+        self.body(
+            tr!(
+                "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
+            ),
+            |action| match action {
+                // Sealed with the MCP settings, so it goes where those are kept.
+                AiAction::SetDojiAlwaysAllow(always) => {
+                    SettingsAction::Mcp(McpAction::SetInAppAlwaysAllow(always))
+                }
+                action => SettingsAction::Form(FormAction::Ai(action)),
+            },
+            |ui, actions| {
+                ai::body(
+                    ui,
+                    &mut forms.ai,
+                    &AiSettingsInput {
+                        prefs: &input.forms.ai_prefs,
+                        doji_always_allow: input.mcp.settings.in_app_always_allow,
+                        doji: input.doji.clone(),
+                    },
+                    actions,
+                );
+            },
+        );
+    }
+
+    fn about(&mut self, input: &SettingsInput) {
+        let about = crate::ui::settings::about::show(self.ui, input.updates);
+        if about.quit {
+            self.actions.push(SettingsAction::QuitForUpdate);
+        }
+        if let Some(channel) = about.channel {
+            self.actions.push(SettingsAction::SetUpdateChannel(channel));
+        }
+        if about.open_setup {
+            self.actions.push(SettingsAction::OpenSetupAssistant);
+        }
+    }
 }
 
 /// After a language is picked: offers to restart now, since the language applies at the next start.

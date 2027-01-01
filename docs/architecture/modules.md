@@ -167,7 +167,7 @@ mistakes, on an import that points up a layer, and on drawing code outside the v
 beside it: `alert/` (with `runtime` and `activity`), `broker/`, `depth/` (the order-book feeds), `editor_theme/`, `lease_map/` (the lease and entry bookkeeping that `taker_flow` and `depth` share: one feed, record and lease per key), `memo/` (one value kept while its key holds, for their per-frame snapshots), `mcp/` (with `confirmation`), `paper/`,
 `pine/` (with `chart/`, the runs of a chart's scripts and their workers; `batch`, scripts run once
 each; `subscription`), `portfolio/` (with `card` and `import_flow`), `settings/` (the Settings
-window's controller: it builds the page's input and applies its actions; `forms`: the one instance of the key and address forms that Settings and the Setup Assistant both draw), `setup/` (the Setup Assistant: its launch look and states, `survey` for what is set up, on a worker and live), `snapshot/`, `sync/` (with
+window's controller: each frame it reads what the pages show, has them drawn and applies what they ask; one file per page that saves something, each with its `refresh`, `input` and `apply`; `forms`: the one instance of the key and address forms that Settings and the Setup Assistant both draw), `setup/` (the Setup Assistant: its launch look and states, `survey` for what is set up, on a worker and live), `snapshot/`, `sync/` (with
 `scripts`, the script sink over the file store), `tab/` (`window`, `title`, `link`), `trading/` (the
 hub), `update/`. Hosts draw nothing: the views that sit on them live in `ui/` (`ui::portfolio::tab`,
 `ui::paper::panel`), and views run nothing: the chart card hands its bars to `host::pine::chart` and
@@ -202,15 +202,18 @@ and `apply`, the script views the tools run on a worker). `transport/` holds the
 and what guards it: `auth`, `cancel`, `limits`, `seal`, `tls`, `tls_protect`.
 
 `app/` splits `impl DegenViewApp` by concern, each child adding an `impl` block (like `workspace/`):
-`tabs` (open, close, show, tab quotes, Tab Linking), `window` (the tab windows and Settings, and their viewports), `commands`
-(native menu commands, quit), `mcp` (the MCP command loop, which routes each command to its domain, and confirmation), `pine` (Pine Studio and
+`startup` (`DegenViewApp::new`, one function per part it starts), `tabs` (open, close, show, tab quotes, Tab Linking),
+`tab_factory` (`TabFactory`: makes each kind of tab, new or restored), `window` (the tab windows and Doji's, and their
+viewports), `settings_window` (the Settings window: what it shows of the other hosts, and what it asks of them),
+`commands` (native menu commands, the windows' queued actions, quit), `mcp` (the MCP command loop, which routes each command to its domain, and confirmation), `pine` (Pine Studio and
 scripts), `alert/` (the alert coordinator and the Alerts window), `background` (broker notices,
 editor themes, sync), `session` (the saved session) and `tests`. A helper used by one child stays
 private to it; what two children share is `pub(super)`.
 
 The root keeps the shared hosts every window is handed (store, watchlist store, quote book and
-coordinator, portfolio, paper, broker and trading hosts, Settings, snapshots, editor themes, updates,
-sync, Pine subscriptions), the notifier and the window callbacks' action queue. Each other concern is
+coordinator, portfolio, broker host, Settings, editor themes, updates, sync, Pine subscriptions), the
+notifier, `ChartHosts` (`chart_hosts`: what every chart tab reads and trades through, attached to each
+workspace as it draws) and the `ActionQueue` the window callbacks push to. Each other concern is
 an owned part whose fields only its module sees. A deferred viewport callback must be `'static`, so
 what a window shares with the app is a part's cheap `Clone` handle, not the app's fields:
 
@@ -222,12 +225,32 @@ what a window shares with the app is a part's cheap `Clone` handle, not the app'
 | `SessionState` | `session` | `session` | When the session was last written, what was written, why the write failed | `SessionSaveError` |
 
 Cross-part work (a tick that reads the tabs and runs the alerts, an MCP command on a chart) stays on
-`DegenViewApp` and calls each part. Where locks nest, the split kept the order they were taken in:
-the Settings window takes its host, then the store, then the alert host, the MCP host, the Pine host
-or the registration, one at a time; the Alerts window takes the store, then its own state, then the
-alert, Pine or Settings host; the registration takes its runtime control before the background
-service. Never take one of these locks again while holding it: the frame and every window callback
-run on the main thread, so that deadlocks at once.
+`DegenViewApp` and calls each part.
+
+**Lock order of the app and its windows.** Take them from left to right, and only one of a group:
+
+1. the Alerts window's state
+2. the Settings host, or the MCP host
+3. the store
+4. the alert host, the script alerts (`PineSubscriptionHost`), the key forms, or the
+   alert registration (its runtime control, then the background service)
+5. the `ActionQueue`, which takes nothing while it is held
+
+- The Settings window copies what it shows of the other hosts first (`SettingsWindowEnv::snapshot`),
+  each under its own lock alone. `SettingsHost::show` then reads the store, draws **with the store
+  free**, and takes it again to apply what was asked; what only the app can do comes back as
+  `SettingsHostAction`s, carried out with the Settings host let go too. The key forms stay locked
+  while a page draws, so a page returns an action instead of taking the store.
+- `McpHost` saves its settings, clients and activity through the store it holds, under its own lock:
+  never call it with the store held.
+- The Alerts window draws its lists under its state, the store and the alert host, whose rows they
+  show. It lets the store go before it draws an editor, which reads the store for its picker.
+- One place goes the other way: the alert runtime, when this app runs the alerts itself, writes to
+  the store while it holds the alert host (`AlertRuntimeRunner::tick`). The alert host is only ever
+  locked on the app's thread, so this cannot meet the other order. Never lock it from a worker.
+
+Never take one of these locks again while holding it: the frame and every window callback run on the
+main thread, so that deadlocks at once.
 
 `host/mcp/` keeps `McpHost` (listener lifecycle, settings, credentials, activity log) and the
 `McpTabs` view of the app's tabs in `mod.rs`. What the app thread runs for a tool is grouped by domain
@@ -299,8 +322,9 @@ A new screen goes in its domain's directory; a new domain gets a directory and a
 - UI renders supplied state; it does not own network or persistence.
 - `service/` performs external I/O; `store/` alone owns SQLite details.
 - Hosts in `host/` are the stateful seams. Do not bypass them from workers or views.
-- **Lock order** where two hosts share state: the Setup Assistant's state, then the store, then the
-  key forms (`SharedForms`); Settings takes the store, then the forms. `SharedForms::with` never
-  takes the store, so a view drawing under the store's lock can draw a form. See
+- **Lock order** of the app and its windows: see
+  [above](#service-host-store-sync-mcp-workspace-and-trading-layout). The Setup Assistant takes
+  its state, then the store, then the key forms (`SharedForms`); `SharedForms::with` never takes the
+  store, so a view drawing under the store's lock can draw a form. See
   [Setup assistant](../setup-assistant.md#shared-forms).
 - `tools/bundle.sh` builds the macOS app; `tools/pine-corpus/` holds the optional corpus runner.

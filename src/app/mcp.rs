@@ -1,6 +1,7 @@
 use super::DegenViewApp;
+use super::settings_window::settings_viewport_id;
 use super::tabs::{TabContent, TabState};
-use super::window::{doji_viewport_id, settings_viewport_id};
+use super::window::doji_viewport_id;
 use crate::host::mcp;
 use crate::host::mcp::alert::AlertAccess;
 use crate::host::mcp::confirmation::{self, ConfirmationHost};
@@ -399,7 +400,7 @@ impl DegenViewApp {
             McpCommand::Pine(command) => {
                 mcp::pine::describe(command, &self.tabs, &self.store, shared)
             }
-            McpCommand::Paper(command) => mcp::paper::describe(command, &self.paper),
+            McpCommand::Paper(command) => mcp::paper::describe(command, &self.charts.paper),
             McpCommand::Portfolio(command) => mcp::portfolio::describe(command),
             McpCommand::Watchlist(command) => mcp::watchlist::describe(command, &self.watchlist),
             McpCommand::Replay(command) => mcp::replay::describe(command),
@@ -450,7 +451,7 @@ impl DegenViewApp {
                 mcp::pine::run(command, &self.tabs, &self.store, &self.pine_host, shared)
             }
             McpCommand::Paper(command) => {
-                mcp::paper::run(command, &self.paper, &self.mcp.orders, ctx)
+                mcp::paper::run(command, &self.charts.paper, &self.mcp.orders, ctx)
             }
             McpCommand::Data(command) => mcp::data::run(
                 command,

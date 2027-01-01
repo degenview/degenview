@@ -3,17 +3,21 @@
 use super::fx::SharedFxRates;
 use super::registration::AlertRegistration;
 use crate::app::AppAction;
-use crate::app::window::{keep_live, raise_viewport, settings_viewport_id};
+use crate::app::commands::ActionQueue;
+use crate::app::settings_window::open_settings;
+use crate::app::window::{keep_live, raise_viewport};
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::pine::subscription::PineSubscriptionHost;
-use crate::host::settings::SettingsHost;
+use crate::host::settings::{SettingsHost, SettingsPage};
 use crate::i18n::tr;
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
-use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState, PriceUnit};
+use crate::model::alert::{
+    AlertId, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState, PriceAlert, PriceUnit,
+};
 use crate::model::watchlist::quote::Freshness;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
-use crate::store::SharedStore;
+use crate::store::{SharedStore, Store};
 use crate::ui::alert::center::{
     self, AlertCenterAction, AlertCenterInput, AlertCenterState, QuoteSummary,
 };
@@ -22,6 +26,8 @@ use crate::ui::alert::pine_editor::{
     self, PineAlertEditorOutcome, PineAlertEditorState, PineAlertMarket,
 };
 use crate::ui::alert::script_list::ScriptAlertRow;
+use crate::ui::settings::market_data::Service;
+use crate::ui::settings::window::SettingsSection;
 use degenview_market_core::{DataSource, lock::lock};
 use eframe::egui;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -97,6 +103,10 @@ impl AlertsWindow {
 }
 
 /// What the Alerts window's callback reads and changes; cloned into it each frame.
+///
+/// The locks are taken in this order and no other: the window's state, the store, then one of the
+/// alert host, the script alerts and the registration, never two of those together. The Settings host is taken with neither the
+/// store nor another host held.
 #[derive(Clone)]
 pub(super) struct AlertsWindowEnv {
     pub(super) window: AlertsWindow,
@@ -108,7 +118,7 @@ pub(super) struct AlertsWindowEnv {
     pub(super) quote_coordinator: WatchlistQuoteCoordinator,
     pub(super) settings_host: Arc<Mutex<SettingsHost>>,
     pub(super) pine_host: Arc<Mutex<PineSubscriptionHost>>,
-    pub(super) app_actions: Arc<Mutex<Vec<AppAction>>>,
+    pub(super) app_actions: ActionQueue,
     pub(super) market: Option<PineAlertMarket>,
 }
 
@@ -180,251 +190,271 @@ fn show_script_editor_window(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
 
 /// One frame of the Alerts window.
 ///
-/// Only the UI thread takes the window state. Release the store before invoking an editor, which
-/// can read the store while it draws the symbol picker.
+/// Only the UI thread takes the window state. The store is let go before an editor is drawn, which
+/// can read the store itself while it draws the symbol picker.
 pub(super) fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
     if ui.input(|input| input.viewport().close_requested()) {
         env.window.open.store(false, Ordering::Release);
-        if let Ok(store) = env.store.lock()
-            && let Ok(mut host) = env.alert_host.lock()
-        {
-            host.set_alerts_window_active(false, &store, now_ms());
-        }
+        note_active(env, false);
         return;
     }
     // Alerts load, fire and fail, and their prices move, on threads that know no window.
     keep_live(ui.ctx());
-    let store = lock(&env.store);
-    if let Ok(mut host) = env.alert_host.lock() {
-        let focused = ui.input(|input| input.viewport().focused.unwrap_or(false));
-        host.set_alerts_window_active(focused, &store, now_ms());
-    }
+    let focused = ui.input(|input| input.viewport().focused.unwrap_or(false));
+    note_active(env, focused);
     let mut window = lock(&env.window.state);
-    let window = &mut *window;
     // With the editor open this window waits for it, as it did when the editor was a sheet over
     // it: coming back to this window brings the editor to the front again.
-    let editor_open = window.script_editor.is_some();
-    let focused = ui.input(|input| input.viewport().focused.unwrap_or(false));
-    if editor_open && focused && !window.was_focused {
+    if window.script_editor.is_some() && focused && !window.was_focused {
         raise_viewport(ui.ctx(), script_editor_viewport_id());
     }
     window.was_focused = focused;
-    let script_alerts: Vec<ScriptAlertRow> = {
-        let pine = lock(&env.pine_host);
-        store
-            .pine_subscriptions_cached()
-            .iter()
-            .map(|subscription| {
-                ScriptAlertRow::from_subscription(
-                    subscription,
-                    pine.data_status(subscription.id).as_ref(),
-                    pine.failure(subscription.id).as_ref(),
-                )
-            })
-            .collect()
-    };
+    for action in show_center(ui, &mut window, env) {
+        apply_center_action(action, ui.ctx(), &mut window, env);
+    }
+    show_price_editor(ui.ctx(), &mut window.editor, env);
+}
+
+/// Tells the alert host whether the person is looking at this window, where what fired is listed.
+fn note_active(env: &AlertsWindowEnv, active: bool) {
+    let store = lock(&env.store);
+    lock(&env.alert_host).set_alerts_window_active(active, &store, now_ms());
+}
+
+/// Draws the lists and returns what was asked of them. Holds the store and then the alert host
+/// while it draws: the rows read both.
+fn show_center(
+    ui: &mut egui::Ui,
+    window: &mut AlertsWindowState,
+    env: &AlertsWindowEnv,
+) -> Vec<AlertCenterAction> {
+    let store = lock(&env.store);
+    let script_alerts = script_rows(&store, &lock(&env.pine_host));
     let script_history = store.pine_alert_history_cached();
     let muted = store.muted_alerts_cached();
-    let sync_enabled = store.sync_enabled();
-    let actions = if let Ok(host) = env.alert_host.lock() {
-        let snapshot = host.snapshot();
-        let input = AlertCenterInput {
-            load_error: host.load_error(),
-            action_error: window.action_error.as_deref(),
-            script_history: &script_history,
-            alerts: &snapshot.alerts,
-            history: &snapshot.history,
-            health: &snapshot.health,
-            service_state: env.registration.service_state(),
-            quote: &|key| {
-                let quote = env.quote_book.get_by_key(key)?;
-                Some(QuoteSummary {
-                    price: quote.last?,
-                    unit: PriceUnit::Quote,
-                    fresh: quote.freshness == Freshness::Live,
-                })
-            },
-            webhook_summary: &|event_id| store.webhook_delivery_summary(event_id),
-            script_alerts: &script_alerts,
-            muted: &muted,
-            sync_enabled,
-            now_ms: now_ms(),
-            utc_offset: crate::model::timezone::effective_offset_secs,
-        };
-        ui.add_enabled_ui(!editor_open, |ui| {
-            center::show(ui, &mut window.center, &input)
-        })
-        .inner
-    } else {
-        Vec::new()
+    let service_state = env.registration.service_state();
+    let host = lock(&env.alert_host);
+    let snapshot = host.snapshot();
+    let input = AlertCenterInput {
+        load_error: host.load_error(),
+        action_error: window.action_error.as_deref(),
+        script_history: &script_history,
+        alerts: &snapshot.alerts,
+        history: &snapshot.history,
+        health: &snapshot.health,
+        service_state,
+        quote: &|key| {
+            let quote = env.quote_book.get_by_key(key)?;
+            Some(QuoteSummary {
+                price: quote.last?,
+                unit: PriceUnit::Quote,
+                fresh: quote.freshness == Freshness::Live,
+            })
+        },
+        webhook_summary: &|event_id| store.webhook_delivery_summary(event_id),
+        script_alerts: &script_alerts,
+        muted: &muted,
+        sync_enabled: store.sync_enabled(),
+        now_ms: now_ms(),
+        utc_offset: crate::model::timezone::effective_offset_secs,
     };
-    drop(store);
-    for action in actions {
-        match action {
-            AlertCenterAction::Delete(id) => {
-                let _ = lock(&env.store).enqueue_alert_command(&AlertRuntimeCommand::new(
-                    AlertRuntimeCommandPayload::Delete(id),
-                    now_ms(),
-                ));
-            }
-            AlertCenterAction::ClearHistory => {
-                let store = lock(&env.store);
-                let result: rusqlite::Result<()> = store.in_transaction(|| {
-                    store.clear_pine_alert_history()?;
-                    store.enqueue_alert_command(&AlertRuntimeCommand::new(
-                        AlertRuntimeCommandPayload::ClearHistory,
-                        now_ms(),
-                    ))
-                });
-                if let Err(error) = result {
-                    window.action_error = Some(error.to_string());
-                }
-            }
-            AlertCenterAction::SetEvaluateHere(id, watch) => {
-                let store = lock(&env.store);
-                let key = id.to_string();
-                let origin = store
-                    .alert_local(&key)
-                    .ok()
-                    .flatten()
-                    .map_or_else(|| "local".to_owned(), |(_, origin)| origin);
-                let _ = store.set_alert_local(&key, watch, &origin);
-            }
-            AlertCenterAction::Toggle(id) => {
-                let store = lock(&env.store);
-                if let Ok(host) = env.alert_host.lock() {
-                    let state = host
-                        .snapshot()
-                        .alerts
-                        .iter()
-                        .find(|alert| alert.id == id)
-                        .map(|alert| match alert.state {
-                            AlertState::Active => AlertState::Paused,
-                            _ => AlertState::Active,
-                        });
-                    if let Some(state) = state {
-                        let _ = store.enqueue_alert_command(&AlertRuntimeCommand::new(
-                            AlertRuntimeCommandPayload::SetState {
-                                id,
-                                state,
-                                baseline: None,
-                            },
-                            now_ms(),
-                        ));
-                    }
-                }
-            }
-            AlertCenterAction::CreateScript => {
-                window.script_editor = Some(ScriptEditor {
-                    state: PineAlertEditorState::from_library(
-                        env.store.clone(),
-                        env.market.clone(),
-                    ),
-                    original: None,
-                    resume_on_save: false,
-                });
-            }
-            AlertCenterAction::EditScript(id)
-            | AlertCenterAction::DuplicateScript(id)
-            | AlertCenterAction::UpdateScript(id)
-            | AlertCenterAction::ToggleScript(id, _)
-            | AlertCenterAction::OpenScriptChart(id)
-            | AlertCenterAction::DeleteScript(id, _) => {
-                if let Err(error) = apply_script_action(action, id, window, env) {
-                    window.action_error = Some(error);
-                }
-            }
-            AlertCenterAction::DismissError => window.action_error = None,
-            // The Windows note names Windows Settings; DegenView's own page has no way there.
-            AlertCenterAction::OpenNotificationSettings if cfg!(windows) => {
-                crate::platform::open_notification_settings();
-            }
-            // On macOS the Notifications page shows the permission and leads to System Settings.
-            AlertCenterAction::OpenNotificationSettings => {
-                if let Ok(mut host) = env.settings_host.lock() {
-                    if host.is_open() {
-                        raise_viewport(ui.ctx(), settings_viewport_id());
-                    }
-                    host.set_open(true);
-                }
-            }
-            AlertCenterAction::Edit(id) => {
-                if let Ok(host) = env.alert_host.lock()
-                    && let Some(alert) = host.snapshot().alerts.iter().find(|alert| alert.id == id)
-                {
-                    let editor =
-                        PriceAlertEditorState::new(alert.asset.clone(), Some(alert.clone()));
-                    window.editor = Some(editor);
-                }
-            }
-            AlertCenterAction::Duplicate(id) => {
-                // A copy of the rule, saved at once as a new, active alert.
-                let original = env.alert_host.lock().ok().and_then(|host| {
-                    host.snapshot()
-                        .alerts
-                        .iter()
-                        .find(|alert| alert.id == id)
-                        .cloned()
-                });
-                if let Some(original) = original {
-                    let now = now_ms();
-                    let copy = original.duplicate(now);
-                    let rate = env
-                        .fx
-                        .with(|rates| original.unit.rate(&original.asset, rates))
-                        .flatten();
-                    let baseline = env
-                        .quote_book
-                        .get_by_key(&original.asset.key())
-                        .and_then(|quote| quote.last)
-                        .zip(rate)
-                        .map(|(last, rate)| last * rate);
-                    let _ = lock(&env.store).enqueue_alert_command(&AlertRuntimeCommand::new(
-                        AlertRuntimeCommandPayload::Save {
-                            alert: Box::new(copy),
-                            baseline,
-                        },
-                        now,
-                    ));
-                }
+    let editor_open = window.script_editor.is_some();
+    ui.add_enabled_ui(!editor_open, |ui| {
+        center::show(ui, &mut window.center, &input)
+    })
+    .inner
+}
+
+fn script_rows(store: &Store, pine: &PineSubscriptionHost) -> Vec<ScriptAlertRow> {
+    store
+        .pine_subscriptions_cached()
+        .iter()
+        .map(|subscription| {
+            ScriptAlertRow::from_subscription(
+                subscription,
+                pine.data_status(subscription.id).as_ref(),
+                pine.failure(subscription.id).as_ref(),
+            )
+        })
+        .collect()
+}
+
+fn apply_center_action(
+    action: AlertCenterAction,
+    ctx: &egui::Context,
+    window: &mut AlertsWindowState,
+    env: &AlertsWindowEnv,
+) {
+    match action {
+        AlertCenterAction::Delete(id) => command(env, AlertRuntimeCommandPayload::Delete(id)),
+        AlertCenterAction::ClearHistory => {
+            if let Err(error) = clear_history(&lock(&env.store)) {
+                window.action_error = Some(error.to_string());
             }
         }
-    }
-    // Price-alert editor window.
-    let slot = &mut window.editor;
-    let mut finished = false;
-    if let Some(state) = slot.as_mut() {
-        let rates = env.fx.with(Clone::clone).unwrap_or_default();
-        env.quote_coordinator.set_demand(
-            editor::ALERTS_WINDOW_QUOTE_OWNER,
-            vec![state.draft.asset().instrument.clone()],
-            true,
-        );
-        state.feed_from_book(&env.quote_book, &rates);
-        let endpoints = lock(&env.store).webhook_endpoints_cached();
-        let now = now_ms();
-        match editor::show(ui.ctx(), state, &endpoints, now) {
-            Some(PriceAlertEditorOutcome::Save(alert)) => {
-                let baseline = state.draft.current_price();
-                env.registration
-                    .commit(&lock(&env.store), alert, baseline, now);
-                finished = true;
-            }
-            Some(PriceAlertEditorOutcome::Cancel) => finished = true,
-            Some(PriceAlertEditorOutcome::OpenWebhookSettings) => {
-                if let Ok(mut host) = env.settings_host.lock() {
-                    host.open_webhooks();
-                }
-            }
-            None => {}
+        AlertCenterAction::SetEvaluateHere(id, watch) => {
+            set_evaluate_here(&lock(&env.store), id, watch);
         }
+        AlertCenterAction::Toggle(id) => toggle(id, env),
+        AlertCenterAction::CreateScript => {
+            window.script_editor = Some(ScriptEditor {
+                state: PineAlertEditorState::from_library(env.store.clone(), env.market.clone()),
+                original: None,
+                resume_on_save: false,
+            });
+        }
+        AlertCenterAction::EditScript(id)
+        | AlertCenterAction::DuplicateScript(id)
+        | AlertCenterAction::UpdateScript(id)
+        | AlertCenterAction::ToggleScript(id, _)
+        | AlertCenterAction::OpenScriptChart(id)
+        | AlertCenterAction::DeleteScript(id, _) => {
+            if let Err(error) = apply_script_action(action, id, window, env) {
+                window.action_error = Some(error);
+            }
+        }
+        AlertCenterAction::DismissError => window.action_error = None,
+        // The Windows note names Windows Settings; DegenView's own page has no way there.
+        AlertCenterAction::OpenNotificationSettings if cfg!(windows) => {
+            crate::platform::open_notification_settings();
+        }
+        // On macOS the Notifications page shows the permission and leads to System Settings.
+        AlertCenterAction::OpenNotificationSettings => {
+            open_settings(&env.settings_host, ctx, None);
+        }
+        AlertCenterAction::Edit(id) => {
+            if let Some(alert) = find_alert(id, env) {
+                let editor = PriceAlertEditorState::new(alert.asset.clone(), Some(alert));
+                window.editor = Some(editor);
+            }
+        }
+        AlertCenterAction::Duplicate(id) => duplicate(id, env),
     }
-    if finished {
+}
+
+/// Queues a change for whichever process runs the price alerts.
+fn command(env: &AlertsWindowEnv, change: AlertRuntimeCommandPayload) {
+    let _ = lock(&env.store).enqueue_alert_command(&AlertRuntimeCommand::new(change, now_ms()));
+}
+
+fn find_alert(id: AlertId, env: &AlertsWindowEnv) -> Option<PriceAlert> {
+    lock(&env.alert_host)
+        .snapshot()
+        .alerts
+        .iter()
+        .find(|alert| alert.id == id)
+        .cloned()
+}
+
+fn clear_history(store: &Store) -> rusqlite::Result<()> {
+    store.in_transaction(|| {
+        store.clear_pine_alert_history()?;
+        store.enqueue_alert_command(&AlertRuntimeCommand::new(
+            AlertRuntimeCommandPayload::ClearHistory,
+            now_ms(),
+        ))
+    })
+}
+
+/// Whether this computer watches the alert, which is its own choice and not synced.
+fn set_evaluate_here(store: &Store, id: AlertId, watch: bool) {
+    let key = id.to_string();
+    let origin = store
+        .alert_local(&key)
+        .ok()
+        .flatten()
+        .map_or_else(|| "local".to_owned(), |(_, origin)| origin);
+    let _ = store.set_alert_local(&key, watch, &origin);
+}
+
+fn toggle(id: AlertId, env: &AlertsWindowEnv) {
+    let Some(alert) = find_alert(id, env) else {
+        return;
+    };
+    let state = match alert.state {
+        AlertState::Active => AlertState::Paused,
+        _ => AlertState::Active,
+    };
+    command(
+        env,
+        AlertRuntimeCommandPayload::SetState {
+            id,
+            state,
+            baseline: None,
+        },
+    );
+}
+
+/// A copy of the rule, saved at once as a new, active alert.
+fn duplicate(id: AlertId, env: &AlertsWindowEnv) {
+    let Some(original) = find_alert(id, env) else {
+        return;
+    };
+    let rate = env
+        .fx
+        .with(|rates| original.unit.rate(&original.asset, rates))
+        .flatten();
+    let baseline = env
+        .quote_book
+        .get_by_key(&original.asset.key())
+        .and_then(|quote| quote.last)
+        .zip(rate)
+        .map(|(last, rate)| last * rate);
+    command(
+        env,
+        AlertRuntimeCommandPayload::Save {
+            alert: Box::new(original.duplicate(now_ms())),
+            baseline,
+        },
+    );
+}
+
+/// The price-alert editor over the window, while one is open.
+fn show_price_editor(
+    ctx: &egui::Context,
+    slot: &mut Option<PriceAlertEditorState>,
+    env: &AlertsWindowEnv,
+) {
+    if let Some(state) = slot
+        && show_open_price_editor(ctx, state, env)
+    {
         *slot = None;
     }
     if slot.is_none() {
         env.quote_coordinator
             .release(editor::ALERTS_WINDOW_QUOTE_OWNER);
+    }
+}
+
+/// Draws the editor and carries out its answer. True when it is done with.
+fn show_open_price_editor(
+    ctx: &egui::Context,
+    state: &mut PriceAlertEditorState,
+    env: &AlertsWindowEnv,
+) -> bool {
+    let rates = env.fx.with(Clone::clone).unwrap_or_default();
+    env.quote_coordinator.set_demand(
+        editor::ALERTS_WINDOW_QUOTE_OWNER,
+        vec![state.draft.asset().instrument.clone()],
+        true,
+    );
+    state.feed_from_book(&env.quote_book, &rates);
+    let endpoints = lock(&env.store).webhook_endpoints_cached();
+    let now = now_ms();
+    match editor::show(ctx, state, &endpoints, now) {
+        Some(PriceAlertEditorOutcome::Save(alert)) => {
+            let baseline = state.draft.current_price();
+            env.registration
+                .commit(&lock(&env.store), alert, baseline, now);
+            true
+        }
+        Some(PriceAlertEditorOutcome::Cancel) => true,
+        Some(PriceAlertEditorOutcome::OpenWebhookSettings) => {
+            // Without raising a Settings window that is already open.
+            lock(&env.settings_host).open_page(SettingsSection::Webhooks.into());
+            false
+        }
+        None => false,
     }
 }
 
@@ -441,7 +471,7 @@ fn apply_script_action(
     let revision = alert.snapshot.as_ref().map(|snapshot| snapshot.revision);
     match action {
         AlertCenterAction::OpenScriptChart(_) => {
-            lock(&env.app_actions).push(AppAction::OpenPineAlertChart {
+            env.app_actions.push(AppAction::OpenPineAlertChart {
                 symbol_key: alert.symbol_key,
                 timeframe: alert.timeframe,
             });
@@ -563,29 +593,27 @@ fn show_script_editor(ui: &mut egui::Ui, window: &mut AlertsWindowState, env: &A
         }
         Some(PineAlertEditorOutcome::Cancel) => window.script_editor = None,
         Some(PineAlertEditorOutcome::OpenWebhookSettings) => {
-            open_script_settings(ui.ctx(), env, None);
+            let page = SettingsSection::Webhooks.into();
+            open_settings(&env.settings_host, ui.ctx(), Some(page));
         }
         Some(PineAlertEditorOutcome::OpenMarketSettings(source)) => {
-            open_script_settings(ui.ctx(), env, Some(source));
+            open_settings(&env.settings_host, ui.ctx(), market_settings(source));
         }
         None => {}
     }
 }
 
-fn open_script_settings(ctx: &egui::Context, env: &AlertsWindowEnv, source: Option<DataSource>) {
-    let mut host = lock(&env.settings_host);
-    if host.is_open() {
-        raise_viewport(ctx, settings_viewport_id());
-    }
-    match source {
-        None => host.open_webhooks(),
-        Some(DataSource::Alpaca) => host.open_alpaca(),
-        Some(DataSource::Oanda) => host.open_oanda(),
-        Some(DataSource::Tiingo) => host.open_tiingo(),
-        Some(DataSource::Bitpanda) => host.open_bitpanda(),
-        Some(DataSource::TwelveData) => host.open_twelvedata(),
-        Some(_) => host.set_open(true),
-    }
+/// The page where `source` is set up, for one that has such a page.
+fn market_settings(source: DataSource) -> Option<SettingsPage> {
+    let service = match source {
+        DataSource::Alpaca => Service::Alpaca,
+        DataSource::Oanda => Service::Oanda,
+        DataSource::Tiingo => Service::Tiingo,
+        DataSource::Bitpanda => Service::Bitpanda,
+        DataSource::TwelveData => Service::TwelveData,
+        _ => return None,
+    };
+    Some(service.into())
 }
 
 fn pine_write(result: rusqlite::Result<bool>) -> Result<(), String> {
