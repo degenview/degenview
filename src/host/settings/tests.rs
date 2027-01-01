@@ -306,7 +306,7 @@ fn the_notifications_and_mcp_pages_draw_again_with_no_input() {
                 };
                 host.show(
                     &ui.ctx().clone(),
-                    |_, _, _, _| Vec::new(),
+                    |_, _, _| Vec::new(),
                     &store,
                     &Default::default(),
                     &Default::default(),

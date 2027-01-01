@@ -628,9 +628,7 @@ impl DegenViewApp {
                 let ctx = ui.ctx().clone();
                 let actions = host.show(
                     &ctx,
-                    |state, forms, input, form_inputs| {
-                        window::show(ui, state, forms, input, form_inputs)
-                    },
+                    |state, forms, input| window::show(ui, state, forms, input),
                     &store,
                     &notifications,
                     &health,

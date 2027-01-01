@@ -26,7 +26,7 @@ use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
 use crate::store::frame_cache::ChangeCached;
 use crate::ui::settings::card::StatusMessage;
-use crate::ui::settings::forms::{FormInputs, KeyForms};
+use crate::ui::settings::forms::KeyForms;
 use crate::ui::settings::graphics::GraphicsAction;
 use crate::ui::settings::market_data::Service;
 use crate::ui::settings::metatrader::{MetaTraderAction, MetaTraderInput};
@@ -268,12 +268,7 @@ impl SettingsHost {
     pub fn show(
         &mut self,
         ctx: &egui::Context,
-        view: impl FnOnce(
-            &mut SettingsState,
-            &mut KeyForms,
-            &SettingsInput<'_>,
-            &FormInputs,
-        ) -> Vec<SettingsAction>,
+        view: impl FnOnce(&mut SettingsState, &mut KeyForms, &SettingsInput<'_>) -> Vec<SettingsAction>,
         store: &Store,
         notifications: &AlertNotificationSettings,
         health: &AlertRuntimeHealth,
@@ -351,6 +346,7 @@ impl SettingsHost {
             },
             mcp,
             doji,
+            forms: &form_inputs,
             snapshots: crate::ui::settings::snapshots::SnapshotsInput {
                 prefs: &snapshot_prefs,
                 secrets: self.snapshots.secrets(),
@@ -379,9 +375,7 @@ impl SettingsHost {
             now_ms,
         };
         let state = &mut self.state;
-        let actions = self
-            .forms
-            .with(|forms| view(state, forms, &input, &form_inputs));
+        let actions = self.forms.with(|forms| view(state, forms, &input));
         for action in actions {
             match action {
                 SettingsAction::Webhook(action) => {
