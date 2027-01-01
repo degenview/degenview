@@ -87,7 +87,7 @@ fn open_on(mut rig: Rig) -> Rig {
 /// Gives the rig's workspace a snapshot host over a store of its own, holding `look` if there is
 /// one, as a window of the app has. Returns the store, to read what was saved.
 fn remember(rig: &mut Rig, look: Option<StudioPrefs>) -> SharedStore {
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
     use crate::service::keychain::snapshot_secrets::SnapshotSecrets;
     let store: SharedStore = Arc::new(Mutex::new(crate::store::Store::open_in_memory().unwrap()));
     if let Some(studio) = look {

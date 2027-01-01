@@ -247,7 +247,7 @@ fn approved_hint(consented: &[String]) -> String {
 mod tests {
     use super::*;
     use crate::model::chart::snapshot::SELF_HOSTED;
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
 
     pub(crate) fn secrets() -> Arc<SnapshotSecrets> {
         Arc::new(SnapshotSecrets::with(

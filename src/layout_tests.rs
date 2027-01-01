@@ -1698,3 +1698,39 @@ fn the_metatrader_terminal_is_only_read() {
         }
     }
 }
+
+/// Every call of Core Foundation and of the Security framework is declared in one place, beside the
+/// type that releases what it returns: two declarations can disagree on who owns the object.
+#[test]
+fn each_core_foundation_and_security_call_is_declared_once() {
+    struct Foreign(Vec<String>);
+    impl<'ast> Visit<'ast> for Foreign {
+        fn visit_foreign_item_fn(&mut self, node: &'ast syn::ForeignItemFn) {
+            self.0.push(node.sig.ident.to_string());
+        }
+    }
+    let mut declared: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for module in EVERY_MODULE {
+        for (file, text) in module_sources(module) {
+            let mut foreign = Foreign(Vec::new());
+            foreign.visit_file(&syn::parse_file(&text).expect("a source file parses"));
+            for name in foreign.0 {
+                let framework = name.strip_prefix("CF").or_else(|| name.strip_prefix("Sec"));
+                if framework.is_some_and(|rest| rest.starts_with(char::is_uppercase)) {
+                    declared.entry(name).or_default().push(file.clone());
+                }
+            }
+        }
+    }
+    assert!(declared.contains_key("CFRelease"), "the search finds them");
+    let twice: Vec<String> = declared
+        .into_iter()
+        .filter(|(_, files)| files.len() > 1)
+        .map(|(name, files)| format!("{name}: {}", files.join(", ")))
+        .collect();
+    assert!(
+        twice.is_empty(),
+        "use service::system::core_foundation, or the file that declares it:\n{}",
+        twice.join("\n")
+    );
+}

@@ -1,8 +1,8 @@
 //! Adding, changing and removing a data source together with the series it feeds. A change is kept
 //! first and then taken into use ([`Changed::activate`]).
 
+use crate::service::keychain::backend::SecretStoreError;
 use crate::service::keychain::data_secrets::DataSecrets;
-use crate::service::webhook::delivery::SecretStoreError;
 use crate::store::Store;
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{DefinitionError, StoreError, SymbolCode, SymbolDefinition};

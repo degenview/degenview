@@ -1,0 +1,1815 @@
+## every item of the stores that keep several
+write own es.nico.degenview.ai/openai-key-v1 = "k"
+write own es.nico.degenview.ai/anthropic-key-v1 = "k"
+write own es.nico.degenview.ai/gemini-key-v1 = "k"
+write own es.nico.degenview.ai/deepseek-key-v1 = "k"
+write own es.nico.degenview.ai/xai-key-v1 = "k"
+write own es.nico.degenview.ai/mistral-key-v1 = "k"
+write own es.nico.degenview.ai/groq-key-v1 = "k"
+write own es.nico.degenview.ai/openrouter-key-v1 = "k"
+write own es.nico.degenview.ai/opencode-key-v1 = "k"
+write own es.nico.degenview.ai/compatible-key-v1 = "k"
+write own es.nico.degenview.snapshots/imgbb.key-v1 = "k"
+write own es.nico.degenview.snapshots/host-token-v1 = "k"
+write own es.nico.degenview.broker/coinbase-default-v1 = "{\"key\":\"k\"}"
+write own es.nico.degenview.broker/alpaca-paper-v1 = "{\"key\":\"k\"}"
+## Alpaca keys: nothing stored
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+    exists own es.nico.degenview.alpaca/credentials-v1
+is saved: false  [Some(false) #0]
+read: {"keyID":"","secretKey":""} complete false  [Some(false) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+    read own es.nico.degenview.alpaca/credentials-v1
+read: {"keyID":"","secretKey":""} complete false  [Some(false) #0]
+is saved: false  [Some(false) #0]
+## Alpaca keys: removing nothing
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+    exists own es.nico.degenview.alpaca/credentials-v1
+remove: Ok(())  [Some(false) #0]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+is saved: false  [Some(false) #0]
+read: {"keyID":"","secretKey":""} complete false  [Some(false) #0]
+## Alpaca keys: stored earlier, asked first
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+is saved: true  [Some(true) #0]
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+is saved: true  [Some(true) #0]
+## Alpaca keys: stored earlier, read first
+made:   [None #0]
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+is saved: true  [Some(true) #0]
+## Alpaca keys: stored earlier, typed again unread
+made:   [None #0]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK1\",\"secretKey\":\"s1\"}"
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #1]
+## Alpaca keys: stored earlier, removed unread
+made:   [None #0]
+remove: Ok(())  [Some(false) #1]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+is saved: false  [Some(false) #1]
+read: {"keyID":"","secretKey":""} complete false  [Some(false) #1]
+## Alpaca keys: a life
+made:   [None #0]
+save FirstUntidy: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK1\",\"secretKey\":\"s1\"}"
+is saved: true  [Some(true) #1]
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #1]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK1\",\"secretKey\":\"s1\"}"
+save Second: Ok(())  [Some(true) #2]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK2\",\"secretKey\":\"s2\"}"
+read: {"keyID":"PK2","secretKey":"s2"} complete true  [Some(true) #2]
+save Incomplete: Ok(())  [Some(false) #3]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+is saved: false  [Some(false) #3]
+read: {"keyID":"PK3","secretKey":""} complete false  [Some(false) #3]
+save Second: Ok(())  [Some(true) #4]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK2\",\"secretKey\":\"s2\"}"
+remove: Ok(())  [Some(false) #5]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+remove: Ok(())  [Some(false) #5]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+is saved: false  [Some(false) #5]
+read: {"keyID":"","secretKey":""} complete false  [Some(false) #5]
+## Alpaca keys: nothing stored, writes refused
+made:   [None #0]
+refusing writes true, removals false
+is saved: false  [Some(false) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+    exists own es.nico.degenview.alpaca/credentials-v1
+save First: Err(SecretStoreError("refused"))  [Some(false) #0]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK1\",\"secretKey\":\"s1\"}"
+is saved: false  [Some(false) #0]
+read: {"keyID":"","secretKey":""} complete false  [Some(false) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+    read own es.nico.degenview.alpaca/credentials-v1
+refusing writes false, removals false
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK1\",\"secretKey\":\"s1\"}"
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #1]
+## Alpaca keys: stored and read, writes refused
+made:   [None #0]
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [Some(true) #0]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK2\",\"secretKey\":\"s2\"}"
+is saved: true  [Some(true) #0]
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+## Alpaca keys: stored and unread, writes refused
+made:   [None #0]
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [None #0]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK2\",\"secretKey\":\"s2\"}"
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+## Alpaca keys: stored and read, removals refused
+made:   [None #0]
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+is saved: true  [Some(true) #0]
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+save Incomplete: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+is saved: true  [Some(true) #0]
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+## Alpaca keys: stored and unread, removals refused
+made:   [None #0]
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [None #0]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+## Alpaca keys: holds "not json"
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+read: {"keyID":"","secretKey":""} complete false  [Some(false) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+is saved: false  [Some(false) #0]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK1\",\"secretKey\":\"s1\"}"
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #1]
+## Alpaca keys: holds "{\"keyID\":\"PK1\",\"secretKey\":\"\"}"
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+read: {"keyID":"PK1","secretKey":""} complete false  [Some(false) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+is saved: false  [Some(false) #0]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"keyID\":\"PK1\",\"secretKey\":\"s1\"}"
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #1]
+## Alpaca keys: only the older item
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+    exists own es.nico.degenview.alpaca/credentials-v1
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+    read own es.nico.degenview.alpaca/credentials-v1
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"secretKey\":\"s1\",  \"keyID\":\"PK1\"}"
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+remove: Ok(())  [Some(false) #1]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+is saved: false  [Some(false) #1]
+## Alpaca keys: only the older item, writes refused
+made:   [None #0]
+refusing writes true, removals false
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+    read own es.nico.degenview.alpaca/credentials-v1
+    write shared es.nico.degenview.alpaca/credentials-v1 = "{\"secretKey\":\"s1\",  \"keyID\":\"PK1\"}"
+is saved: true  [Some(true) #0]
+## Alpaca keys: only the older item, unreadable
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+    exists own es.nico.degenview.alpaca/credentials-v1
+read: {"keyID":"","secretKey":""} complete false  [Some(false) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+    read own es.nico.degenview.alpaca/credentials-v1
+is saved: false  [Some(false) #0]
+## Alpaca keys: both items
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+read: {"keyID":"PK1","secretKey":"s1"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+remove: Ok(())  [Some(false) #1]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+## Alpaca keys: an unreadable item hides the older one
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+read: {"keyID":"","secretKey":""} complete false  [Some(false) #0]
+    read shared es.nico.degenview.alpaca/credentials-v1
+## Alpaca keys: both items, removals refused
+made:   [None #0]
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [None #0]
+    delete shared es.nico.degenview.alpaca/credentials-v1
+    delete own es.nico.degenview.alpaca/credentials-v1
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/credentials-v1
+## Alpaca sign-in: nothing stored
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists shared es.nico.degenview.alpaca/sign-in-v1
+is saved: false  [Some(false) #0]
+read: {"access_token":"","scope":""} complete false  [Some(false) #0]
+    read shared es.nico.degenview.alpaca/sign-in-v1
+read: {"access_token":"","scope":""} complete false  [Some(false) #0]
+is saved: false  [Some(false) #0]
+## Alpaca sign-in: removing nothing
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists shared es.nico.degenview.alpaca/sign-in-v1
+remove: Ok(())  [Some(false) #0]
+    delete shared es.nico.degenview.alpaca/sign-in-v1
+is saved: false  [Some(false) #0]
+read: {"access_token":"","scope":""} complete false  [Some(false) #0]
+## Alpaca sign-in: stored earlier, asked first
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/sign-in-v1
+is saved: true  [Some(true) #0]
+read: {"access_token":"t1","scope":""} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/sign-in-v1
+read: {"access_token":"t1","scope":""} complete true  [Some(true) #0]
+is saved: true  [Some(true) #0]
+## Alpaca sign-in: stored earlier, read first
+made:   [None #0]
+read: {"access_token":"t1","scope":""} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/sign-in-v1
+is saved: true  [Some(true) #0]
+## Alpaca sign-in: stored earlier, typed again unread
+made:   [None #0]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/sign-in-v1 = "{\"access_token\":\"t1\",\"scope\":\"data\"}"
+read: {"access_token":"t1","scope":"data"} complete true  [Some(true) #1]
+## Alpaca sign-in: stored earlier, removed unread
+made:   [None #0]
+remove: Ok(())  [Some(false) #1]
+    delete shared es.nico.degenview.alpaca/sign-in-v1
+is saved: false  [Some(false) #1]
+read: {"access_token":"","scope":""} complete false  [Some(false) #1]
+## Alpaca sign-in: a life
+made:   [None #0]
+save FirstUntidy: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/sign-in-v1 = "{\"access_token\":\"t1\",\"scope\":\"data\"}"
+is saved: true  [Some(true) #1]
+read: {"access_token":"t1","scope":"data"} complete true  [Some(true) #1]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/sign-in-v1 = "{\"access_token\":\"t1\",\"scope\":\"data\"}"
+save Second: Ok(())  [Some(true) #2]
+    write shared es.nico.degenview.alpaca/sign-in-v1 = "{\"access_token\":\"t2\",\"scope\":\"\"}"
+read: {"access_token":"t2","scope":""} complete true  [Some(true) #2]
+save Incomplete: Ok(())  [Some(false) #3]
+    delete shared es.nico.degenview.alpaca/sign-in-v1
+is saved: false  [Some(false) #3]
+read: {"access_token":"","scope":"data"} complete false  [Some(false) #3]
+save Second: Ok(())  [Some(true) #4]
+    write shared es.nico.degenview.alpaca/sign-in-v1 = "{\"access_token\":\"t2\",\"scope\":\"\"}"
+remove: Ok(())  [Some(false) #5]
+    delete shared es.nico.degenview.alpaca/sign-in-v1
+remove: Ok(())  [Some(false) #5]
+    delete shared es.nico.degenview.alpaca/sign-in-v1
+is saved: false  [Some(false) #5]
+read: {"access_token":"","scope":""} complete false  [Some(false) #5]
+## Alpaca sign-in: nothing stored, writes refused
+made:   [None #0]
+refusing writes true, removals false
+is saved: false  [Some(false) #0]
+    exists shared es.nico.degenview.alpaca/sign-in-v1
+save First: Err(SecretStoreError("refused"))  [Some(false) #0]
+    write shared es.nico.degenview.alpaca/sign-in-v1 = "{\"access_token\":\"t1\",\"scope\":\"data\"}"
+is saved: false  [Some(false) #0]
+read: {"access_token":"","scope":""} complete false  [Some(false) #0]
+    read shared es.nico.degenview.alpaca/sign-in-v1
+refusing writes false, removals false
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/sign-in-v1 = "{\"access_token\":\"t1\",\"scope\":\"data\"}"
+read: {"access_token":"t1","scope":"data"} complete true  [Some(true) #1]
+## Alpaca sign-in: stored and read, writes refused
+made:   [None #0]
+read: {"access_token":"t1","scope":""} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/sign-in-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [Some(true) #0]
+    write shared es.nico.degenview.alpaca/sign-in-v1 = "{\"access_token\":\"t2\",\"scope\":\"\"}"
+is saved: true  [Some(true) #0]
+read: {"access_token":"t1","scope":""} complete true  [Some(true) #0]
+## Alpaca sign-in: stored and unread, writes refused
+made:   [None #0]
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [None #0]
+    write shared es.nico.degenview.alpaca/sign-in-v1 = "{\"access_token\":\"t2\",\"scope\":\"\"}"
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/sign-in-v1
+read: {"access_token":"t1","scope":""} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/sign-in-v1
+## Alpaca sign-in: stored and read, removals refused
+made:   [None #0]
+read: {"access_token":"t1","scope":""} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/sign-in-v1
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete shared es.nico.degenview.alpaca/sign-in-v1
+is saved: true  [Some(true) #0]
+read: {"access_token":"t1","scope":""} complete true  [Some(true) #0]
+save Incomplete: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete shared es.nico.degenview.alpaca/sign-in-v1
+is saved: true  [Some(true) #0]
+read: {"access_token":"t1","scope":""} complete true  [Some(true) #0]
+## Alpaca sign-in: stored and unread, removals refused
+made:   [None #0]
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [None #0]
+    delete shared es.nico.degenview.alpaca/sign-in-v1
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/sign-in-v1
+read: {"access_token":"t1","scope":""} complete true  [Some(true) #0]
+    read shared es.nico.degenview.alpaca/sign-in-v1
+## Alpaca sign-in: holds "not json"
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.alpaca/sign-in-v1
+read: {"access_token":"","scope":""} complete false  [Some(false) #0]
+    read shared es.nico.degenview.alpaca/sign-in-v1
+is saved: false  [Some(false) #0]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.alpaca/sign-in-v1 = "{\"access_token\":\"t1\",\"scope\":\"data\"}"
+read: {"access_token":"t1","scope":"data"} complete true  [Some(true) #1]
+## Oanda: nothing stored
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists shared es.nico.degenview.oanda/credentials-v1
+is saved: false  [Some(false) #0]
+read: {"accountId":"","accessToken":"","environment":"live"} complete false  [Some(false) #0]
+    read shared es.nico.degenview.oanda/credentials-v1
+read: {"accountId":"","accessToken":"","environment":"live"} complete false  [Some(false) #0]
+is saved: false  [Some(false) #0]
+## Oanda: removing nothing
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists shared es.nico.degenview.oanda/credentials-v1
+remove: Ok(())  [Some(false) #0]
+    delete shared es.nico.degenview.oanda/credentials-v1
+is saved: false  [Some(false) #0]
+read: {"accountId":"","accessToken":"","environment":"live"} complete false  [Some(false) #0]
+## Oanda: stored earlier, asked first
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.oanda/credentials-v1
+is saved: true  [Some(true) #0]
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.oanda/credentials-v1
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #0]
+is saved: true  [Some(true) #0]
+## Oanda: stored earlier, read first
+made:   [None #0]
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.oanda/credentials-v1
+is saved: true  [Some(true) #0]
+## Oanda: stored earlier, typed again unread
+made:   [None #0]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"live\"}"
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #1]
+## Oanda: stored earlier, removed unread
+made:   [None #0]
+remove: Ok(())  [Some(false) #1]
+    delete shared es.nico.degenview.oanda/credentials-v1
+is saved: false  [Some(false) #1]
+read: {"accountId":"","accessToken":"","environment":"live"} complete false  [Some(false) #1]
+## Oanda: a life
+made:   [None #0]
+save FirstUntidy: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"live\"}"
+is saved: true  [Some(true) #1]
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #1]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"live\"}"
+save Second: Ok(())  [Some(true) #2]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"practice\"}"
+read: {"accountId":"001","accessToken":"t1","environment":"practice"} complete true  [Some(true) #2]
+save Incomplete: Ok(())  [Some(false) #3]
+    delete shared es.nico.degenview.oanda/credentials-v1
+is saved: false  [Some(false) #3]
+read: {"accountId":"","accessToken":"t3","environment":"practice"} complete false  [Some(false) #3]
+save Second: Ok(())  [Some(true) #4]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"practice\"}"
+remove: Ok(())  [Some(false) #5]
+    delete shared es.nico.degenview.oanda/credentials-v1
+remove: Ok(())  [Some(false) #5]
+    delete shared es.nico.degenview.oanda/credentials-v1
+is saved: false  [Some(false) #5]
+read: {"accountId":"","accessToken":"","environment":"live"} complete false  [Some(false) #5]
+## Oanda: nothing stored, writes refused
+made:   [None #0]
+refusing writes true, removals false
+is saved: false  [Some(false) #0]
+    exists shared es.nico.degenview.oanda/credentials-v1
+save First: Err(SecretStoreError("refused"))  [Some(false) #0]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"live\"}"
+is saved: false  [Some(false) #0]
+read: {"accountId":"","accessToken":"","environment":"live"} complete false  [Some(false) #0]
+    read shared es.nico.degenview.oanda/credentials-v1
+refusing writes false, removals false
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"live\"}"
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #1]
+## Oanda: stored and read, writes refused
+made:   [None #0]
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.oanda/credentials-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [Some(true) #0]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"practice\"}"
+is saved: true  [Some(true) #0]
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #0]
+## Oanda: stored and unread, writes refused
+made:   [None #0]
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [None #0]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"practice\"}"
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.oanda/credentials-v1
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.oanda/credentials-v1
+## Oanda: stored and read, removals refused
+made:   [None #0]
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.oanda/credentials-v1
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete shared es.nico.degenview.oanda/credentials-v1
+is saved: true  [Some(true) #0]
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #0]
+save Incomplete: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete shared es.nico.degenview.oanda/credentials-v1
+is saved: true  [Some(true) #0]
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #0]
+## Oanda: stored and unread, removals refused
+made:   [None #0]
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [None #0]
+    delete shared es.nico.degenview.oanda/credentials-v1
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.oanda/credentials-v1
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #0]
+    read shared es.nico.degenview.oanda/credentials-v1
+## Oanda: holds "not json"
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.oanda/credentials-v1
+read: {"accountId":"","accessToken":"","environment":"live"} complete false  [Some(false) #0]
+    read shared es.nico.degenview.oanda/credentials-v1
+is saved: false  [Some(false) #0]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"live\"}"
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #1]
+## Oanda: holds "{\"accountId\":\"001\"}"
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists shared es.nico.degenview.oanda/credentials-v1
+read: {"accountId":"","accessToken":"","environment":"live"} complete false  [Some(false) #0]
+    read shared es.nico.degenview.oanda/credentials-v1
+is saved: false  [Some(false) #0]
+save First: Ok(())  [Some(true) #1]
+    write shared es.nico.degenview.oanda/credentials-v1 = "{\"accountId\":\"001\",\"accessToken\":\"t1\",\"environment\":\"live\"}"
+read: {"accountId":"001","accessToken":"t1","environment":"live"} complete true  [Some(true) #1]
+## CoinMarketCap: nothing stored
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+read: None  [Some(false) #0]
+is saved: false  [Some(false) #0]
+## CoinMarketCap: removing nothing
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.coinmarketcap/api-key-v1
+remove: Ok(())  [Some(false) #0]
+    delete own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+## CoinMarketCap: stored earlier, asked first
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+is saved: true  [Some(true) #0]
+## CoinMarketCap: stored earlier, read first
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: true  [Some(true) #0]
+## CoinMarketCap: stored earlier, typed again unread
+made:   [None #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## CoinMarketCap: stored earlier, removed unread
+made:   [None #0]
+remove: Ok(())  [Some(false) #1]
+    delete own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: false  [Some(false) #1]
+read: None  [Some(false) #1]
+## CoinMarketCap: a life
+made:   [None #0]
+save FirstUntidy: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "k3y ünï"
+is saved: true  [Some(true) #1]
+read: Some("k3y ünï")  [Some(true) #1]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "k3y ünï"
+save Second: Ok(())  [Some(true) #2]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "other"
+read: Some("other")  [Some(true) #2]
+save Incomplete: Ok(())  [Some(false) #3]
+    delete own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: false  [Some(false) #3]
+read: None  [Some(false) #3]
+save Second: Ok(())  [Some(true) #4]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "other"
+remove: Ok(())  [Some(false) #5]
+    delete own es.nico.degenview.coinmarketcap/api-key-v1
+remove: Ok(())  [Some(false) #5]
+    delete own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: false  [Some(false) #5]
+read: None  [Some(false) #5]
+## CoinMarketCap: nothing stored, writes refused
+made:   [None #0]
+refusing writes true, removals false
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.coinmarketcap/api-key-v1
+save First: Err(SecretStoreError("refused"))  [Some(false) #0]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "k3y ünï"
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+refusing writes false, removals false
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## CoinMarketCap: stored and read, writes refused
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [Some(true) #0]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "other"
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+## CoinMarketCap: stored and unread, writes refused
+made:   [None #0]
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [None #0]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "other"
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.coinmarketcap/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+## CoinMarketCap: stored and read, removals refused
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+save Incomplete: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+## CoinMarketCap: stored and unread, removals refused
+made:   [None #0]
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [None #0]
+    delete own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.coinmarketcap/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+## CoinMarketCap: holds ""
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.coinmarketcap/api-key-v1
+read: None  [Some(false) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: false  [Some(false) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## CoinMarketCap: holds "  "
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.coinmarketcap/api-key-v1
+read: Some("  ")  [Some(true) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: true  [Some(true) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## CoinMarketCap: holds " padded "
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.coinmarketcap/api-key-v1
+read: Some(" padded ")  [Some(true) #0]
+    read own es.nico.degenview.coinmarketcap/api-key-v1
+is saved: true  [Some(true) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.coinmarketcap/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Tiingo: nothing stored
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.tiingo/api-key-v1
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+read: None  [Some(false) #0]
+is saved: false  [Some(false) #0]
+## Tiingo: removing nothing
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.tiingo/api-key-v1
+remove: Ok(())  [Some(false) #0]
+    delete own es.nico.degenview.tiingo/api-key-v1
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+## Tiingo: stored earlier, asked first
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.tiingo/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+is saved: true  [Some(true) #0]
+## Tiingo: stored earlier, read first
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+is saved: true  [Some(true) #0]
+## Tiingo: stored earlier, typed again unread
+made:   [None #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.tiingo/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Tiingo: stored earlier, removed unread
+made:   [None #0]
+remove: Ok(())  [Some(false) #1]
+    delete own es.nico.degenview.tiingo/api-key-v1
+is saved: false  [Some(false) #1]
+read: None  [Some(false) #1]
+## Tiingo: a life
+made:   [None #0]
+save FirstUntidy: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.tiingo/api-key-v1 = "k3y ünï"
+is saved: true  [Some(true) #1]
+read: Some("k3y ünï")  [Some(true) #1]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.tiingo/api-key-v1 = "k3y ünï"
+save Second: Ok(())  [Some(true) #2]
+    write own es.nico.degenview.tiingo/api-key-v1 = "other"
+read: Some("other")  [Some(true) #2]
+save Incomplete: Ok(())  [Some(false) #3]
+    delete own es.nico.degenview.tiingo/api-key-v1
+is saved: false  [Some(false) #3]
+read: None  [Some(false) #3]
+save Second: Ok(())  [Some(true) #4]
+    write own es.nico.degenview.tiingo/api-key-v1 = "other"
+remove: Ok(())  [Some(false) #5]
+    delete own es.nico.degenview.tiingo/api-key-v1
+remove: Ok(())  [Some(false) #5]
+    delete own es.nico.degenview.tiingo/api-key-v1
+is saved: false  [Some(false) #5]
+read: None  [Some(false) #5]
+## Tiingo: nothing stored, writes refused
+made:   [None #0]
+refusing writes true, removals false
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.tiingo/api-key-v1
+save First: Err(SecretStoreError("refused"))  [Some(false) #0]
+    write own es.nico.degenview.tiingo/api-key-v1 = "k3y ünï"
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+refusing writes false, removals false
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.tiingo/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Tiingo: stored and read, writes refused
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [Some(true) #0]
+    write own es.nico.degenview.tiingo/api-key-v1 = "other"
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+## Tiingo: stored and unread, writes refused
+made:   [None #0]
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [None #0]
+    write own es.nico.degenview.tiingo/api-key-v1 = "other"
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.tiingo/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+## Tiingo: stored and read, removals refused
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete own es.nico.degenview.tiingo/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+save Incomplete: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete own es.nico.degenview.tiingo/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+## Tiingo: stored and unread, removals refused
+made:   [None #0]
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [None #0]
+    delete own es.nico.degenview.tiingo/api-key-v1
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.tiingo/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+## Tiingo: holds ""
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.tiingo/api-key-v1
+read: None  [Some(false) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+is saved: false  [Some(false) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.tiingo/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Tiingo: holds "  "
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.tiingo/api-key-v1
+read: Some("  ")  [Some(true) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+is saved: true  [Some(true) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.tiingo/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Tiingo: holds " padded "
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.tiingo/api-key-v1
+read: Some(" padded ")  [Some(true) #0]
+    read own es.nico.degenview.tiingo/api-key-v1
+is saved: true  [Some(true) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.tiingo/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Bitpanda: nothing stored
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+read: None  [Some(false) #0]
+is saved: false  [Some(false) #0]
+## Bitpanda: removing nothing
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.bitpanda-data/api-key-v1
+remove: Ok(())  [Some(false) #0]
+    delete own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+## Bitpanda: stored earlier, asked first
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+is saved: true  [Some(true) #0]
+## Bitpanda: stored earlier, read first
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: true  [Some(true) #0]
+## Bitpanda: stored earlier, typed again unread
+made:   [None #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Bitpanda: stored earlier, removed unread
+made:   [None #0]
+remove: Ok(())  [Some(false) #1]
+    delete own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: false  [Some(false) #1]
+read: None  [Some(false) #1]
+## Bitpanda: a life
+made:   [None #0]
+save FirstUntidy: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "k3y ünï"
+is saved: true  [Some(true) #1]
+read: Some("k3y ünï")  [Some(true) #1]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "k3y ünï"
+save Second: Ok(())  [Some(true) #2]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "other"
+read: Some("other")  [Some(true) #2]
+save Incomplete: Ok(())  [Some(false) #3]
+    delete own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: false  [Some(false) #3]
+read: None  [Some(false) #3]
+save Second: Ok(())  [Some(true) #4]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "other"
+remove: Ok(())  [Some(false) #5]
+    delete own es.nico.degenview.bitpanda-data/api-key-v1
+remove: Ok(())  [Some(false) #5]
+    delete own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: false  [Some(false) #5]
+read: None  [Some(false) #5]
+## Bitpanda: nothing stored, writes refused
+made:   [None #0]
+refusing writes true, removals false
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.bitpanda-data/api-key-v1
+save First: Err(SecretStoreError("refused"))  [Some(false) #0]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "k3y ünï"
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+refusing writes false, removals false
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Bitpanda: stored and read, writes refused
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [Some(true) #0]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "other"
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+## Bitpanda: stored and unread, writes refused
+made:   [None #0]
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [None #0]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "other"
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.bitpanda-data/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+## Bitpanda: stored and read, removals refused
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+save Incomplete: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+## Bitpanda: stored and unread, removals refused
+made:   [None #0]
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [None #0]
+    delete own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.bitpanda-data/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+## Bitpanda: holds ""
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.bitpanda-data/api-key-v1
+read: None  [Some(false) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: false  [Some(false) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Bitpanda: holds "  "
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.bitpanda-data/api-key-v1
+read: Some("  ")  [Some(true) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: true  [Some(true) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Bitpanda: holds " padded "
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.bitpanda-data/api-key-v1
+read: Some(" padded ")  [Some(true) #0]
+    read own es.nico.degenview.bitpanda-data/api-key-v1
+is saved: true  [Some(true) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.bitpanda-data/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Twelve Data: nothing stored
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.twelvedata/api-key-v1
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+read: None  [Some(false) #0]
+is saved: false  [Some(false) #0]
+## Twelve Data: removing nothing
+made:   [None #0]
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.twelvedata/api-key-v1
+remove: Ok(())  [Some(false) #0]
+    delete own es.nico.degenview.twelvedata/api-key-v1
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+## Twelve Data: stored earlier, asked first
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.twelvedata/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+is saved: true  [Some(true) #0]
+## Twelve Data: stored earlier, read first
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+is saved: true  [Some(true) #0]
+## Twelve Data: stored earlier, typed again unread
+made:   [None #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Twelve Data: stored earlier, removed unread
+made:   [None #0]
+remove: Ok(())  [Some(false) #1]
+    delete own es.nico.degenview.twelvedata/api-key-v1
+is saved: false  [Some(false) #1]
+read: None  [Some(false) #1]
+## Twelve Data: a life
+made:   [None #0]
+save FirstUntidy: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "k3y ünï"
+is saved: true  [Some(true) #1]
+read: Some("k3y ünï")  [Some(true) #1]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "k3y ünï"
+save Second: Ok(())  [Some(true) #2]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "other"
+read: Some("other")  [Some(true) #2]
+save Incomplete: Ok(())  [Some(false) #3]
+    delete own es.nico.degenview.twelvedata/api-key-v1
+is saved: false  [Some(false) #3]
+read: None  [Some(false) #3]
+save Second: Ok(())  [Some(true) #4]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "other"
+remove: Ok(())  [Some(false) #5]
+    delete own es.nico.degenview.twelvedata/api-key-v1
+remove: Ok(())  [Some(false) #5]
+    delete own es.nico.degenview.twelvedata/api-key-v1
+is saved: false  [Some(false) #5]
+read: None  [Some(false) #5]
+## Twelve Data: nothing stored, writes refused
+made:   [None #0]
+refusing writes true, removals false
+is saved: false  [Some(false) #0]
+    exists own es.nico.degenview.twelvedata/api-key-v1
+save First: Err(SecretStoreError("refused"))  [Some(false) #0]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "k3y ünï"
+is saved: false  [Some(false) #0]
+read: None  [Some(false) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+refusing writes false, removals false
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Twelve Data: stored and read, writes refused
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [Some(true) #0]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "other"
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+## Twelve Data: stored and unread, writes refused
+made:   [None #0]
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))  [None #0]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "other"
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.twelvedata/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+## Twelve Data: stored and read, removals refused
+made:   [None #0]
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete own es.nico.degenview.twelvedata/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+save Incomplete: Err(SecretStoreError("refused"))  [Some(true) #0]
+    delete own es.nico.degenview.twelvedata/api-key-v1
+is saved: true  [Some(true) #0]
+read: Some("k3y ünï")  [Some(true) #0]
+## Twelve Data: stored and unread, removals refused
+made:   [None #0]
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))  [None #0]
+    delete own es.nico.degenview.twelvedata/api-key-v1
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.twelvedata/api-key-v1
+read: Some("k3y ünï")  [Some(true) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+## Twelve Data: holds ""
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.twelvedata/api-key-v1
+read: None  [Some(false) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+is saved: false  [Some(false) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Twelve Data: holds "  "
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.twelvedata/api-key-v1
+read: Some("  ")  [Some(true) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+is saved: true  [Some(true) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## Twelve Data: holds " padded "
+made:   [None #0]
+is saved: true  [Some(true) #0]
+    exists own es.nico.degenview.twelvedata/api-key-v1
+read: Some(" padded ")  [Some(true) #0]
+    read own es.nico.degenview.twelvedata/api-key-v1
+is saved: true  [Some(true) #0]
+save First: Ok(())  [Some(true) #1]
+    write own es.nico.degenview.twelvedata/api-key-v1 = "k3y ünï"
+read: Some("k3y ünï")  [Some(true) #1]
+## AI key: nothing stored
+made: 
+is saved: false
+    exists own es.nico.degenview.ai/anthropic-key-v1
+is saved: false
+read: None
+    read own es.nico.degenview.ai/anthropic-key-v1
+read: None
+is saved: false
+## AI key: removing nothing
+made: 
+is saved: false
+    exists own es.nico.degenview.ai/anthropic-key-v1
+remove: done
+    delete own es.nico.degenview.ai/anthropic-key-v1
+is saved: false
+read: None
+## AI key: stored earlier, asked first
+made: 
+is saved: true
+    exists own es.nico.degenview.ai/anthropic-key-v1
+is saved: true
+read: Some("k3y ünï")
+    read own es.nico.degenview.ai/anthropic-key-v1
+read: Some("k3y ünï")
+is saved: true
+## AI key: stored earlier, read first
+made: 
+read: Some("k3y ünï")
+    read own es.nico.degenview.ai/anthropic-key-v1
+is saved: true
+## AI key: stored earlier, typed again unread
+made: 
+save First: Ok(())
+    write own es.nico.degenview.ai/anthropic-key-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## AI key: stored earlier, removed unread
+made: 
+remove: done
+    delete own es.nico.degenview.ai/anthropic-key-v1
+is saved: false
+read: None
+## AI key: a life
+made: 
+save FirstUntidy: Ok(())
+    write own es.nico.degenview.ai/anthropic-key-v1 = "k3y ünï"
+is saved: true
+read: Some("k3y ünï")
+save First: Ok(())
+    write own es.nico.degenview.ai/anthropic-key-v1 = "k3y ünï"
+save Second: Ok(())
+    write own es.nico.degenview.ai/anthropic-key-v1 = "other"
+read: Some("other")
+save Incomplete: Ok(())
+    delete own es.nico.degenview.ai/anthropic-key-v1
+is saved: false
+read: None
+save Second: Ok(())
+    write own es.nico.degenview.ai/anthropic-key-v1 = "other"
+remove: done
+    delete own es.nico.degenview.ai/anthropic-key-v1
+remove: done
+    delete own es.nico.degenview.ai/anthropic-key-v1
+is saved: false
+read: None
+## AI key: nothing stored, writes refused
+made: 
+refusing writes true, removals false
+is saved: false
+    exists own es.nico.degenview.ai/anthropic-key-v1
+save First: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.ai/anthropic-key-v1 = "k3y ünï"
+is saved: true
+read: Some("k3y ünï")
+refusing writes false, removals false
+save First: Ok(())
+    write own es.nico.degenview.ai/anthropic-key-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## AI key: stored and read, writes refused
+made: 
+read: Some("k3y ünï")
+    read own es.nico.degenview.ai/anthropic-key-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.ai/anthropic-key-v1 = "other"
+is saved: true
+read: Some("other")
+## AI key: stored and unread, writes refused
+made: 
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.ai/anthropic-key-v1 = "other"
+is saved: true
+read: Some("other")
+## AI key: stored and read, removals refused
+made: 
+read: Some("k3y ünï")
+    read own es.nico.degenview.ai/anthropic-key-v1
+refusing writes false, removals true
+remove: done
+    delete own es.nico.degenview.ai/anthropic-key-v1
+is saved: false
+read: None
+save Incomplete: Ok(())
+    delete own es.nico.degenview.ai/anthropic-key-v1
+is saved: false
+read: None
+## AI key: stored and unread, removals refused
+made: 
+refusing writes false, removals true
+remove: done
+    delete own es.nico.degenview.ai/anthropic-key-v1
+is saved: false
+read: None
+## AI key: holds ""
+made: 
+is saved: true
+    exists own es.nico.degenview.ai/anthropic-key-v1
+read: None
+    read own es.nico.degenview.ai/anthropic-key-v1
+is saved: false
+save First: Ok(())
+    write own es.nico.degenview.ai/anthropic-key-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## AI key: holds "  "
+made: 
+is saved: true
+    exists own es.nico.degenview.ai/anthropic-key-v1
+read: Some("  ")
+    read own es.nico.degenview.ai/anthropic-key-v1
+is saved: true
+save First: Ok(())
+    write own es.nico.degenview.ai/anthropic-key-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## AI key: holds " padded "
+made: 
+is saved: true
+    exists own es.nico.degenview.ai/anthropic-key-v1
+read: Some(" padded ")
+    read own es.nico.degenview.ai/anthropic-key-v1
+is saved: true
+save First: Ok(())
+    write own es.nico.degenview.ai/anthropic-key-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## proxy password: nothing stored
+made: 
+is saved: false
+    exists own es.nico.degenview.network/proxy-password-v1
+is saved: false
+read: None
+    read own es.nico.degenview.network/proxy-password-v1
+read: None
+is saved: false
+## proxy password: removing nothing
+made: 
+is saved: false
+    exists own es.nico.degenview.network/proxy-password-v1
+remove: Ok(())
+    delete own es.nico.degenview.network/proxy-password-v1
+is saved: false
+read: None
+## proxy password: stored earlier, asked first
+made: 
+is saved: true
+    exists own es.nico.degenview.network/proxy-password-v1
+is saved: true
+read: Some("k3y ünï")
+    read own es.nico.degenview.network/proxy-password-v1
+read: Some("k3y ünï")
+is saved: true
+## proxy password: stored earlier, read first
+made: 
+read: Some("k3y ünï")
+    read own es.nico.degenview.network/proxy-password-v1
+is saved: true
+## proxy password: stored earlier, typed again unread
+made: 
+save First: Ok(())
+    write own es.nico.degenview.network/proxy-password-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## proxy password: stored earlier, removed unread
+made: 
+remove: Ok(())
+    delete own es.nico.degenview.network/proxy-password-v1
+is saved: false
+read: None
+## proxy password: a life
+made: 
+save FirstUntidy: Ok(())
+    write own es.nico.degenview.network/proxy-password-v1 = "  k3y ünï\n"
+is saved: true
+read: Some("  k3y ünï\n")
+save First: Ok(())
+    write own es.nico.degenview.network/proxy-password-v1 = "k3y ünï"
+save Second: Ok(())
+    write own es.nico.degenview.network/proxy-password-v1 = "other"
+read: Some("other")
+save Incomplete: Ok(())
+    delete own es.nico.degenview.network/proxy-password-v1
+is saved: false
+read: None
+save Second: Ok(())
+    write own es.nico.degenview.network/proxy-password-v1 = "other"
+remove: Ok(())
+    delete own es.nico.degenview.network/proxy-password-v1
+remove: Ok(())
+    delete own es.nico.degenview.network/proxy-password-v1
+is saved: false
+read: None
+## proxy password: nothing stored, writes refused
+made: 
+refusing writes true, removals false
+is saved: false
+    exists own es.nico.degenview.network/proxy-password-v1
+save First: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.network/proxy-password-v1 = "k3y ünï"
+is saved: true
+read: Some("k3y ünï")
+refusing writes false, removals false
+save First: Ok(())
+    write own es.nico.degenview.network/proxy-password-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## proxy password: stored and read, writes refused
+made: 
+read: Some("k3y ünï")
+    read own es.nico.degenview.network/proxy-password-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.network/proxy-password-v1 = "other"
+is saved: true
+read: Some("other")
+## proxy password: stored and unread, writes refused
+made: 
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.network/proxy-password-v1 = "other"
+is saved: true
+read: Some("other")
+## proxy password: stored and read, removals refused
+made: 
+read: Some("k3y ünï")
+    read own es.nico.degenview.network/proxy-password-v1
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))
+    delete own es.nico.degenview.network/proxy-password-v1
+is saved: false
+read: None
+save Incomplete: Err(SecretStoreError("refused"))
+    delete own es.nico.degenview.network/proxy-password-v1
+is saved: false
+read: None
+## proxy password: stored and unread, removals refused
+made: 
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))
+    delete own es.nico.degenview.network/proxy-password-v1
+is saved: false
+read: None
+## proxy password: holds ""
+made: 
+is saved: true
+    exists own es.nico.degenview.network/proxy-password-v1
+read: None
+    read own es.nico.degenview.network/proxy-password-v1
+is saved: false
+save First: Ok(())
+    write own es.nico.degenview.network/proxy-password-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## proxy password: holds "  "
+made: 
+is saved: true
+    exists own es.nico.degenview.network/proxy-password-v1
+read: Some("  ")
+    read own es.nico.degenview.network/proxy-password-v1
+is saved: true
+save First: Ok(())
+    write own es.nico.degenview.network/proxy-password-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## proxy password: holds " padded "
+made: 
+is saved: true
+    exists own es.nico.degenview.network/proxy-password-v1
+read: Some(" padded ")
+    read own es.nico.degenview.network/proxy-password-v1
+is saved: true
+save First: Ok(())
+    write own es.nico.degenview.network/proxy-password-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## broker: nothing stored
+made: 
+is saved: false
+    exists own es.nico.degenview.broker/acme-default-v1
+is saved: false
+read: None
+    read own es.nico.degenview.broker/acme-default-v1
+read: None
+is saved: false
+## broker: removing nothing
+made: 
+is saved: false
+    exists own es.nico.degenview.broker/acme-default-v1
+remove: Ok(())
+    delete own es.nico.degenview.broker/acme-default-v1
+is saved: false
+read: None
+## broker: stored earlier, asked first
+made: 
+is saved: true
+    exists own es.nico.degenview.broker/acme-default-v1
+is saved: true
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+    read own es.nico.degenview.broker/acme-default-v1
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+is saved: true
+## broker: stored earlier, read first
+made: 
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+    read own es.nico.degenview.broker/acme-default-v1
+is saved: true
+## broker: stored earlier, typed again unread
+made: 
+save First: Ok(())
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\"n1\",\"private_key\":\"line\\nline\"}"
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+## broker: stored earlier, removed unread
+made: 
+remove: Ok(())
+    delete own es.nico.degenview.broker/acme-default-v1
+is saved: false
+read: None
+## broker: a life
+made: 
+save FirstUntidy: Ok(())
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\" n1 \",\"private_key\":\"line\\nline\\n\"}"
+is saved: true
+read: Some("{\"name\":\" n1 \",\"private_key\":\"line\\nline\\n\"}")
+save First: Ok(())
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\"n1\",\"private_key\":\"line\\nline\"}"
+save Second: Ok(())
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\"n2\",\"private_key\":\"\"}"
+read: Some("{\"name\":\"n2\",\"private_key\":\"\"}")
+save Incomplete: Ok(())
+    delete own es.nico.degenview.broker/acme-default-v1
+is saved: false
+read: None
+save Second: Ok(())
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\"n2\",\"private_key\":\"\"}"
+remove: Ok(())
+    delete own es.nico.degenview.broker/acme-default-v1
+remove: Ok(())
+    delete own es.nico.degenview.broker/acme-default-v1
+is saved: false
+read: None
+## broker: nothing stored, writes refused
+made: 
+refusing writes true, removals false
+is saved: false
+    exists own es.nico.degenview.broker/acme-default-v1
+save First: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\"n1\",\"private_key\":\"line\\nline\"}"
+is saved: true
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+refusing writes false, removals false
+save First: Ok(())
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\"n1\",\"private_key\":\"line\\nline\"}"
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+## broker: stored and read, writes refused
+made: 
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+    read own es.nico.degenview.broker/acme-default-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\"n2\",\"private_key\":\"\"}"
+is saved: true
+read: Some("{\"name\":\"n2\",\"private_key\":\"\"}")
+## broker: stored and unread, writes refused
+made: 
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\"n2\",\"private_key\":\"\"}"
+is saved: true
+read: Some("{\"name\":\"n2\",\"private_key\":\"\"}")
+## broker: stored and read, removals refused
+made: 
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+    read own es.nico.degenview.broker/acme-default-v1
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))
+    delete own es.nico.degenview.broker/acme-default-v1
+is saved: true
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+save Incomplete: Err(SecretStoreError("refused"))
+    delete own es.nico.degenview.broker/acme-default-v1
+is saved: true
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+## broker: stored and unread, removals refused
+made: 
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))
+    delete own es.nico.degenview.broker/acme-default-v1
+is saved: true
+    exists own es.nico.degenview.broker/acme-default-v1
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+    read own es.nico.degenview.broker/acme-default-v1
+## broker: holds "not json"
+made: 
+is saved: true
+    exists own es.nico.degenview.broker/acme-default-v1
+read: None
+    read own es.nico.degenview.broker/acme-default-v1
+is saved: false
+save First: Ok(())
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\"n1\",\"private_key\":\"line\\nline\"}"
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+## broker: holds "{\"name\":\" \"}"
+made: 
+is saved: true
+    exists own es.nico.degenview.broker/acme-default-v1
+read: None
+    read own es.nico.degenview.broker/acme-default-v1
+is saved: false
+save First: Ok(())
+    write own es.nico.degenview.broker/acme-default-v1 = "{\"name\":\"n1\",\"private_key\":\"line\\nline\"}"
+read: Some("{\"name\":\"n1\",\"private_key\":\"line\\nline\"}")
+## snapshot key: nothing stored
+made: 
+is saved: Missing
+    exists own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Missing
+read: None
+    read own es.nico.degenview.snapshots/imgbb.key-v1
+read: None
+is saved: Missing
+## snapshot key: removing nothing
+made: 
+is saved: Missing
+    exists own es.nico.degenview.snapshots/imgbb.key-v1
+remove: done
+    delete own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Missing
+read: None
+## snapshot key: stored earlier, asked first
+made: 
+is saved: Saved
+    exists own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Saved
+read: Some("k3y ünï")
+    read own es.nico.degenview.snapshots/imgbb.key-v1
+read: Some("k3y ünï")
+is saved: Saved
+## snapshot key: stored earlier, read first
+made: 
+read: Some("k3y ünï")
+    read own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Saved
+## snapshot key: stored earlier, typed again unread
+made: 
+save First: Ok(())
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## snapshot key: stored earlier, removed unread
+made: 
+remove: done
+    delete own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Missing
+read: None
+## snapshot key: a life
+made: 
+save FirstUntidy: Ok(())
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "k3y ünï"
+is saved: Saved
+read: Some("k3y ünï")
+save First: Ok(())
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "k3y ünï"
+save Second: Ok(())
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "other"
+read: Some("other")
+save Incomplete: Ok(())
+    delete own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Missing
+read: None
+save Second: Ok(())
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "other"
+remove: done
+    delete own es.nico.degenview.snapshots/imgbb.key-v1
+remove: done
+    delete own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Missing
+read: None
+## snapshot key: nothing stored, writes refused
+made: 
+refusing writes true, removals false
+is saved: Missing
+    exists own es.nico.degenview.snapshots/imgbb.key-v1
+save First: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "k3y ünï"
+is saved: Missing
+read: None
+    read own es.nico.degenview.snapshots/imgbb.key-v1
+refusing writes false, removals false
+save First: Ok(())
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## snapshot key: stored and read, writes refused
+made: 
+read: Some("k3y ünï")
+    read own es.nico.degenview.snapshots/imgbb.key-v1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "other"
+is saved: Saved
+read: Some("k3y ünï")
+## snapshot key: stored and unread, writes refused
+made: 
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "other"
+is saved: Saved
+    exists own es.nico.degenview.snapshots/imgbb.key-v1
+read: Some("k3y ünï")
+    read own es.nico.degenview.snapshots/imgbb.key-v1
+## snapshot key: stored and read, removals refused
+made: 
+read: Some("k3y ünï")
+    read own es.nico.degenview.snapshots/imgbb.key-v1
+refusing writes false, removals true
+remove: done
+    delete own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Missing
+read: None
+save Incomplete: Ok(())
+    delete own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Missing
+read: None
+## snapshot key: stored and unread, removals refused
+made: 
+refusing writes false, removals true
+remove: done
+    delete own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Missing
+read: None
+## snapshot key: holds ""
+made: 
+is saved: Saved
+    exists own es.nico.degenview.snapshots/imgbb.key-v1
+read: None
+    read own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Missing
+save First: Ok(())
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## snapshot key: holds "  "
+made: 
+is saved: Saved
+    exists own es.nico.degenview.snapshots/imgbb.key-v1
+read: None
+    read own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Missing
+save First: Ok(())
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## snapshot key: holds " padded "
+made: 
+is saved: Saved
+    exists own es.nico.degenview.snapshots/imgbb.key-v1
+read: Some("padded")
+    read own es.nico.degenview.snapshots/imgbb.key-v1
+is saved: Saved
+save First: Ok(())
+    write own es.nico.degenview.snapshots/imgbb.key-v1 = "k3y ünï"
+read: Some("k3y ünï")
+## data source: nothing stored
+made: 
+is saved: not asked
+is saved: not asked
+read: None
+    read shared es.nico.degenview.data/rest-1
+read: None
+    read shared es.nico.degenview.data/rest-1
+is saved: not asked
+## data source: removing nothing
+made: 
+is saved: not asked
+remove: Ok(())
+    delete shared es.nico.degenview.data/rest-1
+is saved: not asked
+read: None
+    read shared es.nico.degenview.data/rest-1
+## data source: stored earlier, asked first
+made: 
+is saved: not asked
+is saved: not asked
+read: Some("k3y")
+    read shared es.nico.degenview.data/rest-1
+read: Some("k3y")
+    read shared es.nico.degenview.data/rest-1
+is saved: not asked
+## data source: stored earlier, read first
+made: 
+read: Some("k3y")
+    read shared es.nico.degenview.data/rest-1
+is saved: not asked
+## data source: stored earlier, typed again unread
+made: 
+save First: Ok(())
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"k3y ünï\"}"
+read: Some("k3y ünï")
+    read shared es.nico.degenview.data/rest-1
+## data source: stored earlier, removed unread
+made: 
+remove: Ok(())
+    delete shared es.nico.degenview.data/rest-1
+is saved: not asked
+read: None
+    read shared es.nico.degenview.data/rest-1
+## data source: a life
+made: 
+save FirstUntidy: Ok(())
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"  k3y ünï\\n\"}"
+is saved: not asked
+read: Some("  k3y ünï\n")
+    read shared es.nico.degenview.data/rest-1
+save First: Ok(())
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"k3y ünï\"}"
+save Second: Ok(())
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"other\"}"
+read: Some("other")
+    read shared es.nico.degenview.data/rest-1
+save Incomplete: Ok(())
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"\"}"
+is saved: not asked
+read: Some("")
+    read shared es.nico.degenview.data/rest-1
+save Second: Ok(())
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"other\"}"
+remove: Ok(())
+    delete shared es.nico.degenview.data/rest-1
+remove: Ok(())
+    delete shared es.nico.degenview.data/rest-1
+is saved: not asked
+read: None
+    read shared es.nico.degenview.data/rest-1
+## data source: nothing stored, writes refused
+made: 
+refusing writes true, removals false
+is saved: not asked
+save First: Err(SecretStoreError("refused"))
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"k3y ünï\"}"
+is saved: not asked
+read: None
+    read shared es.nico.degenview.data/rest-1
+refusing writes false, removals false
+save First: Ok(())
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"k3y ünï\"}"
+read: Some("k3y ünï")
+    read shared es.nico.degenview.data/rest-1
+## data source: stored and read, writes refused
+made: 
+read: Some("k3y")
+    read shared es.nico.degenview.data/rest-1
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"other\"}"
+is saved: not asked
+read: Some("k3y")
+    read shared es.nico.degenview.data/rest-1
+## data source: stored and unread, writes refused
+made: 
+refusing writes true, removals false
+save Second: Err(SecretStoreError("refused"))
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"other\"}"
+is saved: not asked
+read: Some("k3y")
+    read shared es.nico.degenview.data/rest-1
+## data source: stored and read, removals refused
+made: 
+read: Some("k3y")
+    read shared es.nico.degenview.data/rest-1
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))
+    delete shared es.nico.degenview.data/rest-1
+is saved: not asked
+read: Some("k3y")
+    read shared es.nico.degenview.data/rest-1
+save Incomplete: Ok(())
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"\"}"
+is saved: not asked
+read: Some("")
+    read shared es.nico.degenview.data/rest-1
+## data source: stored and unread, removals refused
+made: 
+refusing writes false, removals true
+remove: Err(SecretStoreError("refused"))
+    delete shared es.nico.degenview.data/rest-1
+is saved: not asked
+read: Some("k3y")
+    read shared es.nico.degenview.data/rest-1
+## data source: holds "not json"
+made: 
+is saved: not asked
+read: None
+    read shared es.nico.degenview.data/rest-1
+is saved: not asked
+save First: Ok(())
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"k3y ünï\"}"
+read: Some("k3y ünï")
+    read shared es.nico.degenview.data/rest-1
+## data source: holds "{\"origin\":\"https://other.test\",\"secret\":\"k3y\"}"
+made: 
+is saved: not asked
+read: None
+    read shared es.nico.degenview.data/rest-1
+is saved: not asked
+save First: Ok(())
+    write shared es.nico.degenview.data/rest-1 = "{\"origin\":\"https://api.test\",\"secret\":\"k3y ünï\"}"
+read: Some("k3y ünï")
+    read shared es.nico.degenview.data/rest-1
+## MCP seal:
+load, missing:
+    read own es.nico.degenview.mcp/seal-key-v1
+    exists own es.nico.degenview.mcp/seal-key-v1
+create:
+    exists own es.nico.degenview.mcp/seal-key-v1
+    write own es.nico.degenview.mcp/seal-key-v1
+load:
+    read own es.nico.degenview.mcp/seal-key-v1
+create again:
+    exists own es.nico.degenview.mcp/seal-key-v1
+rotate:
+    write own es.nico.degenview.mcp/seal-key-v1

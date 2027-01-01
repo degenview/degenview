@@ -28,7 +28,7 @@
 //!
 //! Buffers that held a secret are overwritten before they are freed. That is best effort: the
 //! caller's own `String` is not ours to wipe. Under `DEGENVIEW_NO_KEYCHAIN` the callers never reach
-//! this module (`keychain::webhook_secrets::is_disabled`).
+//! this module (`keychain::backend::is_disabled`).
 //!
 //! The Keychain's access groups do not exist here, so `Scope::shared_group` is ignored: an item is
 //! identified by its service and account alone.
@@ -39,7 +39,7 @@
 // Off Windows nothing but the tests reaches the helpers.
 #![cfg_attr(not(windows), allow(dead_code))]
 
-use crate::service::webhook::delivery::SecretStoreError;
+use crate::service::keychain::backend::SecretStoreError;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -241,7 +241,7 @@ mod os {
 #[cfg(windows)]
 mod seam {
     use super::*;
-    use crate::service::keychain::webhook_secrets::Scope;
+    use crate::service::keychain::backend::Scope;
     use std::sync::OnceLock;
 
     fn cache() -> &'static ExistsCache {
@@ -427,7 +427,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn credential_manager_round_trip() {
-        use crate::service::keychain::webhook_secrets::Scope;
+        use crate::service::keychain::backend::Scope;
 
         struct Cleanup(Scope, String);
         impl Drop for Cleanup {

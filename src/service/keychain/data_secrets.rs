@@ -4,11 +4,11 @@
 //! its secret again.
 //!
 //! The items are in the group the app shares with its alert helper, which reads the sources that
-//! feed alerts while the app is closed. Under `DEGENVIEW_NO_KEYCHAIN` they live in memory.
+//! feed alerts while the app is closed. Each call asks the storage, and nothing is remembered: the
+//! app may have saved or removed a secret since the helper last looked. Under
+//! `DEGENVIEW_NO_KEYCHAIN` they live in memory.
 
-use crate::service::keychain::api_keys::{KeyBackend, default_backend};
-use crate::service::keychain::webhook_secrets::Scope;
-use crate::service::webhook::delivery::SecretStoreError;
+use crate::service::keychain::backend::{KeyBackend, Scope, SecretStoreError, default_backend};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
@@ -65,7 +65,7 @@ impl DataSecrets {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
 
     #[test]
     fn a_secret_is_given_out_only_for_the_server_it_was_typed_for() {

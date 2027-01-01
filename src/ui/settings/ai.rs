@@ -889,7 +889,7 @@ fn conversations(ui: &mut egui::Ui, actions: &mut Vec<AiAction>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
     use crate::service::llm::mock::MockProvider;
     use crate::service::work_queue::wait_until;
 

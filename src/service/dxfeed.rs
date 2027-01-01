@@ -8,11 +8,11 @@
 use crate::model::custom::Secret;
 use crate::model::dxfeed::{Access, Credentials, Endpoint, Settings, SignIn, SignInFailure};
 use crate::service::cache;
+use crate::service::keychain::backend::SecretStoreError;
 use crate::service::keychain::data_secrets::DataSecrets;
 use crate::service::live;
 use crate::service::net::ws;
 use crate::service::tastytrade::{self, QuoteToken};
-use crate::service::webhook::delivery::SecretStoreError;
 use degenview_market::ports::dxlink::{Connection, DxLink, Error};
 use degenview_market::venue::socket::Session;
 use degenview_market_core::DataSource;
