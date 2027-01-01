@@ -16,8 +16,6 @@ use crate::model::webhook::{
 };
 use crate::service::keychain::backend::SecretStoreError;
 use crate::service::net::agent::FollowingAgent;
-use std::collections::HashMap;
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// TradingView cancels a request that takes longer than three seconds.
@@ -72,14 +70,16 @@ pub trait WebhookSecretStore: Send + Sync {
     fn remove(&self, endpoint: EndpointId);
 }
 
-/// A store for tests and for builds with no Keychain.
+/// A store for tests.
+#[cfg(test)]
 #[derive(Default)]
 pub struct InMemoryWebhookSecretStore {
-    secrets: Mutex<HashMap<EndpointId, String>>,
+    secrets: std::sync::Mutex<std::collections::HashMap<EndpointId, String>>,
     /// Set to make `set_secret` fail, for testing rollback.
     pub fails_to_write: std::sync::atomic::AtomicBool,
 }
 
+#[cfg(test)]
 impl InMemoryWebhookSecretStore {
     pub fn set(&self, endpoint: EndpointId, secret: &str) {
         if let Ok(mut secrets) = self.secrets.lock() {
@@ -88,6 +88,7 @@ impl InMemoryWebhookSecretStore {
     }
 }
 
+#[cfg(test)]
 impl WebhookSecretStore for InMemoryWebhookSecretStore {
     fn secret(&self, endpoint: EndpointId) -> Option<String> {
         self.secrets.lock().ok()?.get(&endpoint).cloned()
@@ -220,7 +221,7 @@ mod tests {
     use super::*;
     use std::io::{Read, Write};
     use std::net::TcpListener;
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
     /// Records every request and answers from a script.
     #[derive(Default)]
