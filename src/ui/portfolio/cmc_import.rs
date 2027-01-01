@@ -14,13 +14,14 @@ use crate::ui::kit::sheet_parts::{problem_card, status_dot};
 use crate::ui::portfolio::grid;
 use crate::ui::portfolio::import_preview::warning_title;
 use crate::ui::portfolio::table::paint_asset_icon;
+use crate::ui::portfolio::text_stack::TextStack;
 use crate::ui::theme;
 use crate::ui::{
     chart::picker_kit::{art, widgets},
     kit,
 };
 use degenview_market_core::DataSource;
-use eframe::egui::{self, Color32, Id, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Align, Color32, Id, Rect, Sense, Stroke, Ui, Vec2, pos2, vec2};
 use std::collections::{HashMap, HashSet};
 
 pub const SIZE: Vec2 = Vec2::new(720.0, 680.0);
@@ -537,7 +538,6 @@ fn fee_section(ui: &mut Ui, state: &mut CmcImportState, preview: &CmcPreview) {
         ),
         None,
     );
-    let secondary = theme::text_secondary();
     egui::Frame::new()
         .fill(theme::quaternary(0.4))
         .stroke(Stroke::new(1.0, theme::separator().gamma_multiply(0.6)))
@@ -547,116 +547,115 @@ fn fee_section(ui: &mut Ui, state: &mut CmcImportState, preview: &CmcPreview) {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 0.0;
             if state.is_resolving_fee_fx {
-                let (row, _) =
-                    ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
-                let label = kit::galley(
-                    ui,
-                    tr!("Fetching historical exchange rates\u{2026}"),
-                    kit::size::SUBHEADLINE + 1.0,
-                    kit::REGULAR,
-                    secondary,
-                    row.width() - 60.0,
-                );
-                ui.painter().galley(
-                    pos2(row.left(), row.center().y - label.size().y / 2.0),
-                    label,
-                    Color32::PLACEHOLDER,
-                );
-                let percent = kit::galley(
-                    ui,
-                    &progress_text(state.fee_fx_progress),
-                    kit::size::SUBHEADLINE + 1.0,
-                    kit::MEDIUM,
-                    theme::text_primary(),
-                    60.0,
-                );
-                ui.painter().galley(
-                    pos2(
-                        row.right() - percent.size().x,
-                        row.center().y - percent.size().y / 2.0,
-                    ),
-                    percent,
-                    Color32::PLACEHOLDER,
-                );
-                ui.add_space(10.0);
-                let (bar, _) =
-                    ui.allocate_exact_size(vec2(ui.available_width(), 6.0), Sense::hover());
-                ui.painter().rect_filled(bar, 3.0, theme::quaternary(1.0));
-                let mut fill = bar;
-                fill.set_width((bar.width() * state.fee_fx_progress.clamp(0.0, 1.0)).max(6.0));
-                ui.painter().rect_filled(fill, 3.0, theme::up());
+                fee_progress(ui, state.fee_fx_progress);
             } else if failed.is_empty() {
-                let (row, _) =
-                    ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
-                icons::paint(
-                    ui.painter(),
-                    Rect::from_center_size(
-                        pos2(row.left() + 7.0, row.center().y),
-                        Vec2::splat(13.0),
-                    ),
-                    Icon::Check,
-                    theme::up(),
-                );
-                let label = kit::galley(
-                    ui,
-                    tr!("Historical exchange rates loaded"),
-                    kit::size::SUBHEADLINE + 1.0,
-                    kit::MEDIUM,
-                    theme::up(),
-                    row.width() - 24.0,
-                );
-                ui.painter().galley(
-                    pos2(row.left() + 22.0, row.center().y - label.size().y / 2.0),
-                    label,
-                    Color32::PLACEHOLDER,
-                );
+                fee_rates_loaded(ui);
             }
             for (index, (id, title, error)) in failed.into_iter().enumerate() {
                 if index > 0 {
                     ui.add_space(4.0);
                 }
-                let (row, _) = ui.allocate_exact_size(
-                    vec2(ui.available_width(), FEE_ROW_HEIGHT),
-                    Sense::hover(),
-                );
-                let middle = row.center().y;
-                let (left, clicked) = matching::bordered_button(
-                    ui,
-                    Id::unique(("cmc-fee-skip", &id)),
-                    row.right(),
-                    middle,
-                    tr!("Skip Item"),
-                );
-                if clicked {
+                if failed_fee_row(ui, &id, &title, &error) {
                     state.skipped_row_ids.insert(id);
                 }
-                let width = left - 12.0 - row.left();
-                let title = kit::galley(
-                    ui,
-                    &title,
-                    kit::size::BODY,
-                    kit::MEDIUM,
-                    theme::text_primary(),
-                    width,
-                );
-                let error = kit::galley(
-                    ui,
-                    &error,
-                    kit::size::CAPTION + 0.5,
-                    kit::REGULAR,
-                    theme::down(),
-                    width,
-                );
-                let top = middle - (title.size().y + 2.0 + error.size().y) / 2.0;
-                ui.painter()
-                    .galley(pos2(row.left(), top), title.clone(), Color32::PLACEHOLDER);
-                ui.painter().galley(
-                    pos2(row.left(), top + title.size().y + 2.0),
-                    error,
-                    Color32::PLACEHOLDER,
-                );
             }
         });
+}
+
+/// How far the rates are, in words and as a bar.
+fn fee_progress(ui: &mut Ui, progress: f32) {
+    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
+    let label = kit::galley(
+        ui,
+        tr!("Fetching historical exchange rates\u{2026}"),
+        kit::size::SUBHEADLINE + 1.0,
+        kit::REGULAR,
+        theme::text_secondary(),
+        row.width() - 60.0,
+    );
+    ui.painter().galley(
+        pos2(row.left(), row.center().y - label.size().y / 2.0),
+        label,
+        Color32::PLACEHOLDER,
+    );
+    let percent = kit::galley(
+        ui,
+        &progress_text(progress),
+        kit::size::SUBHEADLINE + 1.0,
+        kit::MEDIUM,
+        theme::text_primary(),
+        60.0,
+    );
+    ui.painter().galley(
+        pos2(
+            row.right() - percent.size().x,
+            row.center().y - percent.size().y / 2.0,
+        ),
+        percent,
+        Color32::PLACEHOLDER,
+    );
+    ui.add_space(10.0);
+    let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 6.0), Sense::hover());
+    ui.painter().rect_filled(bar, 3.0, theme::quaternary(1.0));
+    let mut fill = bar;
+    fill.set_width((bar.width() * progress.clamp(0.0, 1.0)).max(6.0));
+    ui.painter().rect_filled(fill, 3.0, theme::up());
+}
+
+fn fee_rates_loaded(ui: &mut Ui) {
+    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
+    icons::paint(
+        ui.painter(),
+        Rect::from_center_size(pos2(row.left() + 7.0, row.center().y), Vec2::splat(13.0)),
+        Icon::Check,
+        theme::up(),
+    );
+    let label = kit::galley(
+        ui,
+        tr!("Historical exchange rates loaded"),
+        kit::size::SUBHEADLINE + 1.0,
+        kit::MEDIUM,
+        theme::up(),
+        row.width() - 24.0,
+    );
+    ui.painter().galley(
+        pos2(row.left() + 22.0, row.center().y - label.size().y / 2.0),
+        label,
+        Color32::PLACEHOLDER,
+    );
+}
+
+/// A fee whose rate could not be fetched, and why. Returns whether Skip Item was clicked.
+fn failed_fee_row(ui: &mut Ui, id: &str, title: &str, error: &str) -> bool {
+    let (row, _) =
+        ui.allocate_exact_size(vec2(ui.available_width(), FEE_ROW_HEIGHT), Sense::hover());
+    let middle = row.center().y;
+    let (left, clicked) = matching::bordered_button(
+        ui,
+        Id::unique(("cmc-fee-skip", id)),
+        row.right(),
+        middle,
+        tr!("Skip Item"),
+    );
+    let width = left - 12.0 - row.left();
+    let title = kit::galley(
+        ui,
+        title,
+        kit::size::BODY,
+        kit::MEDIUM,
+        theme::text_primary(),
+        width,
+    );
+    let error = kit::galley(
+        ui,
+        error,
+        kit::size::CAPTION + 0.5,
+        kit::REGULAR,
+        theme::down(),
+        width,
+    );
+    TextStack::new(2.0, [title, error]).paint(ui.painter(), pos2(row.left(), middle), Align::Min);
+    clicked
 }
 
 /// The footer's leading side: how many transactions go in and how many stay out.

@@ -3,15 +3,17 @@
 //! The bars and the row count are pure and tested; hovering a row shows where its market
 //! started and where it stands.
 
-use super::{chip, loading_pill, tone_color, tooltip};
+use super::{Instead, chip, loaded, tone_color, tooltip};
 use crate::i18n::tr;
-use crate::model::portfolio::card::{CardData, PortfolioCard};
+use crate::model::portfolio::card::{CardData, Performer, PortfolioCard};
+use crate::model::portfolio::format::PortfolioValueFormatter;
+use crate::model::portfolio::{PortfolioAsset, PortfolioHolding};
 use crate::ui::icons::Icon;
 use crate::ui::kit;
-use crate::ui::portfolio::charts::empty_message;
 use crate::ui::portfolio::table::paint_asset_icon;
+use crate::ui::portfolio::text_stack::TextStack;
 use crate::ui::theme;
-use eframe::egui::{Color32, Id, Pos2, Rect, Ui, Vec2};
+use eframe::egui::{Align, Color32, Painter, Pos2, Rect, Stroke, Ui, Vec2};
 
 const ROW_HEIGHT: f32 = 38.0;
 const FOOTER_HEIGHT: f32 = 22.0;
@@ -112,65 +114,39 @@ pub(super) fn paint_summary(ui: &Ui, row: Rect, card: &PortfolioCard, data: &Car
 pub(super) fn paint(
     ui: &Ui,
     area: Rect,
-    _id: Id,
     card: &PortfolioCard,
     data: &CardData,
     pointer: Option<Pos2>,
-) {
+) -> Result<(), Instead> {
     let performance = &data.performance;
-    if data.loading || (data.loading_performance && performance.ranked.is_empty()) {
+    let ranked = &performance.ranked;
+    if data.loading || (data.loading_performance && ranked.is_empty()) {
         paint_skeleton(ui, area);
-        let message = if data.loading {
-            tr!("Loading market data…")
-        } else {
-            tr!("Reading price history…")
-        };
-        loading_pill(ui, area, message);
-        return;
+        loaded(data)?;
+        return Err(Instead::Loading(tr!("Reading price history…")));
     }
     if data.holdings.is_empty() {
-        empty_message(
-            ui,
-            area,
-            Icon::BarChart,
-            tr!("No Holdings"),
-            tr!("Add transactions to see how your assets perform."),
-        );
-        return;
+        return Err(Instead::Nothing {
+            icon: Icon::BarChart,
+            title: tr!("No Holdings"),
+            detail: tr!("Add transactions to see how your assets perform."),
+        });
     }
-    if performance.ranked.is_empty() {
-        empty_message(
-            ui,
-            area,
-            Icon::BarChart,
-            tr!("No Price History"),
-            tr!("None of the holdings has price history for this range."),
-        );
-        return;
+    if ranked.is_empty() {
+        return Err(Instead::Nothing {
+            icon: Icon::BarChart,
+            title: tr!("No Price History"),
+            detail: tr!("None of the holdings has price history for this range."),
+        });
     }
 
     let painter = ui.painter_at(area);
-    let ranked = &performance.ranked;
-    let has_note = performance.unpriced > 0;
-    let rows = visible_rows(area.height(), ranked.len(), has_note).max(1);
+    let rows = visible_rows(area.height(), ranked.len(), performance.unpriced > 0).max(1);
     let shown = &ranked[..rows.min(ranked.len())];
     let changes: Vec<f64> = shown.iter().map(|performer| performer.change).collect();
     let (zero, bars) = bars(&changes);
-
-    let wide = area.width() >= 330.0;
-    let ticker_column = if wide { TICKER_COLUMN } else { 58.0 };
-    let bar_left = area.left() + 12.0 + ICON_SIZE + 8.0 + ticker_column;
-    let bar_right = area.right() - 12.0 - RIGHT_COLUMN - 10.0;
-    let zone = Rect::from_min_max(
-        Pos2::new(bar_left, area.top()),
-        Pos2::new(bar_right.max(bar_left), area.bottom()),
-    );
-    let show_bars = zone.width() >= MIN_BAR_ZONE;
-    let hovered = pointer.and_then(|p| {
-        (area.contains(p) && p.y >= area.top()).then(|| ((p.y - area.top()) / ROW_HEIGHT) as usize)
-    });
-
-    if show_bars {
+    let columns = Columns::new(area);
+    if let Some(zone) = columns.bars {
         // The zero line, behind the rows.
         let x = zone.left() + zone.width() * zero;
         painter.line_segment(
@@ -178,86 +154,111 @@ pub(super) fn paint(
                 Pos2::new(x, area.top() + 4.0),
                 Pos2::new(x, area.top() + rows as f32 * ROW_HEIGHT - 4.0),
             ],
-            eframe::egui::Stroke::new(1.0, theme::separator()),
+            Stroke::new(1.0, theme::separator()),
         );
     }
+    let hovered = pointer
+        .filter(|pointer| area.contains(*pointer))
+        .map(|pointer| (pointer, ((pointer.y - area.top()) / ROW_HEIGHT) as usize));
+    for (index, (performer, bar)) in shown.iter().zip(bars).enumerate() {
+        let row = PerformerRow {
+            performer,
+            holding: data
+                .holdings
+                .iter()
+                .find(|holding| holding.asset.key == performer.asset_key),
+            formatter: data.formatter,
+            active: hovered.is_some_and(|(_, row)| row == index),
+        };
+        let top = area.top() + index as f32 * ROW_HEIGHT;
+        row.paint(ui, &painter, &columns, top, bar);
+    }
+    paint_footer(
+        ui,
+        &painter,
+        area,
+        ranked.len() - shown.len(),
+        performance.unpriced,
+    );
+    if let Some((pointer, index)) = hovered
+        && let Some(performer) = shown.get(index)
+    {
+        let anchor = Pos2::new(pointer.x, area.top() + index as f32 * ROW_HEIGHT);
+        paint_tooltip(ui, area, anchor, performer, card, data.formatter);
+    }
+    Ok(())
+}
 
-    for (index, performer) in shown.iter().enumerate() {
-        let row = Rect::from_min_size(
-            Pos2::new(area.left() + 4.0, area.top() + index as f32 * ROW_HEIGHT),
-            Vec2::new(area.width() - 8.0, ROW_HEIGHT),
+/// Where the parts of every row go across the card.
+struct Columns {
+    area: Rect,
+    /// The left edge of the ticker, after the icon.
+    text: f32,
+    ticker_width: f32,
+    /// The bars' zone, where there is room for one.
+    bars: Option<Rect>,
+    /// The right edge of the figures.
+    right: f32,
+    /// Wide enough for the asset's name under its ticker.
+    wide: bool,
+}
+
+impl Columns {
+    fn new(area: Rect) -> Self {
+        let wide = area.width() >= 330.0;
+        let ticker_width = if wide { TICKER_COLUMN } else { 58.0 };
+        let text = area.left() + 12.0 + ICON_SIZE + 8.0;
+        let right = area.right() - 12.0;
+        let bar_left = text + ticker_width;
+        let bar_right = right - RIGHT_COLUMN - 10.0;
+        let zone = Rect::from_min_max(
+            Pos2::new(bar_left, area.top()),
+            Pos2::new(bar_right.max(bar_left), area.bottom()),
         );
-        let active = hovered == Some(index);
-        if active {
+        Self {
+            area,
+            text,
+            ticker_width,
+            bars: (zone.width() >= MIN_BAR_ZONE).then_some(zone),
+            right,
+            wide,
+        }
+    }
+}
+
+/// One ranked holding: its icon and name, its bar, and what it changed by.
+struct PerformerRow<'a> {
+    performer: &'a Performer,
+    holding: Option<&'a PortfolioHolding>,
+    formatter: PortfolioValueFormatter,
+    /// Under the pointer.
+    active: bool,
+}
+
+impl PerformerRow<'_> {
+    fn paint(&self, ui: &Ui, painter: &Painter, columns: &Columns, top: f32, bar: Bar) {
+        let row = Rect::from_min_size(
+            Pos2::new(columns.area.left() + 4.0, top),
+            Vec2::new(columns.area.width() - 8.0, ROW_HEIGHT),
+        );
+        let middle = row.center().y;
+        if self.active {
             painter.rect_filled(row.shrink2(Vec2::new(0.0, 2.0)), 8.0, theme::ink(10));
         }
-        let holding = data
-            .holdings
-            .iter()
-            .find(|holding| holding.asset.key == performer.asset_key);
-        if let Some(holding) = holding {
+        if let Some(holding) = self.holding {
+            let centre = Pos2::new(columns.area.left() + 12.0 + ICON_SIZE / 2.0, middle);
             paint_asset_icon(
                 ui,
-                Rect::from_center_size(
-                    Pos2::new(area.left() + 12.0 + ICON_SIZE / 2.0, row.center().y),
-                    Vec2::splat(ICON_SIZE),
-                ),
+                Rect::from_center_size(centre, Vec2::splat(ICON_SIZE)),
                 &holding.asset,
             );
         }
-        let tone = data.formatter.tone(Some(performer.change));
-        let color = tone_color(tone);
-        let ticker = kit::galley(
-            ui,
-            &performer.ticker,
-            12.5,
-            kit::SEMIBOLD,
-            theme::text_primary(),
-            ticker_column,
-        );
-        let text_left = area.left() + 12.0 + ICON_SIZE + 8.0;
-        let name = holding.map(|holding| {
-            if holding.asset.name.is_empty() {
-                holding
-                    .asset
-                    .embedded_name()
-                    .unwrap_or(&holding.asset.symbol)
-                    .to_owned()
-            } else {
-                holding.asset.name.clone()
-            }
-        });
-        let detail = name
-            .filter(|name| wide && !name.eq_ignore_ascii_case(&performer.ticker))
-            .map(|name| {
-                kit::galley(
-                    ui,
-                    &name,
-                    10.0,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                    ticker_column,
-                )
-            });
-        let block = ticker.size().y + detail.as_ref().map_or(0.0, |d| d.size().y);
-        let top = row.center().y - block / 2.0;
-        painter.galley(
-            Pos2::new(text_left, top),
-            ticker.clone(),
-            Color32::PLACEHOLDER,
-        );
-        if let Some(detail) = detail {
-            painter.galley(
-                Pos2::new(text_left, top + ticker.size().y),
-                detail,
-                Color32::PLACEHOLDER,
-            );
-        }
-
-        if show_bars {
-            let bar = bars[index];
+        self.name(ui, columns)
+            .paint(painter, Pos2::new(columns.text, middle), Align::Min);
+        let color = tone_color(self.formatter.tone(Some(self.performer.change)));
+        if let Some(zone) = columns.bars {
             let track = Rect::from_min_size(
-                Pos2::new(zone.left(), row.center().y - 4.0),
+                Pos2::new(zone.left(), middle - 4.0),
                 Vec2::new(zone.width(), 8.0),
             );
             painter.rect_filled(track, 4.0, theme::ink(9));
@@ -268,111 +269,122 @@ pub(super) fn paint(
             painter.rect_filled(
                 fill,
                 4.0,
-                color.gamma_multiply(if active { 1.0 } else { 0.85 }),
+                color.gamma_multiply(if self.active { 1.0 } else { 0.85 }),
             );
         }
+        self.figures(ui, color)
+            .paint(painter, Pos2::new(columns.right, middle), Align::Max);
+    }
 
+    /// The ticker, over the asset's name when that says more and there is room.
+    fn name(&self, ui: &Ui, columns: &Columns) -> TextStack {
+        let ticker = &self.performer.ticker;
+        let name = self
+            .holding
+            .filter(|_| columns.wide)
+            .map(|holding| asset_name(&holding.asset))
+            .filter(|name| !name.eq_ignore_ascii_case(ticker));
+        let line = |text: &str, size: f32, weight: f32, color: Color32| {
+            kit::galley(ui, text, size, weight, color, columns.ticker_width)
+        };
+        let ticker = line(ticker, 12.5, kit::SEMIBOLD, theme::text_primary());
+        let name = name.map(|name| line(name, 10.0, kit::REGULAR, theme::text_secondary()));
+        TextStack::new(0.0, [Some(ticker), name].into_iter().flatten())
+    }
+
+    /// The change in percent, over what it was worth.
+    fn figures(&self, ui: &Ui, color: Color32) -> TextStack {
         let percent = kit::galley(
             ui,
-            &data.formatter.signed_percent(performer.change, 2),
+            &self.formatter.signed_percent(self.performer.change, 2),
             12.5,
             kit::SEMIBOLD,
             color,
             RIGHT_COLUMN,
         );
-        let amount = performer.amount.map(|amount| {
+        let amount = self.performer.amount.map(|amount| {
             kit::galley(
                 ui,
-                &data.formatter.signed_money(amount),
+                &self.formatter.signed_money(amount),
                 10.0,
                 kit::REGULAR,
                 theme::text_secondary(),
                 RIGHT_COLUMN,
             )
         });
-        let right = area.right() - 12.0;
-        let block = percent.size().y + amount.as_ref().map_or(0.0, |a| a.size().y);
-        let top = row.center().y - block / 2.0;
-        painter.galley(
-            Pos2::new(right - percent.size().x, top),
-            percent.clone(),
-            Color32::PLACEHOLDER,
-        );
-        if let Some(amount) = amount {
-            painter.galley(
-                Pos2::new(right - amount.size().x, top + percent.size().y),
-                amount,
-                Color32::PLACEHOLDER,
-            );
-        }
+        TextStack::new(0.0, [Some(percent), amount].into_iter().flatten())
     }
+}
 
-    // Footer: what was cut and what could not be ranked.
-    let hidden = ranked.len() - shown.len();
-    if hidden > 0 || has_note {
-        let mut parts = Vec::new();
-        if hidden > 0 {
-            parts.push(tr!("+{hidden} more", hidden = hidden));
-        }
-        if has_note {
-            parts.push(tr!("{n} unpriced", n = performance.unpriced));
-        }
-        let galley = kit::galley(
-            ui,
-            &parts.join("  ·  "),
-            10.5,
-            kit::REGULAR,
-            theme::text_tertiary(),
-            area.width() - 24.0,
-        );
-        painter.galley(
-            Pos2::new(
-                area.left() + 14.0,
-                area.bottom() - FOOTER_HEIGHT / 2.0 - galley.size().y / 2.0 - 2.0,
-            ),
-            galley,
-            Color32::PLACEHOLDER,
-        );
+fn asset_name(asset: &PortfolioAsset) -> &str {
+    if asset.name.is_empty() {
+        asset.embedded_name().unwrap_or(&asset.symbol)
+    } else {
+        &asset.name
     }
+}
 
-    if let (Some(index), Some(pointer)) = (hovered, pointer)
-        && let Some(performer) = shown.get(index)
-    {
-        let color = tone_color(data.formatter.tone(Some(performer.change)));
-        tooltip(
-            ui,
-            Pos2::new(pointer.x, area.top() + index as f32 * ROW_HEIGHT),
-            area,
-            &[
-                (
-                    tr!(
-                        "{ticker} · {change}",
-                        ticker = performer.ticker,
-                        change = data.formatter.signed_percent(performer.change, 2)
-                    ),
-                    13.0,
-                    kit::SEMIBOLD,
-                    color,
-                ),
-                (
-                    format!(
-                        "{} → {}",
-                        performer.format.format(performer.start_price),
-                        performer.format.format(performer.price)
-                    ),
-                    11.0,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ),
-                (
-                    tr!("over {period}", period = card.range.period_name()),
-                    10.5,
-                    kit::REGULAR,
-                    theme::text_tertiary(),
-                ),
-            ],
-        );
+/// What was cut and what could not be ranked.
+fn paint_footer(ui: &Ui, painter: &Painter, area: Rect, hidden: usize, unpriced: usize) {
+    let mut parts = Vec::new();
+    if hidden > 0 {
+        parts.push(tr!("+{hidden} more", hidden = hidden));
     }
+    if unpriced > 0 {
+        parts.push(tr!("{n} unpriced", n = unpriced));
+    }
+    if parts.is_empty() {
+        return;
+    }
+    let galley = kit::galley(
+        ui,
+        &parts.join("  ·  "),
+        10.5,
+        kit::REGULAR,
+        theme::text_tertiary(),
+        area.width() - 24.0,
+    );
+    painter.galley(
+        Pos2::new(
+            area.left() + 14.0,
+            area.bottom() - FOOTER_HEIGHT / 2.0 - galley.size().y / 2.0 - 2.0,
+        ),
+        galley,
+        Color32::PLACEHOLDER,
+    );
+}
+
+/// Where the hovered row's market started and where it stands.
+fn paint_tooltip(
+    ui: &Ui,
+    area: Rect,
+    anchor: Pos2,
+    performer: &Performer,
+    card: &PortfolioCard,
+    formatter: PortfolioValueFormatter,
+) {
+    let change = tr!(
+        "{ticker} · {change}",
+        ticker = performer.ticker,
+        change = formatter.signed_percent(performer.change, 2)
+    );
+    let prices = format!(
+        "{} → {}",
+        performer.format.format(performer.start_price),
+        performer.format.format(performer.price)
+    );
+    let period = tr!("over {period}", period = card.range.period_name());
+    let color = tone_color(formatter.tone(Some(performer.change)));
+    tooltip(
+        ui,
+        anchor,
+        area,
+        &[
+            (change, 13.0, kit::SEMIBOLD, color),
+            (prices, 11.0, kit::REGULAR, theme::text_secondary()),
+            (period, 10.5, kit::REGULAR, theme::text_tertiary()),
+        ],
+    );
 }
 
 /// Pulsing placeholder rows while the first prices arrive.

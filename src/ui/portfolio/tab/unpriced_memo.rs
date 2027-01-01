@@ -5,12 +5,13 @@
 
 use crate::model::portfolio::gaps::UnpricedAsset;
 use std::collections::HashSet;
+use std::sync::Arc;
 
 #[derive(Default)]
 pub(super) struct UnpricedMemo {
     /// The ledger (`PortfolioHost::revision`) and the portfolios the assets were found for.
     found_for: Option<(u64, HashSet<u64>)>,
-    assets: Vec<UnpricedAsset>,
+    assets: Arc<[UnpricedAsset]>,
 }
 
 impl UnpricedMemo {
@@ -21,16 +22,16 @@ impl UnpricedMemo {
         revision: u64,
         portfolios: &HashSet<u64>,
         find: impl FnOnce() -> Vec<UnpricedAsset>,
-    ) -> &[UnpricedAsset] {
+    ) -> Arc<[UnpricedAsset]> {
         let fresh = self
             .found_for
             .as_ref()
             .is_some_and(|(held, scope)| *held == revision && scope == portfolios);
         if !fresh {
-            self.assets = find();
+            self.assets = find().into();
             self.found_for = Some((revision, portfolios.clone()));
         }
-        &self.assets
+        Arc::clone(&self.assets)
     }
 }
 

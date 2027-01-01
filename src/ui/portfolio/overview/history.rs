@@ -6,7 +6,7 @@ use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{MEDIUM, REGULAR};
 use crate::ui::portfolio::blocks::{panel, text_at};
-use crate::ui::portfolio::charts::{self, HistoryInput};
+use crate::ui::portfolio::charts::history::{HistoryInput, show_history};
 use crate::ui::portfolio::history_notice;
 use crate::ui::theme;
 use eframe::egui::{self, Align, Align2, CursorIcon, Pos2, Rect, Sense, Stroke, Vec2, pos2};
@@ -39,7 +39,7 @@ pub(super) fn history_card(
             );
             let loading =
                 input.is_loading_initial || (input.is_loading_history && input.history.is_empty());
-            charts::show_history(
+            show_history(
                 ui,
                 &HistoryInput {
                     snapshots: input.history,

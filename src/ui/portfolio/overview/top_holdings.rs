@@ -9,12 +9,13 @@ use crate::model::portfolio::PortfolioHolding;
 use crate::model::portfolio::format::PortfolioValueFormatter;
 use crate::ui::accessibility;
 use crate::ui::icons::Icon;
-use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
-use crate::ui::portfolio::blocks::{caption_color, draw, line, panel};
+use crate::ui::kit::{self, MEDIUM, REGULAR};
+use crate::ui::portfolio::blocks::{caption_color, line, panel};
 use crate::ui::portfolio::empty;
 use crate::ui::portfolio::table;
+use crate::ui::portfolio::text_stack::{TextStack, paint_asset_names};
 use crate::ui::theme;
-use eframe::egui::{self, CursorIcon, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
+use eframe::egui::{self, Align, CursorIcon, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 
 pub(super) fn top_holdings_panel(
     ui: &mut Ui,
@@ -113,18 +114,15 @@ fn top_holding_row(
         REGULAR,
         secondary,
     );
-    let right_height = value.size().y + 3.0 + percent.size().y;
-    let right_top = row.center().y - right_height / 2.0;
-    draw(ui, pos2(right - value.size().x, right_top), &value);
-    let line_y = right_top + value.size().y + 3.0;
-    draw(ui, pos2(right - percent.size().x, line_y), &percent);
+    let value_width = value.size().x;
+    let percent_height = percent.size().y;
+    let figures = TextStack::new(3.0, [value, percent]);
+    let bar_middle = row.center().y + figures.height() / 2.0 - percent_height / 2.0;
+    figures.paint(ui.painter(), pos2(right, row.center().y), Align::Max);
     // The bar grows with the row, so a wide page does not leave it a stub far from its name.
     let bar_width = (row.width() * 0.22).clamp(64.0, 240.0);
     let bar = Rect::from_center_size(
-        pos2(
-            right - 44.0 - 6.0 - bar_width / 2.0,
-            line_y + percent.size().y / 2.0,
-        ),
+        pos2(right - 44.0 - 6.0 - bar_width / 2.0, bar_middle),
         vec2(bar_width, 4.0),
     );
     ui.painter().rect_filled(bar, 2.0, theme::ink(28));
@@ -136,27 +134,16 @@ fn top_holding_row(
 
     let text_left = icon.right() + 10.0;
     let text_width = (bar.left() - 12.0 - text_left)
-        .min(right - value.size().x - 12.0 - text_left)
+        .min(right - value_width - 12.0 - text_left)
         .max(30.0);
-    let ticker = kit::galley(
+    paint_asset_names(
         ui,
-        &holding.asset.display_ticker(),
+        pos2(text_left, row.center().y),
+        text_width,
         kit::size::SUBHEADLINE,
-        SEMIBOLD,
-        theme::text_primary(),
-        text_width,
-    );
-    let name = kit::galley(
-        ui,
+        &holding.asset.display_ticker(),
         &(input.subtitle)(&holding.asset),
-        kit::size::CAPTION,
-        REGULAR,
-        secondary,
-        text_width,
     );
-    let top = row.center().y - (ticker.size().y + 1.0 + name.size().y) / 2.0;
-    draw(ui, pos2(text_left, top), &ticker);
-    draw(ui, pos2(text_left, top + ticker.size().y + 1.0), &name);
 
     if response.clicked() {
         actions.push(OverviewAction::Select(holding.asset.key.clone()));

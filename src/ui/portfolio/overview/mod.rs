@@ -206,7 +206,7 @@ fn allocation_panel(
         Icon::PieChart,
         tr!("Allocation"),
         |_, ui| {
-            charts::show_allocation(
+            charts::allocation::show_allocation(
                 ui,
                 input.holdings,
                 input.formatter,
