@@ -1307,7 +1307,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   - Theme rows mirror Settings (Automatic, bundled and custom names, selected check,
     Configure Themes…). Read `EditorThemeHost::choices()` only while open. `SetEditorTheme`
     uses the shared host's `select`; `OpenThemeSettings` sends
-    `PineStudioAction::OpenEditorThemeSettings` to `SettingsHost::open_editor_themes`.
+    `PineStudioAction::OpenEditorThemeSettings` to `SettingsHost::open_page`.
     `with_script_store` uses a placeholder host in tests.
   - Every Studio context action also appears in the strip except actions on individual list
     rows (Problems, Logs, debug variables, watches and breakpoint list).

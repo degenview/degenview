@@ -222,7 +222,7 @@ request descriptions for the checklist.
   the edit: the crate's `edit_session::EditSession`, worded by `trading/edit/`); what they *read* goes through `TradingBackend`; a test
   fails if `ui/` or `workspace/` name a broker's runtime or the host (Settings ▸ Brokers excepted).
   Still on `BrokerHost`: Settings ▸ Brokers (it manages connections). The user's choices are
-  `TradingHub::prefs`. The hub is handed to each window (`WindowEnv`), not read from a global.
+  `TradingHub::prefs`. The hub is handed to each chart tab (`ChartHosts`), not read from a global.
   `trading/` does not import `ui` (a test checks). The findings, evidence and proposed fixes are in
   [reviews/broker-architecture-follow-ups.md](reviews/broker-architecture-follow-ups.md).
 

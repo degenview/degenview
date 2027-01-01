@@ -21,7 +21,7 @@ numbers undercount a busy moment (below).
 | `Liquidation`, `Side`, `MinSize`, the rolling `Tape` and its `Snapshot` (totals, rows) | `crates/market-core/src/liquidation/mod.rs` (pure; tests in `tests.rs`) |
 | The sockets | `crates/market/src/<exchange>/liquidations.rs` (session and parser; `ExchangeVenue::liquidations`, `None` for a spot exchange) |
 | The lease and the feed | `service/liquidation/mod.rs` (`LiquidationFeed`), on `service/stream` |
-| Owning the feed, the per-frame snapshot cache | `host/liquidation/mod.rs` (`LiquidationHost`, one for the app, in `WindowEnv`) |
+| Owning the feed, the per-frame snapshot cache | `host/liquidation/mod.rs` (`LiquidationHost`, one for the app, in `ChartHosts`) |
 | The panel | `ui/market_flow/mod.rs` (`show`, `usd`); one file per mode body (`flow.rs`, `book/`) |
 | The tab's side of it, docking | `workspace/market_flow.rs`; the button is in `ui/workspace/toolbar.rs` |
 
