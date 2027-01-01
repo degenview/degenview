@@ -701,6 +701,22 @@ fn the_counts_of_a_session_are_not_another_scripts() {
 }
 
 #[test]
+fn an_editor_left_open_is_not_another_scripts() {
+    let mut desk = Desk::new();
+    for id in ["two", "one"] {
+        desk.panel.script_changed(id);
+        desk.write(SOURCE);
+        desk.toggle(9);
+    }
+    desk.panel.gutter(GutterEvent::Edit { line: 9 });
+    desk.panel.ui.editing_watch = Some((0, "close".to_owned()));
+    // The other script's breakpoint has the same id, and its first watch the same place.
+    desk.panel.script_changed("two");
+    assert_eq!(desk.ids(), [1]);
+    assert!(desk.panel.ui.editor.is_none() && desk.panel.ui.editing_watch.is_none());
+}
+
+#[test]
 fn a_condition_replaced_by_one_as_long_is_checked_again() {
     let mut desk = Desk::new();
     desk.toggle(9);

@@ -220,11 +220,13 @@ impl DebugPanel {
         self.notice = None;
         self.console.clear();
         self.bar_break = None;
+        self.ui.stop_editing();
     }
 
     pub fn script_deleted(&mut self, id: &str) {
         if self.kept.forget(id) {
             self.end_session();
+            self.ui.stop_editing();
         }
     }
 

@@ -128,6 +128,12 @@ impl PanelUi {
         self.open_rows.insert(key)
     }
 
+    /// Closes what edits a breakpoint or a watch: another script's have the same ids and places.
+    pub fn stop_editing(&mut self) {
+        self.editor = None;
+        self.editing_watch = None;
+    }
+
     /// The editor, if it is the one of the breakpoint `id`.
     pub fn editor_of(&mut self, id: u64) -> Option<&mut BreakpointEditor> {
         self.editor.as_mut().filter(|editor| editor.id == id)
