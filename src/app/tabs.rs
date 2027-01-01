@@ -1,5 +1,6 @@
 use super::AppAction;
 use super::DegenViewApp;
+use super::tab_factory;
 use super::window::WindowEnv;
 use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
@@ -636,19 +637,10 @@ impl TabState {
 }
 
 impl DegenViewApp {
-    /// A tab with no chart: it opens on the empty page, as a new Swift tab does.
     /// Adds an empty chart tab and returns its id.
     pub(super) fn add_tab(&mut self, window: Option<WindowId>) -> u64 {
         let id = self.tabs.allocate_id();
-        let slot = TabSlot::new(TabContent::Chart(Box::new(ChartWorkspace::empty(
-            id,
-            Timeframe::DAY_1,
-            Arc::clone(&self.watchlist),
-            self.quote_book.clone(),
-            self.quote_coordinator.clone(),
-            self.store.clone(),
-        ))));
-        self.tabs.register(slot, window);
+        self.tabs.register(self.tab_factory.empty_chart(id), window);
         id
     }
 
@@ -706,23 +698,14 @@ impl DegenViewApp {
         ctx: &egui::Context,
     ) {
         let id = self.tabs.allocate_id();
-        let mut workspace = ChartWorkspace::new_for_watchlist(
-            id,
-            &item,
-            Arc::clone(&self.watchlist),
-            self.quote_book.clone(),
-            self.quote_coordinator.clone(),
-            self.store.clone(),
-            ctx,
-        );
+        let mut workspace = self.tab_factory.market_workspace(id, &item, ctx);
         if let Some((timeframe, session)) = context {
             workspace.set_timeframe_for_mcp(timeframe, ctx);
             if let Some(target) = workspace.focused_pine_target() {
                 let _ = workspace.set_session(target.on.chart_id, session, ctx);
             }
         }
-        self.tabs
-            .register(TabSlot::new(TabContent::Chart(Box::new(workspace))), None);
+        self.tabs.register(tab_factory::chart(workspace), None);
     }
 
     pub(super) fn open_portfolio(&mut self, ctx: &egui::Context) {
@@ -735,10 +718,6 @@ impl DegenViewApp {
         }
 
         let id = self.tabs.allocate_id();
-        let slot = TabSlot::new(TabContent::Portfolio(Box::new(PortfolioTab::new(
-            id,
-            self.portfolio_quotes.clone(),
-        ))));
-        self.tabs.register(slot, None);
+        self.tabs.register(self.tab_factory.portfolio(id), None);
     }
 }

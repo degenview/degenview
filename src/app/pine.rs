@@ -1,7 +1,6 @@
 use super::DegenViewApp;
 
 use super::tabs::TabContent;
-use super::tabs::TabSlot;
 use crate::pine_studio::PineStudio;
 use degenview_market_core::lock::lock;
 use eframe::egui;
@@ -36,12 +35,7 @@ impl DegenViewApp {
         }
 
         let id = self.tabs.allocate_id();
-        let slot = TabSlot::new(TabContent::Pine(Box::new(PineStudio::new(
-            id,
-            self.store.clone(),
-            self.editor_themes.clone(),
-        ))));
-        self.tabs.register(slot, None);
+        self.tabs.register(self.tab_factory.pine(id), None);
     }
 
     /// Opens the Pine Studio (the tab there already is, or a new one) on a log message's call.

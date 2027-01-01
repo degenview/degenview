@@ -10,6 +10,8 @@ mod mcp;
 mod pine;
 mod session;
 mod settings_window;
+mod startup;
+mod tab_factory;
 mod tabs;
 mod window;
 
@@ -17,46 +19,25 @@ use crate::app::alert::AlertCoordinator;
 use crate::app::chart_hosts::ChartHosts;
 use crate::app::commands::ActionQueue;
 use crate::app::mcp::McpState;
-use crate::app::session::PersistedSpecialTab;
-use crate::app::session::PersistedSpecialTabKind;
-use crate::app::session::PersistedTab;
 use crate::app::session::SessionState;
-use crate::app::session::next_tab_id;
-use crate::app::tabs::TabContent;
-use crate::app::tabs::TabSlot;
+use crate::app::tab_factory::TabFactory;
 use crate::app::tabs::TabState;
 use crate::clock::now_ms;
-use crate::host::alert::AlertHost;
 use crate::host::app_theme::AppThemeHost;
 use crate::host::editor_theme::EditorThemeHost;
-use crate::host::paper::PaperHost;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::portfolio::PortfolioHost;
-use crate::host::portfolio::card::PortfolioCardEnv;
-use crate::host::settings::forms::SharedForms;
 use crate::host::settings::{SettingsHost, SettingsPage};
 use crate::host::setup::SetupAssistant;
-use crate::host::snapshot::SnapshotHost;
-use crate::host::tab::link::TabLinkHost;
-use crate::host::tab::title::TabTitleHost;
-use crate::host::tab::window::Placement;
 use crate::host::update::UpdateHost;
 use crate::model::alert::AlertState;
-use crate::service::notify::Notify;
-
-use crate::model::tab::saved_window::{self, SavedWindow};
+use crate::model::tab::saved_window;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::native_bridge;
-use crate::pine_studio::PineStudio;
-use crate::service::alert::macos_notifications::{self, Notifier};
-use crate::service::fx::FxRateService;
-use crate::service::portfolio::quotes::PortfolioQuoteFeed;
+use crate::service::alert::macos_notifications::Notifier;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::watchlist::WatchlistStore;
-use crate::ui::portfolio::tab::PortfolioTab;
-use crate::workspace::ChartWorkspace;
-use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
@@ -127,11 +108,11 @@ enum AppAction {
 
 pub struct DegenViewApp {
     tabs: TabState,
+    tab_factory: TabFactory,
     store: SharedStore,
     watchlist: Arc<Mutex<WatchlistStore>>,
     quote_book: WatchlistQuoteBook,
     quote_coordinator: WatchlistQuoteCoordinator,
-    portfolio_quotes: PortfolioQuoteFeed,
     portfolio: Arc<Mutex<PortfolioHost>>,
     /// What every window's charts share: the trading venues, the event and market-flow feeds.
     charts: ChartHosts,
@@ -167,322 +148,6 @@ pub struct DegenViewApp {
     session: SessionState,
     /// Present / backend prefs from Settings ▸ Graphics; applied to the surface each logic frame.
     graphics_prefs: crate::graphics::prefs::GraphicsPrefs,
-}
-
-impl DegenViewApp {
-    pub fn new(
-        creation: &eframe::CreationContext<'_>,
-        store: SharedStore,
-        sync_factory: Option<Arc<dyn crate::sync::transport::TransportFactory>>,
-    ) -> Self {
-        // The saved theme is worn before anything is drawn.
-        let loaded_themes = lock(&store).load_app_themes();
-        let mode = loaded_themes.mode;
-        let app_themes = AppThemeHost::new(loaded_themes);
-        crate::ui::theme::install(&creation.egui_ctx, mode);
-        app_themes.attach(&creation.egui_ctx);
-        crate::ui::kit::window_text::install(&creation.egui_ctx);
-        egui_extras::install_image_loaders(&creation.egui_ctx);
-        crate::service::annotation::asset_host::install(
-            &creation.egui_ctx,
-            crate::service::annotation::asset_host::AssetHost::new(store.clone()),
-        );
-        crate::service::cache::control::launch(&creation.egui_ctx);
-        crate::service::archive::set_enabled(
-            store
-                .lock()
-                .ok()
-                .and_then(|store| store.setting(crate::service::archive::SETTING_KEY))
-                .unwrap_or(false),
-        );
-        crate::service::archive::launch();
-        if let Ok(store) = store.lock() {
-            crate::service::ibkr::load(&store);
-        }
-        background::adopt_script_favorites(&store);
-        // Before the tabs are restored: their charts take the scripts as the library has them.
-        if let Some(mut scripts) = crate::store::scripts::ScriptStore::default_location() {
-            let _ = scripts.all_scripts();
-        }
-        native_bridge::install(&creation.egui_ctx);
-        if crate::ui::window::chrome::rounded_corners()
-            && let Some(render_state) = creation.wgpu_render_state.as_ref()
-        {
-            crate::ui::window::corners::install(render_state);
-        }
-
-        let watchlist = Arc::new(Mutex::new(WatchlistStore::new(store.clone())));
-        let quote_book = WatchlistQuoteBook::default();
-        let quoted = Notify::from(&creation.egui_ctx);
-        let quote_coordinator =
-            WatchlistQuoteCoordinator::new(quote_book.clone(), Arc::new(move || quoted.notify()));
-        crate::ui::chart::symbol_picker::install_quotes(
-            &creation.egui_ctx,
-            crate::service::watchlist_quotes::QuoteAccess {
-                book: quote_book.clone(),
-                coordinator: quote_coordinator.clone(),
-            },
-        );
-        let fx_rates = Arc::new(FxRateService::live(
-            crate::service::cache::disk::global().directory(crate::service::cache::disk::Kind::Fx),
-        ));
-        let priced = Notify::from(&creation.egui_ctx);
-        let portfolio_quotes = PortfolioQuoteFeed::new(
-            quote_book.clone(),
-            quote_coordinator.clone(),
-            fx_rates.clone(),
-            Arc::new(move || priced.notify()),
-        );
-
-        let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store.clone())));
-        let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
-        // Live trading: shared by every window, outside the paper lock. A broker with saved
-        // credentials connects now (on its own thread), so an account is live when it is wanted.
-        let broker_host = crate::host::broker::BrokerHost::production(store.clone());
-        broker_host.attach(&creation.egui_ctx);
-        // The venues the user chose: connects every saved key and each chosen broker that needs none.
-        let trading_hub = crate::host::trading::TradingHub::new(
-            broker_host.clone(),
-            paper.clone(),
-            Some(store.clone()),
-        );
-        trading_hub.connect_enabled();
-        let snapshots = SnapshotHost::load(store.clone());
-        {
-            // The secure storage is asked off the window's thread; a window that showed "checking"
-            // is drawn again when it answers.
-            let checked = crate::host::settings::notify(&creation.egui_ctx);
-            snapshots
-                .secrets()
-                .set_on_ready(Arc::new(move || checked.notify()));
-        }
-        let tab_title_host = TabTitleHost::load(store.clone());
-        let tab_link_host = TabLinkHost::load(store.clone());
-        let editor_themes = {
-            let loaded = lock(&store).load_editor_themes();
-            let listed = crate::host::settings::notify(&creation.egui_ctx);
-            let catalog = crate::service::editor_theme::fonts::FontCatalog::start(
-                crate::service::editor_theme::fonts::system_font_dirs(),
-                move || listed.notify(),
-            );
-            let host = EditorThemeHost::new(loaded, catalog);
-            host.attach(&creation.egui_ctx);
-            host
-        };
-        let updates = UpdateHost::load(&store);
-        let graphics_prefs = store
-            .lock()
-            .ok()
-            .map(|store| crate::host::settings::graphics::load(&store))
-            .unwrap_or_default();
-        let forms = SharedForms::default();
-        let settings_host = Arc::new(Mutex::new(SettingsHost::new(
-            forms.clone(),
-            snapshots.clone(),
-            editor_themes.clone(),
-            app_themes.clone(),
-            tab_title_host.clone(),
-        )));
-        if let Some(state) = creation.wgpu_render_state.as_ref() {
-            let info = state.adapter.get_info();
-            let adapter = if info.name.is_empty() {
-                format!("{:?}", info.device_type)
-            } else {
-                info.name.clone()
-            };
-            let backend = format!("{:?}", info.backend);
-            if let Ok(mut host) = settings_host.lock() {
-                host.set_graphics_info(adapter, backend, graphics_prefs.backend);
-            }
-        }
-        let mcp = {
-            let asked = Notify::from(&creation.egui_ctx);
-            McpState::load(
-                store.clone(),
-                Arc::new(move || asked.notify()),
-                crate::mcp::state::QuoteAccess {
-                    book: quote_book.clone(),
-                    coordinator: quote_coordinator.clone(),
-                },
-            )
-        };
-        let alert_host = {
-            let store = lock(&store);
-            AlertHost::load(&store, now_ms())
-        };
-        let pine_host = Arc::new(Mutex::new({
-            let store = lock(&store);
-            PineSubscriptionHost::load(&store)
-        }));
-        let sync = {
-            let synced = crate::host::settings::notify(&creation.egui_ctx);
-            let backups = crate::paths::data_dir()
-                .map(|dir| dir.join("SyncBackups"))
-                .unwrap_or_else(|| std::env::temp_dir().join("DegenViewSyncBackups"));
-            crate::host::sync::SyncHost::new(
-                store.clone(),
-                sync_factory,
-                crate::store::scripts::ScriptStore::default_location(),
-                backups,
-                Arc::new(move || synced.notify()),
-            )
-        };
-        let setup = SetupAssistant::new(store.clone(), forms, sync.clone(), &creation.egui_ctx);
-        let actions = ActionQueue::default();
-        let notifier = macos_notifications::default_notifier();
-        let alerts = AlertCoordinator::new(
-            alert_host,
-            Arc::clone(&notifier),
-            Arc::clone(&fx_rates),
-            !lock(&pine_host).subscriptions().is_empty(),
-        );
-        let pine_worker = crate::host::alert::pine_worker::PineWorker::start(
-            store.clone(),
-            notifier.clone(),
-            Some(pine_host.clone()),
-        );
-
-        let (saved_tabs, saved_next_id) = {
-            let store = lock(&store);
-            (
-                store.documents::<PersistedTab>("tab"),
-                store.setting::<u64>("session.next_id").unwrap_or(2),
-            )
-        };
-
-        // Rows a newer version wrote stay in the table untouched; see `UnknownTab`.
-        let (kept, saved_tabs): (Vec<_>, Vec<_>) = saved_tabs
-            .into_iter()
-            .partition(|tab| matches!(tab, PersistedTab::Unknown(_)));
-        let next_id = next_tab_id(saved_next_id, &kept);
-
-        let (slots, next_id) = if saved_tabs.is_empty() {
-            let (first_id, next_id) = if kept.iter().any(|tab| tab.id() == 1) {
-                (next_id, next_id + 1)
-            } else {
-                (1, next_id)
-            };
-            (
-                vec![TabSlot::new(TabContent::Chart(Box::new(
-                    ChartWorkspace::empty(
-                        first_id,
-                        Timeframe::DAY_1,
-                        Arc::clone(&watchlist),
-                        quote_book.clone(),
-                        quote_coordinator.clone(),
-                        store.clone(),
-                    ),
-                )))],
-                next_id,
-            )
-        } else {
-            let mut has_portfolio = false;
-            let mut has_pine = false;
-            let tabs = saved_tabs
-                .into_iter()
-                .filter_map(|saved| match saved {
-                    PersistedTab::Chart(workspace) => Some(TabSlot::new(TabContent::Chart(
-                        Box::new(ChartWorkspace::restored(
-                            *workspace,
-                            Arc::clone(&watchlist),
-                            quote_book.clone(),
-                            quote_coordinator.clone(),
-                            store.clone(),
-                            &creation.egui_ctx,
-                        )),
-                    ))),
-                    PersistedTab::Special(PersistedSpecialTab {
-                        id,
-                        kind: PersistedSpecialTabKind::Portfolio,
-                    }) if !has_portfolio => {
-                        has_portfolio = true;
-                        Some(TabSlot::new(TabContent::Portfolio(Box::new(
-                            PortfolioTab::new(id, portfolio_quotes.clone()),
-                        ))))
-                    }
-                    PersistedTab::Special(PersistedSpecialTab {
-                        id,
-                        kind: PersistedSpecialTabKind::Pine,
-                    }) if !has_pine => {
-                        has_pine = true;
-                        Some(TabSlot::new(TabContent::Pine(Box::new(PineStudio::new(
-                            id,
-                            store.clone(),
-                            editor_themes.clone(),
-                        )))))
-                    }
-                    PersistedTab::Special(_) | PersistedTab::Unknown(_) => None,
-                })
-                .collect();
-            (tabs, next_id)
-        };
-
-        let work_area = native_bridge::main_work_area().map(|[x, y, width, height]| {
-            egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, height))
-        });
-        // Where the user left the window, if that still fits these displays.
-        let saved_window = lock(&store).setting::<SavedWindow>(saved_window::KEY);
-        let first_window = saved_window
-            .as_ref()
-            .and_then(|saved| {
-                Placement::from_saved(saved, &native_bridge::screen_layout(), work_area)
-            })
-            .unwrap_or_else(|| Placement::for_work_area(work_area));
-        let tabs = TabState::restore(slots, next_id, first_window, tab_title_host, tab_link_host);
-        if let Some(saved) = saved_window {
-            tabs.windows().seed_saved(saved);
-        }
-        let sec_contact = lock(&store)
-            .setting::<String>(crate::service::fundamentals::CONTACT_KEY)
-            .unwrap_or_default();
-        let fundamentals =
-            crate::host::fundamentals::FundamentalsHost::start(&creation.egui_ctx, &sec_contact);
-        if let Some(fundamentals) = &fundamentals {
-            mcp.attach_fundamentals(fundamentals);
-        }
-        Self {
-            tabs,
-            store,
-            watchlist,
-            quote_book,
-            quote_coordinator,
-            charts: ChartHosts {
-                card_env: PortfolioCardEnv::new(Arc::clone(&portfolio), portfolio_quotes.clone()),
-                paper,
-                trading_hub,
-                snapshots,
-                liquidations: Default::default(),
-                taker_flow: crate::host::taker_flow::TakerFlowHost::new(
-                    crate::service::taker_flow::euro_rate(fx_rates),
-                ),
-                depth: Default::default(),
-                fundamentals,
-                calendar: Default::default(),
-                news: Default::default(),
-            },
-            portfolio_quotes,
-            portfolio,
-            broker_host,
-            settings_host,
-            financials: Default::default(),
-            app_themes,
-            editor_themes,
-            mcp,
-            alerts,
-            pine_host,
-            _pine_worker: pine_worker,
-            check_legacy_alerts: true,
-            updates,
-            setup,
-            reopen_on_exit: false,
-            sync,
-            script_signature: 0,
-            notifier,
-            actions,
-            session: SessionState::new(kept),
-            graphics_prefs,
-        }
-    }
 }
 
 impl eframe::App for DegenViewApp {

@@ -1,10 +1,12 @@
-use super::session::PersistedSession;
+use super::session::{
+    PersistedSession, PersistedSpecialTab, PersistedSpecialTabKind, PersistedTab,
+};
 use super::window::set_window_title;
 use super::*;
 use crate::workspace::PersistedChart;
 use crate::workspace::PersistedWorkspace;
 use degenview_chart_core::grid::{self, ChartColumn};
-use degenview_market_core::DataSource;
+use degenview_market_core::{DataSource, Timeframe};
 
 fn title_commands(ctx: &egui::Context, title: &str) -> usize {
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
