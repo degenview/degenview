@@ -23,23 +23,11 @@ pub enum MeasureKind {
 }
 
 impl MeasureKind {
-    #[cfg(test)]
-    pub const ALL: [Self; 3] = [Self::Price, Self::Date, Self::DateAndPrice];
-
     pub const fn tool(self) -> Tool {
         match self {
             Self::Price => Tool::PriceRange,
             Self::Date => Tool::DateRange,
             Self::DateAndPrice => Tool::DateAndPriceRange,
-        }
-    }
-
-    pub const fn of_tool(tool: Tool) -> Option<Self> {
-        match tool {
-            Tool::PriceRange => Some(Self::Price),
-            Tool::DateRange => Some(Self::Date),
-            Tool::DateAndPriceRange => Some(Self::DateAndPrice),
-            _ => None,
         }
     }
 
@@ -105,10 +93,7 @@ mod tests {
     }
 
     #[test]
-    fn every_kind_is_one_tool_and_says_what_it_measures() {
-        for kind in MeasureKind::ALL {
-            assert_eq!(MeasureKind::of_tool(kind.tool()), Some(kind));
-        }
+    fn every_kind_says_what_it_measures() {
         assert!(MeasureKind::Price.has_price() && !MeasureKind::Price.has_time());
         assert!(!MeasureKind::Date.has_price() && MeasureKind::Date.has_time());
         assert!(MeasureKind::DateAndPrice.has_price() && MeasureKind::DateAndPrice.has_time());

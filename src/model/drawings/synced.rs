@@ -104,7 +104,7 @@ fn read<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Drawing, D::Error>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::drawings::DRAWING_FORMAT;
+    use crate::model::drawings::format::DRAWING_FORMAT;
     use crate::model::{Anchor, Tool};
 
     fn shared(id: u64) -> SyncedDrawing {

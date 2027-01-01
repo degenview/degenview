@@ -4,7 +4,8 @@ Twelve drawing tools in a fifth flyout off the strip, the **Forecast** tile, in 
 TradingView gives them: FORECASTING AND MEASUREMENT, VOLUME-BASED and MEASURERS. They are drawings
 like every other (placed, previewed, selected, moved, reshaped, restyled, hidden by timeframe,
 locked, undone, saved, synced, listed in the Object tree, drawn in snapshots): a tool is a row of
-`Tool::spec`, a `Geometry` variant and a projection. This page is what is specific to them.
+`Tool::spec` (described in `model/drawings/tool/forecast.rs`), a `Geometry` variant and a
+projection. This page is what is specific to them.
 
 Three things hold for all of them:
 

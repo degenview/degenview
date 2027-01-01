@@ -245,12 +245,12 @@ records are last-writer-wins one by one, so a merge can leave drawings disagreei
 counts is the one with the highest `rev` ([Object tree](chart-context-menu.md#groups)); every Mac
 holding the same records reads the same groups.
 
-The rule: **a new tool is a new `Geometry` variant. A change to an existing tool's stored form that an
-older build would lose (a new field it ignores) must write `"since": N` in the drawing's body, with
-`DRAWING_FORMAT` in `model/drawings/mod.rs` raised to N.** A field that only some drawings use can be left
-out of the row while it holds its default (as the style fields are) and needs no marker until it is
-set. Nothing tells a person on the older build that a drawing is hidden except the Object tree row;
-a count elsewhere would be easy to add.
+The rule: **a new tool is a new `Geometry` variant. A change to an existing tool's stored form that
+an older build would lose (a new field it ignores) must write `"since": N` in the drawing's body,
+with `DRAWING_FORMAT` in `model/drawings/format/mod.rs` raised to N.** A field that only some
+drawings use can be left out of the row while it holds its default (as the style fields are) and
+needs no marker until it is set. Nothing tells a person on the older build that a drawing is hidden
+except the Object tree row; a count elsewhere would be easy to add.
 
 A chart's compared markets (`overlays` in the layout's chart rows, [chart overlays](chart-overlays.md))
 are the same: no marker, dropped by an older build that re-saves the layout, which makes a "conflict

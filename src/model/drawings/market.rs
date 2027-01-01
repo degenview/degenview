@@ -196,7 +196,8 @@ mod tests {
         let saved = serde_json::to_string(&back).unwrap();
         assert!(!saved.contains("SUSDTUSDT"), "{saved}");
     }
-    use crate::model::drawings::{Anchor, Tool};
+    use crate::model::drawings::Anchor;
+    use crate::model::drawings::tool::Tool;
     use serde_json::json;
 
     fn line(id: u64) -> Drawing {

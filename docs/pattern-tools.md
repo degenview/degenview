@@ -4,7 +4,8 @@ Fourteen drawing tools in a fourth flyout off the strip, the **Patterns** tile, 
 sections TradingView gives them: CHART PATTERNS, ELLIOTT WAVES and CYCLES. They are the same kind of
 thing as every other drawing (placed, previewed, selected, moved, reshaped, restyled, hidden by
 timeframe, locked, undone, saved, synced, listed in the Object tree, drawn in snapshots): a tool is
-a row of `Tool::spec`, a `Geometry` variant and a projection. This page is what is specific to them.
+a row of `Tool::spec` (described in `model/drawings/tool/patterns.rs`), a `Geometry` variant and a
+projection. This page is what is specific to them.
 
 The tools are **manual drawings**. Nothing here scans the price for a pattern or a wave, scores one,
 or moves a pivot the user placed. TradingView's Elliott help describes its rules (wave 2 never
