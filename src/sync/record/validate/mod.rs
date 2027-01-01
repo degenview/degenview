@@ -27,6 +27,95 @@ pub const MAX_JSON_DEPTH: usize = 64;
 /// Prices and timestamps in millisecond epochs stay far below this.
 pub const MAX_ABS_NUMBER: f64 = 1e18;
 
+/// The rule a record broke. Nobody is shown these: they say in a test or a debugger what was wrong
+/// with a record that waits in the inbox.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum Rejection {
+    #[error("schema version 0")]
+    SchemaVersionZero,
+    #[error("payload is {bytes} bytes")]
+    PayloadTooLarge { bytes: usize },
+    #[error("payload is not valid JSON")]
+    NotJson,
+    #[error("payload is nested too deeply")]
+    NestedTooDeeply,
+    #[error("a number is out of range")]
+    NumberOutOfRange,
+    #[error("payload is not an object")]
+    NotAnObject,
+    #[error("`{key}` is missing or not a list")]
+    NotAList { key: &'static str },
+    #[error("`{key}` is missing")]
+    NameMissing { key: &'static str },
+    #[error("`{key}` is too long")]
+    NameTooLong { key: &'static str },
+    #[error("{} has no numeric id", .kind.prefix())]
+    NoNumericId { kind: EntityKind },
+    #[error("{} id does not match its record name", .kind.prefix())]
+    OtherId { kind: EntityKind },
+    #[error("setting is not synced")]
+    SettingNotSynced,
+    #[error("setting is too large")]
+    SettingTooLarge,
+    #[error("layout has {count} charts")]
+    TooManyCharts { count: usize },
+    #[error("chart has no id")]
+    ChartWithoutId,
+    #[error("an applied Pine source is too long")]
+    AppliedSourceTooLong,
+    #[error("drawing record name is not layout.chart.drawing")]
+    DrawingRecordName,
+    #[error("drawing is missing")]
+    DrawingMissing,
+    #[error("a shared drawing names no market")]
+    DrawingWithoutMarket,
+    #[error("a shared drawing's market is not one")]
+    DrawingMarket,
+    #[error("a drawing has too many points")]
+    DrawingTooManyPoints,
+    #[error("a drawing has text that is too long")]
+    DrawingTextTooLong,
+    #[error("a picture record is malformed")]
+    PictureMalformed,
+    #[error("a picture's id is not its record's")]
+    PictureOtherId,
+    /// Not a PNG or JPEG of the size it says, or not the bytes its name is the hash of.
+    #[error("a picture is not what its name says")]
+    PictureContent,
+    #[error("watchlist has {count} entries")]
+    TooManyWatchlistEntries { count: usize },
+    #[error("watchlist has a row this version does not know")]
+    UnknownWatchlistRow,
+    #[error("a section title is too long")]
+    SectionTitleTooLong,
+    #[error("transaction has no portfolio")]
+    TransactionWithoutPortfolio,
+    #[error("bundle has no account")]
+    BundleWithoutAccount,
+    #[error("bundle has no owner")]
+    BundleWithoutOwner,
+    #[error("bundle owner is not a device id")]
+    BundleOwner,
+    #[error("`{key}` has {count} rows")]
+    TooManyRows { key: &'static str, count: usize },
+    #[error("`{key}` has a row that is not an object")]
+    RowNotAnObject { key: &'static str },
+    #[error("script has no id")]
+    ScriptWithoutId,
+    #[error("script id does not match its record name")]
+    ScriptOtherId,
+    #[error("script id is not 32 hex digits")]
+    ScriptIdShape,
+    #[error("script has no name")]
+    ScriptWithoutName,
+    #[error("script name is not a legal file name")]
+    ScriptName,
+    #[error("script has no source")]
+    ScriptWithoutSource,
+    #[error("script source is too long")]
+    ScriptSourceTooLong,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Verdict {
     /// Safe to hand to the merge layer.
@@ -34,21 +123,23 @@ pub enum Verdict {
     /// Written by a newer app: keep the raw record, apply after an update.
     NewerSchema,
     /// Unusable; keep the raw record for diagnostics, never apply.
-    Reject(String),
+    Reject(Rejection),
 }
 
 pub fn validate(record: &SyncRecord) -> Verdict {
     if record.schema_version == 0 {
-        return Verdict::Reject("schema version 0".into());
+        return Verdict::Reject(Rejection::SchemaVersionZero);
     }
     if record.schema_version > SCHEMA_VERSION {
         return Verdict::NewerSchema;
     }
     if record.payload.len() > MAX_RAW_PAYLOAD_BYTES {
-        return reject(format!("payload is {} bytes", record.payload.len()));
+        return Verdict::Reject(Rejection::PayloadTooLarge {
+            bytes: record.payload.len(),
+        });
     }
     let Ok(value) = serde_json::from_slice::<Value>(&record.payload) else {
-        return reject("payload is not valid JSON".into());
+        return Verdict::Reject(Rejection::NotJson);
     };
     match check(record, &value) {
         Ok(()) => Verdict::Accept(value),
@@ -56,13 +147,9 @@ pub fn validate(record: &SyncRecord) -> Verdict {
     }
 }
 
-fn reject(reason: String) -> Verdict {
-    Verdict::Reject(reason)
-}
-
-fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
+fn check(record: &SyncRecord, value: &Value) -> Result<(), Rejection> {
     if depth(value) > MAX_JSON_DEPTH {
-        return Err("payload is nested too deeply".into());
+        return Err(Rejection::NestedTooDeeply);
     }
     check_numbers(value)?;
     let kind = record.name.kind;
@@ -72,10 +159,10 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
             // A key this version keeps on the Mac (MCP, consent, AI preferences, the proxy, the update channel,
             // anything it does not know) is never written from iCloud, whoever put the record there.
             if !super::policy::setting_is_portable(id) {
-                return Err("setting is not synced".into());
+                return Err(Rejection::SettingNotSynced);
             }
             if record.payload.len() > MAX_SETTING_BYTES {
-                return Err("setting is too large".into());
+                return Err(Rejection::SettingTooLarge);
             }
             Ok(())
         }
@@ -85,14 +172,16 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
             name_ok(object, "name")?;
             let charts = array(object, "charts")?;
             if charts.len() > MAX_CHARTS_PER_LAYOUT {
-                return Err(format!("layout has {} charts", charts.len()));
+                return Err(Rejection::TooManyCharts {
+                    count: charts.len(),
+                });
             }
             for chart in charts {
                 let chart = self::object(chart)?;
                 chart
                     .get("id")
                     .and_then(Value::as_u64)
-                    .ok_or("chart has no id")?;
+                    .ok_or(Rejection::ChartWithoutId)?;
                 check_pine_sources(chart)?;
             }
             Ok(())
@@ -100,9 +189,9 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
         EntityKind::LayoutDrawing => {
             let object = object(value)?;
             if record.name.layout_drawing_parts().is_none() {
-                return Err("drawing record name is not layout.chart.drawing".into());
+                return Err(Rejection::DrawingRecordName);
             }
-            bound_collections(object.get("drawing").ok_or("drawing is missing")?)
+            bound_collections(object.get("drawing").ok_or(Rejection::DrawingMissing)?)
         }
         EntityKind::SyncedDrawing => {
             let object = object(value)?;
@@ -110,24 +199,24 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
             let market = object
                 .get("market")
                 .and_then(Value::as_str)
-                .ok_or("a shared drawing names no market")?;
+                .ok_or(Rejection::DrawingWithoutMarket)?;
             if market.is_empty() || market.chars().count() > MAX_NAME_CHARS {
-                return Err("a shared drawing's market is not one".into());
+                return Err(Rejection::DrawingMarket);
             }
-            bound_collections(object.get("drawing").ok_or("drawing is missing")?)
+            bound_collections(object.get("drawing").ok_or(Rejection::DrawingMissing)?)
         }
         EntityKind::DrawingAsset => {
             // Held to what a picture is before anything else looks at it: the bytes are decoded
             // and hashed here, so a record whose name is not the hash of its bytes, or which is
             // not a PNG or JPEG of the size it says, never reaches the store.
-            let asset: StoredAsset = serde_json::from_value(value.clone())
-                .map_err(|_| "a picture record is malformed".to_string())?;
+            let asset: StoredAsset =
+                serde_json::from_value(value.clone()).map_err(|_| Rejection::PictureMalformed)?;
             if asset.id != id {
-                return Err("a picture's id is not its record's".into());
+                return Err(Rejection::PictureOtherId);
             }
             ingest::verified_bytes(&asset)
                 .map(|_| ())
-                .ok_or_else(|| "a picture is not what its name says".into())
+                .ok_or(Rejection::PictureContent)
         }
         EntityKind::Watchlist => {
             let object = object(value)?;
@@ -137,7 +226,9 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
             name_ok(object, "name")?;
             let entries = array(object, "entries")?;
             if entries.len() > MAX_WATCHLIST_ENTRIES {
-                return Err(format!("watchlist has {} entries", entries.len()));
+                return Err(Rejection::TooManyWatchlistEntries {
+                    count: entries.len(),
+                });
             }
             // A row this build does not know (a newer shape) keeps the whole list in the
             // inbox unchanged, instead of being stripped when the list is merged.
@@ -147,7 +238,7 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
                         && (variant.contains_key("Instrument") || variant.contains_key("Section"))
                 });
                 if !known {
-                    return Err("watchlist has a row this version does not know".to_owned());
+                    return Err(Rejection::UnknownWatchlistRow);
                 }
                 if let Some(title) = entry
                     .get("Section")
@@ -155,7 +246,7 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
                     .and_then(Value::as_str)
                     && title.chars().count() > MAX_NAME_CHARS
                 {
-                    return Err("a section title is too long".to_owned());
+                    return Err(Rejection::SectionTitleTooLong);
                 }
             }
             Ok(())
@@ -183,28 +274,35 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
             object
                 .get("portfolio_id")
                 .and_then(Value::as_u64)
-                .ok_or("transaction has no portfolio")?;
+                .ok_or(Rejection::TransactionWithoutPortfolio)?;
             Ok(())
         }
         EntityKind::PaperAccount => {
             let object = object(value)?;
-            let account = self::object(object.get("account").ok_or("bundle has no account")?)?;
+            let account = self::object(
+                object
+                    .get("account")
+                    .ok_or(Rejection::BundleWithoutAccount)?,
+            )?;
             id_matches_number(account, id, kind)?;
             name_ok(account, "name")?;
             let owner = object
                 .get("owner")
                 .and_then(Value::as_str)
-                .ok_or("bundle has no owner")?;
+                .ok_or(Rejection::BundleWithoutOwner)?;
             if owner.is_empty() || owner.chars().count() > MAX_DEVICE_ID_CHARS {
-                return Err("bundle owner is not a device id".into());
+                return Err(Rejection::BundleOwner);
             }
             for (key, _) in super::paper::COLLECTIONS {
                 let rows = array(object, key)?;
                 if rows.len() > MAX_PAPER_ROWS {
-                    return Err(format!("`{key}` has {} rows", rows.len()));
+                    return Err(Rejection::TooManyRows {
+                        key,
+                        count: rows.len(),
+                    });
                 }
                 if rows.iter().any(|row| !row.is_object()) {
-                    return Err(format!("`{key}` has a row that is not an object"));
+                    return Err(Rejection::RowNotAnObject { key });
                 }
             }
             Ok(())
@@ -214,75 +312,70 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
             let stored = object
                 .get("id")
                 .and_then(Value::as_str)
-                .ok_or("script has no id")?;
+                .ok_or(Rejection::ScriptWithoutId)?;
             if stored != id {
-                return Err("script id does not match its record name".into());
+                return Err(Rejection::ScriptOtherId);
             }
             if id.len() != 32 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-                return Err("script id is not 32 hex digits".into());
+                return Err(Rejection::ScriptIdShape);
             }
             script_name_ok(object.get("name").and_then(Value::as_str))?;
             let source = object
                 .get("source")
                 .and_then(Value::as_str)
-                .ok_or("script has no source")?;
+                .ok_or(Rejection::ScriptWithoutSource)?;
             if source.chars().count() > MAX_SCRIPT_SOURCE_CHARS {
-                return Err("script source is too long".into());
+                return Err(Rejection::ScriptSourceTooLong);
             }
             Ok(())
         }
     }
 }
 
-fn object(value: &Value) -> Result<&serde_json::Map<String, Value>, String> {
-    value
-        .as_object()
-        .ok_or_else(|| "payload is not an object".into())
+fn object(value: &Value) -> Result<&serde_json::Map<String, Value>, Rejection> {
+    value.as_object().ok_or(Rejection::NotAnObject)
 }
 
 fn array<'a>(
     object: &'a serde_json::Map<String, Value>,
-    key: &str,
-) -> Result<&'a Vec<Value>, String> {
+    key: &'static str,
+) -> Result<&'a Vec<Value>, Rejection> {
     object
         .get(key)
         .and_then(Value::as_array)
-        .ok_or_else(|| format!("`{key}` is missing or not a list"))
+        .ok_or(Rejection::NotAList { key })
 }
 
 fn id_matches_number(
     object: &serde_json::Map<String, Value>,
     id: &str,
     kind: EntityKind,
-) -> Result<(), String> {
+) -> Result<(), Rejection> {
     let stored = object
         .get("id")
         .and_then(Value::as_u64)
-        .ok_or_else(|| format!("{} has no numeric id", kind.prefix()))?;
+        .ok_or(Rejection::NoNumericId { kind })?;
     if stored.to_string() == id {
         Ok(())
     } else {
-        Err(format!(
-            "{} id does not match its record name",
-            kind.prefix()
-        ))
+        Err(Rejection::OtherId { kind })
     }
 }
 
-fn name_ok(object: &serde_json::Map<String, Value>, key: &str) -> Result<(), String> {
+fn name_ok(object: &serde_json::Map<String, Value>, key: &'static str) -> Result<(), Rejection> {
     let name = object
         .get(key)
         .and_then(Value::as_str)
-        .ok_or_else(|| format!("`{key}` is missing"))?;
+        .ok_or(Rejection::NameMissing { key })?;
     if name.chars().count() > MAX_NAME_CHARS {
-        return Err(format!("`{key}` is too long"));
+        return Err(Rejection::NameTooLong { key });
     }
     Ok(())
 }
 
 /// A script name becomes a file name, so it must not escape the Scripts folder.
-fn script_name_ok(name: Option<&str>) -> Result<(), String> {
-    let name = name.ok_or("script has no name")?;
+fn script_name_ok(name: Option<&str>) -> Result<(), Rejection> {
+    let name = name.ok_or(Rejection::ScriptWithoutName)?;
     let trimmed = name.trim();
     if trimmed.is_empty()
         || name.chars().count() > MAX_SCRIPT_NAME_CHARS
@@ -291,48 +384,48 @@ fn script_name_ok(name: Option<&str>) -> Result<(), String> {
             .chars()
             .any(|c| c.is_control() || matches!(c, '/' | '\\' | ':'))
     {
-        return Err("script name is not a legal file name".into());
+        return Err(Rejection::ScriptName);
     }
     Ok(())
 }
 
-fn check_pine_sources(chart: &serde_json::Map<String, Value>) -> Result<(), String> {
+fn check_pine_sources(chart: &serde_json::Map<String, Value>) -> Result<(), Rejection> {
     let Some(instances) = chart.get("pine_instances").and_then(Value::as_array) else {
         return Ok(());
     };
     for instance in instances {
         let source = instance.get("source").and_then(Value::as_str).unwrap_or("");
         if source.chars().count() > MAX_SCRIPT_SOURCE_CHARS {
-            return Err("an applied Pine source is too long".into());
+            return Err(Rejection::AppliedSourceTooLong);
         }
     }
     Ok(())
 }
 
 /// Drawing geometry is bounded by array length and string length, whatever the tool.
-fn bound_collections(value: &Value) -> Result<(), String> {
+fn bound_collections(value: &Value) -> Result<(), Rejection> {
     match value {
         Value::Array(items) => {
             if items.len() > MAX_DRAWING_ARRAY {
-                return Err("a drawing has too many points".into());
+                return Err(Rejection::DrawingTooManyPoints);
             }
             items.iter().try_for_each(bound_collections)
         }
         Value::Object(map) => map.values().try_for_each(bound_collections),
         Value::String(text) if text.chars().count() > MAX_DRAWING_STRING => {
-            Err("a drawing has text that is too long".into())
+            Err(Rejection::DrawingTextTooLong)
         }
         _ => Ok(()),
     }
 }
 
-fn check_numbers(value: &Value) -> Result<(), String> {
+fn check_numbers(value: &Value) -> Result<(), Rejection> {
     match value {
         // Integers are always fine (entity ids are nanosecond timestamps near 1.7e18); only
         // floating-point prices and coordinates need a sanity bound.
         Value::Number(number) if number.is_f64() => match number.as_f64() {
             Some(float) if float.is_finite() && float.abs() <= MAX_ABS_NUMBER => Ok(()),
-            _ => Err("a number is out of range".into()),
+            _ => Err(Rejection::NumberOutOfRange),
         },
         Value::Array(items) => items.iter().try_for_each(check_numbers),
         Value::Object(map) => map.values().try_for_each(check_numbers),

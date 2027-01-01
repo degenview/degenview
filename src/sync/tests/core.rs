@@ -10,6 +10,7 @@ use crate::sync::engine::core::{
 use crate::sync::record::SCHEMA_VERSION;
 use crate::sync::record::policy::EntityKind;
 use crate::sync::record::project::project_row;
+use crate::sync::record::scripts::{NamedScript, ScriptSink, ScriptSinkError};
 use crate::sync::transport::mock::{Fault, MockCloud, MockTransport};
 use crate::sync::transport::{
     ErrorKind, RawRecord, SentSaved, TransportCommand, TransportEvent, ZoneEvent,
@@ -103,10 +104,12 @@ impl FakeLibrary {
     }
 }
 
-impl crate::sync::record::scripts::ScriptSink for FakeLibrary {
-    fn all(&mut self) -> Result<Vec<crate::sync::record::project::ScriptSnapshot>, String> {
+impl ScriptSink for FakeLibrary {
+    fn all(
+        &mut self,
+    ) -> Result<Vec<crate::sync::record::project::ScriptSnapshot>, ScriptSinkError> {
         if self.fail_listing {
-            return Err("disk unavailable".into());
+            return Err(ScriptSinkError::Library("disk unavailable".into()));
         }
         Ok(self
             .scripts
@@ -118,18 +121,15 @@ impl crate::sync::record::scripts::ScriptSink for FakeLibrary {
     fn get(
         &mut self,
         id: &str,
-    ) -> Result<Option<crate::sync::record::project::ScriptSnapshot>, String> {
+    ) -> Result<Option<crate::sync::record::project::ScriptSnapshot>, ScriptSinkError> {
         Ok(self.scripts.get(id).cloned())
     }
-    fn find_by_name(
-        &mut self,
-        name: &str,
-    ) -> Result<Option<crate::sync::record::scripts::NamedScript>, String> {
+    fn find_by_name(&mut self, name: &str) -> Result<Option<NamedScript>, ScriptSinkError> {
         Ok(self
             .scripts
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(name))
-            .map(|s| crate::sync::record::scripts::NamedScript {
+            .map(|s| NamedScript {
                 id: s.id.clone(),
                 pristine_demo: self.pristine_demos.contains(&s.id),
             }))
@@ -137,9 +137,15 @@ impl crate::sync::record::scripts::ScriptSink for FakeLibrary {
     fn has_unsaved_work(&mut self, id: &str) -> bool {
         self.unsaved.contains(id)
     }
-    fn adopt(&mut self, id: &str, name: &str, source: &str, favorite: bool) -> Result<(), String> {
+    fn adopt(
+        &mut self,
+        id: &str,
+        name: &str,
+        source: &str,
+        favorite: bool,
+    ) -> Result<(), ScriptSinkError> {
         if self.fail_adopt {
-            return Err("disk full".into());
+            return Err(ScriptSinkError::Library("disk full".into()));
         }
         let name = self.unique(name, None);
         self.scripts.insert(
@@ -153,15 +159,24 @@ impl crate::sync::record::scripts::ScriptSink for FakeLibrary {
         );
         Ok(())
     }
-    fn update(&mut self, id: &str, name: &str, source: &str, favorite: bool) -> Result<(), String> {
+    fn update(
+        &mut self,
+        id: &str,
+        name: &str,
+        source: &str,
+        favorite: bool,
+    ) -> Result<(), ScriptSinkError> {
         let name = self.unique(name, Some(id));
-        let script = self.scripts.get_mut(id).ok_or("missing")?;
+        let script = self
+            .scripts
+            .get_mut(id)
+            .ok_or_else(|| ScriptSinkError::Library("missing".into()))?;
         script.name = name;
         script.source = source.into();
         script.is_favorite = favorite;
         Ok(())
     }
-    fn delete(&mut self, id: &str) -> Result<(), String> {
+    fn delete(&mut self, id: &str) -> Result<(), ScriptSinkError> {
         self.scripts.remove(id);
         Ok(())
     }
