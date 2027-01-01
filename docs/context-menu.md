@@ -114,7 +114,8 @@ Relevant files:
 
 ### Drawings
 
-- `src/model/drawings/mod.rs`
+- `src/model/drawings/drawing.rs`
+- `src/model/drawings/command.rs`
 - `src/ui/drawing/layer/mod.rs`
 - `src/ui/drawing/render.rs`
 - `src/ui/workspace/tool_sidebar.rs`

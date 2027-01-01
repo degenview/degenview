@@ -5,7 +5,7 @@ sections: **TEXT AND NOTES** (Text, Note, Price note, Pin, Table, Callout, Comme
 Signpost, Flag mark) and **CONTENT** (Image, Post). They are ordinary drawings: placed,
 edited in place, styled, moved, resized, locked, hidden by timeframe, undone, saved, synced,
 listed in the object tree and painted into snapshots by the code every other tool uses. A tool is
-a row of `Tool::spec()` and `Tool::default_style()`, a `Geometry` variant and a projection; there
+a `ToolSpec` (`model/drawings/tool/notes.rs`), a `Geometry` variant and a projection; there
 is no second drawing framework. Read [Drawing tools](drawing-tools.md) first.
 
 What TradingView's help pages and Charting Library `*LineToolOverrides` pages state is marked
@@ -56,7 +56,7 @@ dialog. A Price label's text is its price, formatted at paint time with the char
 
 ## How it is built
 
-* `model/drawings/mod.rs`: `Geometry::{Annotation, Leader, Signpost, Table, Image, Card}`.
+* `model/drawings/geometry/mod.rs`: `Geometry::{Annotation, Leader, Signpost, Table, Image, Card}`.
   `Annotation` covers Text, Comment, Price label, Flag mark and Pin (`AnnotationKind`); `Leader`
   covers Note, Callout and Price note (`LeaderKind`). `Drawing::edits_text_in_place` (the
   `Caps::INLINE_TEXT` capability) replaced the old "text on a line" test. `Tool::max_text` is 2000

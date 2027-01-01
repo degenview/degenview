@@ -194,8 +194,9 @@ Read [chart overlays](../chart-overlays.md) first.
   (`measure_drawing`), as the snapshot does.
 - Style fields only some tools use are omitted at default (`skip_serializing_if`): `DrawingStyle` is
   written whole, else every drawing and synced record carries a pitchfork's levels.
-- A tool = one row of `Tool::spec()` (`Placement`, `Caps`) and `Tool::default_style()`, a `Geometry`
-  variant, a projection (`shape::shape`; `line_shapes::project` for lines/channels/pitchforks;
+- A tool = one `ToolSpec` in its family's file of `model/drawings/tool/` (label, menu group,
+  `Placement`, `Caps`, starting look, and the outline its anchors make), named once in the `tools!`
+  list; a `Geometry` variant; a projection (`shape::shape`; `line_shapes::project` for lines/channels/pitchforks;
   `pattern_shapes::project` for patterns/Elliott waves/cycles) and an icon. Controller, toolbar,
   dialog and tests (`every_tool_…` loops over `Tool::GROUPED`) pick it up. No `match tool` in
   pointer handling. Flyouts: `ToolGroup::MENU`, `LINE_MENU`, `NOTE_MENU`, `PATTERN_MENU`,
@@ -236,7 +237,7 @@ Read [chart overlays](../chart-overlays.md) first.
   by `Drawing::stored_id`).
 - **Older builds meet your changes through iCloud.** New tool (new `Geometry` variant): nothing
   more. New field on an existing tool that an older build would silently drop on re-save: add
-  `"since": N` in the drawing body and raise `DRAWING_FORMAT` to N (`model/drawings/mod.rs`), or the
+  `"since": N` in the drawing body and raise `DRAWING_FORMAT` to N (`model/drawings/format/mod.rs`), or the
   older build strips it and syncs the stripped copy over yours. Table:
   [iCloud Sync](../icloud-sync.md#newer-versions).
 - Candle-reading tools (`Tool::reads_candles`) are price-plot only; every other tool also works on

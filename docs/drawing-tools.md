@@ -210,6 +210,27 @@ Common to all: a floating toolbar and a properties dialog (Style, Text where the
 Coordinates, Visibility), a right-click menu, drag to move, handles to reshape, lock, hide,
 duplicate, copy and paste style, stacking order, templates and a default style per tool.
 
+## The model
+
+`model/drawings/` is pure and has one place for each question:
+
+| Where | What |
+| --- | --- |
+| `tool/` | One `ToolSpec` for each tool, in the file of its family (`lines`, `channels`, `notes`, `shapes`, `fibonacci`, `patterns`, `forecast`): its label, menu group, placement, capabilities, starting look, and its *outline*: what a finished drawing needs of its anchors and the geometry they make. A preview and the finished drawing come from the same outline |
+| `geometry/` | The `Geometry` enum, the tool and anchors of each variant, and in `rules` which coordinates count, which follow others and when it is valid |
+| `drawing.rs`, `style.rs`, `filing.rs` | One drawing: its geometry with its look, text, visibility, name and groups |
+| `command.rs`, `groups/`, `patch.rs` | The edits a chart's drawings take, the Object tree's groups, and what undo takes back |
+| `format/`, `market.rs`, `synced.rs` | How drawings are stored, and rows this build cannot read |
+
+A new tool is one `ToolSpec`, one line in the `tools!` list of `tool/mod.rs` (which makes the `Tool`
+enum, its menus and `Tool::spec`), and a `Geometry` variant where no existing one fits. The compiler
+asks for the variant's tool and anchors, and the tool's icon. It does not ask about the places with a
+default that suits most tools: `reads`, `align_followers` and `is_valid` in `geometry/rules.rs`,
+`axis_values` and `summary` in `drawing.rs`, and the point names in
+`ui/drawing/properties/coordinates.rs`. The tool's stored text is then added to
+`format/testdata/saved_drawings.txt`, which pins what every drawing is saved as; a line already there
+never changes.
+
 ## Geometry
 
 Anchors are always market coordinates (time in milliseconds, price). Everything that is not a

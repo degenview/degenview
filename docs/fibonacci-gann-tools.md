@@ -4,10 +4,10 @@ Fifteen drawing tools in the **Fibonacci and Gann** flyout off the strip, in the
 TradingView gives them: FIBONACCI (eleven) and GANN (four). They are the same kind of thing as every
 other drawing (placed, previewed, selected, moved, reshaped, restyled, hidden by timeframe, locked,
 undone, saved, synced, listed in the Object tree, drawn in snapshots): a tool is a row of
-`Tool::spec`, a `Geometry` variant and a projection. This page is what is specific to them. The
-retracement used to be a drawing of its own with seven fixed levels; it is now the first of these
-(`Tool::FibRetracement`, MCP name `fib_retracement`), and a retracement an older build saved as that
-variant is no longer read.
+`Tool::spec` (described in `model/drawings/tool/fibonacci.rs`), a `Geometry` variant and a
+projection. This page is what is specific to them. The retracement used to be a drawing of its own
+with seven fixed levels; it is now the first of these (`Tool::FibRetracement`, MCP name
+`fib_retracement`), and a retracement an older build saved as that variant is no longer read.
 
 Provenance, as in [Drawing tools](drawing-tools.md): **doc** is stated by a TradingView help page,
 **lib** by the Charting Library's `<Name>LineToolOverrides` pages (defaults), and **inferred** is
