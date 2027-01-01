@@ -5,3 +5,5 @@ mod gallery;
 pub mod rows;
 pub mod sidebar;
 pub mod style;
+#[cfg(test)]
+mod survey_tests;
