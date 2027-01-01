@@ -1,21 +1,40 @@
 //! The sidebar's rows, with drag reorder and its insertion line, and the empty state.
 
-use super::menus::{instrument_menu, menu_width, section_menu, submenu_width};
-use super::{
-    Drag, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState, centered_message,
-};
+use super::command::Command;
+use super::menus::{fold, instrument_menu, menu_width, section_menu, submenu_width};
+use super::{WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState, centered_message};
 use crate::ui::kit::focus::keys_reach;
 
 use crate::i18n::tr;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::Row;
-use crate::model::watchlist::{Watchlist, WatchlistInstrument, WatchlistSection, WatchlistSortKey};
+use crate::model::watchlist::{
+    EntryId, Watchlist, WatchlistInstrument, WatchlistSection, WatchlistSortKey,
+};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
 use crate::ui::watchlist::rows::{self, RowStyle};
 use crate::ui::watchlist::style::{self, LEADING_INSET, TRAILING_INSET};
 use eframe::egui::{self, Id, Pos2, Rect, Sense, Stroke, Vec2};
+
+/// Whether the rows on screen are in the order the list is stored in. Where they are not, a symbol
+/// can only be dropped into another section, never at a place in it.
+#[derive(Clone, Copy, PartialEq)]
+enum Order {
+    Stored,
+    Derived,
+}
+
+impl WatchlistSidebarState {
+    fn order(&self, list: &Watchlist) -> Order {
+        if list.display.sort.key == WatchlistSortKey::Manual && !self.search.filter.is_active() {
+            Order::Stored
+        } else {
+            Order::Derived
+        }
+    }
+}
 
 pub(super) fn content(
     ui: &mut egui::Ui,
@@ -33,9 +52,6 @@ pub(super) fn content(
         });
     }
 
-    // Order on screen is the stored order only in Manual with no filter.
-    let derived_order =
-        list.display.sort.key != WatchlistSortKey::Manual || state.filter.is_active();
     let mut rects: Vec<Rect> = Vec::with_capacity(rows.len());
     let mut drop_requested = false;
     let mut drag_started = None;
@@ -50,16 +66,17 @@ pub(super) fn content(
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             for (index, row) in rows.iter().enumerate() {
-                let dragged = state.drag.as_ref().is_some_and(|drag| drag.index == index);
+                let dragged = state.dragged == Some(index);
                 let mut symbol_unlit = false;
                 let response = match row {
                     Row::Section { section, count } => {
                         let response = rows::section_row(ui, section, *count, index == 0, dragged);
-                        section_menus(ui, state, list, section, &response, actions);
+                        let picked = section_commands(ui, list, section, &response);
+                        state.carry_out(picked, actions);
                         response
                     }
                     Row::Instrument { item, .. } => {
-                        let selected = state.selected_entry == Some(item.id);
+                        let selected = state.selection.entry() == Some(item.id);
                         let style = RowStyle {
                             display: &list.display,
                             flags: input.flags,
@@ -71,11 +88,8 @@ pub(super) fn content(
                         };
                         let response = rows::instrument_row(ui, item, &style);
                         symbol_unlit = !selected && !response.hovered();
-                        if more_button(ui, state, input, list, item, &response, actions) {
-                            state.select_entry(item.id);
-                            actions.push(WatchlistAction::Open(item.clone()));
-                        }
-                        instrument_menus(ui, state, input, list, item, &response, actions);
+                        let picked = instrument_commands(ui, input, list, item, &response);
+                        state.carry_out(picked, actions);
                         response
                     }
                     Row::EmptySection { .. } => rows::empty_section_row(ui),
@@ -94,98 +108,106 @@ pub(super) fn content(
             }
         });
 
-    if let Some(index) = drag_started {
-        state.drag = Some(Drag { index });
-    }
-    if let Some(drag) = &state.drag {
+    state.dragged = drag_started.or(state.dragged);
+    if let Some(source) = state.dragged {
         let pointer = ui.input(|input| input.pointer.latest_pos());
         let destination = pointer.map(|pointer| insertion_index(&rects, pointer.y));
         if let Some(destination) = destination {
             paint_insertion_line(ui, &rects, destination);
+            if drop_requested {
+                let order = state.order(list);
+                actions.extend(dropped(list.id, rows, order, source, destination));
+            }
         }
         if drop_requested {
-            if let Some(destination) = destination {
-                let source = drag.index;
-                let dragged_is_symbol = matches!(rows.get(source), Some(Row::Instrument { .. }));
-                if derived_order && dragged_is_symbol {
-                    if let Some(mv) =
-                        watchlist::layout::resolve_section_move(rows, &[source], destination)
-                    {
-                        actions.push(WatchlistAction::MoveToSectionByDrop { list: list.id, mv });
-                    }
-                } else if let Some(mv) =
-                    watchlist::layout::resolve_move(rows, &[source], destination)
-                {
-                    actions.push(WatchlistAction::Move { list: list.id, mv });
-                }
-            }
-            state.drag = None;
+            state.dragged = None;
         }
     }
     row_keys(ui, state, list, rows, actions);
 }
 
-/// A section heading's click, which folds it, and its right-click menu.
-pub(super) fn section_menus(
+/// What puts the row at `source` before the one at `destination`. Nothing when it would not move.
+fn dropped(
+    list: EntryId,
+    rows: &[Row],
+    order: Order,
+    source: usize,
+    destination: usize,
+) -> Option<WatchlistAction> {
+    let is_symbol = matches!(rows.get(source), Some(Row::Instrument { .. }));
+    if order == Order::Derived && is_symbol {
+        let mv = watchlist::layout::resolve_section_move(rows, &[source], destination)?;
+        Some(WatchlistAction::MoveToSectionByDrop { list, mv })
+    } else {
+        let mv = watchlist::layout::resolve_move(rows, &[source], destination)?;
+        Some(WatchlistAction::Move { list, mv })
+    }
+}
+
+/// What was picked on a section's heading: a click folds it, and a right click has its menu.
+pub(super) fn section_commands(
     ui: &mut egui::Ui,
-    state: &mut WatchlistSidebarState,
     list: &Watchlist,
     section: &WatchlistSection,
     response: &egui::Response,
-    actions: &mut Vec<WatchlistAction>,
-) {
-    if response.clicked() {
-        actions.push(WatchlistAction::SetSectionCollapsed {
-            list: list.id,
-            section: section.id,
-            collapsed: !section.is_collapsed,
-        });
-    }
+) -> Option<Command> {
+    let folded = response.clicked().then(|| fold(list, section));
     let width = submenu_width(ui, response);
-    kit::context_popup(response).width(width).show(|ui| {
-        section_menu(
-            ui,
-            state,
-            list,
-            section.id,
-            &section.title,
-            section.is_collapsed,
-            actions,
-        );
-    });
+    let mut picked = None;
+    kit::context_popup(response)
+        .width(width)
+        .show(|ui| picked = section_menu(ui, list, section));
+    folded.or(picked)
+}
+
+/// What was picked on a market's row: a click opens it, and its "…" and a right click have its
+/// menu.
+fn instrument_commands(
+    ui: &mut egui::Ui,
+    input: &WatchlistSidebarInput,
+    list: &Watchlist,
+    item: &WatchlistInstrument,
+    response: &egui::Response,
+) -> Option<Command> {
+    let more = more_button(ui, list, item, response);
+    let mut picked = None;
+    kit::menu_popup(&more)
+        .width(menu_width(ui, &more))
+        .show(|ui| picked = instrument_menu(ui, input, list, item));
+    let opened = response.clicked() && !more.clicked();
+    picked
+        .or(opened.then(|| Command::OpenRow(item.clone())))
+        .or(context_menu(ui, input, list, item, response))
 }
 
 /// The right-click menu of a market's row or tile.
-pub(super) fn instrument_menus(
+pub(super) fn context_menu(
     ui: &mut egui::Ui,
-    state: &mut WatchlistSidebarState,
     input: &WatchlistSidebarInput,
     list: &Watchlist,
     item: &WatchlistInstrument,
     response: &egui::Response,
-    actions: &mut Vec<WatchlistAction>,
-) {
+) -> Option<Command> {
     let width = menu_width(ui, response);
+    let mut picked = None;
     kit::context_popup(response)
         .width(width)
-        .show(|ui| instrument_menu(ui, state, input, list, item, actions));
+        .show(|ui| picked = instrument_menu(ui, input, list, item));
+    picked
 }
 
-/// The "…" over a hovered row's right end. Returns whether the click was the row's own.
+/// The "…" over the right end of a row that is hovered or whose menu is open.
 fn more_button(
-    ui: &mut egui::Ui,
-    state: &mut WatchlistSidebarState,
-    input: &WatchlistSidebarInput,
+    ui: &egui::Ui,
     list: &Watchlist,
     item: &WatchlistInstrument,
-    response: &egui::Response,
-    actions: &mut Vec<WatchlistAction>,
-) -> bool {
+    row: &egui::Response,
+) -> egui::Response {
     let more_rect = Rect::from_center_size(
         Pos2::new(
-            response.rect.right() - TRAILING_INSET - 11.0,
+            row.rect.right() - TRAILING_INSET - 11.0,
             // Beside the values, which a row's extended line goes under.
-            response.rect.top() + rows::row_height(&list.display) / 2.0,
+            row.rect.top() + rows::row_height(&list.display) / 2.0,
         ),
         Vec2::splat(22.0),
     );
@@ -196,9 +218,8 @@ fn more_button(
     );
     let more =
         crate::ui::accessibility::label(more, tr!("Actions for {name}", name = item.shown_name()));
-    let popup = kit::menu_popup(&more).width(menu_width(ui, &more));
-    let open = popup.is_open();
-    if response.hovered() || more.hovered() || open {
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&more));
+    if row.hovered() || more.hovered() || open {
         // Opaque, so the row's own trailing text does not show through.
         ui.painter().rect_filled(more_rect, 6.0, theme::chrome());
         if open || more.is_pointer_button_down_on() {
@@ -213,8 +234,7 @@ fn more_button(
             theme::text_secondary(),
         );
     }
-    popup.show(|ui| instrument_menu(ui, state, input, list, item, actions));
-    response.clicked() && !more.clicked()
+    more
 }
 
 /// Enter opens and Delete removes the picked market. Only one the person picked and that is drawn
@@ -228,9 +248,8 @@ pub(super) fn row_keys(
     actions: &mut Vec<WatchlistAction>,
 ) {
     if keys_reach(ui)
-        && state.keys_armed
-        && !state.filter_blurred
-        && let Some(item) = state.selected_entry.and_then(|id| {
+        && !state.search.blurred
+        && let Some(item) = state.selection.armed().and_then(|id| {
             rows.iter().find_map(|row| match row {
                 Row::Instrument { item, .. } if item.id == id => Some(item),
                 _ => None,
@@ -247,7 +266,7 @@ pub(super) fn row_keys(
                 list: list.id,
                 entry: item.id,
             });
-            state.selected_entry = None;
+            state.selection.clear();
         }
     }
 }
@@ -284,7 +303,7 @@ pub(super) fn empty_state(
     list: &Watchlist,
     actions: &mut Vec<WatchlistAction>,
 ) {
-    if state.filter.is_active() {
+    if state.search.filter.is_active() {
         centered_message(
             ui,
             Icon::Magnifier,
@@ -293,7 +312,7 @@ pub(super) fn empty_state(
         );
         ui.vertical_centered(|ui| {
             if ui.button(tr!("Clear Filter")).clicked() {
-                state.clear_filter();
+                state.search.clear();
             }
         });
     } else {

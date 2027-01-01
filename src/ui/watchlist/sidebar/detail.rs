@@ -7,15 +7,17 @@ use super::{WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState};
 use crate::i18n::tr;
 use crate::model::PriceFormat;
 use crate::model::watchlist::quote::{self, Direction, Freshness, WatchlistQuote};
-use crate::model::watchlist::{Watchlist, WatchlistFlag, WatchlistInstrument};
+use crate::model::watchlist::{EntryId, Watchlist, WatchlistFlag, WatchlistInstrument};
 use crate::ui::fundamentals::summary;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
-use crate::ui::watchlist::{rows, style};
+use crate::ui::watchlist::{names, rows, style};
+use degenview_fundamentals::Snapshot;
 use degenview_market_core::market::quote::ExtendedQuote;
 use degenview_market_core::market::trend::DayVolume;
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Vec2};
+use std::time::Duration;
 
 const DETAIL_PAD: f32 = 12.0;
 const LOGO: f32 = 28.0;
@@ -30,48 +32,106 @@ const DETAIL_NOTE: f32 = 28.0;
 /// Space between the card's bands.
 const DETAIL_GAP: f32 = 10.0;
 
-/// What the card shows besides the market itself; its height follows from which of these there
-/// are.
-pub(super) struct CardFacts {
-    pub quote: Option<WatchlistQuote>,
+/// What the card shows besides the market itself; its bands follow from which of these there are.
+struct CardFacts {
+    quote: Option<WatchlistQuote>,
     /// A stock's name as its filings give it, for a row saved under its ticker only.
-    pub company: Option<String>,
+    company: Option<String>,
     /// A stock's industry.
-    pub industry: Option<String>,
-    pub volume: Option<DayVolume>,
+    industry: Option<String>,
+    volume: Option<DayVolume>,
 }
 
-pub(super) fn detail_height(facts: &CardFacts) -> f32 {
-    let note = facts
-        .quote
-        .as_ref()
-        .is_some_and(|quote| quote.note.is_some());
-    let extended = if facts
-        .quote
-        .as_ref()
-        .is_some_and(|quote| quote.extended.is_some())
-    {
-        DETAIL_GAP + EXTENDED_PRICE + LINE * 2.0
-    } else {
-        0.0
+impl CardFacts {
+    fn of(
+        item: &WatchlistInstrument,
+        input: &WatchlistSidebarInput,
+        snapshot: Option<&Snapshot>,
+    ) -> Self {
+        let filings = snapshot
+            .and_then(|snapshot| snapshot.filings.data.as_ref())
+            .map(|data| &data.value);
+        Self {
+            quote: (input.quote)(&item.instrument),
+            company: filings.map(|filings| filings.name.clone()),
+            industry: filings
+                .and_then(|filings| filings.industry.as_ref())
+                .map(|(_, name)| name.clone()),
+            volume: (input.volume)(&item.instrument),
+        }
+    }
+}
+
+/// One of the card's bands, from the top down. What a band is as tall as and what it draws are
+/// both said of it here, so the card's height is always the one its content needs.
+enum Band<'a> {
+    /// The market's artwork, short name and flag.
+    Header,
+    /// Its full name and where it trades.
+    Name,
+    Industry(&'a str),
+    Price,
+    /// Whether it trades, and how late its price is.
+    Trading,
+    /// When it was last priced; an empty line where nothing says.
+    Updated(Option<i64>),
+    Extended(ExtendedQuote),
+    Volume(DayVolume),
+    /// What the provider said about the quote.
+    Note(&'a str),
+}
+
+impl Band<'_> {
+    fn height(&self) -> f32 {
+        match self {
+            Self::Header => LOGO,
+            Self::Name | Self::Industry(_) | Self::Trading | Self::Updated(_) => LINE,
+            Self::Price => PRICE,
+            Self::Extended(_) => EXTENDED_PRICE + LINE * 2.0,
+            Self::Volume(_) => VOLUME,
+            Self::Note(_) => DETAIL_NOTE,
+        }
+    }
+
+    /// The space over the band: none for a line that goes with the one above it.
+    fn gap(&self) -> f32 {
+        match self {
+            Self::Header | Self::Industry(_) | Self::Trading | Self::Updated(_) => 0.0,
+            Self::Name | Self::Price | Self::Extended(_) | Self::Volume(_) | Self::Note(_) => {
+                DETAIL_GAP
+            }
+        }
+    }
+}
+
+fn bands(facts: &CardFacts) -> Vec<Band<'_>> {
+    let quote = facts.quote.as_ref();
+    let extended = quote.and_then(|quote| quote.extended);
+    // Beside an extended-hours price the regular figure is the regular session's close.
+    let priced_ms = match extended {
+        Some(extended) => Some(extended.regular_close_ms),
+        None => quote.and_then(|quote| quote.timestamp_ms),
     };
-    let industry = if facts.industry.is_some() { LINE } else { 0.0 };
-    let volume = if facts.volume.is_some() {
-        DETAIL_GAP + VOLUME
-    } else {
-        0.0
-    };
-    DETAIL_PAD * 2.0
-        + LOGO
-        + DETAIL_GAP
-        + LINE
-        + industry
-        + DETAIL_GAP
-        + PRICE
-        + LINE * 2.0
-        + extended
-        + volume
-        + if note { DETAIL_GAP + DETAIL_NOTE } else { 0.0 }
+    let note = quote.and_then(|quote| quote.note.as_deref());
+    [
+        Some(Band::Header),
+        Some(Band::Name),
+        facts.industry.as_deref().map(Band::Industry),
+        Some(Band::Price),
+        Some(Band::Trading),
+        Some(Band::Updated(priced_ms)),
+        extended.map(Band::Extended),
+        facts.volume.map(Band::Volume),
+        note.map(Band::Note),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+fn height_of(bands: &[Band]) -> f32 {
+    let bands = bands.iter().map(|band| band.gap() + band.height());
+    DETAIL_PAD * 2.0 + bands.sum::<f32>()
 }
 
 /// How much of the fundamentals shows under a stock's card before the user drags the panel.
@@ -88,29 +148,14 @@ pub(super) fn show(
     list: &Watchlist,
     actions: &mut Vec<WatchlistAction>,
 ) {
-    let Some(item) = state
-        .selected_entry
-        .and_then(|id| list.instruments().find(|item| item.id == id))
-    else {
+    let Some(item) = state.selection.item(list) else {
         return;
     };
     let snapshot = (input.fundamentals)(&item.instrument);
-    let filings = snapshot
-        .as_ref()
-        .and_then(|snapshot| snapshot.filings.data.as_ref())
-        .map(|data| &data.value);
-    let company = filings.map(|filings| filings.name.clone());
-    let industry = filings
-        .and_then(|filings| filings.industry.as_ref())
-        .map(|(_, name)| name.clone());
-    let facts = CardFacts {
-        quote: (input.quote)(&item.instrument),
-        company,
-        industry,
-        volume: (input.volume)(&item.instrument),
-    };
-    let card = detail_height(&facts);
-    state.detail_demand = Some(item.instrument.clone());
+    let facts = CardFacts::of(item, input, snapshot.as_ref());
+    let bands = bands(&facts);
+    let card = height_of(&bands);
+    state.demand.detail = Some(item.instrument.clone());
     let stock = snapshot.is_some();
     let panel = egui::Panel::bottom(Id::unique(("watchlist-detail", list.id, stock))).frame(
         egui::Frame::new()
@@ -133,59 +178,54 @@ pub(super) fn show(
             .auto_shrink([false, false])
             .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible)
             .show(ui, |ui| {
-                detail_panel(ui, input, list, item, &facts);
-                let Some(snapshot) = &snapshot else {
-                    return;
+                let card = Card {
+                    list: list.id,
+                    item,
+                    flag: input.flags.get(&item.instrument.key()).copied(),
+                    facts: &facts,
+                    delay: names::data_delay(item),
                 };
-                let quote = facts.quote.as_ref();
-                let wanted = summary::Input {
-                    snapshot,
-                    price: quote
-                        .and_then(|quote| quote.shown().last)
-                        .map(|last| (last, "USD")),
-                    today: input.today,
-                };
-                match summary::show(ui, &mut state.summary, &wanted) {
-                    Some(summary::Asked::Financials(place)) => {
-                        actions.push(WatchlistAction::OpenFinancials {
-                            instrument: item.instrument.clone(),
-                            place,
-                        });
-                    }
-                    Some(summary::Asked::SecSettings) => {
-                        actions.push(WatchlistAction::OpenSecSettings);
-                    }
-                    None => {}
+                card.show(ui, &bands);
+                if let Some(snapshot) = &snapshot {
+                    let price = facts.quote.as_ref().and_then(|quote| quote.shown().last);
+                    let wanted = summary::Input {
+                        snapshot,
+                        price: price.map(|last| (last, "USD")),
+                        today: input.today,
+                    };
+                    let asked = summary::show(ui, &mut state.summary, &wanted);
+                    actions.extend(asked.map(|asked| summary_action(asked, item)));
                 }
             });
     });
 }
 
-/// Paints `text` as a capsule centred on `center_y` with its right edge at `right`, and returns
-/// the capsule's rect.
-fn detail_pill(
-    ui: &egui::Ui,
-    right: f32,
-    center_y: f32,
-    text: &str,
-    ink: Color32,
-    fill: Color32,
-    swatch: Option<WatchlistFlag>,
-) -> Rect {
-    let galley = kit::galley(ui, text, 11.0, kit::MEDIUM, ink, f32::INFINITY);
-    let lead = if swatch.is_some() { 16.0 } else { 0.0 };
-    let size = Vec2::new(galley.size().x + 16.0 + lead, 20.0);
-    let rect = Rect::from_min_size(Pos2::new(right - size.x, center_y - size.y / 2.0), size);
-    ui.painter().rect_filled(rect, size.y / 2.0, fill);
-    if let Some(flag) = swatch {
-        style::paint_swatch(
-            ui.painter(),
-            Rect::from_center_size(Pos2::new(rect.left() + 14.0, center_y), Vec2::splat(12.0)),
-            flag,
-        );
+fn summary_action(asked: summary::Asked, item: &WatchlistInstrument) -> WatchlistAction {
+    match asked {
+        summary::Asked::Financials(place) => WatchlistAction::OpenFinancials {
+            instrument: item.instrument.clone(),
+            place,
+        },
+        summary::Asked::SecSettings => WatchlistAction::OpenSecSettings,
     }
+}
+
+/// Paints `flag` with its name as a capsule centred on `center_y` with its right edge at `right`,
+/// and returns the capsule's rect.
+fn flag_pill(ui: &egui::Ui, right: f32, center_y: f32, flag: WatchlistFlag) -> Rect {
+    const LEAD: f32 = 16.0;
+    let ink = theme::text_secondary();
+    let galley = kit::galley(ui, flag.title(), 11.0, kit::MEDIUM, ink, f32::INFINITY);
+    let size = Vec2::new(galley.size().x + 16.0 + LEAD, 20.0);
+    let rect = Rect::from_min_size(Pos2::new(right - size.x, center_y - size.y / 2.0), size);
+    ui.painter().rect_filled(rect, size.y / 2.0, theme::ink(10));
+    style::paint_swatch(
+        ui.painter(),
+        Rect::from_center_size(Pos2::new(rect.left() + 14.0, center_y), Vec2::splat(12.0)),
+        flag,
+    );
     ui.painter().galley(
-        Pos2::new(rect.left() + 8.0 + lead, center_y - galley.size().y / 2.0),
+        Pos2::new(rect.left() + 8.0 + LEAD, center_y - galley.size().y / 2.0),
         galley,
         ink,
     );
@@ -330,231 +370,203 @@ fn volume_band(ui: &egui::Ui, band: Rect, volume: DayVolume) {
 
 /// The highlighted market: its name and flag, the price, the market's state and its volume. A
 /// figure the provider does not give is a dash or left out.
-pub(super) fn detail_panel(
-    ui: &mut egui::Ui,
-    input: &WatchlistSidebarInput,
-    list: &Watchlist,
-    item: &WatchlistInstrument,
-    facts: &CardFacts,
-) {
-    let shown = facts.quote.as_ref();
-    let source = item.instrument.source;
-    let (card, _) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), detail_height(facts)),
-        Sense::hover(),
-    );
-    ui.painter().rect_filled(card, 0.0, theme::chrome());
-    let (left, right) = (card.left() + DETAIL_PAD, card.right() - DETAIL_PAD);
-    let width = right - left;
-    let mut y = card.top() + DETAIL_PAD;
+struct Card<'a> {
+    list: EntryId,
+    item: &'a WatchlistInstrument,
+    flag: Option<WatchlistFlag>,
+    facts: &'a CardFacts,
+    /// How late the market's prices are, where they are.
+    delay: Option<Duration>,
+}
 
-    // Who: the market's own artwork, as its row has it, its short name and its flag.
-    let header_mid = y + LOGO / 2.0;
-    let logo = Rect::from_center_size(Pos2::new(left + LOGO / 2.0, header_mid), Vec2::splat(LOGO));
-    rows::paint_logo(ui, ui.painter(), logo, item, 1.0);
-    let mut text_right = right;
-    if let Some(flag) = input.flags.get(&item.instrument.key()) {
-        let pill = detail_pill(
-            ui,
-            right,
-            header_mid,
-            flag.title(),
-            theme::text_secondary(),
-            theme::ink(10),
-            Some(*flag),
-        );
-        text_right = pill.left() - 8.0;
+impl Card<'_> {
+    fn show(&self, ui: &mut egui::Ui, bands: &[Band]) {
+        let size = Vec2::new(ui.available_width(), height_of(bands));
+        let (card, _) = ui.allocate_exact_size(size, Sense::hover());
+        ui.painter().rect_filled(card, 0.0, theme::chrome());
+        let mut top = card.top() + DETAIL_PAD;
+        for band in bands {
+            top += band.gap();
+            let rect = Rect::from_min_max(
+                Pos2::new(card.left() + DETAIL_PAD, top),
+                Pos2::new(card.right() - DETAIL_PAD, top + band.height()),
+            );
+            self.band(ui, band, rect);
+            top += band.height();
+        }
     }
-    let short = item.instrument.short_name(&rows::icon_base_symbol(item));
-    let title = kit::galley(
-        ui,
-        &short,
-        14.0,
-        kit::SEMIBOLD,
-        theme::text_primary(),
-        text_right - logo.right() - 10.0,
-    );
-    ui.painter().galley(
-        Pos2::new(logo.right() + 10.0, header_mid - title.size().y / 2.0),
-        title,
-        theme::text_primary(),
-    );
-    y += LOGO + DETAIL_GAP;
 
-    let venue = source.name_beside(&item.instrument.symbol);
-    let name = Some(item.shown_name())
-        .filter(|name| *name != short)
-        .or(facts.company.as_deref());
-    let full = match name {
-        Some(name) => format!("{name} · {venue}"),
-        None => venue.to_owned(),
-    };
-    line(ui, Pos2::new(left, y), width, &full, theme::text_primary());
-    y += LINE;
-    if let Some(industry) = &facts.industry {
+    fn band(&self, ui: &egui::Ui, band: &Band, rect: Rect) {
+        let (at, width) = (rect.min, rect.width());
+        match band {
+            Band::Header => self.header(ui, rect),
+            Band::Name => {
+                line(ui, at, width, &self.full_name(), theme::text_primary());
+            }
+            Band::Industry(industry) => {
+                line(ui, at, width, industry, theme::text_secondary());
+            }
+            Band::Price => self.price(ui, rect),
+            Band::Trading => self.trading(ui, rect),
+            Band::Updated(Some(timestamp_ms)) => updated(ui, at, width, *timestamp_ms),
+            Band::Updated(None) => {}
+            Band::Extended(extended) => extended_block(ui, at, width, extended),
+            Band::Volume(volume) => volume_band(ui, rect, *volume),
+            Band::Note(note) => self.note(ui, rect, note),
+        }
+    }
+
+    fn short_name(&self) -> String {
+        let icon = names::icon_base_symbol(self.item);
+        self.item.instrument.short_name(&icon)
+    }
+
+    /// The market's own artwork, as its row has it, its short name and its flag.
+    fn header(&self, ui: &egui::Ui, band: Rect) {
+        let middle = band.top() + LOGO / 2.0;
+        let logo = Rect::from_center_size(
+            Pos2::new(band.left() + LOGO / 2.0, middle),
+            Vec2::splat(LOGO),
+        );
+        rows::paint_logo(ui, ui.painter(), logo, self.item, 1.0);
+        let right = self.flag.map_or(band.right(), |flag| {
+            flag_pill(ui, band.right(), middle, flag).left() - 8.0
+        });
+        let left = logo.right() + 10.0;
+        let ink = theme::text_primary();
+        let title = kit::galley(
+            ui,
+            &self.short_name(),
+            14.0,
+            kit::SEMIBOLD,
+            ink,
+            right - logo.right() - 10.0,
+        );
+        let top = middle - title.size().y / 2.0;
+        ui.painter().galley(Pos2::new(left, top), title, ink);
+    }
+
+    /// The name where it says more than the header does, and the venue.
+    fn full_name(&self) -> String {
+        let instrument = &self.item.instrument;
+        let venue = instrument.source.name_beside(&instrument.symbol);
+        let short = self.short_name();
+        let name = Some(self.item.shown_name())
+            .filter(|name| *name != short)
+            .or(self.facts.company.as_deref());
+        match name {
+            Some(name) => format!("{name} · {venue}"),
+            None => venue.to_owned(),
+        }
+    }
+
+    /// What it is worth: the price large, how late it is, its unit, and how it moved.
+    fn price(&self, ui: &egui::Ui, band: Rect) {
+        let instrument = &self.item.instrument;
+        let quote = self.facts.quote.as_ref();
+        let format = PriceFormat::quoted(instrument.source, &instrument.symbol);
+        let price = kit::digits(
+            ui,
+            &quote::last_text(quote, Some(instrument.source), format),
+            24.0,
+            kit::SEMIBOLD,
+            theme::text_primary(),
+            band.width() * 0.62,
+        );
+        let baseline = band.top() + price.size().y;
+        let mut x = band.left() + price.size().x + 4.0;
+        ui.painter().galley(band.min, price, theme::text_primary());
+        if let Some(delay) = self.delay {
+            let badge = kit::paint_delay_badge(ui, ui.painter(), x, baseline - 10.0);
+            self.hint(ui, badge, "watchlist-detail-delay")
+                .on_hover_text(crate::model::labels::data_delay(delay));
+            x = badge.right() + 4.0;
+        }
+        // Only a stock's currency is known: other venues quote in whatever the pair names.
+        if instrument.source.is_stock(&instrument.symbol)
+            && quote.is_some_and(|quote| quote.shown().last.is_some())
+        {
+            let currency = instrument.source.price_currency(&instrument.symbol);
+            let at = Pos2::new(x, baseline - 17.0);
+            x = line(ui, at, 30.0, &currency, theme::text_secondary()) + 8.0;
+        } else {
+            x += 4.0;
+        }
+        self.change(ui, Pos2::new(x, baseline - 19.0), band.right(), format);
+    }
+
+    /// How far the price moved, and what from under the pointer.
+    fn change(&self, ui: &egui::Ui, at: Pos2, right: f32, format: PriceFormat) {
+        let quote = self.facts.quote.as_ref();
+        let source = Some(self.item.instrument.source);
+        let direction = quote::direction(quote);
+        let colour = match direction {
+            Direction::Up => theme::up(),
+            Direction::Down => theme::down(),
+            Direction::Flat => theme::text_secondary(),
+        };
+        let moved = if direction == Direction::Flat {
+            quote::percent_text(quote, source)
+        } else {
+            quote::move_figures(quote, source, format).join(" ")
+        };
+        let width = (right - at.x).max(30.0);
+        let galley = kit::galley(ui, &moved, 12.5, kit::MEDIUM, colour, width);
+        let rect = Rect::from_min_size(at, galley.size());
+        ui.painter().galley(at, galley, colour);
+        if let Some(basis) = quote.and_then(|quote| quote.change_basis) {
+            self.hint(ui, rect, "watchlist-detail-change")
+                .on_hover_text(basis.label());
+        }
+    }
+
+    fn trading(&self, ui: &egui::Ui, band: Rect) {
+        let freshness = self
+            .facts
+            .quote
+            .as_ref()
+            .map_or(Freshness::Unavailable, |quote| quote.freshness);
+        // A late market's price is not live: the line says how late instead.
+        let late = self.delay.filter(|_| freshness == Freshness::Live);
+        let (colour, words) = match late {
+            Some(delay) => (theme::ORANGE, crate::model::labels::data_delay(delay)),
+            None => (freshness_color(freshness), freshness.label().to_owned()),
+        };
+        ui.painter().circle_filled(
+            Pos2::new(band.left() + 3.0, band.top() + LINE / 2.0 - 1.0),
+            3.0,
+            colour,
+        );
         line(
             ui,
-            Pos2::new(left, y),
-            width,
-            industry,
+            Pos2::new(band.left() + 11.0, band.top()),
+            band.width() - 11.0,
+            &words,
             theme::text_secondary(),
         );
-        y += LINE;
-    }
-    y += DETAIL_GAP;
-
-    // What it is worth: the price large, its unit, and how it moved.
-    let direction = quote::direction(shown);
-    let move_color = match direction {
-        Direction::Up => theme::up(),
-        Direction::Down => theme::down(),
-        Direction::Flat => theme::text_secondary(),
-    };
-    let format = PriceFormat::quoted(source, &item.instrument.symbol);
-    let last = quote::last_text(shown, Some(source), format);
-    let price = kit::digits(
-        ui,
-        &last,
-        24.0,
-        kit::SEMIBOLD,
-        theme::text_primary(),
-        width * 0.62,
-    );
-    let baseline = y + price.size().y;
-    let mut x = left + price.size().x + 4.0;
-    ui.painter()
-        .galley(Pos2::new(left, y), price, theme::text_primary());
-    let delay = source
-        .data_delay(&item.instrument.symbol)
-        .filter(|_| item.card.is_none());
-    if let Some(delay) = delay {
-        let badge = kit::paint_delay_badge(ui, ui.painter(), x, baseline - 10.0);
-        ui.interact(
-            badge,
-            Id::unique(("watchlist-detail-delay", list.id)),
-            Sense::hover(),
-        )
-        .on_hover_text(crate::model::labels::data_delay(delay));
-        x = badge.right() + 4.0;
-    }
-    // Only a stock's currency is known: other venues quote in whatever the pair names.
-    if source.is_stock(&item.instrument.symbol)
-        && shown.is_some_and(|shown| shown.shown().last.is_some())
-    {
-        x = line(
-            ui,
-            Pos2::new(x, baseline - 17.0),
-            30.0,
-            &source.price_currency(&item.instrument.symbol),
-            theme::text_secondary(),
-        ) + 8.0;
-    } else {
-        x += 4.0;
-    }
-    let moved = if direction == Direction::Flat {
-        quote::percent_text(shown, Some(source))
-    } else {
-        quote::move_figures(shown, Some(source), format).join(" ")
-    };
-    let galley = kit::galley(
-        ui,
-        &moved,
-        12.5,
-        kit::MEDIUM,
-        move_color,
-        (right - x).max(30.0),
-    );
-    let at = Rect::from_min_size(Pos2::new(x, baseline - 19.0), galley.size());
-    ui.painter().galley(at.min, galley, move_color);
-    if let Some(basis) = shown.and_then(|shown| shown.change_basis) {
-        ui.interact(
-            at,
-            Id::unique(("watchlist-detail-change", list.id)),
-            Sense::hover(),
-        )
-        .on_hover_text(basis.label());
-    }
-    y += PRICE;
-
-    // Whether it trades, and how old the price is.
-    let freshness = shown.map_or(Freshness::Unavailable, |shown| shown.freshness);
-    // A late market's price is not live: the line says how late instead.
-    let late = delay.filter(|_| freshness == Freshness::Live);
-    ui.painter().circle_filled(
-        Pos2::new(left + 3.0, y + LINE / 2.0 - 1.0),
-        3.0,
-        late.map_or_else(|| freshness_color(freshness), |_| theme::ORANGE),
-    );
-    let words = late.map_or_else(
-        || freshness.label().to_owned(),
-        crate::model::labels::data_delay,
-    );
-    line(
-        ui,
-        Pos2::new(left + 11.0, y),
-        width - 11.0,
-        &words,
-        theme::text_secondary(),
-    );
-    y += LINE;
-    // Beside an extended-hours price the figure above is the regular session's close.
-    let extended = shown.and_then(|shown| shown.extended);
-    let priced_ms = extended.map_or_else(
-        || shown.and_then(|shown| shown.timestamp_ms),
-        |extended| Some(extended.regular_close_ms),
-    );
-    if let Some(timestamp) = priced_ms {
-        updated(ui, Pos2::new(left, y), width, timestamp);
-    }
-    y += LINE;
-
-    if let Some(extended) = extended {
-        y += DETAIL_GAP;
-        extended_block(ui, Pos2::new(left, y), width, &extended);
-        y += EXTENDED_PRICE + LINE * 2.0;
     }
 
-    if let Some(volume) = facts.volume {
-        y += DETAIL_GAP;
-        let band = Rect::from_min_size(Pos2::new(left, y), Vec2::new(width, VOLUME));
-        volume_band(ui, band, volume);
-        y += VOLUME;
-    }
-
-    // What the provider said about the quote.
-    if let Some(note) = shown.and_then(|shown| shown.note.as_ref()) {
-        y += DETAIL_GAP;
-        let rect = Rect::from_min_size(Pos2::new(left, y), Vec2::new(width, DETAIL_NOTE));
+    fn note(&self, ui: &egui::Ui, band: Rect, note: &str) {
+        let middle = band.center().y;
         ui.painter()
-            .rect_filled(rect, 8.0, theme::with_alpha(theme::ORANGE, 0.12));
+            .rect_filled(band, 8.0, theme::with_alpha(theme::ORANGE, 0.12));
         icons::paint(
             ui.painter(),
-            Rect::from_center_size(
-                Pos2::new(rect.left() + 14.0, rect.center().y),
-                Vec2::splat(12.0),
-            ),
+            Rect::from_center_size(Pos2::new(band.left() + 14.0, middle), Vec2::splat(12.0)),
             Icon::InfoCircle,
             theme::ORANGE,
         );
-        let text = kit::galley(
-            ui,
-            note,
-            11.0,
-            kit::REGULAR,
-            theme::text_secondary(),
-            rect.width() - 34.0,
-        );
-        ui.painter().galley(
-            Pos2::new(rect.left() + 28.0, rect.center().y - text.size().y / 2.0),
-            text,
-            theme::text_secondary(),
-        );
-        ui.interact(
-            rect,
-            Id::unique(("watchlist-detail-note", list.id)),
-            Sense::hover(),
-        )
-        .on_hover_text(note);
+        let ink = theme::text_secondary();
+        let text = kit::galley(ui, note, 11.0, kit::REGULAR, ink, band.width() - 34.0);
+        let at = Pos2::new(band.left() + 28.0, middle - text.size().y / 2.0);
+        ui.painter().galley(at, text, ink);
+        self.hint(ui, band, "watchlist-detail-note")
+            .on_hover_text(note);
+    }
+
+    /// Something in the card that says more under the pointer.
+    fn hint(&self, ui: &egui::Ui, rect: Rect, name: &str) -> egui::Response {
+        ui.interact(rect, Id::unique((name, self.list)), Sense::hover())
     }
 }
 
