@@ -17,6 +17,8 @@ use std::sync::{Arc, Mutex};
 pub(in crate::workspace) mod broker;
 pub(in crate::workspace) mod paper;
 pub(in crate::workspace) mod sheet;
+#[cfg(test)]
+mod walkthrough;
 
 #[derive(Default)]
 pub(in crate::workspace) struct TradeSide {

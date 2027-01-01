@@ -40,9 +40,18 @@ pub fn money(value: Decimal, currency: &str) -> String {
     }
 }
 
-/// A fee rate as a percent: `0.006` is `0.60%`.
+/// A fee rate as a percent: `0.006` is `0.60%`, `0.00045` is `0.045%`.
 pub fn percent(rate: Decimal) -> String {
-    format!("{:.2}%", (rate * Decimal::ONE_HUNDRED).round_dp(2))
+    format!("{}%", two_places((rate * Decimal::ONE_HUNDRED).round_dp(4)))
+}
+
+/// `value` with two decimals, or the more that it has.
+pub fn two_places(value: Decimal) -> Decimal {
+    let mut value = value.normalize();
+    if value.scale() < 2 {
+        value.rescale(2);
+    }
+    value
 }
 
 #[cfg(test)]
@@ -70,5 +79,8 @@ mod tests {
         assert_eq!(percent(d("0.006")), "0.60%");
         assert_eq!(percent(d("0.0035")), "0.35%");
         assert_eq!(percent(d("0")), "0.00%");
+        // Not 0.02% and 0.04%.
+        assert_eq!(percent(d("0.00015")), "0.015%");
+        assert_eq!(percent(d("0.00045")), "0.045%");
     }
 }

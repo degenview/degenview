@@ -10,6 +10,7 @@
 use crate::i18n::tr_c;
 use degenview_brokers::{Decimal, Side};
 
+use crate::model::broker::ticket::PriceStep;
 use crate::model::broker::venue::TradingVenue;
 
 /// How a venue treats the orders sent to it.
@@ -123,6 +124,8 @@ pub struct TicketCaps {
     pub post_only: bool,
     /// An order that may only shrink a position.
     pub reduce_only: bool,
+    /// The market is traded on margin: an order is held against margin, not paid from a balance.
+    pub margin: bool,
     /// Take-profit and stop-loss orders attached to an entry.
     pub brackets: bool,
     /// A market buy may be sized as an amount of the quote asset to spend.
@@ -157,8 +160,9 @@ pub struct MarketRules {
     pub quote_asset: String,
     /// What a price is written in: [`Self::quote_asset`], but for a market quoted in cents.
     pub price_unit: String,
-    pub price_increment: Decimal,
-    /// One in the last place prices are written in: the increment itself for most, but gold steps
+    /// The step between valid prices, which at some venues depends on the price.
+    pub price_step: PriceStep,
+    /// One in the last place prices are written in: the step itself for most, but gold steps
     /// by 0.1 and is written `2,650.10`, and a Treasury steps by 1/64 and is written to five.
     pub price_precision: Decimal,
     pub size_increment: Decimal,
@@ -248,6 +252,17 @@ pub struct Binding {
     /// Distinguishes one connection to the same account from the next. 0 when the venue has no such
     /// thing.
     pub generation: u64,
+    /// Rises when that connection is back after it was lost: what the venue said of an order before
+    /// describes an account that anything can have happened to since.
+    pub connected: u64,
+}
+
+impl Binding {
+    /// Whether an order for `self` would go where one for `other` goes: the same account over the
+    /// same connection, whether or not that was lost in between.
+    pub fn is_same_place(&self, other: &Self) -> bool {
+        self.account == other.account && self.generation == other.generation
+    }
 }
 
 /// The account line at the top of the sheet.
@@ -342,6 +357,8 @@ pub struct OrderRow {
     pub kind: String,
     /// Whether it takes the market's price, so an unfilled one has no `price` of its own.
     pub market_order: bool,
+    /// It waits for its price to be reached and only then becomes an order (a stop, a target).
+    pub triggers: bool,
     /// The limit price, or the stop's when that is all the order has.
     pub price: Option<Decimal>,
     /// The price that sets a stop order off, when the order has both a trigger and a limit.
@@ -360,6 +377,8 @@ pub struct OrderRow {
     pub note: Option<String>,
     /// Why a working order cannot be edited, for the tooltip of the disabled pencil.
     pub edit_hint: Option<String>,
+    /// Why a working order cannot be cancelled now, for the tooltip of the disabled cross.
+    pub cancel_hint: Option<String>,
     /// The market's data source, for its logo; none when the venue does not say.
     pub source: Option<degenview_market_core::DataSource>,
     /// A small chip beside the type: the role of a protective order ("TP", "SL").
@@ -421,6 +440,9 @@ pub struct Note {
 /// is `None`, and shown as a dash: nothing here is worked out.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PositionRow {
+    /// The venue's id of the market, to act on the position.
+    pub product: String,
+    /// What it is called.
     pub market: String,
     /// The market's data source, for its logo; none when the venue does not say.
     pub source: Option<degenview_market_core::DataSource>,
@@ -438,6 +460,49 @@ pub struct PositionRow {
     pub margin: Option<String>,
     /// Profit or loss at the mark price, already written with its currency, and its sign.
     pub pnl: Option<(String, StatTone)>,
+    /// What waits at the venue to close it at a loss, and at a profit. `None` while the venue's
+    /// orders have not been read.
+    pub stop_loss: Option<Protection>,
+    pub take_profit: Option<Protection>,
+    /// Why neither can be placed here, for the tooltip of the disabled shield; `None` when they can.
+    pub protect_hint: Option<String>,
+}
+
+/// The orders the venue lists as open that close a position at a trigger, all of one kind.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Protection {
+    /// Their trigger prices, the one the market reaches first in front.
+    pub triggers: Vec<String>,
+    /// Those of orders that may be such ones: the venue does not say whether they close this position
+    /// or open another. They count for nothing.
+    pub unclear: Vec<String>,
+    /// How much of the position they close, no more than all of it.
+    pub covered: Decimal,
+    pub size: Decimal,
+}
+
+impl Protection {
+    pub fn is_none(&self) -> bool {
+        self.triggers.is_empty()
+    }
+
+    /// Whether an order waits that may or may not close the position, and none that surely does.
+    pub fn is_unclear(&self) -> bool {
+        self.is_none() && !self.unclear.is_empty()
+    }
+
+    /// Whether a part of the position is left when all of them have closed theirs.
+    pub fn is_partial(&self) -> bool {
+        !self.is_none() && self.covered < self.size
+    }
+
+    /// The part covered in whole percent, never more than it is.
+    pub fn percent(&self) -> Decimal {
+        (self.covered * Decimal::ONE_HUNDRED)
+            .checked_div(self.size)
+            .unwrap_or_default()
+            .floor()
+    }
 }
 
 /// An open position as a chart draws it: its entry and, where the venue gives one, its liquidation
@@ -461,7 +526,7 @@ pub struct ChartPosition {
 pub struct ChartOrder {
     pub id: String,
     pub side: Side,
-    /// The short type on the line's tag ("LMT", "STP-LMT", "MKT").
+    /// The short type on the line's tag ("LMT", "STP-LMT", "SL").
     pub tag: &'static str,
     /// Where the line sits: a stop-limit rests at its stop until it triggers.
     pub price: Decimal,
@@ -477,7 +542,7 @@ pub struct ChartOrder {
 /// positions.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChartLines {
-    pub price_increment: Option<Decimal>,
+    pub price_step: Option<PriceStep>,
     pub orders: Vec<ChartOrder>,
     pub positions: Vec<ChartPosition>,
 }

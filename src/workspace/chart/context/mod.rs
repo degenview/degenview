@@ -13,6 +13,7 @@ use crate::i18n::{tr, tr_n};
 use crate::model::Anchor;
 use crate::model::Tool;
 use crate::model::alert::{AlertCondition, Way};
+use crate::model::broker::ticket::NoticeText;
 use crate::model::chart;
 use crate::model::chart::clipboard::{DrawingClip, Origin};
 use crate::model::chart::context::IndicatorFacts;
@@ -46,8 +47,9 @@ use crate::workspace::undo::Snapshot;
 use crate::workspace::*;
 use eframe::egui::{Context, Id, Pos2, Rect, Vec2};
 
-/// How long a message stays up.
-const NOTICE_LIFETIME: Duration = Duration::from_secs(4);
+mod notices;
+
+use notices::Notices;
 
 pub(in crate::workspace) struct OpenMenu {
     context: ChartContext,
@@ -60,19 +62,13 @@ pub(in crate::workspace) struct OpenMenu {
     templates: Vec<TemplateRow>,
 }
 
-pub(in crate::workspace) struct Notice {
-    pub(in crate::workspace) text: String,
-    pub(in crate::workspace) error: bool,
-    /// Since when it is on screen: one said to a tab nobody looks at waits for them.
-    seen_at: Option<Instant>,
-}
-
 /// Everything the chart menus keep between frames.
 #[derive(Default)]
 pub(in crate::workspace) struct ContextState {
     menu: Option<OpenMenu>,
     serial: u64,
-    pub(in crate::workspace) notice: Option<Notice>,
+    /// The messages at the foot of the tab.
+    pub(in crate::workspace) notices: Notices,
     /// The chart a Table view or Object Tree shows, when open.
     pub(in crate::workspace) table_chart: Option<u64>,
     pub(in crate::workspace) tree_chart: Option<u64>,
@@ -315,30 +311,40 @@ impl ChartWorkspace {
 
     // MARK: Messages
 
-    /// Shows a short message at the foot of the tab (a live order filled, say).
-    pub fn announce(&mut self, text: impl Into<String>, error: bool) {
-        self.say(text, error);
+    /// Tells news of a live order at the foot of the tab, after what is told there now.
+    pub fn announce(&mut self, text: &NoticeText) {
+        self.context.notices.news(text, Instant::now());
     }
 
+    /// Shows what a command came to.
     pub(in crate::workspace) fn say(&mut self, text: impl Into<String>, error: bool) {
-        self.context.notice = Some(Notice {
-            text: text.into(),
-            error,
-            seen_at: None,
-        });
+        let now = Instant::now();
+        self.context.notices.answer(text.into(), error, now);
+    }
+
+    /// Shows what came of an order that was sent, changed or cancelled here. It is read before
+    /// anything takes its place.
+    pub(in crate::workspace) fn say_of_order(&mut self, text: String, error: bool) {
+        let now = Instant::now();
+        self.context.notices.order_answer(text, error, now);
+    }
+
+    /// Takes the answer of an earlier command off the screen, as a new one starts.
+    pub(in crate::workspace) fn make_way_for_progress(&mut self) {
+        self.context.notices.make_way();
     }
 
     fn show_notice(&mut self, ctx: &Context) {
         if let Some((text, error)) = self.context.templates.take_notice() {
             self.say(text, error);
         }
-        let Some(notice) = &mut self.context.notice else {
-            return;
-        };
-        if notice.seen_at.get_or_insert_with(Instant::now).elapsed() > NOTICE_LIFETIME {
-            self.context.notice = None;
+        // A minimised window may still be asked to draw, and nobody sees it.
+        if ctx.input(|input| input.viewport().minimized) == Some(true) {
             return;
         }
+        let Some(notice) = self.context.notices.draw(Instant::now()) else {
+            return;
+        };
         ctx.request_repaint_after(Duration::from_millis(500));
         ui::chart::notice::show(
             ctx,

@@ -130,6 +130,7 @@ impl Rig {
                 change: Some((1_350.0, 1.52)),
             }),
             confirm_resting: true,
+            confirm_cancel: false,
             replay: false,
         };
         let mut actions = Vec::new();
@@ -189,8 +190,10 @@ impl Rig {
         assert!(state.is_reviewing(), "pressing the button opens the review");
     }
 
-    /// Approves the open review by keyboard: Tab to "Back", Tab to "Place order", Enter.
+    /// Approves the open review by keyboard, once it has been open for long enough to be read: Tab to
+    /// "Back", Tab to "Place order", Enter.
     fn approve(&self, screen: &mut Screen, state: &mut SheetState, venue: Option<TradingVenue>) {
+        self.frames(screen, state, venue, 7);
         for events in [
             key(egui::Key::Tab),
             key(egui::Key::Tab),
@@ -587,6 +590,8 @@ fn an_unreadable_record_of_unconfirmed_orders_stops_new_orders_at_the_sheet() {
                     tif: degenview_brokers::TimeInForce::GoodTilCancelled,
                     post_only: false,
                 },
+                approved: Default::default(),
+                reduce_only: false,
             },
             crate::host::broker::account_of(&runtime),
         )

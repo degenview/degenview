@@ -15,6 +15,7 @@ use super::model::{
     AccountStats, AccountStrip, Amount, BackendState, BalanceRow, Binding, ChartLines, FillRow,
     MarketAccess, Note, OrderRow, PositionRow, QuoteView, VenueInfo,
 };
+use super::position::PositionVenue;
 use super::task::Task;
 
 pub trait TradingBackend: Send + Sync {
@@ -97,6 +98,11 @@ pub trait TradingBackend: Send + Sync {
     /// Whether the venue holds positions on margin rather than assets.
     fn holds_positions(&self) -> bool {
         false
+    }
+
+    /// Closing and protecting positions and changing leverage, where the venue can.
+    fn position_venue(&self) -> Option<&dyn PositionVenue> {
+        None
     }
 
     /// Whether the venue is only read: nothing is offered that would change the account.

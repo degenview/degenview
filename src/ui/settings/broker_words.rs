@@ -10,7 +10,8 @@
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
 use degenview_brokers::{
-    alpaca, binance, bingx, bitget, bitpanda, bitvavo, bybit, coinbase, kraken, okx, robinhood,
+    alpaca, binance, bingx, bitget, bitpanda, bitvavo, bybit, coinbase, hyperliquid, kraken, okx,
+    robinhood,
 };
 
 /// How to create a credential, one entry per step.
@@ -124,6 +125,68 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
             ),
             tr!(
                 "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
+            ),
+        ]
+    } else if descriptor.id == hyperliquid::ID {
+        vec![
+            tr!("Open app.hyperliquid.xyz/API and connect the wallet you trade with."),
+            tr!(
+                "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet. It stays valid for the time you set, at most 180 days."
+            ),
+            tr!(
+                "Copy the API wallet's private key, which is shown once. Make one for DegenView alone. Never enter your own wallet's private key or recovery phrase."
+            ),
+            tr!(
+                "Enter your account's address (the one your wallet shows, not the API wallet's) and the API wallet's private key below."
+            ),
+            tr!(
+                "Only spot markets are traded, from your spot balance. If your account keeps spot and perpetuals balances apart, move USDC to spot on Hyperliquid first."
+            ),
+        ]
+    } else if descriptor.id == hyperliquid::TESTNET_ID {
+        vec![
+            tr!(
+                "Open app.hyperliquid-testnet.xyz/API and connect your wallet. The test network has accounts and API wallets of its own: one of the real network does not work here."
+            ),
+            tr!(
+                "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet."
+            ),
+            tr!(
+                "Enter your account's address and the API wallet's private key, which is shown once, below."
+            ),
+            tr!(
+                "Orders can be tried from the PURR/USDC chart. The test network numbers its other markets differently, so their charts are not matched."
+            ),
+        ]
+    } else if descriptor.id == hyperliquid::PERP_TESTNET_ID {
+        vec![
+            tr!(
+                "Open app.hyperliquid-testnet.xyz/API and connect your wallet. The test network has accounts and API wallets of its own: one of the real network does not work here."
+            ),
+            tr!(
+                "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet."
+            ),
+            tr!(
+                "Enter your account's address and the API wallet's private key, which is shown once, below."
+            ),
+            tr!(
+                "Orders go to the test network, whose prices are not the real ones your charts show. Builder-deployed markets are not covered."
+            ),
+        ]
+    } else if descriptor.id == hyperliquid::PERP_ID {
+        vec![
+            tr!("Open app.hyperliquid.xyz/API and connect the wallet you trade with."),
+            tr!(
+                "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet. It stays valid for the time you set, at most 180 days."
+            ),
+            tr!(
+                "Copy the API wallet's private key, which is shown once. Make one for DegenView alone. Never enter your own wallet's private key or recovery phrase."
+            ),
+            tr!(
+                "Enter your account's address (the one your wallet shows, not the API wallet's) and the API wallet's private key below."
+            ),
+            tr!(
+                "Perpetuals are traded with leverage: a position can be liquidated and its margin lost. Check the leverage of a market before your first order there."
             ),
         ]
     } else if descriptor.id == bybit::ID {
@@ -293,6 +356,14 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         )
     } else if descriptor.id == bitget::DEMO_ID {
         tr!("Demo keys read and trade the demo account only. No real money is involved.")
+    } else if descriptor.id == hyperliquid::ID || descriptor.id == hyperliquid::PERP_ID {
+        tr!(
+            "An API wallet can place and cancel orders but cannot withdraw. DegenView refuses your wallet's own key. To take the access back, remove the API wallet on Hyperliquid."
+        )
+    } else if descriptor.id == hyperliquid::TESTNET_ID
+        || descriptor.id == hyperliquid::PERP_TESTNET_ID
+    {
+        tr!("The test network uses play money. Still, never enter your wallet's own private key.")
     } else if descriptor.id == bybit::ID {
         tr!(
             "Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
@@ -361,6 +432,17 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             bitget::FIELD_API_KEY => return tr!("API key"),
             bitget::FIELD_SECRET_KEY => return tr!("Secret key"),
             bitget::FIELD_PASSPHRASE => return tr!("Passphrase"),
+            _ => {}
+        }
+    }
+    if descriptor.id == hyperliquid::ID
+        || descriptor.id == hyperliquid::TESTNET_ID
+        || descriptor.id == hyperliquid::PERP_ID
+        || descriptor.id == hyperliquid::PERP_TESTNET_ID
+    {
+        match field.key {
+            hyperliquid::FIELD_ACCOUNT => return tr!("Account address"),
+            hyperliquid::FIELD_API_WALLET_KEY => return tr!("API wallet private key"),
             _ => {}
         }
     }
@@ -447,6 +529,19 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             }
             bitget::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
             bitget::FIELD_PASSPHRASE => return tr!("The one you chose when creating the key"),
+            _ => {}
+        }
+    }
+    if descriptor.id == hyperliquid::ID
+        || descriptor.id == hyperliquid::TESTNET_ID
+        || descriptor.id == hyperliquid::PERP_ID
+        || descriptor.id == hyperliquid::PERP_TESTNET_ID
+    {
+        match field.key {
+            hyperliquid::FIELD_ACCOUNT => return tr!("0x…, the address your wallet shows"),
+            hyperliquid::FIELD_API_WALLET_KEY => {
+                return tr!("0x…, shown once when the API wallet is created");
+            }
             _ => {}
         }
     }
@@ -542,7 +637,7 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 16] {
+    fn known() -> [&'static Descriptor; 20] {
         [
             &coinbase::DESCRIPTOR,
             &bitpanda::DESCRIPTOR,
@@ -560,6 +655,10 @@ mod tests {
             &bingx::perp::DEMO_DESCRIPTOR,
             &bitget::DESCRIPTOR,
             &bitget::DEMO_DESCRIPTOR,
+            &hyperliquid::DESCRIPTOR,
+            &hyperliquid::TESTNET_DESCRIPTOR,
+            &hyperliquid::PERP_DESCRIPTOR,
+            &hyperliquid::PERP_TESTNET_DESCRIPTOR,
         ]
     }
 

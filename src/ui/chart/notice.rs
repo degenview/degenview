@@ -75,8 +75,11 @@ fn area(ctx: &Context, id: Id, text: &str, lead: Lead, lift: f32) {
 /// One line: an icon, then what happened.
 fn result(ui: &mut Ui, text: &str, icon: Icon, color: egui::Color32) {
     ui.horizontal(|ui| {
+        // A long one is broken where the window ends, less the card's margins and some air.
+        ui.set_max_width((ui.ctx().content_rect().width() - 96.0).max(120.0));
         icons::inline(ui, icon, 12.0, color);
-        let response = ui.label(kit::text(text, size::BODY, REGULAR, theme::text_primary()));
+        let label = kit::text(text, size::BODY, REGULAR, theme::text_primary());
+        let response = ui.add(egui::Label::new(label).wrap());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
     });
 }
@@ -131,6 +134,30 @@ mod tests {
 
     fn id() -> Id {
         Id::unique("notice-test")
+    }
+
+    #[test]
+    fn a_long_result_is_broken_to_stay_inside_the_window() {
+        use crate::ui::render_tests::Clicker;
+        let long = "Position liquidated: the exchange closed it, as there was not enough margin. "
+            .repeat(3);
+        for (text, lines) in [("Link copied", 1), (long.trim(), 2)] {
+            let mut screen = Clicker::new(egui::vec2(600.0, 400.0));
+            for _ in 0..4 {
+                screen.frame(Vec::new(), &mut |ui: &mut Ui| {
+                    show(ui.ctx(), id(), text, true);
+                });
+            }
+            let shown = screen.rects_of(text)[0];
+            assert!(shown.left() > 20.0 && shown.right() < 580.0, "{shown:?}");
+            assert_eq!(shown.height() > 20.0, lines > 1);
+            let card = screen.context().memory(|memory| memory.area_rect(id()));
+            let card = card.expect("drawn");
+            assert!(
+                shown.left() >= card.left() + 14.0 + 12.0,
+                "the icon has its room before the text"
+            );
+        }
     }
 
     /// How soon a notice asks for the next frame once it has settled (a new area is laid out

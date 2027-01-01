@@ -573,6 +573,56 @@ msgid "A bar closes once its high-to-low span reaches this."
 msgstr "当最高价到最低价的区间达到此值时，K线收盘。"
 
 #: src/model/broker/ticket.rs
+msgid "A change is in progress for this order."
+msgstr "此订单正在修改中。"
+
+#: src/trading/broker/backend.rs
+msgid "The order is still being sent."
+msgstr "订单仍在发送中。"
+
+#: src/trading/broker/backend.rs
+msgid "This broker takes no stop loss or take profit here."
+msgstr "该券商在此不接受止损或止盈。"
+
+#: src/trading/broker/backend.rs
+msgid "The order is not confirmed yet. Check it in the orders panel first."
+msgstr "订单尚未确认。请先在订单面板中检查。"
+
+#: src/ui/broker/positions.rs
+msgctxt "stop loss or take profit"
+msgid "None"
+msgstr "无"
+
+#: src/ui/broker/positions.rs
+msgid "{price}, covers {percent}%"
+msgstr "{price}，覆盖 {percent}%"
+
+#: src/ui/broker/positions.rs
+msgid "Triggers: {prices}."
+msgstr "触发价：{prices}。"
+
+#: src/ui/broker/positions.rs
+msgid "Covers {covered} of {size}. The rest of the position has none."
+msgstr "覆盖 {size} 中的 {covered}。仓位的其余部分没有设置。"
+
+#: src/ui/broker/positions.rs
+msgid "No stop loss waits at the broker for this position."
+msgstr "券商处没有为此仓位等待触发的止损单。"
+
+#: src/ui/broker/positions.rs
+msgid "An order waits at {prices}, but the broker does not say whether it closes this position or opens another. Check it on the broker's own page."
+msgstr "有订单在 {prices} 等待触发，但券商没有说明它会平掉此仓位还是另开仓位。请在券商自己的页面上查看。"
+
+#: src/ui/broker/positions.rs
+msgctxt "stop loss or take profit"
+msgid "Not known"
+msgstr "未知"
+
+#: src/ui/broker/positions.rs
+msgid "No take profit waits at the broker for this position."
+msgstr "券商处没有为此仓位等待触发的止盈单。"
+
+#: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
 msgstr "此订单正在取消中。"
 
@@ -9174,8 +9224,16 @@ msgid "Look for a newer version"
 msgstr "查找新版本"
 
 #: src/ui/trade/tables.rs
-msgid "Look the order up at the venue; sends it again only if it is not there"
-msgstr "到交易平台查询此订单；仅在不存在时才重新发送"
+msgid "Look the order up at the venue. It is never sent again from here."
+msgstr "到交易平台查询此订单。不会从这里重新发送。"
+
+#: src/trading/broker/commands.rs
+msgid "The broker does not have the order and it can no longer arrive: it was not placed. Set it up again if you still want it."
+msgstr "经纪商没有此订单，且它不会再到达：订单未提交。如仍需要，请重新下单。"
+
+#: src/trading/broker/commands.rs
+msgid "The broker does not list the order yet. It can still arrive, so it stays unconfirmed. Nothing was sent again."
+msgstr "经纪商尚未列出此订单。它仍可能到达，因此保持未确认状态。没有重新发送任何内容。"
 
 #: src/ui/settings/pine_studio/font_picker/mod.rs
 msgid "Looking for installed fonts…"
@@ -16731,8 +16789,8 @@ msgid "The order is not complete."
 msgstr "订单信息不完整。"
 
 #: src/ui/broker/panel.rs
-msgid "The order was found and is placed."
-msgstr "已找到该订单，并已下单。"
+msgid "The order was found. Its status: {status}."
+msgstr "已找到该订单。其状态：{status}。"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The page the chart is drawn on. Colors you leave alone follow the app theme."
@@ -17265,8 +17323,8 @@ msgid "This broker does not offer this market, so it cannot be traded here."
 msgstr "该券商不提供此市场，因此无法在这里交易。"
 
 #: src/model/broker/ticket.rs
-msgid "This broker does not support editing this market's orders."
-msgstr "该券商不支持编辑此市场的订单。"
+msgid "This broker does not support editing this market's orders. Cancel the order and place a new one."
+msgstr "该券商不支持编辑此市场的订单。请取消订单并重新下单。"
 
 #: src/trading/broker/backend.rs
 msgid "This broker has no plain stop order. Use a stop limit."
@@ -27694,6 +27752,10 @@ msgid "SHORT"
 msgstr "空"
 
 #: src/ui/settings/brokers.rs
+msgid "Every order, a change of leverage and Cancel all always ask."
+msgstr "每笔订单、修改杠杆和“全部撤单”始终会询问。"
+
+#: src/ui/settings/brokers.rs
 msgid "Add an API key to view your account"
 msgstr "添加 API 密钥以查看你的账户"
 
@@ -27986,3 +28048,255 @@ msgstr "中重要性公布"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "以琥珀色标记；重要的以红色标记。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid.xyz/API and connect the wallet you trade with."
+msgstr "打开 app.hyperliquid.xyz/API，连接你用来交易的钱包。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet. It stays valid for the time you set, at most 180 days."
+msgstr "为新的 API 钱包输入名称，选择 Generate，然后授权并在你的钱包中签署请求。它在你设定的期限内有效，最长 180 天。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API wallet's private key, which is shown once. Make one for DegenView alone. Never enter your own wallet's private key or recovery phrase."
+msgstr "复制 API 钱包的私钥，它只显示一次。请专门为 DegenView 创建一个。切勿输入你自己钱包的私钥或助记词。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your account's address (the one your wallet shows, not the API wallet's) and the API wallet's private key below."
+msgstr "在下方输入你的账户地址（你的钱包显示的地址，而不是 API 钱包的地址）和 API 钱包的私钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Only spot markets are traded, from your spot balance. If your account keeps spot and perpetuals balances apart, move USDC to spot on Hyperliquid first."
+msgstr "仅交易现货市场，使用你的现货余额。如果你的账户将现货和永续合约余额分开，请先在 Hyperliquid 上把 USDC 转到现货。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid-testnet.xyz/API and connect your wallet. The test network has accounts and API wallets of its own: one of the real network does not work here."
+msgstr "打开 app.hyperliquid-testnet.xyz/API 并连接你的钱包。测试网有自己的账户和 API 钱包：真实网络的 API 钱包在这里无效。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet."
+msgstr "为新的 API 钱包输入名称，选择 Generate，然后授权并在你的钱包中签署请求。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your account's address and the API wallet's private key, which is shown once, below."
+msgstr "在下方输入你的账户地址和 API 钱包的私钥（只显示一次）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders can be tried from the PURR/USDC chart. The test network numbers its other markets differently, so their charts are not matched."
+msgstr "可以在 PURR/USDC 图表上试用下单。测试网对其他市场的编号不同，因此不会匹配它们的图表。"
+
+#: src/ui/settings/broker_words.rs
+msgid "An API wallet can place and cancel orders but cannot withdraw. DegenView refuses your wallet's own key. To take the access back, remove the API wallet on Hyperliquid."
+msgstr "API 钱包可以下单和撤单，但不能提现。DegenView 会拒绝你自己钱包的密钥。要收回访问权限，请在 Hyperliquid 上移除该 API 钱包。"
+
+#: src/ui/settings/broker_words.rs
+msgid "The test network uses play money. Still, never enter your wallet's own private key."
+msgstr "测试网使用虚拟资金。即便如此，也切勿输入你自己钱包的私钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Account address"
+msgstr "账户地址"
+
+#: src/ui/settings/broker_words.rs
+msgid "API wallet private key"
+msgstr "API 钱包私钥"
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, the address your wallet shows"
+msgstr "0x…，你的钱包显示的地址"
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, shown once when the API wallet is created"
+msgstr "0x…，创建 API 钱包时只显示一次"
+
+#: src/model/broker/ticket.rs
+msgid "There is no open position to reduce."
+msgstr "没有可减少的持仓。"
+
+#: src/model/broker/ticket.rs
+msgid "This order is on the position's own side, so it cannot reduce it."
+msgstr "该订单与持仓方向相同，无法减少持仓。"
+
+#: src/model/broker/ticket.rs
+msgid "The position is only {size}. An order that reduces it cannot be larger."
+msgstr "持仓只有 {size}。减仓订单不能更大。"
+
+#: src/model/broker/ticket.rs
+msgid "Position liquidated"
+msgstr "持仓已被强平"
+
+#: src/model/broker/ticket.rs
+msgid "Position reduced by the exchange"
+msgstr "交易所已减少你的持仓"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed it because there was not enough margin."
+msgstr "{what}。因保证金不足，已被交易所平仓。"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed this much of the position against a liquidated account (auto-deleveraging)."
+msgstr "{what}。交易所将仓位的这一部分与被强平账户对冲平仓（自动减仓）。"
+
+#: src/trading/confirm.rs
+msgid "Can only make the position smaller"
+msgstr "只能减少持仓"
+
+#: src/trading/confirm.rs
+msgid "Opens a position"
+msgstr "开仓"
+
+#: src/trading/confirm.rs
+msgid "Adds to the position"
+msgstr "加仓"
+
+#: src/trading/confirm.rs
+msgid "Reduces the position"
+msgstr "减仓"
+
+#: src/trading/confirm.rs
+msgid "Closes the position"
+msgstr "全部平仓"
+
+#: src/trading/confirm.rs
+msgid "Closes the position and opens one the other way"
+msgstr "平仓并反向开仓"
+
+#: src/trading/confirm.rs
+msgid "Position now"
+msgstr "当前持仓"
+
+#: src/trading/confirm.rs
+msgid "This order"
+msgstr "此订单"
+
+#: src/trading/confirm.rs
+msgid "Margin needed"
+msgstr "所需保证金"
+
+#: src/trading/position.rs
+msgid "Close at a limit"
+msgstr "限价平仓"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in this market is a whole number from 1 to {max}."
+msgstr "该市场的杠杆为 1 到 {max} 的整数。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in {market} is now {terms}."
+msgstr "{market} 的杠杆现为 {terms}。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "The connection changed. Nothing was sent. Open the leverage again."
+msgstr "连接已更改，未发送任何内容。请重新打开杠杆设置。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage and margin mode"
+msgstr "杠杆与保证金模式"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Reading what is in force…"
+msgstr "正在读取当前设置…"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not changed"
+msgstr "杠杆未更改"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not read"
+msgstr "未读取到杠杆"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows isolated margin only."
+msgstr "该市场仅支持逐仓保证金。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows cross margin only."
+msgstr "该市场仅支持全仓保证金。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "At most {max}×"
+msgstr "最高 {max}×"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change the leverage?"
+msgstr "更改杠杆？"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "It applies to this market on your account, to an open position at once: its margin and liquidation price change with it. Higher leverage means liquidation closer to the price."
+msgstr "该设置作用于你账户的这个市场，并立即影响已有持仓：其保证金和强平价会随之改变。杠杆越高，强平价离现价越近。"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change leverage"
+msgstr "更改杠杆"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "In force now"
+msgstr "当前生效"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Afterwards"
+msgstr "更改后"
+
+#: src/ui/broker/position_sheet.rs
+msgid "That position is closed."
+msgstr "该持仓已平仓。"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Protect position"
+msgstr "保护持仓"
+
+#: src/ui/broker/position_sheet.rs
+msgid "{market} {side} {size} {asset} from {entry}"
+msgstr "{market} {side} {size} {asset}，开仓价 {entry}"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Review order"
+msgstr "查看订单"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Mark {price}"
+msgstr "标记价 {price}"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Trigger price"
+msgstr "触发价"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Asking the broker to check this order…"
+msgstr "正在请求券商检查此订单…"
+
+#: src/ui/broker/position_sheet.rs
+msgid "This sends an order to {name}. No real money is used."
+msgstr "这会向 {name} 发送订单，不涉及真实资金。"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Place this protection?"
+msgstr "设置此保护？"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Close this position?"
+msgstr "平掉该持仓？"
+
+#: src/ui/broker/positions.rs
+msgid "Stop loss or take profit"
+msgstr "止损或止盈"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders go to the test network, whose prices are not the real ones your charts show. Builder-deployed markets are not covered."
+msgstr "订单会发送到测试网，其价格并非图表上的真实价格。不包括由第三方部署的市场。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Perpetuals are traded with leverage: a position can be liquidated and its margin lost. Check the leverage of a market before your first order there."
+msgstr "永续合约使用杠杆交易：持仓可能被强平并损失保证金。在某个市场首次下单前，请先确认其杠杆。"
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "What the part of the order that opens a position holds as margin, by the venue's rule. An order that only reduces needs none."
+msgstr "按平台规则，订单中用于开仓的部分所占用的保证金。只减仓的订单不需要保证金。"
+
+#: src/ui/trade/order_sheet/review.rs
+msgid "Place this order?"
+msgstr "提交此订单？"
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "If your position is closed before this order fills, the order opens one the other way. Turn on Reduce only to prevent that."
+msgstr "如果持仓在此订单成交前已平仓，该订单会反向开仓。开启“仅减仓”可避免这种情况。"

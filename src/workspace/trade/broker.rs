@@ -81,6 +81,9 @@ impl ChartWorkspace {
         };
         let show_lines = prefs.show_on_charts;
         let broker_name = backend.info().name;
+        if self.trade.broker_panel.take_leverage_change() {
+            self.trade.sheet.recheck();
+        }
         let replay = self.replay_blocks_trading();
         let review_closed = replay && self.trade.sheet.close_review();
         if (replay && self.trade.broker_panel.close_order_entry()) || review_closed {
@@ -117,11 +120,11 @@ impl ChartWorkspace {
                 live.ask = None;
                 continue;
             };
-            live.price_increment = lines.price_increment;
+            live.price_step = lines.price_step;
             let format = |price: Decimal| {
-                lines.price_increment.map_or_else(
+                lines.price_step.map_or_else(
                     || rules::display(price),
-                    |increment| rules::price_at(price, increment),
+                    |step| rules::price_at(price, step.near()),
                 )
             };
             if live.order_entry.is_some() {
@@ -191,7 +194,7 @@ impl ChartWorkspace {
         Some(LiveFacts {
             broker_name: backend.info().name,
             unavailable,
-            price_increment: rules.as_ref().map(|rules| rules.price_increment),
+            price_step: rules.as_ref().map(|rules| rules.price_step),
             market: allows(OrderClass::Market),
             limit: allows(OrderClass::Limit),
             stop_limit: allows(OrderClass::StopLimit),
@@ -221,6 +224,8 @@ impl ChartWorkspace {
             TicketKind::Market => OrderClass::Market,
             TicketKind::Limit => OrderClass::Limit,
             TicketKind::StopLimit => OrderClass::StopLimit,
+            // Placed on a position, from the panel.
+            TicketKind::Protection(_) => return,
         };
         self.start_order(request.side, Some(class), request.price);
         if request.kind == TicketKind::Market && request.side == Side::Buy {
@@ -274,19 +279,29 @@ impl ChartWorkspace {
     }
 
     /// Draws the ticket, the edit sheet and the cancel question when the panel (which normally does)
-    /// is closed, and passes on what it has to say.
+    /// is closed, and passes on what it has to say. The answer to a cancel comes after its question
+    /// is gone, and maybe after the tab went to another venue.
     pub(in crate::workspace) fn show_broker_dialogs(&mut self, ctx: &egui::Context) {
-        let Some((backend, _)) = self.active_broker() else {
+        // An order may still be on its way when the sheet is closed or shows another market.
+        for (text, error) in self.trade.sheet.take_late_answers(ctx) {
+            self.say_of_order(text, error);
+        }
+        panel::poll_flights(ctx, &mut self.trade.broker_panel);
+        if self.trade.panel_visible {
             return;
-        };
-        if !self.trade.panel_visible && self.trade.broker_panel.has_dialog() {
+        }
+        if self.trade.broker_panel.has_dialog()
+            && let Some((backend, _)) = self.active_broker()
+        {
             panel::dialogs_only(ctx, &mut self.trade.broker_panel, &*backend);
         }
-        // The panel shows its own message; with it closed the tab's notice does.
-        if !self.trade.panel_visible
-            && let Some((text, error)) = self.trade.broker_panel.take_notice()
-        {
-            self.say(text, error);
+        // The panel shows its own messages; with it closed the tab's notices do.
+        for told in self.trade.broker_panel.take_notices() {
+            if told.is_interim {
+                self.say(told.text, told.error);
+            } else {
+                self.say_of_order(told.text, told.error);
+            }
         }
     }
 }
@@ -298,7 +313,8 @@ mod tests {
 
     use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
     use degenview_brokers::{
-        BrokerId, MemorySecretStore, OrderDraft, OrderKind, ProductId, Status, TimeInForce,
+        BrokerId, MemorySecretStore, OrderDraft, OrderKind, OrderStatus, ProductId, Status,
+        TimeInForce,
     };
     use eframe::egui;
 
@@ -307,6 +323,7 @@ mod tests {
     use crate::host::paper::PaperHost;
     use crate::host::trading::TradingHub;
     use crate::model::broker::venue::TradingVenue;
+    use crate::ui::render_tests::Clicker;
     use crate::workspace::test_support::empty_workspace;
     use degenview_market_core::lock::lock;
     use degenview_market_core::{DataSource, InstrumentId};
@@ -363,6 +380,8 @@ mod tests {
                 tif: TimeInForce::GoodTilCancelled,
                 post_only: false,
             },
+            approved: Default::default(),
+            reduce_only: false,
         }
     }
 
@@ -551,6 +570,67 @@ mod tests {
         );
     }
 
+    /// The cross beside an order in the order sheet follows the user's choice, as the panel's and the
+    /// chart's do, and the question stands whether or not the panel is open.
+    #[test]
+    fn the_cross_in_the_order_sheet_asks_when_the_user_wants_to_be_asked() {
+        let ((host, exchange, hub), _turn) = shared();
+        let mut workspace = workspace(hub);
+        workspace.trade.sheet_visible = true;
+        let on_coinbase = workspace.charts[0].id;
+        workspace.focus_chart(on_coinbase);
+        let runtime = host.runtime(ID).unwrap();
+        let placed = runtime
+            .submit(
+                limit(Side::Buy, "81234.00"),
+                crate::host::broker::account_of(&runtime),
+            )
+            .wait()
+            .unwrap();
+        let has_status = |status| {
+            let snapshot = host.snapshot(ID).unwrap();
+            let mut orders = snapshot.orders.iter().map(|view| &view.order);
+            orders.any(|order| order.id == placed.order_id && order.status == status)
+        };
+        wait("the order", || has_status(OrderStatus::Open));
+        let cancels = || {
+            exchange.rest.with_state(|s| {
+                let is_cancel = |r: &&String| r.contains("batch_cancel");
+                s.requests_seen.iter().filter(is_cancel).count()
+            })
+        };
+        let before = cancels();
+        let venue = TradingVenue::Broker(ID);
+        let chosen = hub.prefs(venue).unwrap();
+        let mut screen = Clicker::new(egui::vec2(360.0, 1_600.0));
+        for asks in [true, false] {
+            let mut prefs = chosen.clone();
+            prefs.confirm_single_cancel = asks;
+            hub.set_prefs(venue, prefs);
+            let mut body = |ui: &mut egui::Ui| {
+                workspace.show_trade_sheet(ui);
+            };
+            for _ in 0..3 {
+                screen.frame(Vec::new(), &mut body);
+            }
+            // The newest order comes first.
+            let crosses = screen.buttons("Cancel this order");
+            let cross = crosses.iter().find(|(_, can_be_pressed)| *can_be_pressed);
+            let Some((cross, _)) = cross else {
+                panic!("no cross among {:?}", screen.words());
+            };
+            screen.click_at(cross.center(), &mut body);
+            assert_eq!(workspace.trade.broker_panel.cancel_ask_open(), asks);
+            if asks {
+                assert_eq!(cancels(), before, "nothing is cancelled before the answer");
+                assert!(!workspace.trade.panel_visible);
+                workspace.trade.broker_panel = Default::default();
+            }
+        }
+        wait("the cancel request", || cancels() == before + 1);
+        hub.set_prefs(venue, chosen);
+    }
+
     #[test]
     fn a_venue_that_only_reads_offers_neither_live_nor_paper_orders_in_the_menu() {
         let ((_, _, hub), _turn) = shared();
@@ -573,7 +653,10 @@ mod tests {
         let facts = workspace.live_facts(&workspace.charts[0]).unwrap();
         assert_eq!(facts.broker_name, "Coinbase");
         assert_eq!(facts.unavailable, None);
-        assert_eq!(facts.price_increment, Some("0.01".parse().unwrap()));
+        assert_eq!(
+            facts.price_step.map(|step| step.near()),
+            Some("0.01".parse().unwrap())
+        );
         let other = workspace.live_facts(&workspace.charts[1]).unwrap();
         assert_eq!(
             other.unavailable,

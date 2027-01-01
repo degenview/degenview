@@ -184,7 +184,7 @@ fn a_symbol_that_fails_to_load_is_put_back_and_the_tab_says_so() {
     assert_eq!(drawing_ids(&workspace, chart), vec![1]);
     assert!(workspace.link_state.probation.is_none());
     assert!(workspace.take_link_signals().is_empty(), "not announced");
-    let notice = workspace.context.notice.as_ref().expect("a notice");
+    let notice = workspace.context.notices.shown().expect("a notice");
     assert!(notice.error && notice.text.contains("NOPEUSDT"));
 }
 

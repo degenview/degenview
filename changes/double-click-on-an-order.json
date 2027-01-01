@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 6,
+    "text": {
+      "en": "A double click on an order button can no longer also answer the question it opens and send the order.",
+      "de": "Ein Doppelklick auf eine Order-Schaltfläche kann nicht mehr zugleich die Rückfrage beantworten und die Order senden.",
+      "es": "Un doble clic en un botón de orden ya no puede responder también a la pregunta que abre y enviar la orden.",
+      "hi": "ऑर्डर बटन पर डबल क्लिक अब उससे खुलने वाले सवाल का जवाब देकर ऑर्डर नहीं भेज सकता।",
+      "pl": "Podwójne kliknięcie przycisku zlecenia nie może już jednocześnie odpowiedzieć na otwarte pytanie i wysłać zlecenia.",
+      "ru": "Двойной щелчок по кнопке ордера больше не может заодно ответить на открывшийся вопрос и отправить ордер.",
+      "zh": "双击订单按钮不会再同时确认随后打开的询问并发送订单。",
+      "zh-Hant": "按兩下委託單按鈕不會再同時確認隨後開啟的詢問並送出委託單。"
+    }
+  }
+]

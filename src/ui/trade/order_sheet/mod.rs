@@ -57,11 +57,13 @@ pub struct SheetInput<'a> {
     pub face: Option<MarketFace>,
     /// The user asked to confirm resting (limit and stop) orders too.
     pub confirm_resting: bool,
+    /// The user asked to be asked before a single order is cancelled.
+    pub confirm_cancel: bool,
     /// A replay is running: no order may be started from its prices.
     pub replay: bool,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SheetAction {
     PickVenue(TradingVenue),
     /// "Add broker…": show the list of venues in Settings.
@@ -70,6 +72,8 @@ pub enum SheetAction {
     Connect(TradingVenue),
     /// A venue needs the user in Settings (a rejected key).
     OpenSettings,
+    /// Ask whether to cancel this order, and cancel it if so.
+    AskCancel(String),
     /// The sheet's ✕.
     Close,
 }
@@ -99,9 +103,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut SheetState, input: &SheetInput) -> Ve
             });
         return actions;
     };
-    if info.kind.is_real_money() {
-        badge::rule(ui);
-    }
+    badge::rule_at(ui, info.kind);
     let bstate = backend.state();
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -250,12 +252,15 @@ fn body(
         MarketAccess::Ready(rules) => Some(rules.as_ref()),
         MarketAccess::Unavailable(_) => None,
     };
+    state.market_name = ready_rules.map(|rules| rules.name.clone());
     hero(ui, &market, input.face.as_ref(), ready_rules, backend);
     ui.add_space(14.0);
     let rules = match access {
         MarketAccess::Ready(rules) => rules,
         MarketAccess::Unavailable(Unavailable { kind, text }) => {
+            state.set_aside(!bstate.is_ready());
             unavailable_card(ui, kind, &text);
+            status::notice(ui, state);
             return;
         }
     };
@@ -267,8 +272,23 @@ fn body(
         rules: &rules,
         replay: input.replay,
         confirm_resting: input.confirm_resting,
+        confirm_cancel: input.confirm_cancel,
     };
-    form::show(ui, state, &context);
+    actions.extend(form::show(ui, state, &context).map(SheetAction::AskCancel));
+}
+
+/// What the header calls the market: what its chart does, or what the venue does while the chart has
+/// only a number for it.
+fn name_of<'a>(
+    symbol: &'a str,
+    face: Option<&'a MarketFace>,
+    rules: Option<&'a MarketRules>,
+) -> &'a str {
+    let Some(face) = face else { return symbol };
+    rules
+        .map(|rules| rules.name.as_str())
+        .filter(|_| face.name == symbol && face.source.is_opaque(symbol))
+        .unwrap_or(&face.name)
 }
 
 /// The market in focus: logo, symbol and pair, last price and its move.
@@ -288,7 +308,7 @@ fn hero(
         ui,
         &Hero {
             symbol: &market.symbol,
-            name: face.map_or(&market.symbol, |face| &face.name),
+            name: name_of(&market.symbol, face, rules),
             source: face.map(|face| face.source),
             subtitle: rules.map(|rules| format!("{} / {}", rules.base_asset, rules.price_unit)),
             price: last.map(|last| figures::price_label(last, precision)),

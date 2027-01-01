@@ -11,7 +11,12 @@
 //! presses the focused one. A destructive dialog starts on its dismiss button (Enter then cancels),
 //! and a `cautious` one starts with no focus at all (Enter does nothing until Tab), so a stray Enter
 //! never destroys or approves anything. A held Return or Space answers nothing: each answer takes a
-//! press of its own, so the one that opened the dialog cannot go on to accept it.
+//! press of its own.
+//!
+//! What opened a dialog can never answer it: the action takes neither a press nor a key until
+//! everything has been let go of for a moment ([`QUIET`]). The second click of a double click lands
+//! where the first one was, which may be on the action, or outside, where it would close the dialog
+//! before it was read.
 
 use crate::i18n::tr;
 use crate::ui::accessibility;
@@ -38,6 +43,9 @@ const BUTTON_PADDING: f32 = 18.0;
 const BUTTON_GAP: f32 = 8.0;
 /// Between the text and the buttons.
 const FOOTER_GAP: f32 = 24.0;
+/// How long (seconds) nothing may be pressed before a dialog that opened takes an answer other than
+/// no: longer than the pause between the clicks of a double click.
+const QUIET: f64 = 0.4;
 
 /// What a dialog says and offers.
 pub struct Dialog<'a> {
@@ -103,9 +111,77 @@ enum Kind {
     Destructive,
 }
 
+/// Whether a footer button can be pressed.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum State {
+    On,
+    /// It looks as it will, and takes nothing until the dialog is ready ([`takes_answers`]).
+    NotYet,
+    Off,
+}
+
+impl State {
+    fn of(enabled: bool, is_ready: bool) -> Self {
+        match (enabled, is_ready) {
+            (false, _) => Self::Off,
+            (true, false) => Self::NotYet,
+            (true, true) => Self::On,
+        }
+    }
+}
+
 /// [`WIDTH`], or what the window has room for.
 fn width_in(ctx: &egui::Context) -> f32 {
     WIDTH.min(ctx.content_rect().width() - (f32::from(MARGIN) + EDGE) * 2.0)
+}
+
+/// What is remembered of an open dialog, for [`takes_answers`].
+#[derive(Clone, Copy)]
+struct Opened {
+    /// The last frame it was drawn in: a dialog that was not drawn in the one before is a new one.
+    frame: u64,
+    /// Since when nothing is held down.
+    quiet_since: f64,
+    ready: bool,
+}
+
+/// Whether the dialog `id` has been open and left alone long enough for its action to be pressed.
+/// Every press starts the wait over, so clicking on and on never gets through. Call it once a frame
+/// while the dialog is drawn.
+fn takes_answers(ctx: &egui::Context, id: Id) -> bool {
+    let key = id.with("opened");
+    let frame = ctx.cumulative_frame_nr();
+    let (now, is_held) = ctx.input(|input| {
+        let keys = [egui::Key::Enter, egui::Key::Space];
+        let is_held = input.pointer.any_down()
+            || input.pointer.any_pressed()
+            || keys
+                .iter()
+                .any(|key| input.key_down(*key) || input.key_pressed(*key));
+        (input.time, is_held)
+    });
+    let mut opened = ctx
+        .data(|data| data.get_temp::<Opened>(key))
+        .filter(|opened| frame <= opened.frame + 1)
+        .unwrap_or(Opened {
+            frame,
+            quiet_since: now,
+            ready: false,
+        });
+    opened.frame = frame;
+    if !opened.ready {
+        if is_held {
+            opened.quiet_since = now;
+        }
+        let left = opened.quiet_since + QUIET - now;
+        opened.ready = left <= 0.0;
+        if !opened.ready {
+            // Drawn again in time for the next press to find the button ready.
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+        }
+    }
+    ctx.data_mut(|data| data.insert_temp(key, opened));
+    opened.ready
 }
 
 /// Draws `spec` over a dimmed backdrop until it returns an outcome. `body` draws under the message
@@ -127,6 +203,8 @@ pub fn show(
     };
     let ring = kit::focus::start_on(ctx, id, first.filter(|_| !spec.focus_body));
     ignore_held_presses(ctx);
+    // By window: frames are counted for each, and one dialog can be open in two.
+    let is_ready = takes_answers(ctx, kit::sheet::window_id(ctx, id));
 
     let mut outcome = None;
     let width = width_in(ctx);
@@ -231,7 +309,7 @@ pub fn show(
                     id.with("leading"),
                     label,
                     Kind::Neutral,
-                    true,
+                    State::of(true, is_ready),
                     ring,
                 )
                 .clicked()
@@ -246,7 +324,7 @@ pub fn show(
                     dismiss_id,
                     spec.dismiss,
                     Kind::Neutral,
-                    true,
+                    State::On,
                     ring,
                 )
                 .clicked()
@@ -259,7 +337,7 @@ pub fn show(
                 accept_id,
                 spec.accept,
                 kind,
-                spec.accept_enabled,
+                State::of(spec.accept_enabled, is_ready),
                 ring,
             )
             .clicked()
@@ -267,7 +345,14 @@ pub fn show(
                 outcome = Some(Outcome::Accepted);
             }
         });
-    if outcome.is_none() && modal.should_close() {
+    // A click outside says no, unless it is only the second one of those that opened the dialog: it
+    // would be gone before it was read.
+    let is_closed = if modal.backdrop_response.clicked() {
+        is_ready
+    } else {
+        modal.should_close()
+    };
+    if outcome.is_none() && is_closed {
         outcome = Some(Outcome::Dismissed);
     }
     outcome
@@ -347,17 +432,19 @@ fn button(
     id: Id,
     label: &str,
     kind: Kind,
-    enabled: bool,
+    state: State,
     ring: bool,
 ) -> Response {
     let weight = weight_of(kind);
+    let enabled = state != State::Off;
     let response = ui.interact(
         rect,
         id,
-        if enabled {
-            Sense::click()
-        } else {
-            Sense::hover()
+        match state {
+            State::On => Sense::click(),
+            // It keeps the focus it starts with.
+            State::NotYet => Sense::focusable_noninteractive(),
+            State::Off => Sense::hover(),
         },
     );
     let response = accessibility::label(response, label);

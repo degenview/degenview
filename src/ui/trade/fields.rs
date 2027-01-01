@@ -65,7 +65,7 @@ pub fn market_hero(ui: &mut Ui, hero: &Hero) {
     let mut left = rect.left();
     if let Some(source) = hero.source {
         let icon = Rect::from_min_size(pos2(left, rect.center().y - LOGO / 2.0), Vec2::splat(LOGO));
-        kit::chart_icon(ui, icon, hero.symbol, source, false);
+        kit::chart_icon_with_label(ui, icon, hero.symbol, hero.name, source, false);
         left += LOGO + 10.0;
     }
     // The right column first: the symbol gives way to it, not the other way round.
@@ -595,6 +595,29 @@ mod tests {
     fn focused(screen: &Clicker) -> bool {
         let id = Id::unique(("trade-number-field", SCOPE));
         screen.context().memory(|memory| memory.has_focus(id))
+    }
+
+    /// Side by side or one above the other, a long label leaves the value its room.
+    #[test]
+    fn a_summary_line_never_runs_its_label_into_its_value() {
+        let rows = |label: &str| {
+            [SummaryRow {
+                label: label.to_owned(),
+                value: "0.0810009 USDC".to_owned(),
+                strong: false,
+                info: Some("What it costs"),
+            }]
+        };
+        for label in ["Trading fee (0.045%)", "Торговая комиссия (0.045%)"] {
+            let rows = rows(label);
+            let mut screen = Clicker::new(vec2(312.0, 120.0));
+            for _ in 0..2 {
+                screen.frame(Vec::new(), &mut |ui: &mut Ui| summary_card(ui, &rows));
+            }
+            let label = screen.rects_of(label)[0];
+            let value = screen.rects_of("0.0810009 USDC")[0];
+            assert!(label.right() < value.left() || label.bottom() < value.top());
+        }
     }
 
     /// The rounded box looks like the input, so a press anywhere in it types into it, not only a

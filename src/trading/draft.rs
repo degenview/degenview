@@ -5,7 +5,7 @@
 //! [`DraftCheck`]: what is wrong, field by field, and what the order would cost.
 
 use crate::i18n::tr_c;
-use degenview_brokers::{Decimal, Side};
+use degenview_brokers::{Approved, Decimal, PositionPreview, Side};
 
 use super::model::{OrderClass, TicketCaps, TimeInForce};
 
@@ -49,11 +49,16 @@ pub struct TradeDraft {
     pub stop_text: String,
     pub tif: TimeInForce,
     pub post_only: bool,
-    pub reduce_only: bool,
+    /// Whether it may only reduce a position, once somebody chose. Until then the venue's check says
+    /// what it does by itself ([`DraftCheck::reduce_only`]).
+    pub reduce_only: Option<bool>,
     /// The take-profit and stop-loss section is open: its prices are part of the order.
     pub bracket: bool,
     pub take_profit_text: String,
     pub stop_loss_text: String,
+    /// What the venue's preview said and the user agreed to. Empty while the order is typed; filled
+    /// in when it is sent, and the venue sends it only within that.
+    pub approved: Approved,
 }
 
 impl TradeDraft {
@@ -67,10 +72,11 @@ impl TradeDraft {
             stop_text: String::new(),
             tif: TimeInForce::GoodTilCancelled,
             post_only: false,
-            reduce_only: false,
+            reduce_only: None,
             bracket: false,
             take_profit_text: String::new(),
             stop_loss_text: String::new(),
+            approved: Approved::default(),
         }
     }
 
@@ -124,7 +130,7 @@ impl TradeDraft {
             self.post_only = false;
         }
         if !caps.reduce_only {
-            self.reduce_only = false;
+            self.reduce_only = None;
         }
         if !caps.brackets {
             self.bracket = false;
@@ -184,6 +190,11 @@ pub struct DraftCheck {
     /// Required fields still empty.
     pub missing: Vec<DraftField>,
     pub estimate: Estimate,
+    /// The order would be sent as one that can only reduce a position.
+    pub reduce_only: bool,
+    /// It waits against a position without being limited to it: if that position is closed first, it
+    /// opens one the other way.
+    pub may_turn_round: bool,
 }
 
 impl DraftCheck {
@@ -213,6 +224,10 @@ pub struct PreviewResult {
     pub problems: Vec<String>,
     /// Said when it would be taken but the user should know.
     pub warnings: Vec<String>,
+    /// What the order does to a position, at a venue that has them.
+    pub position: Option<PositionPreview>,
+    /// What sending the order after this answer agrees to.
+    pub approves: Approved,
 }
 
 /// An order the venue took.
@@ -238,6 +253,7 @@ mod tests {
             stop_limit_time_in_force: vec![TimeInForce::GoodTilCancelled],
             post_only: false,
             reduce_only: false,
+            margin: false,
             brackets: false,
             quote_sized_market: false,
             shorting: false,
@@ -276,12 +292,12 @@ mod tests {
         draft.class = OrderClass::Stop;
         draft.tif = TimeInForce::Day;
         draft.post_only = true;
-        draft.reduce_only = true;
+        draft.reduce_only = Some(true);
         draft.bracket = true;
         draft.fit_to(&caps(&[OrderClass::Limit, OrderClass::Market]));
         assert_eq!(draft.class, OrderClass::Limit);
         assert_eq!(draft.tif, TimeInForce::GoodTilCancelled);
-        assert!(!draft.post_only && !draft.reduce_only && !draft.bracket);
+        assert!(!draft.post_only && draft.reduce_only.is_none() && !draft.bracket);
         // What it can do is left alone.
         let mut kept = TradeDraft::new(Side::Sell);
         kept.class = OrderClass::Market;

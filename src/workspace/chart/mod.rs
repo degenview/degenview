@@ -254,6 +254,16 @@ impl Chart {
         chart
     }
 
+    /// A chart that never fetches, for a test that needs a market in focus and no network.
+    #[cfg(test)]
+    pub(in crate::workspace) fn offline(
+        id: u64,
+        symbol: impl Into<String>,
+        source: DataSource,
+    ) -> Self {
+        Self::blank(id, symbol, source)
+    }
+
     /// A chart that has not fetched yet, for callers that set up its prediction choices first.
     fn blank(id: u64, symbol: impl Into<String>, source: DataSource) -> Self {
         Self {

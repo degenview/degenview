@@ -175,8 +175,11 @@ fn alert_after(state: McpSettingsState, keys: &[egui::Key]) -> (Vec<McpAction>, 
         });
         output.textures_delta.clear();
     };
-    run(&ctx, &mut state, &mut actions, Vec::new(), 0.0);
-    run(&ctx, &mut state, &mut actions, Vec::new(), 0.1);
+    // Open for long enough to be read.
+    for step in 0..7 {
+        let time = f64::from(step) * 0.1;
+        run(&ctx, &mut state, &mut actions, Vec::new(), time);
+    }
     for (index, key) in keys.iter().enumerate() {
         let press = |pressed| egui::Event::Key {
             key: *key,
@@ -185,7 +188,7 @@ fn alert_after(state: McpSettingsState, keys: &[egui::Key]) -> (Vec<McpAction>, 
             repeat: false,
             modifiers: egui::Modifiers::NONE,
         };
-        let time = 0.2 + index as f64 * 0.2;
+        let time = 0.7 + index as f64 * 0.2;
         run(&ctx, &mut state, &mut actions, vec![press(true)], time);
         run(
             &ctx,

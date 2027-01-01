@@ -62,6 +62,8 @@ fn draft() -> OrderDraft {
             tif: TimeInForce::GoodTilCancelled,
             post_only: false,
         },
+        approved: Default::default(),
+        reduce_only: false,
     }
 }
 
@@ -362,6 +364,7 @@ fn the_pending_journal_survives_a_restart_and_never_forgets_on_a_bad_record() {
         client_id: ClientOrderId::new("c-1"),
         draft: draft(),
         created_ms: 1_000,
+        expires_ms: None,
     };
     first.record(&entry).unwrap();
     first.record(&entry).unwrap(); // recording twice keeps one
@@ -406,6 +409,8 @@ fn pending_orders_and_broker_choices_never_sync_between_macs() {
 
 // ---- Boundaries ---------------------------------------------------------------------------------
 
+/// Every source file under `dir`: its path with `/` and its text with `\n`, as the rules below look
+/// for them, on Windows too.
 fn rust_files(dir: &Path, out: &mut Vec<(String, String)>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -413,8 +418,10 @@ fn rust_files(dir: &Path, out: &mut Vec<(String, String)>) {
             rust_files(&path, out);
         } else if path.extension().is_some_and(|e| e == "rs") {
             out.push((
-                path.display().to_string(),
-                std::fs::read_to_string(&path).unwrap(),
+                path.display().to_string().replace('\\', "/"),
+                std::fs::read_to_string(&path)
+                    .unwrap()
+                    .replace("\r\n", "\n"),
             ));
         }
     }
@@ -431,7 +438,9 @@ fn the_screens_never_hold_a_brokers_runtime() {
     rust_files(&root.join("workspace"), &mut files);
     files.push((
         "workspace/mod.rs".to_owned(),
-        std::fs::read_to_string(root.join("workspace/mod.rs")).unwrap(),
+        std::fs::read_to_string(root.join("workspace/mod.rs"))
+            .unwrap()
+            .replace("\r\n", "\n"),
     ));
     for (name, text) in files {
         if name.contains("gallery") || name.contains("test_support") || name.ends_with("tests.rs") {
@@ -461,40 +470,84 @@ fn the_screens_never_hold_a_brokers_runtime() {
     }
 }
 
+/// Nothing sends an order a second time. One whose answer was lost is looked up
+/// (`BrokerRuntime::look_up`); what never arrived the user sets up anew, with a new check and its
+/// question. The crate's `retry` sends, and margin orders must not go without that question.
+#[test]
+fn the_app_never_asks_a_broker_to_send_an_order_again() {
+    // Whitespace aside, so that a call broken over lines is found too.
+    let sends_again = |text: &str| {
+        let text: String = text.split_whitespace().collect();
+        let calls = [
+            "runtime.retry(",
+            "runtime().retry(",
+            "Runtime::retry",
+            "submit::retry",
+        ];
+        let holds_one = text.contains("BrokerRuntime") || text.contains(".runtime(");
+        calls.iter().any(|call| text.contains(call)) || (holds_one && text.contains(".retry("))
+    };
+    assert!(sends_again(
+        "host\n    .runtime(id)?\n    .retry(client_id)"
+    ));
+    assert!(sends_again("let runtime = x; runtime\n.retry(id)"));
+    assert!(!sends_again(
+        "runtime.look_up(id, account); state.preview.retry(now)"
+    ));
+
+    let mut files = Vec::new();
+    rust_files(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
+    assert!(files.len() > 100, "the sources are read");
+    for (name, text) in files {
+        assert!(
+            name.ends_with("host/broker/tests.rs") || !sends_again(&text),
+            "{name} sends an order again: look it up instead"
+        );
+    }
+}
+
 /// Live trading has no path to scripts, alerts, webhooks or MCP: nothing in them may name the
-/// broker crate or its host. A future automated-trading feature needs its own design and its own
-/// permission, not a side door through one of these.
+/// broker crate, its host, the trading hub or what stands on them. A future automated-trading
+/// feature needs its own design and its own permission, not a side door through one of these.
 #[test]
 fn nothing_that_scripts_or_agents_reach_can_touch_a_broker() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for area in ["mcp", "pine", "pine_studio", "model/alert"] {
+    let doors = [
+        "degenview_brokers",
+        "broker_host",
+        "BrokerHost",
+        "host::broker",
+        "TradingHub",
+        "trading_hub",
+        "host::trading",
+        "crate::trading",
+    ];
+    for area in [
+        "mcp",
+        "pine_studio",
+        "model/alert",
+        "host/alert",
+        "host/mcp",
+    ] {
         let mut files = Vec::new();
-        let path = root.join(area);
-        if path.is_dir() {
-            rust_files(&path, &mut files);
-        } else if path.exists() {
-            files.push((
-                path.display().to_string(),
-                std::fs::read_to_string(&path).unwrap(),
-            ));
-        }
+        rust_files(&root.join(area), &mut files);
+        assert!(!files.is_empty(), "{area} is where it was");
         for (name, text) in files {
-            assert!(
-                !text.contains("degenview_brokers") && !text.contains("broker_host"),
-                "{name} reaches live trading"
-            );
+            for door in doors {
+                assert!(!text.contains(door), "{name} reaches live trading: {door}");
+            }
         }
     }
-    for file in [
-        "host/alert/mod.rs",
-        "host/alert/runtime.rs",
-        "host/settings/mod.rs",
-        "host/mcp/mod.rs",
-    ] {
-        let text = std::fs::read_to_string(root.join(file)).unwrap();
+    // The settings host passes the hub on for the choices about paper trading, and no more.
+    let settings = "host/settings/mod.rs";
+    let text = std::fs::read_to_string(root.join(settings)).unwrap();
+    for door in &doors[..4] {
         assert!(
-            !text.contains("degenview_brokers") && !text.contains("broker_host"),
-            "{file} reaches live trading"
+            !text.contains(door),
+            "{settings} reaches live trading: {door}"
         );
     }
 }
@@ -510,6 +563,7 @@ fn the_applications_broker_layers_name_no_broker() {
         "service/keychain/broker_secrets.rs",
         "trading/backend.rs",
         "trading/broker/backend.rs",
+        "trading/broker/positions.rs",
         "trading/model.rs",
         "trading/paper/backend.rs",
         "ui/settings/brokers.rs",
@@ -517,7 +571,7 @@ fn the_applications_broker_layers_name_no_broker() {
         let text = std::fs::read_to_string(root.join(file))
             .unwrap()
             .to_lowercase();
-        for name in ["coinbase", "binance", "kraken"] {
+        for name in ["coinbase", "binance", "kraken", "bingx", "hyperliquid"] {
             assert!(!text.contains(name), "{file} names {name}");
         }
     }
@@ -690,6 +744,7 @@ fn the_same_client_id_in_two_accounts_is_two_records_in_the_store() {
         client_id: ClientOrderId::new("same"),
         draft: draft(),
         created_ms: 1,
+        expires_ms: None,
     };
     journal.record(&mine).unwrap();
     mine.account = AccountId::new("portfolio-b");
@@ -788,6 +843,7 @@ fn an_unconfirmed_order_of_another_account_is_held_not_shown_or_settled() {
         client_id: ClientOrderId::new("theirs"),
         draft: draft(),
         created_ms: 1_000,
+        expires_ms: None,
     };
     store_journal(store.clone()).record(&theirs).unwrap();
 
@@ -1009,6 +1065,8 @@ mod bybit_outages {
                 tif: TimeInForce::GoodTilCancelled,
                 post_only: false,
             },
+            approved: Default::default(),
+            reduce_only: false,
         }
     }
 

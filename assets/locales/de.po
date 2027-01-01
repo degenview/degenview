@@ -577,6 +577,56 @@ msgid "A bar closes once its high-to-low span reaches this."
 msgstr "Ein Balken schließt, sobald seine Spanne vom Hoch zum Tief diesen Wert erreicht."
 
 #: src/model/broker/ticket.rs
+msgid "A change is in progress for this order."
+msgstr "Diese Order wird gerade geändert."
+
+#: src/trading/broker/backend.rs
+msgid "The order is still being sent."
+msgstr "Die Order wird noch gesendet."
+
+#: src/trading/broker/backend.rs
+msgid "This broker takes no stop loss or take profit here."
+msgstr "Dieser Broker nimmt hier weder Stop-Loss noch Take-Profit an."
+
+#: src/trading/broker/backend.rs
+msgid "The order is not confirmed yet. Check it in the orders panel first."
+msgstr "Die Order ist noch nicht bestätigt. Prüfe sie zuerst im Order-Panel."
+
+#: src/ui/broker/positions.rs
+msgctxt "stop loss or take profit"
+msgid "None"
+msgstr "Keiner"
+
+#: src/ui/broker/positions.rs
+msgid "{price}, covers {percent}%"
+msgstr "{price}, deckt {percent} %"
+
+#: src/ui/broker/positions.rs
+msgid "Triggers: {prices}."
+msgstr "Auslöser: {prices}."
+
+#: src/ui/broker/positions.rs
+msgid "Covers {covered} of {size}. The rest of the position has none."
+msgstr "Deckt {covered} von {size}. Für den Rest der Position gibt es keinen."
+
+#: src/ui/broker/positions.rs
+msgid "No stop loss waits at the broker for this position."
+msgstr "Für diese Position wartet beim Broker kein Stop-Loss."
+
+#: src/ui/broker/positions.rs
+msgid "An order waits at {prices}, but the broker does not say whether it closes this position or opens another. Check it on the broker's own page."
+msgstr "Bei {prices} wartet eine Order, aber der Broker sagt nicht, ob sie diese Position schließt oder eine andere eröffnet. Prüfe das auf der Seite des Brokers."
+
+#: src/ui/broker/positions.rs
+msgctxt "stop loss or take profit"
+msgid "Not known"
+msgstr "Unklar"
+
+#: src/ui/broker/positions.rs
+msgid "No take profit waits at the broker for this position."
+msgstr "Für diese Position wartet beim Broker kein Take-Profit."
+
+#: src/model/broker/ticket.rs
 msgid "A cancel is in progress for this order."
 msgstr "Diese Order wird gerade storniert."
 
@@ -9210,8 +9260,16 @@ msgid "Look for a newer version"
 msgstr "Nach einer neueren Version suchen"
 
 #: src/ui/trade/tables.rs
-msgid "Look the order up at the venue; sends it again only if it is not there"
-msgstr "Die Order beim Handelsplatz suchen; sie wird nur erneut gesendet, wenn sie dort fehlt"
+msgid "Look the order up at the venue. It is never sent again from here."
+msgstr "Die Order beim Handelsplatz suchen. Von hier aus wird sie nie erneut gesendet."
+
+#: src/trading/broker/commands.rs
+msgid "The broker does not have the order and it can no longer arrive: it was not placed. Set it up again if you still want it."
+msgstr "Der Broker hat die Order nicht, und sie kann nicht mehr ankommen: Sie wurde nicht platziert. Lege sie neu an, wenn du sie noch willst."
+
+#: src/trading/broker/commands.rs
+msgid "The broker does not list the order yet. It can still arrive, so it stays unconfirmed. Nothing was sent again."
+msgstr "Der Broker führt die Order noch nicht auf. Sie kann noch ankommen und bleibt daher unbestätigt. Es wurde nichts erneut gesendet."
 
 #: src/ui/settings/pine_studio/font_picker/mod.rs
 msgid "Looking for installed fonts…"
@@ -16784,8 +16842,8 @@ msgid "The order is not complete."
 msgstr "Die Order ist unvollständig."
 
 #: src/ui/broker/panel.rs
-msgid "The order was found and is placed."
-msgstr "Die Order wurde gefunden; sie ist aufgegeben."
+msgid "The order was found. Its status: {status}."
+msgstr "Die Order wurde gefunden. Ihr Status: {status}."
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The page the chart is drawn on. Colors you leave alone follow the app theme."
@@ -17315,8 +17373,8 @@ msgid "This broker does not offer this market, so it cannot be traded here."
 msgstr "Dieser Broker bietet diesen Markt nicht an, daher kann er hier nicht gehandelt werden."
 
 #: src/model/broker/ticket.rs
-msgid "This broker does not support editing this market's orders."
-msgstr "Dieser Broker unterstützt das Bearbeiten von Orders dieses Markts nicht."
+msgid "This broker does not support editing this market's orders. Cancel the order and place a new one."
+msgstr "Dieser Broker unterstützt das Bearbeiten von Orders dieses Markts nicht. Storniere die Order und gib eine neue auf."
 
 #: src/trading/broker/backend.rs
 msgid "This broker has no plain stop order. Use a stop limit."
@@ -27989,6 +28047,10 @@ msgid "SHORT"
 msgstr "SHORT"
 
 #: src/ui/settings/brokers.rs
+msgid "Every order, a change of leverage and Cancel all always ask."
+msgstr "Bei jeder Order, bei Hebeländerungen und „Alle stornieren“ wird immer nachgefragt."
+
+#: src/ui/settings/brokers.rs
 msgid "Add an API key to view your account"
 msgstr "API-Schlüssel hinzufügen, um dein Konto zu sehen"
 
@@ -28282,3 +28344,255 @@ msgstr "Ereignisse mittlerer Wichtigkeit"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "In Bernstein markiert; die wichtigen sind rot."
+
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid.xyz/API and connect the wallet you trade with."
+msgstr "Öffne app.hyperliquid.xyz/API und verbinde die Wallet, mit der du handelst."
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet. It stays valid for the time you set, at most 180 days."
+msgstr "Gib einen Namen für eine neue API-Wallet ein, wähle Generate, autorisiere sie und signiere die Anfrage in deiner Wallet. Sie gilt so lange, wie du festlegst, höchstens 180 Tage."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API wallet's private key, which is shown once. Make one for DegenView alone. Never enter your own wallet's private key or recovery phrase."
+msgstr "Kopiere den privaten Schlüssel der API-Wallet, er wird nur einmal angezeigt. Lege eine nur für DegenView an. Gib nie den privaten Schlüssel oder die Wiederherstellungsphrase deiner eigenen Wallet ein."
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your account's address (the one your wallet shows, not the API wallet's) and the API wallet's private key below."
+msgstr "Gib unten die Adresse deines Kontos ein (die deine Wallet anzeigt, nicht die der API-Wallet) und den privaten Schlüssel der API-Wallet."
+
+#: src/ui/settings/broker_words.rs
+msgid "Only spot markets are traded, from your spot balance. If your account keeps spot and perpetuals balances apart, move USDC to spot on Hyperliquid first."
+msgstr "Gehandelt werden nur Spotmärkte, aus deinem Spot-Guthaben. Wenn dein Konto Spot- und Perpetual-Guthaben trennt, übertrage zuerst auf Hyperliquid USDC auf Spot."
+
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid-testnet.xyz/API and connect your wallet. The test network has accounts and API wallets of its own: one of the real network does not work here."
+msgstr "Öffne app.hyperliquid-testnet.xyz/API und verbinde deine Wallet. Das Testnetz hat eigene Konten und API-Wallets: Eine aus dem echten Netz funktioniert hier nicht."
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter a name for a new API wallet, choose Generate, then authorize it and sign the request in your wallet."
+msgstr "Gib einen Namen für eine neue API-Wallet ein, wähle Generate, autorisiere sie und signiere die Anfrage in deiner Wallet."
+
+#: src/ui/settings/broker_words.rs
+msgid "Enter your account's address and the API wallet's private key, which is shown once, below."
+msgstr "Gib unten die Adresse deines Kontos und den privaten Schlüssel der API-Wallet ein, der nur einmal angezeigt wird."
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders can be tried from the PURR/USDC chart. The test network numbers its other markets differently, so their charts are not matched."
+msgstr "Orders lassen sich im Chart von PURR/USDC ausprobieren. Das Testnetz nummeriert seine übrigen Märkte anders, deshalb werden deren Charts nicht zugeordnet."
+
+#: src/ui/settings/broker_words.rs
+msgid "An API wallet can place and cancel orders but cannot withdraw. DegenView refuses your wallet's own key. To take the access back, remove the API wallet on Hyperliquid."
+msgstr "Eine API-Wallet kann Orders aufgeben und stornieren, aber nichts auszahlen. Den Schlüssel deiner eigenen Wallet lehnt DegenView ab. Um den Zugriff zu entziehen, entferne die API-Wallet auf Hyperliquid."
+
+#: src/ui/settings/broker_words.rs
+msgid "The test network uses play money. Still, never enter your wallet's own private key."
+msgstr "Das Testnetz verwendet Spielgeld. Gib trotzdem nie den privaten Schlüssel deiner eigenen Wallet ein."
+
+#: src/ui/settings/broker_words.rs
+msgid "Account address"
+msgstr "Kontoadresse"
+
+#: src/ui/settings/broker_words.rs
+msgid "API wallet private key"
+msgstr "Privater Schlüssel der API-Wallet"
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, the address your wallet shows"
+msgstr "0x…, die Adresse, die deine Wallet anzeigt"
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, shown once when the API wallet is created"
+msgstr "0x…, wird nur einmal beim Anlegen der API-Wallet angezeigt"
+
+#: src/model/broker/ticket.rs
+msgid "There is no open position to reduce."
+msgstr "Es gibt keine offene Position, die verkleinert werden kann."
+
+#: src/model/broker/ticket.rs
+msgid "This order is on the position's own side, so it cannot reduce it."
+msgstr "Diese Order liegt auf derselben Seite wie die Position und kann sie daher nicht verkleinern."
+
+#: src/model/broker/ticket.rs
+msgid "The position is only {size}. An order that reduces it cannot be larger."
+msgstr "Die Position beträgt nur {size}. Eine Order, die sie verkleinert, darf nicht größer sein."
+
+#: src/model/broker/ticket.rs
+msgid "Position liquidated"
+msgstr "Position liquidiert"
+
+#: src/model/broker/ticket.rs
+msgid "Position reduced by the exchange"
+msgstr "Position von der Börse verkleinert"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed it because there was not enough margin."
+msgstr "{what}. Die Börse hat sie geschlossen, weil die Margin nicht ausreichte."
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed this much of the position against a liquidated account (auto-deleveraging)."
+msgstr "{what}. So viel der Position hat die Börse gegen ein liquidiertes Konto geschlossen (Auto-Deleveraging)."
+
+#: src/trading/confirm.rs
+msgid "Can only make the position smaller"
+msgstr "Kann die Position nur verkleinern"
+
+#: src/trading/confirm.rs
+msgid "Opens a position"
+msgstr "Eröffnet eine Position"
+
+#: src/trading/confirm.rs
+msgid "Adds to the position"
+msgstr "Vergrößert die Position"
+
+#: src/trading/confirm.rs
+msgid "Reduces the position"
+msgstr "Verkleinert die Position"
+
+#: src/trading/confirm.rs
+msgid "Closes the position"
+msgstr "Schließt die Position"
+
+#: src/trading/confirm.rs
+msgid "Closes the position and opens one the other way"
+msgstr "Schließt die Position und eröffnet eine in Gegenrichtung"
+
+#: src/trading/confirm.rs
+msgid "Position now"
+msgstr "Position jetzt"
+
+#: src/trading/confirm.rs
+msgid "This order"
+msgstr "Diese Order"
+
+#: src/trading/confirm.rs
+msgid "Margin needed"
+msgstr "Benötigte Margin"
+
+#: src/trading/position.rs
+msgid "Close at a limit"
+msgstr "Mit Limit schließen"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in this market is a whole number from 1 to {max}."
+msgstr "Der Hebel in diesem Markt ist eine ganze Zahl von 1 bis {max}."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in {market} is now {terms}."
+msgstr "Der Hebel in {market} ist jetzt {terms}."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "The connection changed. Nothing was sent. Open the leverage again."
+msgstr "Die Verbindung hat sich geändert. Es wurde nichts gesendet. Öffne den Hebel erneut."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage and margin mode"
+msgstr "Hebel und Margin-Modus"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Reading what is in force…"
+msgstr "Aktuelle Einstellung wird gelesen…"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not changed"
+msgstr "Hebel nicht geändert"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not read"
+msgstr "Hebel nicht gelesen"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows isolated margin only."
+msgstr "Dieser Markt erlaubt nur isolierte Margin."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows cross margin only."
+msgstr "Dieser Markt erlaubt nur Cross-Margin."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "At most {max}×"
+msgstr "Höchstens {max}×"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change the leverage?"
+msgstr "Hebel ändern?"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "It applies to this market on your account, to an open position at once: its margin and liquidation price change with it. Higher leverage means liquidation closer to the price."
+msgstr "Er gilt für diesen Markt in deinem Konto und sofort auch für eine offene Position: Ihre Margin und ihr Liquidationspreis ändern sich mit. Ein höherer Hebel bedeutet eine Liquidation näher am Kurs."
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change leverage"
+msgstr "Hebel ändern"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "In force now"
+msgstr "Derzeit gültig"
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Afterwards"
+msgstr "Danach"
+
+#: src/ui/broker/position_sheet.rs
+msgid "That position is closed."
+msgstr "Diese Position ist geschlossen."
+
+#: src/ui/broker/position_sheet.rs
+msgid "Protect position"
+msgstr "Position absichern"
+
+#: src/ui/broker/position_sheet.rs
+msgid "{market} {side} {size} {asset} from {entry}"
+msgstr "{market} {side} {size} {asset} ab {entry}"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Review order"
+msgstr "Order prüfen"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Mark {price}"
+msgstr "Markpreis {price}"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Trigger price"
+msgstr "Auslösepreis"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Asking the broker to check this order…"
+msgstr "Der Broker prüft diese Order…"
+
+#: src/ui/broker/position_sheet.rs
+msgid "This sends an order to {name}. No real money is used."
+msgstr "Dies sendet eine Order an {name}. Es wird kein echtes Geld verwendet."
+
+#: src/ui/broker/position_sheet.rs
+msgid "Place this protection?"
+msgstr "Diese Absicherung setzen?"
+
+#: src/ui/broker/position_sheet.rs
+msgid "Close this position?"
+msgstr "Diese Position schließen?"
+
+#: src/ui/broker/positions.rs
+msgid "Stop loss or take profit"
+msgstr "Stop-Loss oder Take-Profit"
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders go to the test network, whose prices are not the real ones your charts show. Builder-deployed markets are not covered."
+msgstr "Orders gehen an das Testnetz, dessen Preise nicht die echten deiner Charts sind. Von Buildern bereitgestellte Märkte sind nicht enthalten."
+
+#: src/ui/settings/broker_words.rs
+msgid "Perpetuals are traded with leverage: a position can be liquidated and its margin lost. Check the leverage of a market before your first order there."
+msgstr "Perpetuals werden mit Hebel gehandelt: Eine Position kann liquidiert werden und ihre Margin verloren gehen. Prüfe den Hebel eines Marktes vor deiner ersten Order dort."
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "What the part of the order that opens a position holds as margin, by the venue's rule. An order that only reduces needs none."
+msgstr "Die Margin, die der eröffnende Teil der Order nach der Regel des Handelsplatzes bindet. Eine Order, die nur verkleinert, braucht keine."
+
+#: src/ui/trade/order_sheet/review.rs
+msgid "Place this order?"
+msgstr "Diese Order aufgeben?"
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "If your position is closed before this order fills, the order opens one the other way. Turn on Reduce only to prevent that."
+msgstr "Wird deine Position geschlossen, bevor diese Order ausgeführt ist, eröffnet die Order eine in Gegenrichtung. Schalte Reduce-only ein, um das zu verhindern."

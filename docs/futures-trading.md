@@ -1,7 +1,9 @@
-# Futures trading (stage 1 built)
+# Futures trading (reading on BingX, trading on Hyperliquid)
 
 A position model for perpetual futures and a first, read-only stage on BingX USDT-M perpetuals.
-Stage 1 (read only) is built and **has not been run with a key**. Stages 2 and 3 are not. It extends [Live trading](broker-trading.md), and the rules there all
+On BingX, stage 1 (read only) is built and **has not been run with a key**; stages 2 and 3 are not. On
+Hyperliquid all three are built ([below](#trading-as-built)) and were tried by hand on the real exchange
+with a small amount; the crate's `docs/hyperliquid.md` says what was tried and what was not. It extends [Live trading](broker-trading.md), and the rules there all
 apply: real money, the exchange is the source of truth, no side doors from Pine, alerts, webhooks or
 MCP, no funds movement.
 
@@ -163,7 +165,49 @@ flag: both belong to stage 2.
 * With a key: a demo position opened on BingX's own site is enough to check stage 1 against the real
   service, with no order sent by us. This is the gate for calling stage 1 done.
 
+## Trading, as built
+
+The model is `degenview-brokers`' `docs/margin-trading.md`; no exchange is named in the app.
+
+* **The order says that it only reduces.** Closing and protecting always send a reduce-only order on
+  the other side, so neither can open a position. The crate reads the position again right before it
+  sends, and sends nothing if the order would no longer do what the preview said
+  (`OrderDraft::approved`). An order that opens or increases a position is also held to the leverage
+  and margin mode the preview named: changed in the panel, in another window or on the venue's own page,
+  the order is not sent, and the sheet checks it again.
+* **Reduce only is on by itself** in the order sheet for an order that would reduce or close a position,
+  until the user turns it off; then the sheet and the review say that it can open a position the other
+  way. A limit order next to a stop loss is the case it is for. An order that trades at once and would only
+  reduce is refused with the switch off: it gains nothing, and could open a position if this one is closed in
+  the same moment.
+* **Every order on margin is confirmed**, resting ones too, whatever Settings says, and on a test
+  network as with real money (`trading::confirm::needs_review`).
+* **`trading/position.rs`** is what the screens hold: `PositionVenue`, reached through
+  `TradingBackend::position_venue()`, which is `None` at a venue without positions or one that is only
+  read. `trading/broker/positions.rs` answers it for every broker.
+* **Positions tab**: each row has three buttons where the venue takes orders: leverage, protect, close.
+  `ui/broker/position_sheet.rs` closes at market or at a limit and places a stop loss or take profit,
+  whole or in part; it asks the venue what the order does, then asks the user once more. The columns
+  *Stop loss* and *Take profit* count only orders that the venue says can do nothing but close the
+  position (`LiveOrder::closes`), and a chart calls only those `SL`: in hedge mode a stop on the same side
+  may open the other leg. Where the venue does not say, the column reads *Not known* and its tooltip
+  names the price, so the position looks neither protected nor as if nothing waited, and the chart
+  says `STP`.
+* **Leverage** (`ui/broker/leverage_sheet.rs`) opens from a row and from the order sheet. It reads what
+  is in force, shows from what to what, and is one request of its own. An order never changes it.
+* **Order sheet** on margin: a Reduce only switch, what the order does to the position and the margin
+  it needs instead of a total, no share-of-balance buttons. The review names the position now, the
+  effect, value, leverage and mode, and margin. What the venue did not say is a dash.
+* **Notices** for a liquidation and for an auto-deleveraging, once for each of the exchange's orders
+  (a later part replaces the notice with the whole). One that happened while the app was closed gives
+  none: it is in Fills, and the position is gone.
+* **Not there**: protection attached to an entry, isolated margin added or removed, dragging or closing
+  a position's lines on the chart, and any way for Pine, alerts, webhooks or MCP to reach a broker.
+* `position_gallery` draws the sheets against the crate's fake exchange.
+
 ## What stages 2 and 3 must solve
+
+For BingX; Hyperliquid's answers are above.
 
 * **Unknown outcomes of stop orders.** BingX accepts `clientOrderId` on `MARKET` and `LIMIT` only, so
   a stop or take profit whose answer was lost cannot be looked up by our id. It needs `find_pending`
@@ -185,6 +229,20 @@ The model is meant to fit Bybit, Bitget and Binance USDT perpetuals too: side pl
 one-way or hedge, cross or isolated, everything optional that a venue may not report. This is from
 general knowledge of those APIs; their references have **not** been checked for this design and
 should be before the model is published.
+
+**Hyperliquid Perps** (`hyperliquid-perp`) is the second venue, and its reference was checked. What it
+says about trading:
+
+* Positions are one-way, never hedged. An order has `r` (reduce only), which a close needs, or one
+  that is too large opens the opposite position.
+* Leverage and margin mode are set per market with an action of their own (`updateLeverage`), as on
+  BingX, and some markets allow isolated margin only.
+* Stop and take profit orders take a client id like any other, so a lost answer can be looked up.
+* An account has one of several modes. In a unified or portfolio margin account the money is in the
+  spot balances and each perpetuals exchange's own margin figures mean nothing; its equity is not
+  stated, so `MarginSummary::equity` is `None`.
+* Margin is kept per exchange (Hyperliquid's own and each builder's) and settles in USDC or another
+  dollar token.
 
 ## Sources and confidence
 

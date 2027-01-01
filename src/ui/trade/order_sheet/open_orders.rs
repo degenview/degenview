@@ -11,8 +11,14 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::trade::tables;
 use crate::ui::{kit, theme};
 
-/// The working orders, compact: the full lists are in the orders panel.
-pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn TradingBackend) {
+/// The working orders, compact: the full lists are in the orders panel. A cross cancels its order,
+/// or with `confirm_cancel` answers it, to be asked about first.
+pub(super) fn show(
+    ui: &mut egui::Ui,
+    state: &mut SheetState,
+    backend: &dyn TradingBackend,
+    confirm_cancel: bool,
+) -> Option<String> {
     let rows: Vec<OrderRow> = backend
         .orders()
         .into_iter()
@@ -81,7 +87,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
         theme::text_secondary(),
     );
     if !open {
-        return;
+        return None;
     }
     ui.add_space(6.0);
     if rows.is_empty() {
@@ -91,8 +97,9 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
             kit::REGULAR,
             theme::text_tertiary(),
         ));
-        return;
+        return None;
     }
+    let mut asked = None;
     const SHOWN: usize = 6;
     for row in rows.iter().take(SHOWN) {
         ui.horizontal(|ui| {
@@ -113,19 +120,20 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
             // The cross and the badge take their room first, so a long size and price is cut
             // short instead of running under them.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.add_enabled_ui(row.can_cancel, |ui| {
-                    if icons::button(
-                        ui,
-                        Icon::Xmark,
-                        20.0,
-                        theme::text_secondary(),
-                        tr!("Cancel this order"),
-                    )
-                    .clicked()
-                    {
+                let cross = tables::RowButton {
+                    icon: Icon::Xmark,
+                    color: theme::text_secondary(),
+                    name: tr!("Cancel this order"),
+                    enabled: row.can_cancel,
+                    why_not: row.cancel_hint.as_deref(),
+                };
+                if cross.show(ui) {
+                    if confirm_cancel {
+                        asked = Some(row.id.clone());
+                    } else {
                         state.cancels.push(backend.cancel(&row.id));
                     }
-                });
+                }
                 kit::status_badge(ui, row.status.label, tone(row.status.tone));
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     let price = row.price.map_or_else(
@@ -145,6 +153,15 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
                 });
             });
         });
+        if row.triggers {
+            // What waits for its trigger is not a limit order at that price: it says so.
+            ui.label(kit::text(
+                &row.kind,
+                kit::size::CAPTION + 0.5,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+        }
         ui.add_space(6.0);
     }
     if rows.len() > SHOWN {
@@ -159,6 +176,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, backend: &dyn Trad
             theme::text_tertiary(),
         ));
     }
+    asked
 }
 
 fn tone(tone: crate::trading::model::Tone) -> kit::Tone {

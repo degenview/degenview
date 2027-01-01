@@ -179,6 +179,14 @@ msgstr ""
 msgid "0.01 for prices written in cents."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "0x…, shown once when the API wallet is created"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "0x…, the address your wallet shows"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "1  File"
 msgstr ""
@@ -396,6 +404,10 @@ msgstr ""
 msgid ""
 "A candle's range, in percent of the first price. Zero takes the average range "
 "of the chart's last 20 bars."
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "A change is in progress for this order."
 msgstr ""
 
 #: src/ui/settings/metatrader.rs
@@ -868,6 +880,10 @@ msgstr ""
 msgid "API token or key"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "API wallet private key"
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "ATR"
 msgstr ""
@@ -939,6 +955,7 @@ msgid "Accession {number}"
 msgstr ""
 
 #: src/trading/confirm.rs
+#: src/ui/broker/position_sheet.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/tests.rs
 #: src/ui/settings/brokers.rs
@@ -947,6 +964,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Account ID"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Account address"
 msgstr ""
 
 #: src/ui/paper/account_sheet.rs
@@ -1516,6 +1537,10 @@ msgid ""
 "suggests accumulation."
 msgstr ""
 
+#: src/trading/confirm.rs
+msgid "Adds to the position"
+msgstr ""
+
 #: src/ui/portfolio/transactions.rs
 msgid "Adjustment"
 msgstr ""
@@ -1547,6 +1572,10 @@ msgid "After {count} trade"
 msgid_plural "After {count} trades"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Afterwards"
+msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "Agent not embedded"
@@ -1998,6 +2027,13 @@ msgstr ""
 msgid "An API key has no spaces and is at most 128 plain characters."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"An API wallet can place and cancel orders but cannot withdraw. DegenView "
+"refuses your wallet's own key. To take the access back, remove the API wallet "
+"on Hyperliquid."
+msgstr ""
+
 #: src/ui/chart/settings/events.rs
 msgid "An E on each day a company's results became public."
 msgstr ""
@@ -2064,6 +2100,12 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid ""
 "An interrupted read then goes on where it stopped instead of starting over."
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgid ""
+"An order waits at {prices}, but the broker does not say whether it closes this"
+" position or opens another. Check it on the broker's own page."
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -2544,6 +2586,10 @@ msgstr ""
 msgid "Asking the broker to check this change…"
 msgstr ""
 
+#: src/ui/broker/position_sheet.rs
+msgid "Asking the broker to check this order…"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 #: src/ui/portfolio/charts.rs
 #: src/ui/portfolio/holdings.rs
@@ -2590,6 +2636,10 @@ msgid "At most {count} header"
 msgid_plural "At most {count} headers"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "At most {max}×"
+msgstr ""
 
 #: src/pine_studio/editor/gutter/changes.rs
 msgid "At the start: {count} line deleted since last save"
@@ -2767,7 +2817,9 @@ msgstr ""
 msgid "BUY"
 msgstr ""
 
+#: src/ui/broker/leverage_sheet.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/position_sheet.rs
 #: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/setup/mod.rs
@@ -3576,6 +3628,10 @@ msgstr ""
 msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
 msgstr ""
 
+#: src/trading/confirm.rs
+msgid "Can only make the position smaller"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Can place orders"
 msgstr ""
@@ -3601,7 +3657,9 @@ msgstr ""
 #: src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs
 #: src/ui/alert/pine_editor.rs
+#: src/ui/broker/leverage_sheet.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/position_sheet.rs
 #: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/chart/go_to_sheet/tests.rs
 #: src/ui/chart/settings/compare.rs
@@ -3930,6 +3988,10 @@ msgstr ""
 msgid "Change it and the preview chart updates."
 msgstr ""
 
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change leverage"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Change live order?"
 msgstr ""
@@ -3974,6 +4036,10 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
+msgstr ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Change the leverage?"
 msgstr ""
 
 #: src/ui/chart/table_view.rs
@@ -4059,6 +4125,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/kit/matching.rs
+#: src/ui/trade/order_sheet/form.rs
 msgid "Change…"
 msgstr ""
 
@@ -4812,6 +4879,11 @@ msgstr ""
 msgid "Close all positions?"
 msgstr ""
 
+#: src/trading/position.rs
+msgid "Close at a limit"
+msgstr ""
+
+#: src/trading/position.rs
 #: src/ui/paper/tables.rs
 msgid "Close at market"
 msgstr ""
@@ -4854,6 +4926,8 @@ msgid "Close paper short position, {size}"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
+#: src/ui/broker/position_sheet.rs
+#: src/ui/broker/positions.rs
 msgid "Close position"
 msgstr ""
 
@@ -4875,6 +4949,10 @@ msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Close the trading panel"
+msgstr ""
+
+#: src/ui/broker/position_sheet.rs
+msgid "Close this position?"
 msgstr ""
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
@@ -4915,6 +4993,14 @@ msgstr[1] ""
 
 #: src/ui/paper/tables.rs
 msgid "Closes the long and opens an equal short at market."
+msgstr ""
+
+#: src/trading/confirm.rs
+msgid "Closes the position"
+msgstr ""
+
+#: src/trading/confirm.rs
+msgid "Closes the position and opens one the other way"
 msgstr ""
 
 #: src/ui/paper/tables.rs
@@ -5650,6 +5736,12 @@ msgid ""
 "fields below."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Copy the API wallet's private key, which is shown once. Make one for DegenView"
+" alone. Never enter your own wallet's private key or recovery phrase."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Copy the account ID and the token here."
 msgstr ""
@@ -6115,6 +6207,10 @@ msgstr ""
 
 #: src/ui/calendar/panel.rs
 msgid "Countries"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgid "Covers {covered} of {size}. The rest of the position has none."
 msgstr ""
 
 #: src/pine_studio/sheets.rs
@@ -8362,6 +8458,19 @@ msgstr ""
 msgid "Enter a limit price."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enter a name for a new API wallet, choose Generate, then authorize it and sign"
+" the request in your wallet."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enter a name for a new API wallet, choose Generate, then authorize it and sign"
+" the request in your wallet. It stays valid for the time you set, at most 180 "
+"days."
+msgstr ""
+
 #: src/model/pine/script_name.rs
 msgid "Enter a name for the script."
 msgstr ""
@@ -8481,6 +8590,18 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Enter your API key above to see the models you can use."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enter your account's address (the one your wallet shows, not the API wallet's)"
+" and the API wallet's private key below."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Enter your account's address and the API wallet's private key, which is shown "
+"once, below."
 msgstr ""
 
 #: src/ui/doji/transcript.rs
@@ -8619,6 +8740,10 @@ msgstr ""
 
 #: src/pine_studio/debug/mod.rs
 msgid "Every nth hit"
+msgstr ""
+
+#: src/ui/settings/brokers.rs
+msgid "Every order, a change of leverage and Cancel all always ask."
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -9023,6 +9148,7 @@ msgid "Fee (broker's estimate)"
 msgstr ""
 
 #: src/trading/confirm.rs
+#: src/ui/broker/position_sheet.rs
 msgid "Fee (estimate)"
 msgstr ""
 
@@ -10704,6 +10830,12 @@ msgid ""
 "computer, or Bitvavo refuses every request."
 msgstr ""
 
+#: src/ui/trade/order_sheet/form.rs
+msgid ""
+"If your position is closed before this order fills, the order opens one the "
+"other way. Turn on Reduce only to prevent that."
+msgstr ""
+
 #: src/model/drawings/tool.rs
 #: src/ui/drawing/properties/mod.rs
 msgid "Image"
@@ -10880,6 +11012,10 @@ msgstr ""
 
 #: src/pine_studio/library/picker.rs
 msgid "In editor"
+msgstr ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "In force now"
 msgstr ""
 
 #: src/ui/settings/ibkr.rs
@@ -11142,6 +11278,13 @@ msgstr ""
 
 #: src/pine_studio/drawer/intro.rs
 msgid "It appears here as a control, grouped as you set."
+msgstr ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid ""
+"It applies to this market on your account, to an open position at once: its "
+"margin and liquidation price change with it. Higher leverage means liquidation"
+" closer to the price."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -11852,11 +11995,35 @@ msgstr ""
 msgid "Levels based on log scale"
 msgstr ""
 
+#: src/trading/confirm.rs
+#: src/ui/broker/leverage_sheet.rs
 #: src/ui/broker/positions.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/tests.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/trade/order_sheet/form.rs
 msgid "Leverage"
+msgstr ""
+
+#: src/ui/broker/leverage_sheet.rs
+#: src/ui/broker/positions.rs
+msgid "Leverage and margin mode"
+msgstr ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in this market is a whole number from 1 to {max}."
+msgstr ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage in {market} is now {terms}."
+msgstr ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not changed"
+msgstr ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "Leverage not read"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -11910,6 +12077,7 @@ msgstr ""
 
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
+#: src/ui/broker/position_sheet.rs
 #: src/ui/trade/order_sheet/form.rs
 msgid "Limit price"
 msgstr ""
@@ -12515,7 +12683,7 @@ msgid "Look for a newer version"
 msgstr ""
 
 #: src/ui/trade/tables.rs
-msgid "Look the order up at the venue; sends it again only if it is not there"
+msgid "Look the order up at the venue. It is never sent again from here."
 msgstr ""
 
 #: src/ui/doji/transcript.rs
@@ -12717,6 +12885,11 @@ msgstr ""
 msgid "Margin buffer"
 msgstr ""
 
+#: src/trading/confirm.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Margin needed"
+msgstr ""
+
 #: src/trading/paper/stats.rs
 msgid "Margin used"
 msgstr ""
@@ -12734,6 +12907,10 @@ msgstr ""
 msgid "Mark events along the bottom of the chart. Prices are not changed."
 msgstr ""
 
+#: src/ui/broker/position_sheet.rs
+msgid "Mark {price}"
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 msgid "Marker"
 msgstr ""
@@ -12746,7 +12923,9 @@ msgstr ""
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/alert/pine_editor.rs
+#: src/ui/broker/leverage_sheet.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/position_sheet.rs
 #: src/ui/broker/positions.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/trade/tables.rs
@@ -14229,6 +14408,10 @@ msgstr ""
 msgid "No series of this name is set up on this computer"
 msgstr ""
 
+#: src/ui/broker/positions.rs
+msgid "No stop loss waits at the broker for this position."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No strike starts with “{query}”."
 msgstr ""
@@ -14239,6 +14422,10 @@ msgstr ""
 
 #: src/ui/drawing/sync.rs
 msgid "No sync"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgid "No take profit waits at the broker for this position."
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -14298,6 +14485,7 @@ msgid "Non-interest income"
 msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
+#: src/trading/confirm.rs
 #: src/ui/paper/account_sheet.rs
 #: src/ui/pine/report.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -15110,6 +15298,12 @@ msgstr ""
 msgid "Only open orders can be edited."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Only spot markets are traded, from your spot balance. If your account keeps "
+"spot and perpetuals balances apart, move USDC to spot on Hyperliquid first."
+msgstr ""
+
 #: src/ui/portfolio/cmc_import.rs
 msgid ""
 "Only transactions for matched tickers are imported. Skip a ticker to leave all"
@@ -15271,6 +15465,17 @@ msgstr ""
 msgid "Open and close ticks"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Open app.hyperliquid-testnet.xyz/API and connect your wallet. The test network"
+" has accounts and API wallets of its own: one of the real network does not "
+"work here."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Open app.hyperliquid.xyz/API and connect the wallet you trade with."
+msgstr ""
+
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in Focused Chart"
 msgstr ""
@@ -15376,6 +15581,10 @@ msgid ""
 "computer, a local network IP address or a .local name."
 msgstr ""
 
+#: src/trading/confirm.rs
+msgid "Opens a position"
+msgstr ""
+
 #: src/ui/settings/about.rs
 msgid "Open…"
 msgstr ""
@@ -15445,6 +15654,7 @@ msgid "Order not changed"
 msgstr ""
 
 #: src/model/broker/ticket.rs
+#: src/ui/broker/position_sheet.rs
 msgid "Order not placed"
 msgstr ""
 
@@ -15456,6 +15666,8 @@ msgstr ""
 msgid "Order placed"
 msgstr ""
 
+#: src/ui/broker/panel.rs
+#: src/ui/broker/position_sheet.rs
 #: src/ui/trade/order_sheet/state.rs
 msgid "Order placed."
 msgstr ""
@@ -15470,6 +15682,7 @@ msgid ""
 "available funds: {available}."
 msgstr ""
 
+#: src/trading/confirm.rs
 #: src/ui/trade/order_sheet/form.rs
 msgid "Order value"
 msgstr ""
@@ -15481,6 +15694,18 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Orders are available as soon as it is connected."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Orders can be tried from the PURR/USDC chart. The test network numbers its "
+"other markets differently, so their charts are not matched."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Orders go to the test network, whose prices are not the real ones your charts "
+"show. Builder-deployed markets are not covered."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -16065,6 +16290,12 @@ msgstr ""
 msgid "Perpetual"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Perpetuals are traded with leverage: a position can be liquidated and its "
+"margin lost. Check the leverage of a market before your first order there."
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Pick a date and time to start from"
 msgstr ""
@@ -16190,6 +16421,7 @@ msgstr ""
 msgid "Place live order?"
 msgstr ""
 
+#: src/ui/broker/position_sheet.rs
 #: src/ui/trade/order_sheet/review.rs
 msgid "Place order"
 msgstr ""
@@ -16199,6 +16431,14 @@ msgid ""
 "Place simulated orders (market, limit, stop, stop-limit, with take-profit and "
 "stop-loss) and change a working order's price or size. Simulated money only; "
 "nothing reaches a broker."
+msgstr ""
+
+#: src/ui/trade/order_sheet/review.rs
+msgid "Place this order?"
+msgstr ""
+
+#: src/ui/broker/position_sheet.rs
+msgid "Place this protection?"
 msgstr ""
 
 #: src/model/paper/format.rs
@@ -16429,8 +16669,20 @@ msgstr ""
 msgid "Position forecast"
 msgstr ""
 
+#: src/model/broker/ticket.rs
+msgid "Position liquidated"
+msgstr ""
+
+#: src/trading/confirm.rs
+msgid "Position now"
+msgstr ""
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Position on screen"
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "Position reduced by the exchange"
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -16889,6 +17141,10 @@ msgstr ""
 msgid "Proposed change"
 msgstr ""
 
+#: src/ui/broker/position_sheet.rs
+msgid "Protect position"
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Protective take-profit and stop-loss orders are canceled too."
 msgstr ""
@@ -17328,6 +17584,10 @@ msgstr ""
 msgid "Reading the script"
 msgstr ""
 
+#: src/ui/broker/leverage_sheet.rs
+msgid "Reading what is in force…"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Reading your account…"
 msgstr ""
@@ -17473,8 +17733,13 @@ msgstr ""
 msgid "Redo ({shortcut})"
 msgstr ""
 
+#: src/trading/confirm.rs
 #: src/ui/trade/order_sheet/form.rs
 msgid "Reduce only"
+msgstr ""
+
+#: src/trading/confirm.rs
+msgid "Reduces the position"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -18478,6 +18743,7 @@ msgstr ""
 msgid "Reverting replaces the current lines with the saved ones."
 msgstr ""
 
+#: src/ui/broker/leverage_sheet.rs
 #: src/ui/broker/panel.rs
 msgid "Review change"
 msgstr ""
@@ -18485,6 +18751,10 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/pine_studio/ai/review_view.rs
 msgid "Review changes"
+msgstr ""
+
+#: src/ui/broker/position_sheet.rs
+msgid "Review order"
 msgstr ""
 
 #: src/ui/alert/script_list.rs
@@ -20359,6 +20629,7 @@ msgstr ""
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/position_sheet.rs
 #: src/ui/broker/positions.rs
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/market_flow/mod.rs
@@ -20923,8 +21194,16 @@ msgstr ""
 msgid "Stop here"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+#: src/trading/position.rs
+#: src/ui/broker/positions.rs
 #: src/ui/trade/order_sheet/form.rs
 msgid "Stop loss"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/broker/positions.rs
+msgid "Stop loss or take profit"
 msgstr ""
 
 #: src/trading/confirm.rs
@@ -21360,6 +21639,9 @@ msgstr ""
 msgid "Take chart pictures"
 msgstr ""
 
+#: src/trading/broker/backend.rs
+#: src/trading/position.rs
+#: src/ui/broker/positions.rs
 #: src/ui/trade/order_sheet/form.rs
 msgid "Take profit"
 msgstr ""
@@ -21644,6 +21926,10 @@ msgstr ""
 
 #: src/service/annotation/ingest.rs
 msgid "That picture is too large (over 8192 pixels a side)."
+msgstr ""
+
+#: src/ui/broker/position_sheet.rs
+msgid "That position is closed."
 msgstr ""
 
 #: src/pine_studio/open_script.rs
@@ -21953,8 +22239,20 @@ msgid ""
 "that."
 msgstr ""
 
+#: src/trading/broker/commands.rs
+msgid ""
+"The broker does not have the order and it can no longer arrive: it was not "
+"placed. Set it up again if you still want it."
+msgstr ""
+
 #: src/trading/broker/backend.rs
 msgid "The broker does not know this order any more."
+msgstr ""
+
+#: src/trading/broker/commands.rs
+msgid ""
+"The broker does not list the order yet. It can still arrive, so it stays "
+"unconfirmed. Nothing was sent again."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -22046,6 +22344,7 @@ msgstr ""
 msgid "The chart leaves this tab. You can add it again from the symbol search."
 msgstr ""
 
+#: src/ui/broker/position_sheet.rs
 #: src/ui/trade/order_sheet/state.rs
 msgid ""
 "The check of this order is out of date. Nothing was sent. Check the order "
@@ -22106,6 +22405,10 @@ msgstr ""
 msgid ""
 "The connection changed since the order was set up. Nothing was sent. Check the"
 " order again."
+msgstr ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "The connection changed. Nothing was sent. Open the leverage again."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -22603,8 +22906,16 @@ msgstr ""
 msgid "The order is not complete."
 msgstr ""
 
-#: src/ui/broker/panel.rs
-msgid "The order was found and is placed."
+#: src/trading/broker/backend.rs
+msgid "The order is not confirmed yet. Check it in the orders panel first."
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "The order is still being sent."
+msgstr ""
+
+#: src/trading/broker/commands.rs
+msgid "The order was found. Its status: {status}."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -22652,6 +22963,10 @@ msgstr ""
 
 #: src/host/portfolio/card.rs
 msgid "The portfolio database is unavailable."
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "The position is only {size}. An order that reduces it cannot be larger."
 msgstr ""
 
 #: src/pine_studio/drawer/logs/mod.rs
@@ -23063,6 +23378,12 @@ msgstr ""
 msgid "The table stays here however the chart is scrolled."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"The test network uses play money. Still, never enter your wallet's own private"
+" key."
+msgstr ""
+
 #: src/ui/settings/provider_card.rs
 msgid "The test stopped unexpectedly."
 msgstr ""
@@ -23199,6 +23520,10 @@ msgstr ""
 
 #: src/host/mcp/mod.rs
 msgid "There is no folder to keep the TLS certificate in"
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "There is no open position to reduce."
 msgstr ""
 
 #: src/trading/paper/backend.rs
@@ -23349,11 +23674,17 @@ msgid "This broker does not offer this market, so it cannot be traded here."
 msgstr ""
 
 #: src/model/broker/ticket.rs
-msgid "This broker does not support editing this market's orders."
+msgid ""
+"This broker does not support editing this market's orders. Cancel the order "
+"and place a new one."
 msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "This broker has no plain stop order. Use a stop limit."
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid "This broker takes no stop loss or take profit here."
 msgstr ""
 
 #: src/service/system/entitlements.rs
@@ -23497,6 +23828,14 @@ msgid ""
 "orders, create a key with the Trade permission."
 msgstr ""
 
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows cross margin only."
+msgstr ""
+
+#: src/ui/broker/leverage_sheet.rs
+msgid "This market allows isolated margin only."
+msgstr ""
+
 #: src/model/portfolio/mod.rs
 msgid "This market can't be held in a portfolio."
 msgstr ""
@@ -23530,6 +23869,15 @@ msgstr ""
 
 #: src/trading/paper/backend.rs
 msgid "This needs {short} more than the {free} free."
+msgstr ""
+
+#: src/trading/confirm.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "This order"
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "This order is on the position's own side, so it cannot reduce it."
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -23628,8 +23976,14 @@ msgid ""
 "This script was not added from a saved script, so there is no source to open."
 msgstr ""
 
+#: src/ui/broker/position_sheet.rs
 #: src/ui/trade/order_sheet/review.rs
 msgid "This sends a real order to {name}. Check every line."
+msgstr ""
+
+#: src/ui/broker/position_sheet.rs
+#: src/ui/trade/order_sheet/review.rs
+msgid "This sends an order to {name}. No real money is used."
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
@@ -24271,6 +24625,10 @@ msgstr ""
 msgid "Trigger"
 msgstr ""
 
+#: src/ui/broker/position_sheet.rs
+msgid "Trigger price"
+msgstr ""
+
 #: src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs
 msgid "Triggered"
@@ -24282,6 +24640,10 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "Triggers once"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgid "Triggers: {prices}."
 msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
@@ -24299,7 +24661,9 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 #: src/pine_studio/profiler/ui.rs
+#: src/ui/broker/leverage_sheet.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/position_sheet.rs
 #: src/ui/chart/card/error_state.rs
 #: src/ui/kit/menu/model.rs
 #: src/ui/settings/ai.rs
@@ -24412,6 +24776,7 @@ msgstr ""
 
 #: src/trading/confirm.rs
 #: src/ui/broker/panel.rs
+#: src/ui/broker/position_sheet.rs
 #: src/ui/fundamentals/event_popover.rs
 #: src/ui/fundamentals/financials/dividends.rs
 #: src/ui/portfolio/asset_detail.rs
@@ -25671,6 +26036,12 @@ msgstr ""
 msgid ""
 "What the account made, divided by its largest drawdown in money. Above 1 it "
 "made more than that fall, below 0 it lost."
+msgstr ""
+
+#: src/ui/trade/order_sheet/form.rs
+msgid ""
+"What the part of the order that opens a position holds as margin, by the "
+"venue's rule. An order that only reduces needs none."
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -28292,6 +28663,10 @@ msgstr ""
 msgid "{market} on “{account}”"
 msgstr ""
 
+#: src/ui/broker/position_sheet.rs
+msgid "{market} {side} {size} {asset} from {entry}"
+msgstr ""
+
 #: src/ui/chart/settings/mod.rs
 msgid "{market} · Changes apply as you make them"
 msgstr ""
@@ -28621,6 +28996,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "{prefix} isn't supported. Searched: {searched}."
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgid "{price}, covers {percent}%"
 msgstr ""
 
 #: src/ui/fundamentals/message.rs
@@ -29219,6 +29598,16 @@ msgstr ""
 
 #: src/model/broker/ticket.rs
 msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The exchange closed it because there was not enough margin."
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid ""
+"{what}. The exchange closed this much of the position against a liquidated "
+"account (auto-deleveraging)."
 msgstr ""
 
 #: src/model/broker/ticket.rs
@@ -29947,12 +30336,12 @@ msgctxt "lowest price tag"
 msgid "Low"
 msgstr ""
 
-#: src/ui/broker/positions.rs
+#: src/trading/position.rs
 msgctxt "margin mode"
 msgid "Cross"
 msgstr ""
 
-#: src/ui/broker/positions.rs
+#: src/trading/position.rs
 msgctxt "margin mode"
 msgid "Isolated"
 msgstr ""
@@ -30125,6 +30514,7 @@ msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr ""
 
+#: src/ui/broker/position_sheet.rs
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"
@@ -30249,12 +30639,12 @@ msgctxt "overnight price tag"
 msgid "Overnight"
 msgstr ""
 
-#: src/ui/broker/positions.rs
+#: src/trading/position.rs
 msgctxt "position side"
 msgid "LONG"
 msgstr ""
 
-#: src/ui/broker/positions.rs
+#: src/trading/position.rs
 msgctxt "position side"
 msgid "SHORT"
 msgstr ""
@@ -30465,6 +30855,16 @@ msgctxt "stop button"
 msgid "Stop"
 msgstr ""
 
+#: src/ui/broker/positions.rs
+msgctxt "stop loss or take profit"
+msgid "None"
+msgstr ""
+
+#: src/ui/broker/positions.rs
+msgctxt "stop loss or take profit"
+msgid "Not known"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/search.rs
 msgctxt "symbol picker tab"
 msgid "Options"
@@ -30529,6 +30929,7 @@ msgid "Test"
 msgstr ""
 
 #: src/trading/confirm.rs
+#: src/ui/broker/position_sheet.rs
 msgctxt "warning row"
 msgid "Note"
 msgstr ""

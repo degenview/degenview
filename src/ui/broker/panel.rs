@@ -12,13 +12,16 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
-use degenview_brokers::{Decimal, OrderId, Side};
+use degenview_brokers::{Decimal, LookedUp, OrderId, Side};
 use eframe::egui::{self, Color32, Id};
 
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::broker::ticket::{self as rules};
 use crate::trading::backend::TradingBackend;
-use crate::trading::broker::commands::{Answer, BrokerCommands, CancelReport, HistoryChoice};
+use crate::trading::broker::commands::{
+    Answer, BrokerCommands, CancelReport, HistoryChoice, look_up_report,
+};
+use crate::trading::draft::Submitted;
 use crate::trading::edit::{
     EditEvent, EditForm, EditFrame, EditSession, EditVenue, EditView, ReviewLine, Step,
 };
@@ -31,8 +34,13 @@ use crate::ui::trade::panel_header::{self, Chip, Header, HeaderEvent, PanelEvent
 use crate::ui::trade::tables::{self, OrderAction, badge_tone};
 use crate::ui::trade::{notice, stats_strip};
 use crate::ui::{
-    broker::{badge, positions},
-    kit::{self, dialog, sheet, time_text::clock_time_seconds},
+    broker::{
+        badge,
+        leverage_sheet::{self, LeverageSheet},
+        position_sheet::{self, PositionSheet},
+        positions::{self, PositionPress},
+    },
+    kit::{self, dialog, on_screen::TimeOnScreen, sheet, time_text::clock_time_seconds},
     theme,
 };
 
@@ -149,9 +157,56 @@ impl<T: Clone> Paged<T> {
     }
 }
 
+/// Something the panel has to say: what came of what was asked from it.
+struct PanelNotice {
+    /// The broker it is about.
+    broker: String,
+    text: String,
+    error: bool,
+    at: Instant,
+    on_screen: TimeOnScreen,
+    /// Only that something was asked: the answer takes its place.
+    is_interim: bool,
+}
+
+/// How long the panel shows a message, and how long at least when another one comes.
+const NOTICE_FOR: Duration = Duration::from_secs(12);
+const NOTICE_AT_LEAST: Duration = Duration::from_secs(4);
+
+impl PanelNotice {
+    /// In words, where `shown_at` is the broker whose panel it stands in: another one is named, and
+    /// outside a panel each is.
+    fn words(&self, shown_at: Option<&str>) -> String {
+        if self.broker.is_empty() || shown_at == Some(self.broker.as_str()) {
+            self.text.clone()
+        } else {
+            format!("{}: {}", self.broker, self.text)
+        }
+    }
+
+    fn is_read(&self) -> bool {
+        self.on_screen.total() >= NOTICE_AT_LEAST
+    }
+
+    fn is_old(&self, now: Instant) -> bool {
+        now.duration_since(self.at) >= NOTICE_FOR
+    }
+}
+
+/// What a closed panel has to say.
+#[derive(Debug, Eq, PartialEq)]
+pub struct Told {
+    pub text: String,
+    pub error: bool,
+    /// The answer is still to come.
+    pub is_interim: bool,
+}
+
 enum Flight {
     Cancel(Answer<CancelReport>),
-    Retry(Answer<()>),
+    LookUp(Answer<LookedUp>),
+    /// An order on a position whose sheet is gone.
+    Order(Answer<Submitted>),
 }
 
 struct CancelAsk {
@@ -188,8 +243,17 @@ pub struct BrokerPanelState {
     tab_venue_holds_positions: bool,
     edit: Option<OpenEdit>,
     cancel_ask: Option<CancelAsk>,
-    flights: Vec<Flight>,
-    notice: Option<(String, bool, Instant)>,
+    /// Closing or protecting a position.
+    position: Option<PositionSheet>,
+    leverage: Option<LeverageSheet>,
+    /// The leverage was, or may have been, changed since the order sheet was last told.
+    leverage_touched: bool,
+    /// What was asked, each with the broker it was asked of: another may be on the screen when the
+    /// answer comes.
+    flights: Vec<(String, Flight)>,
+    notices: Vec<PanelNotice>,
+    /// The broker on the screen.
+    broker: String,
     /// Presses a test makes for the edit sheet, applied at its next frame.
     #[cfg(test)]
     edit_events: Vec<EditEvent>,
@@ -209,8 +273,12 @@ impl Default for BrokerPanelState {
             fills_more: Paged::default(),
             edit: None,
             cancel_ask: None,
+            position: None,
+            leverage: None,
+            leverage_touched: false,
             flights: Vec::new(),
-            notice: None,
+            notices: Vec::new(),
+            broker: String::new(),
             #[cfg(test)]
             edit_events: Vec::new(),
         }
@@ -241,14 +309,12 @@ pub fn dialogs_only(
     state: &mut BrokerPanelState,
     backend: &dyn TradingBackend,
 ) {
+    state.broker = backend.info().name;
     if backend.state() == BackendState::NotConnected {
-        // The connection is gone: so are the questions about it.
-        state.edit = None;
-        state.cancel_ask = None;
+        state.drop_questions();
         return;
     }
-    poll_flights(state);
-    dialogs(ctx, state, backend);
+    dialogs(ctx, state, backend, &backend.orders());
 }
 
 /// The tabs of a venue, in order; the first is where its panel opens.
@@ -278,7 +344,9 @@ impl BrokerPanelState {
         if self.listed_for == now {
             return;
         }
-        if self.listed_for.is_some() {
+        if let Some((venue, _)) = self.listed_for.clone() {
+            self.drop_position(venue);
+            self.leverage = None;
             self.selected.clear();
             self.history = Paged::default();
             self.history_mark = None;
@@ -290,19 +358,61 @@ impl BrokerPanelState {
 
     /// Whether any question is open (the workspace keeps drawing them while the panel is closed).
     pub fn has_dialog(&self) -> bool {
-        self.edit.is_some() || self.cancel_ask.is_some()
+        self.edit.is_some()
+            || self.cancel_ask.is_some()
+            || self.position.is_some()
+            || self.leverage.is_some()
     }
 
-    /// The message the panel last showed, if it is still fresh: what a closed panel cannot show.
-    pub fn take_notice(&mut self) -> Option<(String, bool)> {
-        self.notice.take().map(|(text, error, _)| (text, error))
+    /// What the panel has to say and nobody has read yet, each with its broker's name: a closed panel
+    /// cannot show it.
+    pub fn take_notices(&mut self) -> Vec<Told> {
+        self.take_notices_at(Instant::now())
     }
 
-    /// Closes the edit sheet: a replay started, and no order may be changed from one.
-    pub fn close_order_entry(&mut self) -> bool {
-        let open = self.edit.is_some();
+    fn take_notices_at(&mut self, now: Instant) -> Vec<Told> {
+        std::mem::take(&mut self.notices)
+            .into_iter()
+            .filter(|notice| !notice.is_read() && !notice.is_old(now))
+            .map(|notice| Told {
+                text: notice.words(None),
+                error: notice.error,
+                is_interim: notice.is_interim,
+            })
+            .collect()
+    }
+
+    /// The connection is gone: so are the questions about it.
+    fn drop_questions(&mut self) {
         self.edit = None;
-        open
+        self.cancel_ask = None;
+        self.drop_position(self.broker.clone());
+        self.leverage = None;
+    }
+
+    /// Closes the sheet of a position at `broker`. What comes of its order, if that is on its way, is
+    /// still told.
+    fn drop_position(&mut self, broker: String) {
+        let sending = self.position.take().and_then(PositionSheet::into_sending);
+        self.flights
+            .extend(sending.map(|task| (broker, Flight::Order(task))));
+    }
+
+    /// Whether a change of leverage was made here, or may have been, and has ended since this was
+    /// last asked: what an order would do was worked out before it.
+    pub fn take_leverage_change(&mut self) -> bool {
+        let sending = self
+            .leverage
+            .as_ref()
+            .is_some_and(LeverageSheet::is_sending);
+        !sending && std::mem::take(&mut self.leverage_touched)
+    }
+
+    /// Closes the sheets orders are changed or made in: a replay started, and none may be from one.
+    pub fn close_order_entry(&mut self) -> bool {
+        // One that is on its way cannot be called back, and its answer is still to be told.
+        let position = self.position.take_if(|sheet| !sheet.is_sending());
+        self.edit.take().is_some() || position.is_some()
     }
 
     /// Asks to cancel one order (a chart's ✕), following the user's confirmation choice.
@@ -395,7 +505,42 @@ impl BrokerPanelState {
     }
 
     fn say(&mut self, text: impl Into<String>, error: bool) {
-        self.notice = Some((text.into(), error, Instant::now()));
+        self.say_of(self.broker.clone(), text.into(), error);
+    }
+
+    /// Says what came of something. What was not on the screen for long enough stays beside it.
+    fn say_of(&mut self, broker: String, text: String, error: bool) {
+        self.notices.retain(|notice| {
+            let is_same = notice.broker == broker && notice.text == text;
+            !(notice.is_interim || notice.is_read() || is_same)
+        });
+        self.notices.push(PanelNotice {
+            broker,
+            text,
+            error,
+            at: Instant::now(),
+            on_screen: TimeOnScreen::default(),
+            is_interim: false,
+        });
+    }
+
+    /// Says that `flight` is on its way, and waits for its answer.
+    fn set_off(&mut self, broker: String, flight: Flight, text: &str) {
+        self.say_of(broker.clone(), text.to_owned(), false);
+        if let Some(notice) = self.notices.last_mut() {
+            notice.is_interim = true;
+        }
+        self.flights.push((broker, flight));
+    }
+
+    /// The messages to draw in this frame, and whether each is a problem.
+    fn notices_to_draw(&mut self, now: Instant) -> Vec<(String, bool)> {
+        self.notices.retain(|notice| !notice.is_old(now));
+        let draw = |notice: &mut PanelNotice| {
+            notice.on_screen.draw(now);
+            (notice.words(Some(&self.broker)), notice.error)
+        };
+        self.notices.iter_mut().map(draw).collect()
     }
 
     /// Starts editing the order with this id, as the venue has it now; `price` is where a dragged
@@ -427,7 +572,8 @@ pub fn ui(
 ) -> Vec<PanelEvent> {
     let mut actions = Vec::new();
     ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
-    badge::rule(ui);
+    badge::rule_at(ui, backend.info().kind);
+    state.broker = backend.info().name;
     let rows = backend.orders();
     let holds_positions = backend.holds_positions();
     if state.tab_venue_holds_positions != holds_positions {
@@ -446,6 +592,9 @@ pub fn ui(
     if connection == BackendState::NotConnected
         || (connection == BackendState::Connecting && backend.account().is_none())
     {
+        if connection == BackendState::NotConnected {
+            state.drop_questions();
+        }
         let message = if connection == BackendState::Connecting {
             tr!("Connecting…")
         } else if backend.read_only() {
@@ -468,21 +617,29 @@ pub fn ui(
     for note_line in backend.notes() {
         note(ui, &note_line.text, note_line.error);
     }
-    if let Some((text, error, at)) = &state.notice {
-        if at.elapsed() < Duration::from_secs(12) {
-            note(ui, text, *error);
-        } else {
-            state.notice = None;
-        }
+    for (text, error) in state.notices_to_draw(Instant::now()) {
+        note(ui, &text, error);
     }
-    poll_flights(state);
     stats_strip::show(ui, stats);
     kit::panel_divider(ui);
 
     watch_history(state, &rows);
     let commands = backend.broker_commands();
     match state.tab {
-        BrokerTab::Positions => positions::table(ui, backend.positions().as_deref()),
+        BrokerTab::Positions => {
+            let acts = backend.position_venue().is_some() && backend.can_order();
+            match positions::table(ui, backend.positions().as_deref(), acts) {
+                Some(PositionPress::Order {
+                    product,
+                    long,
+                    action,
+                }) => state.position = Some(PositionSheet::new(product, long, action)),
+                Some(PositionPress::Leverage { product, market }) => {
+                    state.leverage = LeverageSheet::open(product, market, backend);
+                }
+                None => {}
+            }
+        }
         BrokerTab::Orders => orders_tab(ui, state, commands, &rows, context, !backend.read_only()),
         BrokerTab::History => history_tab(ui, state, commands),
         BrokerTab::Fills => fills_tab(ui, state, commands, backend.recent_fills()),
@@ -497,7 +654,7 @@ pub fn ui(
         ui.allocate_exact_size(egui::vec2(ui.available_width(), rest), egui::Sense::hover());
     }
 
-    dialogs_with(ui.ctx(), state, commands, &rows);
+    dialogs(ui.ctx(), state, backend, &rows);
     actions
 }
 
@@ -566,28 +723,32 @@ fn header(
     }
 }
 
-fn poll_flights(state: &mut BrokerPanelState) {
+/// Takes the answers to what was asked from here (a cancel, a look-up) and says them. Called every
+/// frame whether or not anything of the panel is drawn: an answer comes after its question is gone.
+pub fn poll_flights(ctx: &egui::Context, state: &mut BrokerPanelState) {
+    if !state.flights.is_empty() {
+        ctx.request_repaint_after(Duration::from_millis(120));
+    }
     let mut done = Vec::new();
-    for (index, flight) in state.flights.iter_mut().enumerate() {
+    state.flights.retain_mut(|(broker, flight)| {
         let said = match flight {
             Flight::Cancel(task) => task
                 .poll()
                 .map(|answer| answer.clone().map(|report| (report.text, report.error))),
-            Flight::Retry(task) => task.poll().map(|answer| {
-                answer
-                    .clone()
-                    .map(|()| (tr!("The order was found and is placed.").to_owned(), false))
+            Flight::LookUp(task) => task.poll().map(|answer| answer.clone().map(look_up_report)),
+            Flight::Order(task) => task.poll().map(|answer| {
+                let placed = |_| (tr!("Order placed.").to_owned(), false);
+                answer.clone().map(placed)
             }),
         };
-        if let Some(said) = said {
-            done.push((index, said));
-        }
-    }
-    for (index, said) in done.into_iter().rev() {
-        state.flights.remove(index);
+        let is_done = said.is_some();
+        done.extend(said.map(|said| (broker.clone(), said)));
+        !is_done
+    });
+    for (broker, said) in done {
         match said {
-            Ok((text, error)) if !text.is_empty() => state.say(text, error),
-            Err(error) => state.say(error, true),
+            Ok((text, error)) if !text.is_empty() => state.say_of(broker, text, error),
+            Err(error) => state.say_of(broker, error, true),
             Ok(_) => {}
         }
     }
@@ -611,8 +772,11 @@ fn orders_tab(
         match action {
             OrderAction::Check(id) => {
                 if let Some(commands) = commands {
-                    state.flights.push(Flight::Retry(commands.retry(&id)));
-                    state.say(tr!("Looking the order up at the broker…"), false);
+                    state.set_off(
+                        commands.broker_name(),
+                        Flight::LookUp(commands.look_up(&id)),
+                        tr!("Looking the order up at the broker…"),
+                    );
                 }
             }
             OrderAction::Edit(id) => {
@@ -681,8 +845,11 @@ fn send_cancel(
     for id in &ids {
         state.selected.remove(id);
     }
-    state.flights.push(Flight::Cancel(commands.cancel(ids)));
-    state.say(tr!("Asking the broker to cancel…"), false);
+    state.set_off(
+        commands.broker_name(),
+        Flight::Cancel(commands.cancel(ids)),
+        tr!("Asking the broker to cancel…"),
+    );
 }
 
 // ---- History, fills, balances ---------------------------------------------------------------------
@@ -796,7 +963,7 @@ fn history_tab(
             let weak = theme::text_secondary();
             match column {
                 0 => grid::figure(ui, &clock_time_seconds(order.created_ms), weak),
-                1 => grid::text_cell(ui, &order.market, primary),
+                1 => grid::text_cell(ui, &order.name, primary),
                 2 => grid::tag(ui, side_tag(order.side), side_color(order.side)),
                 3 => grid::text_cell(ui, &order.kind, weak),
                 4 => grid::figure(
@@ -950,13 +1117,31 @@ fn balances_tab(ui: &mut egui::Ui, backend: &dyn TradingBackend) {
     );
 }
 
-// ---- Dialogs: the edit, the cancel question -----------------------------------------------
+// ---- Dialogs: the edit, the cancel question, positions -----------------------------------------------
 
-fn dialogs(ctx: &egui::Context, state: &mut BrokerPanelState, backend: &dyn TradingBackend) {
-    dialogs_with(ctx, state, backend.broker_commands(), &backend.orders());
+fn dialogs(
+    ctx: &egui::Context,
+    state: &mut BrokerPanelState,
+    backend: &dyn TradingBackend,
+    rows: &[OrderRow],
+) {
+    order_dialogs(ctx, state, backend.broker_commands(), rows);
+    state.leverage_touched |= state
+        .leverage
+        .as_ref()
+        .is_some_and(LeverageSheet::is_sending);
+    for (text, error) in [
+        position_sheet::show(ctx, &mut state.position, backend),
+        leverage_sheet::show(ctx, &mut state.leverage, backend),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        state.say(text, error);
+    }
 }
 
-fn dialogs_with(
+fn order_dialogs(
     ctx: &egui::Context,
     state: &mut BrokerPanelState,
     commands: Option<&dyn BrokerCommands>,
@@ -981,7 +1166,7 @@ fn dialogs_with(
                     "{side} {size} {market}",
                     side = side_word(row.side),
                     size = tables::size_text(row, rules::display),
-                    market = row.market
+                    market = row.name
                 )
             })
             .collect();
@@ -1219,6 +1404,7 @@ fn draw_form(ctx: &egui::Context, session: &mut EditSession, form: &EditForm) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::trading::task::Task;
 
     #[test]
     fn lists_read_from_one_venue_are_not_carried_to_another() {
@@ -1231,6 +1417,120 @@ mod tests {
         assert!(state.history.loaded && state.fills_more.loaded);
         state.list_for("BingX Futures".to_owned(), account());
         assert!(!state.history.loaded && !state.fills_more.loaded);
+    }
+
+    /// Asks `broker` to cancel an order; the answer is there at once.
+    fn cancel_at(state: &mut BrokerPanelState, broker: &str, answer: &str, error: bool) {
+        let report = CancelReport {
+            text: answer.to_owned(),
+            error,
+        };
+        let flight = Flight::Cancel(Task::ready(Ok(report)));
+        state.set_off(broker.to_owned(), flight, "Asking…");
+    }
+
+    fn told(text: &str, error: bool, is_interim: bool) -> Told {
+        Told {
+            text: text.to_owned(),
+            error,
+            is_interim,
+        }
+    }
+
+    fn drawn(state: &mut BrokerPanelState, now: Instant) -> Vec<String> {
+        let notices = state.notices_to_draw(now);
+        notices.into_iter().map(|(text, _)| text).collect()
+    }
+
+    /// Whether they come in one frame or one frame later, both are read.
+    #[test]
+    fn an_answer_does_not_hide_the_one_before_it() {
+        let ctx = egui::Context::default();
+        let mut state = BrokerPanelState {
+            broker: "Kraken".to_owned(),
+            ..BrokerPanelState::default()
+        };
+        let mut now = Instant::now();
+        cancel_at(&mut state, "Kraken", "It filled first.", true);
+        assert_eq!(drawn(&mut state, now), ["Asking…"]);
+        cancel_at(&mut state, "Kraken", "Cancel requested.", false);
+        poll_flights(&ctx, &mut state);
+        assert!(state.flights.is_empty());
+        let both = ["It filled first.", "Cancel requested."];
+        assert_eq!(drawn(&mut state, now), both);
+
+        now += Duration::from_millis(16);
+        state.say("The order was changed.", false);
+        assert_eq!(drawn(&mut state, now)[..2], both, "seen for one frame only");
+        // Read for long enough, they make room for the next.
+        for _ in 0..50 {
+            now += Duration::from_millis(100);
+            drawn(&mut state, now);
+        }
+        state.say("Refused.", true);
+        assert_eq!(drawn(&mut state, now), ["Refused."]);
+    }
+
+    /// The tab went to another broker before the answer came: the panel says whose it is, and so
+    /// does the tab when the panel is closed.
+    #[test]
+    fn an_answer_names_its_broker_where_another_one_is_on_the_screen() {
+        let ctx = egui::Context::default();
+        let mut state = BrokerPanelState::default();
+        cancel_at(&mut state, "Kraken", "Cancelled.", false);
+        let asked = told("Kraken: Asking…", false, true);
+        assert_eq!(state.take_notices(), [asked]);
+        poll_flights(&ctx, &mut state);
+        let now = Instant::now();
+        state.broker = "Kraken".to_owned();
+        assert_eq!(drawn(&mut state, now), ["Cancelled."]);
+        state.broker = "Coinbase".to_owned();
+        assert_eq!(drawn(&mut state, now), ["Kraken: Cancelled."]);
+        let answer = told("Kraken: Cancelled.", false, false);
+        assert_eq!(state.take_notices(), [answer]);
+        assert_eq!(state.take_notices(), []);
+    }
+
+    /// The broker is disconnected, or the tab goes to another one, right after "Place order".
+    #[test]
+    fn the_answer_to_an_order_on_a_position_is_told_when_its_sheet_is_gone() {
+        let ctx = egui::Context::default();
+        let sending = || {
+            let action = crate::trading::position::PositionAction::CloseAtMarket;
+            let mut sheet = PositionSheet::new("BTC".to_owned(), true, action);
+            sheet.send_for_test(Task::ready(Err("It was refused.".to_owned())));
+            Some(sheet)
+        };
+        let refused = || told("Kraken: It was refused.", true, false);
+        let mut state = BrokerPanelState::default();
+        state.list_for("Kraken".to_owned(), "a".to_owned());
+        state.position = sending();
+        state.list_for("Coinbase".to_owned(), "b".to_owned());
+        poll_flights(&ctx, &mut state);
+        assert_eq!(state.take_notices(), [refused()]);
+
+        state.broker = "Kraken".to_owned();
+        state.position = sending();
+        state.drop_questions();
+        poll_flights(&ctx, &mut state);
+        assert_eq!(state.take_notices(), [refused()]);
+    }
+
+    /// What was read in the panel, or said minutes ago, is not told as new when the panel is closed.
+    #[test]
+    fn a_closed_panel_does_not_repeat_an_old_message() {
+        let mut state = BrokerPanelState::default();
+        state.say("Refused.", true);
+        let later = Instant::now() + NOTICE_FOR;
+        assert_eq!(state.take_notices_at(later), []);
+
+        state.say("Refused.", true);
+        let mut now = Instant::now();
+        for _ in 0..50 {
+            drawn(&mut state, now);
+            now += Duration::from_millis(100);
+        }
+        assert_eq!(state.take_notices_at(now), []);
     }
 
     #[test]

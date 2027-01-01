@@ -11,8 +11,12 @@ use crate::i18n::{tr, tr_c};
 use crate::model::broker::ticket::{self};
 use crate::trading::backend::TradingBackend;
 use crate::trading::confirm;
-use crate::trading::draft::{DraftCheck, DraftField, floor_to_increment};
-use crate::trading::model::{BackendState, MarketRules, OrderClass, VenueInfo, VenueKind};
+use crate::trading::draft::{
+    DraftCheck, DraftField, PreviewResult, TradeDraft, floor_to_increment,
+};
+use crate::trading::model::{BackendState, Binding, MarketRules, OrderClass, VenueInfo, VenueKind};
+use crate::trading::position::terms_text;
+use crate::ui::broker::leverage_sheet::{self, LeverageSheet};
 use crate::ui::icons::{self, Icon};
 use crate::ui::trade::fields::{self, Edit, NumberInput};
 use crate::ui::trade::figures;
@@ -38,11 +42,18 @@ pub(super) struct FormContext<'a> {
     pub replay: bool,
     /// The user asked to confirm resting (limit and stop) orders too.
     pub confirm_resting: bool,
+    /// The user asked to be asked before a single order is cancelled.
+    pub confirm_cancel: bool,
 }
 
 /// Draws the form for the order in `state`, and moves the sheet on: the venue is asked about the
-/// order, the button sends or opens the review, and answers to sends and cancels are taken.
-pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
+/// order, the button sends or opens the review, and answers to sends and cancels are taken. Answers
+/// the order whose cancel the user is to be asked about.
+pub(super) fn show(
+    ui: &mut egui::Ui,
+    state: &mut SheetState,
+    context: &FormContext,
+) -> Option<String> {
     let FormContext {
         info,
         backend,
@@ -51,14 +62,16 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         rules,
         replay,
         confirm_resting,
+        confirm_cancel,
     } = *context;
     let now = Instant::now();
+    state.is_form_drawn = true;
     state.draft.fit_to(&rules.caps);
     if state.snap_prices {
         state.snap_prices = false;
         for text in [&mut state.draft.price_text, &mut state.draft.stop_text] {
             if let Some(price) = parse_decimal(text).ok().flatten() {
-                *text = plain(figures::snap_price(price, rules.price_increment));
+                *text = plain(figures::snap_price(price, rules.price_step.at(price)));
             }
         }
     }
@@ -69,7 +82,10 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
             .and_then(|quote| quote.reference(state.draft.side))
     {
         if state.draft.price_text.is_empty() {
-            state.draft.price_text = plain(floor_to_increment(reference, rules.price_increment));
+            state.draft.price_text = plain(floor_to_increment(
+                reference,
+                rules.price_step.at(reference),
+            ));
         }
         state.prefilled = true;
     }
@@ -86,7 +102,9 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     let before_side = state.draft.side;
     fields::side_tabs(ui, &mut state.draft.side);
     if state.draft.side != before_side {
-        state.stage = Stage::Editing;
+        state.start_over();
+        // Chosen for the other side.
+        state.draft.reduce_only = None;
     }
     ui.add_space(12.0);
     let side_tint = match state.draft.side {
@@ -111,6 +129,11 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     let quote_unit = rules.quote_asset.as_str();
     let price_unit = rules.price_unit.as_str();
     let start = quote.as_ref().and_then(|quote| quote.reference(side));
+    // The arrows move a price by the step at that price; an empty field starts at the market's.
+    let step_of = |text: &str| {
+        let price = parse_decimal(text).ok().flatten().or(start);
+        price.map_or(rules.price_step.near(), |price| rules.price_step.at(price))
+    };
     // The first price row says where the market is: the last price, else what an order meets.
     let mut price_hint = quote.as_ref().and_then(|quote| {
         let precision = Some(rules.price_precision);
@@ -133,6 +156,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
 
     if state.draft.uses_stop_price() {
         fields::label_row(ui, tr!("Stop price"), price_hint.take().as_deref());
+        let step = step_of(&state.draft.stop_text);
         number(
             ui,
             &mut state.draft.stop_text,
@@ -140,7 +164,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
                 scope: "stop",
                 placeholder: "0.00",
                 unit: price_unit,
-                step: Some(rules.price_increment),
+                step: Some(step),
                 start,
             },
             &check,
@@ -150,6 +174,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     }
     if state.draft.uses_limit_price() {
         fields::label_row(ui, tr!("Limit price"), price_hint.take().as_deref());
+        let step = step_of(&state.draft.price_text);
         number(
             ui,
             &mut state.draft.price_text,
@@ -157,7 +182,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
                 scope: "price",
                 placeholder: "0.00",
                 unit: price_unit,
-                step: Some(rules.price_increment),
+                step: Some(step),
                 start,
             },
             &check,
@@ -211,8 +236,11 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     if edit != Edit::None {
         state.notice = None;
     }
-    ui.add_space(8.0);
-    presets(ui, state, context);
+    // A share of what the account can afford is not known on margin.
+    if !rules.caps.margin {
+        ui.add_space(8.0);
+        presets(ui, state, context);
+    }
     ui.add_space(14.0);
 
     if rules.caps.quote_sized_market && side == Side::Buy && draft_class == OrderClass::Market {
@@ -229,29 +257,21 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         ui.add_space(14.0);
     }
 
-    let (venue_fee, venue_total) = {
-        let preview = state.preview.result();
-        (
-            preview.and_then(|preview| preview.fee),
-            preview.and_then(|preview| preview.total),
-        )
-    };
-    summary(ui, side, quote_unit, &check, venue_fee, venue_total);
+    summary(ui, side, rules, &check, state.preview.result());
     ui.add_space(14.0);
 
+    leverage_row(ui, state, context);
     options(ui, state, rules, &check);
 
     // Ask the venue what it would do, once the order is complete and has settled.
     // The account and connection this order would go to, read once and used for the question, the
     // key and the review: a preview is for one account, and a different one starts over.
     let binding = backend.binding();
-    let key = format!(
-        "{:?}|{:?}|{}|{}",
-        info.venue,
-        binding,
-        market.symbol,
-        state.draft.key()
-    );
+    let held = backend
+        .position_venue()
+        .map(|venue| venue.held(market))
+        .unwrap_or_default();
+    let key = asked_of(info, &binding, market, &held, &state.draft);
     let debounce = if info.kind == VenueKind::Simulated {
         Duration::ZERO
     } else {
@@ -268,6 +288,9 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     };
     if waiting {
         ui.ctx().request_repaint_after(Duration::from_millis(100));
+    } else if let Some(wait) = state.preview.asks_again_in(now) {
+        ui.ctx()
+            .request_repaint_after(wait + Duration::from_millis(100));
     }
     let gate = state.preview.gate(now);
     status::line(ui, state, &check, &gate, info, now);
@@ -311,10 +334,19 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         response.clone().on_hover_text(reason);
     }
     if response.clicked() && can_send {
-        if confirm::needs_review(info.kind, state.draft.class, confirm_resting) {
+        if confirm::needs_review(
+            info.kind,
+            state.draft.class,
+            confirm_resting,
+            rules.caps.margin,
+        ) {
             state.stage = Stage::Confirming(binding.clone());
         } else {
-            state.stage = Stage::Sending(backend.submit(market, &state.draft, &binding));
+            state.stage = Stage::Sending(backend.submit(
+                market,
+                &state.approved(check.reduce_only),
+                &binding,
+            ));
         }
     }
 
@@ -329,7 +361,20 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     ui.add_space(16.0);
     kit::panel_divider(ui);
     ui.add_space(8.0);
-    open_orders::show(ui, state, backend);
+    open_orders::show(ui, state, backend, confirm_cancel)
+}
+
+/// What the venue is asked about, exactly. What is held in the market is a part of it: the same order
+/// opens a position, closes one or turns it round, and the review says which.
+fn asked_of(
+    info: &VenueInfo,
+    binding: &Binding,
+    market: &MarketRef,
+    held: &[(bool, Decimal)],
+    draft: &TradeDraft,
+) -> String {
+    let (venue, symbol) = (&info.venue, &market.symbol);
+    format!("{venue:?}|{binding:?}|{symbol}|{held:?}|{}", draft.key())
 }
 
 /// A number field with the check's complaint about `field` under it.
@@ -395,11 +440,13 @@ fn presets(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
 fn summary(
     ui: &mut egui::Ui,
     side: Side,
-    unit: &str,
+    rules: &MarketRules,
     check: &DraftCheck,
-    venue_fee: Option<Decimal>,
-    venue_total: Option<Decimal>,
+    preview: Option<&PreviewResult>,
 ) {
+    let unit = rules.quote_asset.as_str();
+    let venue_fee = preview.and_then(|preview| preview.fee);
+    let venue_total = preview.and_then(|preview| preview.total);
     let display = ticket::display;
     let amount = |value: Option<Decimal>| {
         format!("{} {unit}", value.map_or_else(|| "—".to_owned(), display))
@@ -434,13 +481,82 @@ fn summary(
             info: None,
         });
     }
-    rows.push(fields::SummaryRow {
-        label: tr!("Total").to_owned(),
-        value: amount(figures::order_total(side, value, fee, venue_total)),
-        strong: true,
-        info: None,
-    });
+    if rules.caps.margin {
+        // Nothing is paid for the order's value: what counts is what it does to the position.
+        let position = preview.and_then(|preview| preview.position.as_ref());
+        rows.push(fields::SummaryRow {
+            label: tr!("This order").to_owned(),
+            value: position.map_or_else(
+                || "—".to_owned(),
+                |position| confirm::effect_text(position.effect).to_owned(),
+            ),
+            strong: false,
+            info: None,
+        });
+        rows.push(fields::SummaryRow {
+            label: tr!("Margin needed").to_owned(),
+            value: amount(position.and_then(|position| position.margin)),
+            strong: true,
+            info: Some(tr!(
+                "What the part of the order that opens a position holds as margin, by the venue's rule. An order that only reduces needs none."
+            )),
+        });
+    } else {
+        rows.push(fields::SummaryRow {
+            label: tr!("Total").to_owned(),
+            value: amount(figures::order_total(side, value, fee, venue_total)),
+            strong: true,
+            info: None,
+        });
+    }
     fields::summary_card(ui, &rows);
+}
+
+/// The leverage in force, as far as the venue's preview has said it, and the way to change it. It is
+/// the market's setting, not the order's.
+fn leverage_row(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
+    let FormContext {
+        backend, market, ..
+    } = *context;
+    let Some((product, name)) = backend
+        .position_venue()
+        .and_then(|venue| venue.leverage_market(market))
+    else {
+        return;
+    };
+    let known = state
+        .preview
+        .result()
+        .and_then(|preview| preview.position.as_ref())
+        .map(|position| terms_text(position.terms));
+    ui.horizontal(|ui| {
+        ui.label(kit::text(
+            tr!("Leverage"),
+            kit::size::BODY,
+            kit::REGULAR,
+            theme::text_primary(),
+        ));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            if kit::push_button(ui, None, tr!("Change…"), true).clicked() {
+                state.leverage = LeverageSheet::open(product, name, backend);
+            }
+            if let Some(known) = &known {
+                ui.label(kit::text(
+                    known,
+                    kit::size::BODY,
+                    kit::MEDIUM,
+                    theme::text_secondary(),
+                ));
+            }
+        });
+    });
+    ui.add_space(12.0);
+    if let Some((text, error)) = leverage_sheet::show(ui.ctx(), &mut state.leverage, backend) {
+        state.say(text, error);
+        // What the order would do was worked out at the old leverage.
+        state.preview.retry(Instant::now());
+    }
 }
 
 /// The venue-specific switches (post only, reduce only, take profit and stop loss) and the time in
@@ -465,12 +581,14 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
         }
         ui.add_space(14.0);
     }
+    // On by itself for an order that would make the position smaller, until the user says otherwise.
+    let mut reduce_only = check.reduce_only;
     let mut switches: Vec<(&str, &mut bool)> = Vec::new();
     if caps.post_only && state.draft.class == OrderClass::Limit {
         switches.push((tr!("Post only"), &mut state.draft.post_only));
     }
     if caps.reduce_only {
-        switches.push((tr!("Reduce only"), &mut state.draft.reduce_only));
+        switches.push((tr!("Reduce only"), &mut reduce_only));
     }
     if caps.brackets {
         switches.push((tr!("Take profit / stop loss"), &mut state.draft.bracket));
@@ -486,6 +604,19 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
                 theme::text_primary(),
             ));
         });
+        ui.add_space(10.0);
+    }
+    if reduce_only != check.reduce_only {
+        state.draft.reduce_only = Some(reduce_only);
+    }
+    if check.may_turn_round {
+        status::note(
+            ui,
+            tr!(
+                "If your position is closed before this order fills, the order opens one the other way. Turn on Reduce only to prevent that."
+            ),
+            true,
+        );
         ui.add_space(10.0);
     }
     if caps.brackets && state.draft.bracket {
@@ -585,4 +716,35 @@ fn available_line(ui: &mut egui::Ui, backend: &dyn TradingBackend, market: &Mark
         value,
         theme::text_primary(),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::broker::venue::TradingVenue;
+
+    /// The review says what is held now and what the order does to it: an answer from before the
+    /// position changed is about something else.
+    #[test]
+    fn an_order_is_asked_about_again_when_the_position_is_another_size() {
+        let info = VenueInfo {
+            venue: TradingVenue::Paper,
+            name: "Paper".to_owned(),
+            kind: VenueKind::Simulated,
+            summary: String::new(),
+            needs_no_credentials: true,
+        };
+        let market = MarketRef {
+            source: "hyperliquid".to_owned(),
+            symbol: "BTC".to_owned(),
+        };
+        let draft = TradeDraft::new(Side::Sell);
+        let asked =
+            |held: &[(bool, Decimal)]| asked_of(&info, &Binding::default(), &market, held, &draft);
+        let (one, two) = (Decimal::ONE, Decimal::TWO);
+        assert_eq!(asked(&[(true, one)]), asked(&[(true, one)]));
+        for other in [&[(true, two)][..], &[(false, one)], &[]] {
+            assert_ne!(asked(&[(true, one)]), asked(other));
+        }
+    }
 }

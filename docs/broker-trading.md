@@ -9,8 +9,8 @@ Coinbase: `docs/coinbase.md`; for Binance spot: `docs/binance.md`).
 Read this with [Market data](agent-guides/market-data.md) (the data a chart shows is not the
 price an order trades at) and [iCloud Sync](icloud-sync.md) (nothing here syncs).
 
-Venues that hold positions on margin (BingX Futures, read only) are described in
-[Futures trading](futures-trading.md).
+Venues that hold positions on margin (BingX Futures, read only, and Hyperliquid Perps, which takes
+orders) are described in [Futures trading](futures-trading.md).
 
 ## The rules
 
@@ -25,8 +25,9 @@ Venues that hold positions on margin (BingX Futures, read only) are described in
   broker is a change to the crate (see its `docs/adding-a-broker.md`), plus enabling its Cargo
   feature here.
 * **No side doors.** Pine scripts, alerts, webhooks and MCP have no path to a broker: a test fails
-  if anything under `mcp/`, `pine/`, `pine_studio/` or the alert and Settings hosts mentions the crate
-  or the host. A future automated-trading feature needs its own design and its own permission.
+  if anything under `mcp/`, `pine_studio/`, `model/alert/` or the alert and MCP hosts mentions the crate,
+  its host, the trading hub or `trading/` (the Settings host only passes the hub on, for the choices about
+  paper trading). A future automated-trading feature needs its own design and its own permission.
 * **No funds movement.** The app asks for no permission that moves funds, and warns when a key has
   it.
 
@@ -62,7 +63,8 @@ The Paper Trading panel is the trading panel: when a broker is connected, a "Tra
 (Paper | Coinbase...) appears above it, per tab (the workspace's `TradeSide`, never saved: a tab
 starts on paper). On a live venue the panel is `ui/broker/panel.rs`, with an amber rule and a
 `LIVE · NAME` badge (`ui/broker/badge.rs`; amber is not the buy/sell colour and never blue) that
-paper trading never uses. The paper account is only created while the venue is Paper, and paper
+paper trading never uses. A test venue wears a `TEST · NAME` badge and has no amber rule, and its
+questions are not amber either: that colour is for real money alone. The paper account is only created while the venue is Paper, and paper
 overlays on charts are hidden while it is live.
 
 It draws what the venue last said (`TradingBackend`) and nothing else, so every window shows the same state.
@@ -89,6 +91,10 @@ chart, and says so. It offers only what the market allows. Text is parsed exactl
 rounded**. The broker's own preview (fees, total, warnings, refusals) replaces the estimate when it
 arrives.
 
+An order that the broker's preview refuses is asked about again by itself, after 5 seconds and then less
+and less often (at most every 30 seconds), because the reason may pass; the refusal stays on screen until
+the next answer. A preview that *failed* is asked again only by "Try again".
+
 **The broker's preview is required.** Review is enabled only on a *fresh, accepting* preview of the
 order exactly as it stands (the crate's `model::preview::preview_gate`): no answer yet, a failed preview, a
 preview that lists problems, or one older than a minute all leave it off. A failed preview says so
@@ -107,12 +113,15 @@ the dialog was open is dropped too.
 
 Review opens a confirmation with the account, market, side, type, size, price and **the broker's
 estimated total, fee and average price and any note it attached**, taken from the preview of exactly
-this order (not from the best prices the app last saw). A **market order, an edit and Cancel all always ask**; confirming a limit or stop-limit order, or a
+this order (not from the best prices the app last saw). A **market order, an edit and Cancel all always ask**, and on margin **every order and every change of
+leverage does**, whatever the settings say and on a test network too; elsewhere confirming a limit or stop-limit order, or a
 single cancel, is a setting (Settings ▸ Brokers; the defaults ask for orders and do not ask for a
-single cancel). The dialog starts with no button focused, so a stray Enter sends nothing. The order
+single cancel) and holds for every cross beside an order: in the panel, in the order sheet and on a chart. The dialog starts with no button focused, so a stray Enter sends nothing. The order
 is then handed to the runtime, which records it in the pending journal before it sends it, sends it
 once, and shows it as *Sending* / *Unconfirmed* until the broker lists it. A lost order the broker still does not
-list after two minutes is removed and announced as not placed (`NoticeKind::NotPlaced`), once.
+list after two minutes is removed and announced as not placed (`NoticeKind::NotPlaced`), once. "Check" on an
+unconfirmed row looks it up now and never sends it: an order that did not arrive was approved for another moment,
+so it is set up again, with a new check and its question.
 
 ## Editing and cancelling
 
@@ -143,6 +152,15 @@ Orders placed, partly filled, filled, cancelled, expired or rejected produce a m
 the focused tab and a system notification, once each (the crate's book deduplicates replays, and the
 orders already open when a connection starts are not announced). Settings ▸ Brokers turns them off
 (`broker.prefs`, local to this Mac).
+
+The foot of a tab shows one message at a time (`workspace/chart/context/notices.rs`). News of orders is
+told in turn, each piece for as long as it takes to read, and a repeat of the same news (its
+`identifier`) takes the place of the first. The answer to a command shows at once; a problem, and
+whatever came of an order, comes back after it. Only time on the screen counts, and news that waited for
+more than a minute is dropped. A position that the exchange took away (`NoticeText::urgent`) comes before
+everything, nothing covers it, and it is told however late. The panel shows each answer on a line of its own, for four seconds at
+least when others follow. An order's answer is told on the tab, with its market, when the sheet has moved
+on to another market or is closed, and a cancel's with its broker when the panel is closed.
 
 ## Trading from a chart
 
@@ -218,7 +236,7 @@ request descriptions for the checklist.
 ## Not done yet / not verified
 
 * **The venue layer is the path for the panel and the chart.** What the screens *ask* a broker goes
-  through `BrokerCommands` (`trading/broker/commands.rs`: retry, cancel, paged history and fills, and
+  through `BrokerCommands` (`trading/broker/commands.rs`: look-up, cancel, paged history and fills, and
   the edit: the crate's `edit_session::EditSession`, worded by `trading/edit/`); what they *read* goes through `TradingBackend`; a test
   fails if `ui/` or `workspace/` name a broker's runtime or the host (Settings ▸ Brokers excepted).
   Still on `BrokerHost`: Settings ▸ Brokers (it manages connections). The user's choices are
@@ -316,6 +334,26 @@ request descriptions for the checklist.
   inferred. Its words are translated in `ui/settings/broker_words.rs`. The first run with a real key
   should be read-only. **Bitget Demo** is the same adapter on Bitget's demo trading with a Demo API
   key: `real_money: false`, so it wears the `TEST` pill and is the way to try the adapter.
+* **Hyperliquid** (the crate's `hyperliquid` feature) is a decentralised exchange, so there is no API
+  key: orders are signed with the private key of an **API wallet**, which the user's own wallet
+  approves on Hyperliquid's site and which can trade but not withdraw. The card asks for the account's
+  public address and that key; the wallet's own key is recognised and refused. Four venues, all
+  experimental: **Hyperliquid** trades the spot markets of the `hyperliquid` source (`PURR/USDC`,
+  `@107`); **Hyperliquid Testnet** is the same with play money (`TEST` pill), from the `PURR/USDC`
+  chart only, as the test network numbers its other pairs differently; **Hyperliquid Perps**
+  trades the perpetuals, builder-deployed markets such as `xyz:TSLA` included, with positions, closing,
+  stop loss and take profit, and leverage ([Futures trading](futures-trading.md)); **Hyperliquid Perps
+  Testnet** is the same with play money, for Hyperliquid's own markets only. Limit orders (good
+  til cancelled, immediate or cancel, post only) and market orders sized in the asset; a market
+  order goes out as an immediate limit order at most 5% from the middle of the book, at the price the
+  preview says; that price goes back with the order (`OrderDraft::approved`), so it is sent no worse
+  than what was confirmed, and a book too wide for that refuses it. On spot there are no stop orders, and
+  nowhere a change in place: Hyperliquid's own change is a cancel and a new order that may then be refused. A price has at most five significant digits, so its step depends on the
+  price: `ProductSpec::price_figures` carries the rule, and a click on a chart, a dragged line and the
+  sheet's arrows use the step at the price they are at (`model::broker::ticket::PriceStep`). Both real venues
+  were tried by hand with small amounts, the test network was not; the crate's `docs/hyperliquid.md` lists
+  what was tried, what is verified otherwise and what is inferred. Its words are translated in
+  `ui/settings/broker_words.rs`.
 * **Robinhood** (the crate's `robinhood` feature; US dollar crypto markets such as `BTC-USD`, the
   `robinhood` source's charts) is experimental: same chip, same wording. A key is the API key
   Robinhood shows and the private half of an Ed25519 pair the user generates, plus which order action

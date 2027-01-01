@@ -69,16 +69,19 @@ impl ChartWorkspace {
             last: chart.market_close(),
             change: chart.chart.visible_move(&chart.candles),
         });
-        let confirm_resting = venue
-            .and_then(|venue| hub.prefs(venue))
-            .is_some_and(|prefs| prefs.confirm_resting_orders);
+        let prefs = venue.and_then(|venue| hub.prefs(venue));
         let input = SheetInput {
             enabled: &enabled,
             all: &all,
             current,
             market,
             face,
-            confirm_resting,
+            confirm_resting: prefs
+                .as_ref()
+                .is_some_and(|prefs| prefs.confirm_resting_orders),
+            confirm_cancel: prefs
+                .as_ref()
+                .is_some_and(|prefs| prefs.confirm_single_cancel),
             replay: self.replay_blocks_trading(),
         };
         for action in order_sheet::show(ui, &mut self.trade.sheet, &input) {
@@ -114,6 +117,14 @@ impl ChartWorkspace {
                     hub.set_last_used(venue);
                 } else {
                     actions.push(WorkspaceAction::OpenBrokerSettings);
+                }
+            }
+            // The panel's question, which is drawn with the panel closed as well.
+            SheetAction::AskCancel(order) => {
+                if let Some(backend) = hub.backend(self.trade.venue) {
+                    self.trade
+                        .broker_panel
+                        .cancel_one(backend.broker_commands(), true, order);
                 }
             }
             SheetAction::Close => self.trade.sheet_visible = false,

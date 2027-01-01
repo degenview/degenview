@@ -154,6 +154,11 @@ impl Clicker {
         self.screen.ctx.clone()
     }
 
+    /// Every text of the last frame and where it was painted, what lies on top last.
+    pub(crate) fn texts(&self) -> &[(String, egui::Rect)] {
+        &self.texts
+    }
+
     /// Every text of the last frame.
     pub(crate) fn words(&self) -> Vec<String> {
         self.texts.iter().map(|(text, _)| text.clone()).collect()
@@ -166,6 +171,11 @@ impl Clicker {
             .filter(|(text, _)| text == shown)
             .map(|(_, rect)| *rect)
             .collect()
+    }
+
+    /// Every button of the last frame named `name`, and whether it can be pressed.
+    pub(crate) fn buttons(&self, name: &str) -> Vec<(egui::Rect, bool)> {
+        self.nodes.buttons(name)
     }
 
     pub(crate) fn popup_open(&self) -> bool {

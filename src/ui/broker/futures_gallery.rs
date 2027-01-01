@@ -14,7 +14,7 @@ use crate::model::broker::chart::Unavailable;
 use crate::service::work_queue::wait_until;
 use crate::store::Store;
 use crate::trading::backend::TradingBackend;
-use crate::trading::broker::backend::BrokerBackend;
+use crate::trading::broker::backend::{BrokerBackend, chart_tag};
 use crate::ui::broker::chart_trading::{BrokerCardState, position_lines};
 use crate::ui::broker::panel::{self, BrokerPanelState};
 use crate::ui::chart::card::PriceScale;
@@ -43,10 +43,19 @@ fn futures_account_gallery() {
     let now = degenview_brokers::Clock::now_ms(&degenview_brokers::SystemClock);
     exchange.with_account(|account| {
         account.positions = vec![
-            fake::position("BTC-USDT", "LONG", "0.0100", 72_123.4),
+            fake::position("BTC-USDT", "LONG", "0.0100", 72_123.401_139_2),
             fake::position("ETH-USDT", "SHORT", "-1.5", 0.0),
         ];
-        account.orders = vec![fake::order(1, "STOP_MARKET", "NEW", "85000", now)];
+        // In one-way mode BingX need not say whether a stop only reduces.
+        let mut not_said = fake::order(2, "STOP_MARKET", "NEW", "5000", now);
+        for (field, value) in [
+            ("symbol", "ETH-USDT"),
+            ("side", "BUY"),
+            ("positionSide", "BOTH"),
+        ] {
+            not_said[field] = value.into();
+        }
+        account.orders = vec![fake::order(1, "STOP_MARKET", "NEW", "85000", now), not_said];
     });
     let store = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
     let settings_store = store.clone();
@@ -83,6 +92,49 @@ fn futures_account_gallery() {
         Some(Unavailable::ReadOnly)
     );
     let lines = backend.chart_lines(&chart).expect("the market's lines");
+    // The stop that closes the position held is its stop loss; without a position it is a stop.
+    assert_eq!(
+        lines.orders.iter().map(|o| o.tag).collect::<Vec<_>>(),
+        ["SL"]
+    );
+    let snapshot = host.snapshot(perp::ID).expect("snapshot");
+    let order = |market: &str| {
+        let mut orders = snapshot.orders.iter().map(|view| &view.order);
+        orders
+            .find(|order| order.product.as_str() == market)
+            .expect("listed")
+    };
+    assert_eq!(chart_tag(order("BTC-USDT"), &snapshot.positions), "SL");
+    assert_eq!(chart_tag(order("BTC-USDT"), &[]), "STP");
+    // Where the venue does not say, it is nowhere called a stop loss, and the position reads neither
+    // as protected nor as if nothing waited.
+    assert_eq!(chart_tag(order("ETH-USDT"), &snapshot.positions), "STP");
+    assert!(
+        backend
+            .orders()
+            .iter()
+            .all(|row| !row.kind.contains("loss"))
+    );
+    let rows = backend.positions().expect("read");
+    let stop_loss = |long: bool| {
+        let row = rows.iter().find(|row| row.long == long).expect("a row");
+        row.stop_loss.clone().expect("the orders are read")
+    };
+    assert!(!stop_loss(true).is_none() && stop_loss(true).unclear.is_empty());
+    assert!(stop_loss(false).is_unclear());
+    // The venue works the liquidation price out to more digits than the market's prices have.
+    assert_eq!(
+        lines.positions[0]
+            .liquidation
+            .as_ref()
+            .map(|(_, text)| text.as_str()),
+        Some("72,123.4")
+    );
+    let rows = backend.positions().expect("the positions");
+    assert!(
+        rows.iter()
+            .any(|row| row.liquidation.as_deref() == Some("72,123.4"))
+    );
     let positions: Vec<_> = lines
         .positions
         .into_iter()

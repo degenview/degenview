@@ -236,7 +236,7 @@ a `run` for its commands and a `describe` for the confirmation step, plus `confi
 questions and the summaries); its tests are in `tests/`.
 
 `trading/` keeps the trait, drafts and previews at its root and one directory per backend family:
-`broker/` (`backend`, `commands`) and `paper/` (`backend`, `stats`).
+`broker/` (`backend`, `commands`, `positions`) and `paper/` (`backend`, `stats`).
 
 ## The Pine engine (`crates/pine`) and `pine_studio/` layout
 

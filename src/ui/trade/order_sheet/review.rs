@@ -37,17 +37,30 @@ pub(super) fn show(
         &state.draft,
         rules,
         account.as_deref(),
-        &check.estimate,
+        check,
         state.preview.result(),
     );
-    let message = tr!(
-        "This sends a real order to {name}. Check every line.",
-        name = info.name
-    );
+    let (title, message) = if info.kind.is_real_money() {
+        (
+            tr!("Place live order?"),
+            tr!(
+                "This sends a real order to {name}. Check every line.",
+                name = info.name
+            ),
+        )
+    } else {
+        (
+            tr!("Place this order?"),
+            tr!(
+                "This sends an order to {name}. No real money is used.",
+                name = info.name
+            ),
+        )
+    };
     let mut spec = dialog::Dialog::new(
         Icon::ArrowLeftRight,
-        badge::LIVE,
-        tr!("Place live order?"),
+        badge::tint(info.kind),
+        title,
         &message,
         tr!("Place order"),
     );
@@ -62,7 +75,11 @@ pub(super) fn show(
     });
     match outcome {
         Some(dialog::Outcome::Accepted) => {
-            state.stage = Stage::Sending(backend.submit(market, &state.draft, &reviewed));
+            state.stage = Stage::Sending(backend.submit(
+                market,
+                &state.approved(check.reduce_only),
+                &reviewed,
+            ));
         }
         Some(_) => state.stage = Stage::Editing,
         None => {}

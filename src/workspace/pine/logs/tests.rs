@@ -273,7 +273,7 @@ fn scrolling_to_a_bar_moves_the_view_and_marks_it_without_touching_anything_else
     chart_with_bars(&mut workspace, chart);
     let instances = card(&mut workspace, chart).pine_instances().len();
     workspace.scroll_chart_to(chart, (1_000 + 120) * 3_600_000 + 5);
-    assert!(workspace.context.notice.is_none());
+    assert!(workspace.context.notices.shown().is_none());
     let card = card(&mut workspace, chart);
     assert_eq!(card.bar_marker(), Some((1_000 + 120) * 3_600_000));
     assert!(card.scrolled_back() > 100.0);
@@ -287,7 +287,7 @@ fn a_bar_older_than_the_candles_held_goes_to_the_oldest_and_says_so() {
     chart_with_bars(&mut workspace, chart);
     workspace.scroll_chart_to(chart, 5 * 3_600_000);
     assert!(card(&mut workspace, chart).bar_marker().is_none());
-    let notice = workspace.context.notice.as_ref().expect("a note");
+    let notice = workspace.context.notices.shown().expect("a note");
     assert!(notice.text.contains("oldest bar") && !notice.error);
     // It never asks the provider for older candles: that would start the script over.
     let chart = workspace
@@ -304,7 +304,7 @@ fn scrolling_a_chart_that_is_gone_does_nothing() {
     chart_with_bars(&mut workspace, chart);
     workspace.charts.retain(|candidate| candidate.id != chart);
     workspace.scroll_chart_to(chart, 5 * 3_600_000);
-    assert!(workspace.context.notice.is_none());
+    assert!(workspace.context.notices.shown().is_none());
 }
 
 #[test]

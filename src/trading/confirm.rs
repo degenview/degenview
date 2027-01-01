@@ -2,16 +2,28 @@
 //! what the order is and, where the venue has said so, what it will cost: the venue's own figures
 //! from its preview, labelled as estimates, never the sheet's guess.
 
-use super::draft::{Estimate, PreviewResult, TradeDraft};
+use super::draft::{DraftCheck, PreviewResult, TradeDraft};
 use super::model::{MarketRules, OrderClass, VenueKind};
 use crate::i18n::{tr, tr_c};
 use crate::model::broker::ticket::{display, price_at};
+use crate::trading::position::{side_word, terms_text};
+use degenview_brokers::{Decimal, PositionEffect, PositionPreview};
 
-/// Whether an order must be reviewed before it is sent. Only an order that costs real money is: a
-/// market order always, whatever the settings say, and a resting one (limit, stop) when the user
-/// asked to confirm those too.
-pub fn needs_review(kind: VenueKind, class: OrderClass, confirm_resting: bool) -> bool {
-    kind.is_real_money() && (class == OrderClass::Market || confirm_resting)
+/// Whether an order must be reviewed before it is sent. One that costs real money is: a market
+/// order always, whatever the settings say, and a resting one (limit, stop) when the user asked to
+/// confirm those too. On margin every order is, whatever the settings say, and on a test network too:
+/// what is practised there should be the steps that real money takes.
+pub fn needs_review(
+    kind: VenueKind,
+    class: OrderClass,
+    confirm_resting: bool,
+    on_margin: bool,
+) -> bool {
+    match kind {
+        VenueKind::Simulated => false,
+        VenueKind::Test => on_margin,
+        VenueKind::Live => on_margin || class == OrderClass::Market || confirm_resting,
+    }
 }
 
 /// `(label, value)` rows, in the order a person checks an order.
@@ -19,9 +31,10 @@ pub fn lines(
     draft: &TradeDraft,
     rules: &MarketRules,
     account: Option<&str>,
-    estimate: &Estimate,
+    check: &DraftCheck,
     preview: Option<&PreviewResult>,
 ) -> Vec<(String, String)> {
+    let estimate = &check.estimate;
     let mut rows = Vec::new();
     if let Some(account) = account {
         rows.push((tr!("Account").to_owned(), account.to_owned()));
@@ -75,7 +88,18 @@ pub fn lines(
             tr!("Rests; never takes").to_owned(),
         ));
     }
-    let total = preview.and_then(|p| p.total).or(estimate.notional);
+    if check.reduce_only {
+        rows.push(reduce_only_row());
+    }
+    let position = preview.and_then(|preview| preview.position.as_ref());
+    if let Some(position) = position {
+        rows.extend(position_rows(position, &rules.base_asset));
+    }
+    // On margin nothing is paid for the order's value, so there is no total.
+    let total = preview
+        .and_then(|p| p.total)
+        .or(estimate.notional)
+        .filter(|_| position.is_none());
     if let Some(total) = total {
         let label = if preview.and_then(|p| p.total).is_some() {
             tr!("Total (venue's estimate)")
@@ -101,11 +125,62 @@ pub fn lines(
     rows
 }
 
+pub fn reduce_only_row() -> (String, String) {
+    (
+        tr!("Reduce only").to_owned(),
+        tr!("Can only make the position smaller").to_owned(),
+    )
+}
+
+/// What an order does to a position, in words.
+pub fn effect_text(effect: PositionEffect) -> &'static str {
+    match effect {
+        PositionEffect::Opens => tr!("Opens a position"),
+        PositionEffect::Increases => tr!("Adds to the position"),
+        PositionEffect::Reduces => tr!("Reduces the position"),
+        PositionEffect::Closes => tr!("Closes the position"),
+        PositionEffect::Flips => tr!("Closes the position and opens one the other way"),
+    }
+}
+
+/// The lines about a position: what there is, what the order does to it, and on what terms. What
+/// the venue did not say is a dash, never a figure of ours.
+pub fn position_rows(position: &PositionPreview, base_asset: &str) -> Vec<(String, String)> {
+    let money = |value: Option<Decimal>| {
+        value.map_or_else(
+            || "—".to_owned(),
+            |value| format!("≈ {} {}", display(value), position.settle_asset),
+        )
+    };
+    let now = position.before.map_or_else(
+        || tr!("None").to_owned(),
+        |(side, size)| format!("{} {} {base_asset}", side_word(side), display(size)),
+    );
+    let mut rows = vec![
+        (tr!("Position now").to_owned(), now),
+        (
+            tr!("This order").to_owned(),
+            effect_text(position.effect).to_owned(),
+        ),
+        (tr!("Order value").to_owned(), money(position.notional)),
+        (tr!("Leverage").to_owned(), terms_text(position.terms)),
+    ];
+    if !matches!(
+        position.effect,
+        PositionEffect::Reduces | PositionEffect::Closes
+    ) {
+        rows.push((tr!("Margin needed").to_owned(), money(position.margin)));
+    }
+    rows
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::broker::ticket::PriceStep;
+    use crate::trading::draft::Estimate;
     use crate::trading::model::TicketCaps;
-    use degenview_brokers::{Decimal, Side};
+    use degenview_brokers::{Decimal, MarginMode, MarginTerms, Side};
 
     fn rules() -> MarketRules {
         MarketRules {
@@ -113,7 +188,7 @@ mod tests {
             base_asset: "BTC".to_owned(),
             quote_asset: "USD".to_owned(),
             price_unit: "USD".to_owned(),
-            price_increment: "0.01".parse().unwrap(),
+            price_step: PriceStep::fixed("0.01".parse().unwrap()),
             price_precision: "0.01".parse().unwrap(),
             size_increment: "0.00000001".parse().unwrap(),
             min_size: "0.00000001".parse().unwrap(),
@@ -124,12 +199,63 @@ mod tests {
                 stop_limit_time_in_force: Vec::new(),
                 post_only: true,
                 reduce_only: false,
+                margin: false,
                 brackets: false,
                 quote_sized_market: true,
                 shorting: false,
                 edit_in_place: false,
             },
         }
+    }
+
+    #[test]
+    fn an_order_on_margin_says_what_it_does_to_the_position_and_no_total() {
+        let mut draft = TradeDraft::new(Side::Sell);
+        draft.size_text = "0.5".to_owned();
+        let mut position = PositionPreview {
+            before: Some((
+                degenview_brokers::PositionSide::Long,
+                "0.3".parse().unwrap(),
+            )),
+            effect: PositionEffect::Flips,
+            notional: Some("45000".parse().unwrap()),
+            terms: Some(MarginTerms {
+                leverage: 20,
+                mode: MarginMode::Cross,
+            }),
+            margin: None,
+            settle_asset: "USDC".to_owned(),
+        };
+        let said = |draft: &TradeDraft, reduce_only, position: &PositionPreview| {
+            let check = DraftCheck {
+                reduce_only,
+                ..DraftCheck::default()
+            };
+            let preview = PreviewResult {
+                accepted: true,
+                position: Some(position.clone()),
+                ..PreviewResult::default()
+            };
+            lines(draft, &rules(), None, &check, Some(&preview))
+        };
+        let rows = said(&draft, false, &position);
+        let get = |rows: &[(String, String)], label: &str| {
+            rows.iter()
+                .find(|(l, _)| l == label)
+                .map(|(_, v)| v.clone())
+        };
+        assert_eq!(get(&rows, "Position now").as_deref(), Some("LONG 0.3 BTC"));
+        assert!(get(&rows, "This order").unwrap().contains("other way"));
+        assert_eq!(get(&rows, "Leverage").as_deref(), Some("20× · Cross"));
+        // The venue did not say: a dash, not a guess.
+        assert_eq!(get(&rows, "Margin needed").as_deref(), Some("—"));
+        assert!(!rows.iter().any(|(label, _)| label.starts_with("Total")));
+        assert_eq!(get(&rows, "Reduce only"), None);
+
+        position.effect = PositionEffect::Reduces;
+        let rows = said(&draft, true, &position);
+        assert!(get(&rows, "Reduce only").is_some());
+        assert_eq!(get(&rows, "Margin needed"), None, "closing needs none");
     }
 
     #[test]
@@ -147,10 +273,13 @@ mod tests {
         draft.size_text = "0.001".to_owned();
         draft.price_text = "90000".to_owned();
         draft.post_only = true;
-        let estimate = Estimate {
-            notional: Some("90".parse().unwrap()),
-            fee: Some("0.4".parse().unwrap()),
-            ..Estimate::default()
+        let estimate = DraftCheck {
+            estimate: Estimate {
+                notional: Some("90".parse().unwrap()),
+                fee: Some("0.4".parse().unwrap()),
+                ..Estimate::default()
+            },
+            ..DraftCheck::default()
         };
         let preview = PreviewResult {
             accepted: true,
@@ -200,17 +329,30 @@ mod tests {
     #[test]
     fn a_market_order_always_asks_and_a_resting_one_asks_when_told_to_and_only_for_real_money() {
         use VenueKind::{Live, Simulated, Test};
-        assert!(!needs_review(Live, OrderClass::Limit, false));
-        assert!(needs_review(Live, OrderClass::Limit, true));
+        assert!(!needs_review(Live, OrderClass::Limit, false, false));
+        assert!(needs_review(Live, OrderClass::Limit, true, false));
         assert!(
-            needs_review(Live, OrderClass::Market, false),
+            needs_review(Live, OrderClass::Market, false, false),
             "whatever the settings say"
         );
         for harmless in [Simulated, Test] {
             assert!(
-                !needs_review(harmless, OrderClass::Market, true),
+                !needs_review(harmless, OrderClass::Market, true, false),
                 "{harmless:?} costs nothing"
             );
+        }
+    }
+
+    #[test]
+    fn on_margin_every_order_asks_whatever_the_settings_say_and_on_a_test_network_too() {
+        for class in [OrderClass::Limit, OrderClass::Market] {
+            for confirm_resting in [false, true] {
+                for kind in [VenueKind::Live, VenueKind::Test] {
+                    assert!(needs_review(kind, class, confirm_resting, true), "{kind:?}");
+                }
+                let paper = VenueKind::Simulated;
+                assert!(!needs_review(paper, class, confirm_resting, true));
+            }
         }
     }
 
@@ -220,7 +362,7 @@ mod tests {
         draft.class = OrderClass::Market;
         draft.spend_in_quote = true;
         draft.size_text = "100".to_owned();
-        let rows = lines(&draft, &rules(), None, &Estimate::default(), None);
+        let rows = lines(&draft, &rules(), None, &DraftCheck::default(), None);
         assert!(rows.iter().any(|(l, v)| l == "Spend" && v == "100 USD"));
         assert!(!rows.iter().any(|(l, _)| l == "Size"));
     }
@@ -233,7 +375,7 @@ mod tests {
         draft.price_text = "90000".to_owned();
         let rows = |locale| {
             with_locale(locale, || {
-                lines(&draft, &rules(), Some("Main"), &Estimate::default(), None)
+                lines(&draft, &rules(), Some("Main"), &DraftCheck::default(), None)
             })
         };
         let english = rows(Locale::ENGLISH);

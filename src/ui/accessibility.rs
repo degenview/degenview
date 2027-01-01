@@ -70,4 +70,25 @@ impl AccessNodes {
             .values()
             .find(|node| node.label() == Some(label) || node.value() == Some(label))
     }
+
+    /// Where every button named `label` is, and whether it can be pressed, in no stated order. A
+    /// button that is off is known by not taking a click: few of them say that they are disabled.
+    pub(crate) fn buttons(&self, label: &str) -> Vec<(eframe::egui::Rect, bool)> {
+        use eframe::egui::{Rect, accesskit::Action, pos2};
+        self.nodes
+            .values()
+            .filter(|node| node.role() == Role::Button && node.label() == Some(label))
+            .filter_map(|node| {
+                let bounds = node.bounds()?;
+                let rect = Rect::from_min_max(
+                    pos2(bounds.x0 as f32, bounds.y0 as f32),
+                    pos2(bounds.x1 as f32, bounds.y1 as f32),
+                );
+                Some((
+                    rect,
+                    node.supports_action(Action::Click) && !node.is_disabled(),
+                ))
+            })
+            .collect()
+    }
 }
