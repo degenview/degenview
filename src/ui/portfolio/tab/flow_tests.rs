@@ -4,9 +4,15 @@
 //! The portfolio is archived and selected. An archived portfolio is shown like any other, but its
 //! value history is not rebuilt, so no test asks a venue for candles.
 
+use super::bar::currency_choice;
+use super::pages::PortfolioSection;
 use super::*;
+use crate::clock::now_ms;
 use crate::model::portfolio::history::{DAY_MS, RebuiltHistory};
-use crate::model::portfolio::{PortfolioHoldingsSort, PortfolioSnapshot};
+use crate::model::portfolio::{
+    PortfolioAsset, PortfolioHoldingsSort, PortfolioSnapshot, PortfolioSource,
+    PortfolioTransaction, PortfolioTransactionType,
+};
 use crate::service::fx::Conversion;
 use crate::service::portfolio::quotes::{PortfolioFxRates, PortfolioQuoteFeed};
 use crate::service::watchlist_quotes::{
@@ -23,6 +29,7 @@ use degenview_market::venue::search::SearchResult;
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Listing};
 use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2, vec2};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

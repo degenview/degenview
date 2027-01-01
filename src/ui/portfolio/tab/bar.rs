@@ -4,12 +4,15 @@
 //! there is a portfolio to add to).
 
 use super::{
-    CreateState, ManageState, PORTFOLIO_CURRENCIES, PendingExport, PortfolioHost, PortfolioTab,
-    add_transaction_picker, cmc_destination, currency_choice, has_portfolio_scope,
-    import_export_actions, portfolio, portfolio_scope,
+    PendingExport, PortfolioTab, cmc_destination, has_portfolio_scope, portfolio_scope, scope_name,
+    selected_portfolio,
 };
+use crate::host::portfolio::PortfolioHost;
+use crate::host::portfolio::import_flow::CSV_FILENAME;
 use crate::i18n::tr;
-use crate::model::portfolio::PortfolioLedgerSnapshot;
+use crate::model::portfolio::csv;
+use crate::model::portfolio::format::PORTFOLIO_CURRENCIES;
+use crate::model::portfolio::{PortfolioCurrency, PortfolioLedgerSnapshot};
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::kit::bar::{self, Button, Item};
@@ -96,6 +99,22 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
     (left, right)
 }
 
+/// The header's Import or Export menu, for sizing it.
+fn import_export_actions() -> [&'static str; 5] {
+    [
+        tr!("Import Transactions…"),
+        tr!("Import from CoinMarketCap…"),
+        tr!("Export Transactions…"),
+        tr!("Export Current Holdings…"),
+        tr!("Export Portfolio History…"),
+    ]
+}
+
+/// A currency's row in the currency menu: the code, then its name.
+pub(super) fn currency_choice(currency: PortfolioCurrency) -> String {
+    format!("{}  \u{00B7}  {}", currency.code(), currency.display_name())
+}
+
 impl PortfolioTab {
     pub(super) fn show_bar(
         &mut self,
@@ -104,19 +123,10 @@ impl PortfolioTab {
         snapshot: &PortfolioLedgerSnapshot,
     ) {
         let scope = portfolio_scope(snapshot);
-        let quote_state = self.quote_feed.state();
+        let quote_state = self.sources.quotes.state();
         let state = BarState {
-            portfolio: snapshot
-                .selected_portfolio_id
-                .and_then(|id| {
-                    snapshot
-                        .portfolios
-                        .iter()
-                        .find(|portfolio| portfolio.id == id)
-                })
-                .map_or(tr!("All Portfolios"), |portfolio| portfolio.name.as_str())
-                .to_owned(),
-            currency: self.reporting_currency.code(),
+            portfolio: scope_name(selected_portfolio(snapshot)).to_owned(),
+            currency: self.display.currency.code(),
             // Converting every transaction rebuilds the valuation from scratch.
             converting: snapshot
                 .transactions
@@ -124,25 +134,25 @@ impl PortfolioTab {
                 .any(|transaction| scope.contains(&transaction.portfolio_id))
                 && quote_state.projection.is_none()
                 && quote_state.is_updating,
-            privacy: self.privacy,
+            privacy: self.display.privacy,
             has_scope: has_portfolio_scope(snapshot),
         };
         let (left, right) = items(&state);
-        let chosen_before = self.reporting_currency;
+        let chosen_before = self.display.currency;
         let actions = bar::show(ui, &left, &right, |ui, menu, response, _| match menu {
             BarMenu::Portfolio => self.portfolio_menu(ui, response, host, snapshot),
             BarMenu::Currency => self.currency_menu(ui, response),
             BarMenu::ImportExport => self.import_export_menu(ui, response, snapshot),
         });
-        if self.reporting_currency != chosen_before {
-            host.set_reporting_currency(snapshot.selected_portfolio_id, self.reporting_currency);
+        if self.display.currency != chosen_before {
+            host.set_reporting_currency(snapshot.selected_portfolio_id, self.display.currency);
         }
         for action in actions {
             match action {
-                BarAction::AddTransaction => self.picker = Some(add_transaction_picker()),
+                BarAction::AddTransaction => self.sheets.add_transaction(),
                 BarAction::TogglePrivacy => {
-                    self.privacy = !self.privacy;
-                    host.set_privacy_mode(self.privacy);
+                    self.display.privacy = !self.display.privacy;
+                    host.set_privacy_mode(self.display.privacy);
                 }
             }
         }
@@ -189,10 +199,10 @@ impl PortfolioTab {
             }
             header_controls::separator(ui);
             if header_controls::action(ui, Icon::Plus, create_portfolio) {
-                self.create = Some(CreateState::default());
+                self.sheets.create_portfolio();
             }
             if header_controls::action(ui, Icon::Sliders, manage_portfolios) {
-                self.manage = Some(ManageState::default());
+                self.sheets.manage_portfolios();
             }
         });
     }
@@ -202,11 +212,11 @@ impl PortfolioTab {
             .iter()
             .map(|currency| currency_choice(*currency))
             .collect();
-        let current = self.reporting_currency;
+        let current = self.display.currency;
         kit::fitted_menu(ui, response, egui::RectAlign::BOTTOM_START, &labels, |ui| {
             for currency in PORTFOLIO_CURRENCIES {
                 if header_controls::choice(ui, &currency_choice(currency), currency == current) {
-                    self.reporting_currency = currency;
+                    self.display.currency = currency;
                 }
             }
         });
@@ -242,15 +252,9 @@ impl PortfolioTab {
                 }
                 header_controls::separator(ui);
                 if header_controls::action(ui, Icon::ShareUp, export_transactions) {
-                    let text = portfolio::csv::export_transactions(
-                        &snapshot.transactions,
-                        &snapshot.portfolios,
-                    );
-                    self.import.begin_export(
-                        &ctx,
-                        text,
-                        crate::host::portfolio::import_flow::CSV_FILENAME,
-                    );
+                    let text =
+                        csv::export_transactions(&snapshot.transactions, &snapshot.portfolios);
+                    self.import.begin_export(&ctx, text, CSV_FILENAME);
                 }
                 if header_controls::action(ui, Icon::ShareUp, export_holdings) {
                     self.pending_export = Some(PendingExport::Holdings);
