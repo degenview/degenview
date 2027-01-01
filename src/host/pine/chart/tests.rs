@@ -54,6 +54,7 @@ fn frame<'a>(bars: &'a [Kline], symbol: &SymbolInfo) -> ChartFrame<'a> {
             construction: None,
             bar_seconds: None,
         },
+        replay_pass: None,
         theme: ChartTheme::DARK,
         visible_range: None,
         replaying: false,
@@ -368,18 +369,36 @@ fn a_status_is_only_given_for_the_script_inputs_and_bars_it_was_computed_from() 
     let instance = PineInstance::new(1, None, "Plain", PLAIN);
     let hours = frame_in(&bars, &symbol, Timeframe::HOUR_1);
     wait_for_plots(&mut runs, &hours, std::slice::from_ref(&instance));
-    assert!(runs.status_of(&instance, &hours.series).is_some());
+    assert!(runs.status_of(&instance, &hours.series, None).is_some());
 
     // The chart or the instance changed and no frame has drawn it since.
     let days = frame_in(&bars, &symbol, Timeframe::DAY_1);
-    assert!(runs.status_of(&instance, &days.series).is_none());
+    assert!(runs.status_of(&instance, &days.series, None).is_none());
     let edited = PineInstance::new(1, None, "Plain", &format!("{PLAIN}\n"));
-    assert!(runs.status_of(&edited, &hours.series).is_none());
+    assert!(runs.status_of(&edited, &hours.series, None).is_none());
     let mut reconfigured = instance.clone();
     reconfigured
         .inputs
         .insert("len".into(), StoredInput::Int(2));
-    assert!(runs.status_of(&reconfigured, &hours.series).is_none());
+    assert!(runs.status_of(&reconfigured, &hours.series, None).is_none());
+    assert!(runs.status_of(&instance, &hours.series, Some(1)).is_none());
+
+    // The changed script's run began, and what the chart shows meanwhile is the old one's.
+    let shown = runs.update(
+        &egui::Context::default(),
+        &hours,
+        std::slice::from_ref(&edited),
+    );
+    assert!(!shown[0].0.plots.is_empty());
+    assert!(runs.status_of(&edited, &hours.series, None).is_none());
+    wait_until("the changed script never ran", || {
+        runs.update(
+            &egui::Context::default(),
+            &hours,
+            std::slice::from_ref(&edited),
+        );
+        runs.status_of(&edited, &hours.series, None).is_some()
+    });
 }
 
 #[test]
@@ -496,7 +515,7 @@ fn stored_output_is_only_handed_out_for_the_series_it_was_drawn_on() {
     let hours = frame_in(&bars, &symbol, Timeframe::HOUR_1);
     wait_for_plots(&mut runs, &hours, &instances);
     assert!(
-        !runs.last_outputs(&instances, &hours.series, &bars)[0]
+        !runs.last_outputs(&instances, &hours.series, None, &bars)[0]
             .0
             .plots
             .is_empty()
@@ -504,7 +523,7 @@ fn stored_output_is_only_handed_out_for_the_series_it_was_drawn_on() {
 
     // A snapshot of a chart that changed timeframe and was not drawn since.
     let days = frame_in(&bars, &symbol, Timeframe::DAY_1);
-    let stored = runs.last_outputs(&instances, &days.series, &bars);
+    let stored = runs.last_outputs(&instances, &days.series, None, &bars);
     assert_eq!(stored.len(), 1);
     assert!(stored[0].0.plots.is_empty() && stored[0].0.overlay);
 }
@@ -552,7 +571,7 @@ fn what_a_stopped_run_drew_stays_on_the_bars_it_ran_over() {
     assert_eq!(plotted(&drawn), [0, 1, 2, 3, 4]);
     assert_eq!(drawn.labels[0].x, 2);
     assert_eq!(
-        runs.last_outputs(&instances, &chart.series, &bars)[0].0,
+        runs.last_outputs(&instances, &chart.series, None, &bars)[0].0,
         drawn,
         "and so in a snapshot"
     );
@@ -575,6 +594,7 @@ fn output_follows_its_bars_while_the_next_run_is_pending() {
     let stored = runs.last_outputs(
         &instances,
         &frame_in(&bars, &symbol, Timeframe::HOUR_1).series,
+        None,
         &bars,
     );
     assert_eq!(stored[0].0.bar_count, 40);
@@ -584,6 +604,7 @@ fn output_follows_its_bars_while_the_next_run_is_pending() {
     let trimmed = runs.last_outputs(
         &instances,
         &frame_in(&bars[20..], &symbol, Timeframe::HOUR_1).series,
+        None,
         &bars[20..],
     );
     assert_eq!(plotted(&trimmed[0].0), (0..19).collect::<Vec<_>>());
@@ -600,7 +621,7 @@ fn output_stays_on_its_candles_when_others_appear_among_them() {
     wait_for_plots(&mut runs, &chart, &instances);
 
     // The gap is filled before the script has run again.
-    let filled = runs.last_outputs(&instances, &chart.series, &bars);
+    let filled = runs.last_outputs(&instances, &chart.series, None, &bars);
     let expected: Vec<usize> = (0..8).chain(12..20).collect();
     assert_eq!(plotted(&filled[0].0), expected);
 
@@ -612,7 +633,7 @@ fn output_stays_on_its_candles_when_others_appear_among_them() {
             ..bar.clone()
         })
         .collect();
-    let replaced = runs.last_outputs(&instances, &chart.series, &other);
+    let replaced = runs.last_outputs(&instances, &chart.series, None, &other);
     assert!(replaced[0].0.plots.is_empty());
 }
 
@@ -697,4 +718,107 @@ fn a_saved_library_runs_its_importers_again() {
     publish(2);
     runs.update(&egui::Context::default(), &chart, &instances);
     assert!(runs.runs[&1].epoch > epoch);
+}
+
+/// Labels the bar it runs on as the newest: one on a run over the history, one more for each bar
+/// that comes after it.
+const LABELS_THE_NEWEST: &str = "//@version=6\nindicator(\"Newest\", overlay = true)\n\
+    if barstate.islast\n    label.new(bar_index, high, \"here\")\nplot(close)\n";
+
+/// The bars labelled once instance 1 has run over the first `count` of `bars` in `replay_pass`,
+/// and the epoch of that run.
+fn labelled(
+    runs: &mut ChartRuns,
+    instance: &PineInstance,
+    bars: &[Kline],
+    count: usize,
+    replay_pass: Option<u64>,
+) -> (Vec<i64>, u64) {
+    let ctx = egui::Context::default();
+    let symbol = symbol();
+    let mut chart = frame_in(&bars[..count], &symbol, Timeframe::HOUR_1);
+    chart.replay_pass = replay_pass;
+    let mut drawn = Vec::new();
+    wait_until("the script never ran over the bars", || {
+        drawn = runs.update(&ctx, &chart, std::slice::from_ref(instance));
+        runs.status(1)
+            .is_some_and(|status| status.output.bar_count == count)
+    });
+    let labels = drawn[0].0.labels.iter().map(|label| label.x).collect();
+    (labels, runs.runs[&1].epoch)
+}
+
+#[test]
+fn bars_that_come_after_the_replay_are_not_added_to_its_run() {
+    let bars = hourly(12);
+    let instance = PineInstance::new(1, None, "Newest", LABELS_THE_NEWEST);
+    let mut runs = ChartRuns::default();
+    let (labels, replayed) = labelled(&mut runs, &instance, &bars, 5, Some(1));
+    assert_eq!(labels, [4]);
+    // A step goes on with the run, and the label of the bar before stays.
+    let stepped = labelled(&mut runs, &instance, &bars, 6, Some(1));
+    assert_eq!(stepped, (vec![4, 5], replayed));
+
+    let (labels, live) = labelled(&mut runs, &instance, &bars, 12, None);
+    assert_eq!(labels, [11], "as a chart that never was in a replay");
+    assert_ne!(live, replayed);
+}
+
+#[test]
+fn a_live_chart_goes_on_with_its_run_as_bars_come() {
+    let bars = hourly(8);
+    let instance = PineInstance::new(1, None, "Newest", LABELS_THE_NEWEST);
+    let mut runs = ChartRuns::default();
+    let (labels, epoch) = labelled(&mut runs, &instance, &bars, 6, None);
+    assert_eq!(labels, [5]);
+    let next = labelled(&mut runs, &instance, &bars, 7, None);
+    assert_eq!(next, (vec![5, 6], epoch));
+    let next = labelled(&mut runs, &instance, &bars, 8, None);
+    assert_eq!(next, (vec![5, 6, 7], epoch));
+}
+
+/// [`LABELS_THE_NEWEST`], and stops on the ninth bar.
+const LABELS_AND_STOPS: &str = "//@version=6\nindicator(\"Stops\", overlay = true)\n\
+    if barstate.islast\n    label.new(bar_index, high, \"here\")\n\
+    if bar_index == 8\n    runtime.error(\"stop\")\nplot(close)\n";
+
+#[test]
+fn what_a_replay_drew_is_not_given_for_the_live_chart() {
+    let bars = hourly(12);
+    let instance = PineInstance::new(1, None, "Stops", LABELS_AND_STOPS);
+    let instances = std::slice::from_ref(&instance);
+    let mut runs = ChartRuns::default();
+    let (labels, _) = labelled(&mut runs, &instance, &bars, 5, Some(1));
+    assert_eq!(labels, [4]);
+
+    let symbol = symbol();
+    let live = frame_in(&bars, &symbol, Timeframe::HOUR_1);
+    let is_bare = |runs: &ChartRuns| {
+        let output = &runs.last_outputs(instances, &live.series, None, &bars)[0].0;
+        output.overlay && output.plots.is_empty() && output.labels.is_empty()
+    };
+    // The replay ended, and no frame has drawn the chart since.
+    assert!(is_bare(&runs), "a picture says where the script draws");
+    assert!(runs.status_of(&instance, &live.series, None).is_none());
+
+    // The new run began: the chart keeps the drawing up, which is no answer of this run.
+    let ctx = egui::Context::default();
+    let shown = runs.update(&ctx, &live, instances);
+    assert_eq!(shown[0].0.labels.len(), 1);
+    assert!(is_bare(&runs));
+    assert!(runs.status_of(&instance, &live.series, None).is_none());
+
+    // It fails: nothing of the replay stays in its place.
+    let mut drawn = Vec::new();
+    wait_until("the script never stopped", || {
+        drawn = runs.update(&ctx, &live, instances);
+        runs.error(1).is_some()
+    });
+    assert!(drawn[0].0.labels.is_empty());
+    assert!(!runs.has_valid_output(1));
+    let status = runs
+        .status_of(&instance, &live.series, None)
+        .expect("an answer");
+    assert!(status.error.is_some());
+    assert_eq!(status.output.bar_count, 8, "the bars before the failure");
 }

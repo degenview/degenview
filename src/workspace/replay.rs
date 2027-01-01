@@ -136,6 +136,18 @@ impl ReplayState {
         }
     }
 
+    /// Tells a chart's card where the replay stands: the newest bar it may show, the moment
+    /// compared markets are cut at and the pass its scripts run in. Returns the cut.
+    pub(super) fn apply_to(&self, chart: &mut Chart, shared: Timeframe) -> Option<i64> {
+        let cut = self.cut_for(chart, shared);
+        let gap = chart.replay_gap(chart.timeframe_in(shared), cut);
+        chart.chart.set_series_cutoff(cut);
+        chart.chart.set_replay_end(self.end_ms());
+        chart.chart.set_replay_pass(self.engine.pass());
+        chart.chart.set_replay_gap(gap);
+        cut
+    }
+
     /// Whether `chart_id` is the chart the replay steps through.
     pub(super) fn steps_through(&self, chart_id: u64) -> bool {
         self.source.and_then(|source| source.chart_id) == Some(chart_id)
@@ -202,17 +214,6 @@ impl ChartWorkspace {
         })
     }
 
-    /// Tells a chart's card where the replay stands: the newest bar it may show, and the moment
-    /// compared markets are cut at.
-    pub(super) fn apply_replay_cut(&mut self, index: usize) {
-        let chart = &mut self.charts[index];
-        let cut = self.replay.cut_for(chart, self.shared_timeframe);
-        chart.chart.set_series_cutoff(cut);
-        chart.chart.set_replay_end(self.replay.end_ms());
-        let gap = chart.replay_gap(chart.timeframe_in(self.shared_timeframe), cut);
-        chart.chart.set_replay_gap(gap);
-    }
-
     pub(super) fn start_replay_on(
         &mut self,
         chart_id: Option<u64>,
@@ -232,8 +233,8 @@ impl ChartWorkspace {
     pub fn replay_command(&mut self, command: ReplayCommand) -> Result<ReplayView, ReplayError> {
         let view = self.run_replay_command(command);
         // The tab may not be on screen, and a snapshot of it reads what its cards were told.
-        for index in 0..self.charts.len() {
-            self.apply_replay_cut(index);
+        for chart in &mut self.charts {
+            self.replay.apply_to(chart, self.shared_timeframe);
         }
         view
     }
@@ -506,7 +507,8 @@ impl ChartWorkspace {
                         self.replay.engine.play();
                     }
                 }
-                ReplayBarAction::Seek(fraction) => self.replay.engine.seek(fraction),
+                ReplayBarAction::Seek(fraction) => self.replay.engine.scrub(fraction),
+                ReplayBarAction::SeekDone => self.replay.engine.settle(),
                 ReplayBarAction::SetSpeed(speed) => self.replay.engine.set_speed(speed),
                 ReplayBarAction::SetInterval(interval) => self.replay.engine.set_interval(interval),
                 ReplayBarAction::FirstBar => self.start_replay_first(),
@@ -526,6 +528,8 @@ impl ChartWorkspace {
 mod tests {
     use super::*;
     use crate::model::ReplaySpeed;
+    use crate::service::work_queue::wait_until;
+    use crate::workspace::chart::snapshot::select_tests::{HOUR, Rig};
     use crate::workspace::test_support::{candle, empty_workspace};
     use degenview_market_core::{DataSource, InstrumentId};
 
@@ -704,5 +708,72 @@ mod tests {
             })
             .unwrap();
         assert_eq!(workspace.focused, Some(second));
+    }
+
+    /// Labels the bar it runs on as the newest: one on a run over the history, one more for each
+    /// bar that comes after it.
+    const LABELS_THE_NEWEST: &str = "//@version=6\nindicator(\"Newest\", overlay = true)\n\
+        if barstate.islast\n    label.new(bar_index, high, \"here\")\nplot(close)\n";
+
+    /// The labels each chart's script has drawn, once the run each has now has gone over the first
+    /// `bars` bars.
+    fn labels_over(rig: &mut Rig, scripts: [u64; 2], bars: usize) -> [usize; 2] {
+        wait_until("a script never ran over the bars shown", || {
+            rig.frame(Vec::new());
+            rig.ids.iter().all(|id| {
+                let views = rig.workspace.pine_instance_views(*id, None, false);
+                let run = views.and_then(|views| views.into_iter().next()?.run);
+                run.is_some_and(|run| run.bar_count == bars)
+            })
+        });
+        [0, 1].map(|index| {
+            let card = &rig.workspace.charts[index].chart;
+            card.pine_visual_for_tests(scripts[index]).labels
+        })
+    }
+
+    #[test]
+    fn scripts_run_afresh_when_a_replay_starts_jumps_or_ends() {
+        let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT"]);
+        rig.workspace.shared_timeframe = Timeframe::HOUR_1;
+        let scripts = [0, 1].map(|index| {
+            let card = &mut rig.workspace.charts[index].chart;
+            card.add_pine_instance(None, "Newest", LABELS_THE_NEWEST)
+        });
+        assert_eq!(labels_over(&mut rig, scripts, 300), [1, 1]);
+        let run = |rig: &mut Rig, command| {
+            rig.workspace.replay_command(command).expect("a replay");
+        };
+
+        run(
+            &mut rig,
+            ReplayCommand::Start {
+                chart_id: None,
+                at: ReplayStart::At(149 * HOUR),
+            },
+        );
+        assert_eq!(labels_over(&mut rig, scripts, 150), [1, 1]);
+        // Each step is the newest bar as it comes, so its label joins those before it.
+        run(&mut rig, ReplayCommand::StepForward(1));
+        assert_eq!(labels_over(&mut rig, scripts, 151), [2, 2]);
+        run(&mut rig, ReplayCommand::StepForward(1));
+        assert_eq!(labels_over(&mut rig, scripts, 152), [3, 3]);
+        // The bars jumped over never were the newest, and neither were those left behind.
+        run(&mut rig, ReplayCommand::Seek(199 * HOUR));
+        assert_eq!(labels_over(&mut rig, scripts, 200), [1, 1]);
+        run(&mut rig, ReplayCommand::StepForward(1));
+        assert_eq!(labels_over(&mut rig, scripts, 201), [2, 2]);
+
+        // Dragging the timeline is one jump, made where it is let go.
+        let slide = |rig: &mut Rig, action| rig.workspace.apply_replay_actions(vec![action]);
+        slide(&mut rig, ReplayBarAction::Seek(210.0 / 299.0));
+        assert_eq!(labels_over(&mut rig, scripts, 211), [3, 3]);
+        slide(&mut rig, ReplayBarAction::Seek(220.0 / 299.0));
+        assert_eq!(labels_over(&mut rig, scripts, 221), [4, 4]);
+        slide(&mut rig, ReplayBarAction::SeekDone);
+        assert_eq!(labels_over(&mut rig, scripts, 221), [1, 1]);
+
+        run(&mut rig, ReplayCommand::Stop);
+        assert_eq!(labels_over(&mut rig, scripts, 300), [1, 1]);
     }
 }

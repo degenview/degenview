@@ -180,6 +180,10 @@ pub struct ReplayEngine {
     pub status: ReplayStatus,
     pub session: Option<ReplaySession>,
     pub timeline: Vec<i64>,
+    /// Counts the times the cursor was put somewhere instead of stepping there; see [`Self::pass`].
+    passes: u64,
+    /// The cursor was dragged off its bar and has not been let go; see [`Self::scrub`].
+    scrubbed: bool,
 }
 
 impl ReplayEngine {
@@ -247,6 +251,13 @@ impl ReplayEngine {
             && !matches!(self.status, ReplayStatus::Inactive | ReplayStatus::Ready)
     }
 
+    /// Which pass over the history this is, `None` without a replay. A pass begins where the
+    /// cursor is put (a start, a seek, a restart) and goes on as it steps from there: the bars a
+    /// script sees arrive one by one are those of one pass.
+    pub fn pass(&self) -> Option<u64> {
+        self.is_active().then_some(self.passes)
+    }
+
     pub fn current_ms(&self) -> Option<i64> {
         self.session.as_ref().map(|session| session.current_ms)
     }
@@ -279,6 +290,8 @@ impl ReplayEngine {
                 (s.interval, s.speed)
             });
         self.timeline = valid;
+        self.passes += 1;
+        self.scrubbed = false;
         self.session = Some(ReplaySession {
             status: ReplayStatus::Paused,
             symbol: symbol.to_owned(),
@@ -310,6 +323,7 @@ impl ReplayEngine {
     }
 
     pub fn step_forward(&mut self) -> bool {
+        self.settle();
         let Some(session) = &mut self.session else {
             return false;
         };
@@ -341,13 +355,28 @@ impl ReplayEngine {
         true
     }
 
+    /// Puts the cursor at `fraction` of the timeline.
     pub fn seek(&mut self, fraction: f64) {
+        self.scrub(fraction);
+        self.settle();
+    }
+
+    /// Moves the cursor to `fraction` of the timeline while it is being dragged. However many bars
+    /// it passes, the drag is one jump: the next pass begins where it is let go ([`Self::settle`]).
+    pub fn scrub(&mut self, fraction: f64) {
         if self.session.is_none() || self.timeline.is_empty() {
             return;
         }
         let index =
             ((fraction.clamp(0.0, 1.0)) * (self.timeline.len() - 1) as f64).round() as usize;
-        self.seek_to_index(index);
+        self.scrubbed |= self.put_at(index);
+    }
+
+    /// The cursor stays where it was put: another pass, if that is another bar.
+    pub fn settle(&mut self) {
+        if std::mem::take(&mut self.scrubbed) {
+            self.passes += 1;
+        }
     }
 
     pub fn set_speed(&mut self, speed: ReplaySpeed) {
@@ -369,9 +398,9 @@ impl ReplayEngine {
     }
 
     /// Carries the session over to `timeline`, the bars of another timeframe: the cursor keeps
-    /// its time (snapped to a bar that exists now), the start keeps its own, and playing or
-    /// picking a start carries on. Returns false when the new bars begin after the cursor, which
-    /// then sits on their first bar instead.
+    /// its time (snapped to a bar that exists now), the start keeps its own, and the pass, playing
+    /// or picking a start carry on. Returns false when the new bars begin after the cursor, which
+    /// then jumps to their first bar instead.
     pub fn rebase(&mut self, timeline: Vec<i64>) -> bool {
         let Some(session) = &self.session else {
             return true;
@@ -396,7 +425,11 @@ impl ReplayEngine {
         let covered = valid[0] <= cursor;
         let index = Self::index_at_or_before(cursor, &valid).unwrap_or(0);
         self.timeline = valid;
-        self.seek_to_index(index);
+        let moved = self.put_at(index);
+        if !covered {
+            self.scrubbed |= moved;
+            self.settle();
+        }
         if self.status == ReplayStatus::Paused
             && matches!(before, ReplayStatus::Playing | ReplayStatus::SelectingStart)
         {
@@ -429,18 +462,21 @@ impl ReplayEngine {
         let Some(index) = Self::index_at_or_before(start, &self.timeline) else {
             return;
         };
-        self.seek_to_index(index);
+        self.scrubbed |= self.put_at(index);
+        self.settle();
     }
 
-    fn seek_to_index(&mut self, index: usize) {
+    /// Puts the cursor on bar `index`. Says whether that is another time.
+    fn put_at(&mut self, index: usize) -> bool {
         let Some(session) = &mut self.session else {
-            return;
+            return false;
         };
         if self.timeline.is_empty() {
-            return;
+            return false;
         }
         let index = index.min(self.timeline.len() - 1);
         session.bar_index = index;
+        let moved = session.current_ms != self.timeline[index];
         session.current_ms = self.timeline[index];
         session.status = if index == self.timeline.len() - 1 {
             ReplayStatus::Completed
@@ -448,6 +484,7 @@ impl ReplayEngine {
             ReplayStatus::Paused
         };
         self.status = session.status;
+        moved
     }
 
     fn index_at_or_before(date: i64, dates: &[i64]) -> Option<usize> {
@@ -506,24 +543,70 @@ mod tests {
     }
 
     #[test]
+    fn a_pass_goes_on_while_it_steps_and_ends_where_the_cursor_is_put() {
+        let mut engine = ReplayEngine::default();
+        assert_eq!(engine.pass(), None);
+        engine.start(1_000, "BTCUSDT", timeline());
+        let started = engine.pass();
+        assert!(started.is_some());
+        engine.play();
+        engine.step_forward();
+        engine.step_forward();
+        engine.step_backward();
+        assert_eq!(engine.pass(), started, "stepping");
+        engine.seek(0.25);
+        assert_eq!(engine.pass(), started, "put where it already was");
+
+        engine.seek(1.0);
+        let sought = engine.pass();
+        assert_ne!(sought, started);
+        engine.restart();
+        let restarted = engine.pass();
+        assert_ne!(restarted, sought);
+
+        // A drag is one jump, made where it ends.
+        for fraction in [0.25, 0.5, 0.75] {
+            engine.scrub(fraction);
+            assert_eq!(engine.pass(), restarted);
+        }
+        engine.settle();
+        let dropped = engine.pass();
+        assert_ne!(dropped, restarted);
+        engine.settle();
+        assert_eq!(engine.pass(), dropped, "a click on the cursor's own bar");
+
+        engine.stop();
+        assert_eq!(engine.pass(), None);
+        engine.start(1_000, "BTCUSDT", timeline());
+        assert_ne!(engine.pass(), started, "another replay from the same bar");
+    }
+
+    #[test]
     fn rebase_keeps_the_cursor_time_on_the_new_bars() {
         let mut engine = ReplayEngine::default();
         engine.start(1_100, "X", timeline());
         engine.seek(0.5); // 1_200
         engine.play();
+        let pass = engine.pass();
         // Finer bars: the cursor snaps to the last one at or before 1_200.
         let covered = engine.rebase((0..20).map(|i| 1_000 + i * 50).collect());
         assert!(covered);
         assert_eq!(engine.current_ms(), Some(1_200));
         assert_eq!(engine.status, ReplayStatus::Playing);
         assert_eq!(engine.session.as_ref().map(|s| s.start_ms), Some(1_100));
+        // Coarser ones: the bar the moment is in opened before it.
+        assert!(engine.rebase(vec![1_000, 1_150, 1_300]));
+        assert_eq!(engine.current_ms(), Some(1_150));
+        assert_eq!(engine.pass(), pass, "the same moment, so no jump");
     }
 
     #[test]
     fn rebase_onto_bars_that_start_later_lands_on_the_first_one() {
         let mut engine = ReplayEngine::default();
         engine.start(1_000, "X", timeline());
+        let pass = engine.pass();
         assert!(!engine.rebase(vec![5_000, 5_100, 5_200]));
+        assert_ne!(engine.pass(), pass, "carried forward to another moment");
         assert_eq!(engine.current_ms(), Some(5_000));
         assert_eq!(engine.status, ReplayStatus::Paused);
     }

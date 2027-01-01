@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts run afresh when you start or leave a replay, as on TradingView, and when you jump within one. Labels and other marks drawn while the replay stepped through the bars no longer stay on the chart.",
+      "de": "Pine-Skripte laufen neu, wenn du ein Replay startest oder verlässt, wie auf TradingView, und auch, wenn du darin springst. Labels und andere Markierungen, die beim Durchlaufen der Balken im Replay entstanden sind, bleiben nicht mehr im Chart stehen.",
+      "es": "Los scripts de Pine se ejecutan de nuevo al iniciar una repetición o salir de ella, como en TradingView, y también al saltar dentro de ella. Las etiquetas y otras marcas dibujadas mientras la repetición avanzaba por las barras ya no se quedan en el gráfico.",
+      "hi": "रीप्ले शुरू करने या छोड़ने पर Pine स्क्रिप्ट अब नए सिरे से चलती हैं, जैसे TradingView पर, और रीप्ले के भीतर किसी और जगह जाने पर भी। रीप्ले के बार-दर-बार चलते समय बने लेबल और दूसरे निशान अब चार्ट पर नहीं रह जाते।",
+      "pl": "Skrypty Pine uruchamiają się od nowa po rozpoczęciu odtwarzania i po wyjściu z niego, tak jak w TradingView, a także po przeskoczeniu w inne miejsce odtwarzania. Etykiety i inne oznaczenia narysowane podczas odtwarzania kolejnych słupków nie zostają już na wykresie.",
+      "ru": "Скрипты Pine выполняются заново при запуске симулятора рынка и при выходе из него, как в TradingView, а также при переходе к другому месту внутри него. Метки и другие отметки, нарисованные, пока симулятор шёл по барам, больше не остаются на графике.",
+      "zh": "开始或退出回放时，Pine 脚本会重新运行，与 TradingView 一致；在回放中跳转时也会重新运行。回放逐根推进 K 线时绘制的标签和其他标记不再残留在图表上。",
+      "zh-Hant": "開始或結束回放時，Pine 腳本會重新執行，與 TradingView 一致；在回放中跳轉時也會重新執行。回放逐根推進 K 線時繪製的標籤和其他標記不再殘留在圖表上。"
+    }
+  }
+]

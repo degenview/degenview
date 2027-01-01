@@ -11,6 +11,14 @@ price-based type), and gets the styled outputs back in draw order; status, failu
 busy state are read from the same host. A snapshot reads the last outputs without starting a run.
 Script alerts run over `subscription::ChartRun::feed`, given the card's `construction`.
 
+Bars added to a replay's cut are history to a script, run on top of what it kept, and
+`barstate.islast` is true on each newest one: a script that draws there leaves something on every
+bar stepped to. So a run belongs to one pass of the replay (`ReplayEngine::pass`, handed over as
+`ChartFrame::replay_pass`): stepping goes on with it, and starting or leaving the replay starts
+another, as on TradingView, where Bar Replay is another dataset. So does putting the cursor
+elsewhere (a seek, a restart, the end of a drag over the timeline), by our own choice. What the
+last pass drew stays up until the new run has a result; a snapshot and MCP are never given it.
+
 ## Canvas and templates
 
 ```text

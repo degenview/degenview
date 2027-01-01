@@ -409,6 +409,8 @@ pub struct ChartCard {
     /// During replay, when the replayed bar is over: compared markets show nothing that had not
     /// happened by then.
     replay_end: Option<i64>,
+    /// During replay, which pass of it the scripts run in (`ReplayEngine::pass`).
+    replay_pass: Option<u64>,
     /// Why a replay leaves the plot with nothing, to say so in its place.
     replay_gap: Option<ReplayGap>,
     /// The dividends and splits of the stock shown, handed in by the workspace.
@@ -656,6 +658,7 @@ impl Default for ChartCard {
             series: Vec::new(),
             series_cutoff: None,
             replay_end: None,
+            replay_pass: None,
             replay_gap: None,
             actions: None,
             company: None,
@@ -1172,6 +1175,11 @@ impl ChartCard {
 
     pub fn set_replay_end(&mut self, end_ms: Option<i64>) {
         self.replay_end = end_ms;
+    }
+
+    /// The scripts run afresh when the pass changes.
+    pub fn set_replay_pass(&mut self, pass: Option<u64>) {
+        self.replay_pass = pass;
     }
 
     pub fn set_replay_gap(&mut self, gap: Option<ReplayGap>) {
