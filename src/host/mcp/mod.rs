@@ -736,7 +736,9 @@ impl McpHost {
             .tls_dir
             .as_deref()
             .ok_or_else(|| tr!("There is no folder to keep the TLS certificate in"))?;
-        tls::load_or_create(dir, address).map(Some)
+        tls::load_or_create(dir, address)
+            .map(Some)
+            .map_err(|error| error.to_string())
     }
 
     fn stop_server(&mut self) {
@@ -781,7 +783,7 @@ impl McpHost {
         let token = match generate_token() {
             Ok(token) => token,
             Err(error) => {
-                self.notice = Some(error);
+                self.notice = Some(error.to_string());
                 return;
             }
         };

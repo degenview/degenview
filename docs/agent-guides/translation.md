@@ -39,8 +39,9 @@ runtime rules. Spanish (`assets/locales/es.po`, PR #741) is the worked example.
   as a placeholder), then translate it. Fix it at the code, not in the catalog.
 - **Localize missing text at its source.** Static tables use `tr_noop!` and `.text()` at draw.
   Recorded events store facts and translate at display time (see `PaperNote`; stored English
-  stays for exports/MCP). `thiserror` attributes call a helper with plain `tr!` expressions
-  for extraction. Market failure kinds get words in `service::provider_message`.
+  stays for exports/MCP). A `thiserror` attribute calls `tr!` with the variant's named fields
+  as values; extraction cannot read a positional one (`.0`), so name the field or call a helper.
+  Market failure kinds get words in `service::provider_message`.
 
 - **Terms of the trade** that people in that language use in English stay English (Long, Short, Stop
   loss, Take profit, Bid/Ask, Webhook, Footprint, VWAP…). Decide the list per language, in the glossary.

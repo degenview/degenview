@@ -30,7 +30,7 @@ fn a_setting_kept_on_this_mac_is_refused_and_a_portable_one_accepted() {
 
 fn rejected(record: &SyncRecord) -> String {
     match validate(record) {
-        Verdict::Reject(reason) => reason,
+        Verdict::Reject(reason) => reason.to_string(),
         other => panic!("expected a rejection, got {other:?}"),
     }
 }
@@ -423,4 +423,224 @@ fn long_names_are_rejected() {
         json!({"id": 1001, "name": "a".repeat(MAX_NAME_CHARS + 1)}),
     );
     assert!(rejected(&r).contains("too long"));
+}
+
+/// The reason is a diagnostic in English: each says which rule the record broke.
+#[test]
+fn every_reason_names_the_rule_that_was_broken() {
+    use EntityKind::*;
+    let long_name = "n".repeat(MAX_NAME_CHARS + 1);
+    let chart = |chart: Value| json!({"id": 5, "name": "x", "charts": [chart]});
+    let shared = |market: Value| json!({"id": 5, "market": market, "drawing": {}});
+    let script = |name: Value, source: Value| json!({"id": HEX, "name": name, "source": source});
+    let paper = |key: &str, value: Value| {
+        let mut bundle = paper_bundle();
+        bundle[key] = value;
+        bundle
+    };
+    const PAPER: &str = "36028797018963970";
+    let cases = [
+        (Alert, "8", json!([]), "payload is not an object"),
+        (Alert, "8", json!({}), "alert has no numeric id"),
+        (
+            Alert,
+            "8",
+            json!({"id": 9}),
+            "alert id does not match its record name",
+        ),
+        (
+            Alert,
+            "8",
+            json!({"id": 8, "p": 1e300}),
+            "a number is out of range",
+        ),
+        (Setting, "something.new", json!(1), "setting is not synced"),
+        (
+            Setting,
+            "appTheme",
+            json!("a".repeat(MAX_SETTING_BYTES)),
+            "setting is too large",
+        ),
+        (ChartTemplate, "1", json!({"id": 1}), "`name` is missing"),
+        (
+            ChartTemplate,
+            "1",
+            json!({"id": 1, "name": long_name}),
+            "`name` is too long",
+        ),
+        (
+            Layout,
+            "5",
+            json!({"id": 5, "name": "x"}),
+            "`charts` is missing or not a list",
+        ),
+        (Layout, "5", chart(json!({})), "chart has no id"),
+        (
+            Layout,
+            "5",
+            json!({"id": 5, "name": "x", "charts": vec![json!({}); MAX_CHARTS_PER_LAYOUT + 1]}),
+            "layout has 65 charts",
+        ),
+        (
+            Layout,
+            "5",
+            chart(json!({"id": 1, "pine_instances": [
+                {"source": "a".repeat(MAX_SCRIPT_SOURCE_CHARS + 1)}]})),
+            "an applied Pine source is too long",
+        ),
+        (
+            LayoutDrawing,
+            "1.2",
+            json!({}),
+            "drawing record name is not layout.chart.drawing",
+        ),
+        (LayoutDrawing, "1.2.3", json!({}), "drawing is missing"),
+        (
+            LayoutDrawing,
+            "1.2.3",
+            json!({"drawing": vec![0; MAX_DRAWING_ARRAY + 1]}),
+            "a drawing has too many points",
+        ),
+        (
+            LayoutDrawing,
+            "1.2.3",
+            json!({"drawing": "a".repeat(MAX_DRAWING_STRING + 1)}),
+            "a drawing has text that is too long",
+        ),
+        (
+            SyncedDrawing,
+            "5",
+            json!({"id": 5}),
+            "a shared drawing names no market",
+        ),
+        (
+            SyncedDrawing,
+            "5",
+            shared(json!("")),
+            "a shared drawing's market is not one",
+        ),
+        (
+            DrawingAsset,
+            "a",
+            json!({}),
+            "a picture record is malformed",
+        ),
+        (
+            Watchlist,
+            "7",
+            json!({"id": 7, "name": "x", "entries": [1]}),
+            "watchlist has a row this version does not know",
+        ),
+        (
+            Watchlist,
+            "7",
+            json!({"id": 7, "name": "x", "entries": [{"Section": {"title": long_name}}]}),
+            "a section title is too long",
+        ),
+        (
+            Watchlist,
+            "7",
+            json!({"id": 7, "name": "x", "entries": vec![0; MAX_WATCHLIST_ENTRIES + 1]}),
+            &format!("watchlist has {} entries", MAX_WATCHLIST_ENTRIES + 1),
+        ),
+        (
+            PortfolioTransaction,
+            "5",
+            json!({"id": 5}),
+            "transaction has no portfolio",
+        ),
+        (PaperAccount, PAPER, json!({}), "bundle has no account"),
+        (
+            PaperAccount,
+            PAPER,
+            paper("owner", json!(1)),
+            "bundle has no owner",
+        ),
+        (
+            PaperAccount,
+            PAPER,
+            paper("owner", json!("")),
+            "bundle owner is not a device id",
+        ),
+        (
+            PaperAccount,
+            PAPER,
+            paper("fills", json!([1])),
+            "`fills` has a row that is not an object",
+        ),
+        (
+            PaperAccount,
+            PAPER,
+            paper("orders", json!(vec![1; MAX_PAPER_ROWS + 1])),
+            "`orders` has 20001 rows",
+        ),
+        (Script, HEX, json!({}), "script has no id"),
+        (
+            Script,
+            HEX,
+            json!({"id": "x"}),
+            "script id does not match its record name",
+        ),
+        (
+            Script,
+            "short",
+            json!({"id": "short"}),
+            "script id is not 32 hex digits",
+        ),
+        (Script, HEX, json!({"id": HEX}), "script has no name"),
+        (
+            Script,
+            HEX,
+            script(json!("a/b"), json!("")),
+            "script name is not a legal file name",
+        ),
+        (
+            Script,
+            HEX,
+            script(json!("a"), json!(1)),
+            "script has no source",
+        ),
+        (
+            Script,
+            HEX,
+            script(json!("a"), json!("a".repeat(MAX_SCRIPT_SOURCE_CHARS + 1))),
+            "script source is too long",
+        ),
+    ];
+    for (kind, id, payload, reason) in cases {
+        assert_eq!(
+            rejected(&record(kind, id, payload)),
+            reason,
+            "{kind:?} {id}"
+        );
+    }
+
+    let mut old = record(Alert, "8", json!({"id": 8}));
+    old.schema_version = 0;
+    assert_eq!(rejected(&old), "schema version 0");
+    let mut broken = record(Alert, "8", json!({"id": 8}));
+    broken.payload = b"{".to_vec();
+    assert_eq!(rejected(&broken), "payload is not valid JSON");
+    broken.payload = vec![b' '; MAX_RAW_PAYLOAD_BYTES + 1];
+    assert_eq!(
+        rejected(&broken),
+        format!("payload is {} bytes", MAX_RAW_PAYLOAD_BYTES + 1)
+    );
+    let mut deep = json!(1);
+    for _ in 0..=MAX_JSON_DEPTH {
+        deep = json!([deep]);
+    }
+    assert_eq!(
+        rejected(&record(Setting, "appTheme", deep)),
+        "payload is nested too deeply"
+    );
+    let (id, good) = picture_record();
+    let other = record(DrawingAsset, &"b".repeat(64), good.clone());
+    assert_eq!(rejected(&other), "a picture's id is not its record's");
+    let mut tampered = good;
+    tampered["data"] = json!("AAAAAAAA");
+    assert_eq!(
+        rejected(&record(DrawingAsset, &id, tampered)),
+        "a picture is not what its name says"
+    );
 }

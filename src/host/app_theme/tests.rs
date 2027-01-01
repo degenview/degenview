@@ -229,3 +229,43 @@ fn themes_that_changed_outside_a_window_reach_every_open_one() {
     host.tick(&store, due + SAVE_DELAY);
     assert_eq!(asked(&ctx), [false, false]);
 }
+
+#[test]
+fn what_cannot_be_done_to_a_theme_is_said_in_these_words() {
+    let _theme = RestoreDefaultTheme;
+    let store = Store::open_in_memory().expect("open");
+    let host = loaded(&store);
+    host.create("Mine", NORD).expect("made");
+    let taken = host.create(" mine ", NORD).unwrap_err();
+    assert_eq!(taken.to_string(), "A theme with that name already exists.");
+    let gone = "That theme no longer exists.";
+    assert_eq!(host.delete(7).unwrap_err().to_string(), gone);
+    assert_eq!(
+        host.export(AppThemeRef::Custom(7)).unwrap_err().to_string(),
+        gone
+    );
+    let unsaved = host
+        .save_file(AppThemeRef::Custom(7))
+        .err()
+        .expect("nothing to save");
+    assert_eq!(unsaved.to_string(), gone);
+    assert_eq!(
+        host.import("nope").unwrap_err().to_string(),
+        "That file is not valid JSON."
+    );
+
+    // A stored theme that cannot be read: no change is taken, and the store's reason is given.
+    host.flush(&store);
+    store
+        .raw_connection()
+        .execute("UPDATE app_theme SET payload = '{broken'", [])
+        .unwrap();
+    let host = loaded(&store);
+    let refused = host.create("Another", NORD).unwrap_err().to_string();
+    assert!(
+        refused.starts_with("A saved theme could not be read (")
+            && refused.ends_with("), so changes to themes are not saved."),
+        "{refused}"
+    );
+    assert_eq!(host.view().unwritable, Some(refused));
+}

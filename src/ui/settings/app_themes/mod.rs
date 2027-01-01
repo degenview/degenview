@@ -5,7 +5,8 @@
 //!
 //! The section works on the host directly, as the Pine Studio page does on its own.
 
-use crate::host::app_theme::{AppThemeHost, FileRead, FileSave, View};
+use crate::host::app_theme::{AppThemeHost, View};
+use crate::host::editor_theme::{FileRead, FileSave};
 use crate::i18n::{tr, tr_n};
 use crate::model::app_theme::{AppBuiltIn, AppColor, AppPalette, AppThemeRef, CustomTheme};
 use crate::model::editor_theme::{MAX_NAME_CHARS, Rgba, ThemeId};
@@ -387,10 +388,13 @@ fn apply(action: Action, state: &mut State, host: &AppThemeHost) {
         }
         Action::Customize(source) => match host.duplicate(source) {
             Ok(id) => edit(state, host, id),
-            Err(error) => state.status = Some((error, true)),
+            Err(error) => state.status = Some((error.to_string(), true)),
         },
         Action::Duplicate(source) => {
-            state.status = host.duplicate(source).err().map(|error| (error, true));
+            state.status = host
+                .duplicate(source)
+                .err()
+                .map(|error| (error.to_string(), true));
         }
         Action::Rename(id) => {
             let name = host.theme(id).map(|theme| theme.name).unwrap_or_default();
@@ -403,7 +407,7 @@ fn apply(action: Action, state: &mut State, host: &AppThemeHost) {
         }
         Action::Export(source) => match host.save_file(source) {
             Ok((stem, job)) => state.flow = Some(Flow::Export(job, stem)),
-            Err(error) => state.status = Some((error, true)),
+            Err(error) => state.status = Some((error.to_string(), true)),
         },
         Action::Delete(id) => state.dialog = Some(Dialog::Delete(id)),
     }
@@ -566,11 +570,11 @@ fn poll(state: &mut State, host: &AppThemeHost) {
                             false,
                         )
                     }
-                    Err(error) => (error, true),
+                    Err(error) => (error.to_string(), true),
                 });
             }
             Some(Ok(None)) => {}
-            Some(Err(error)) => state.status = Some((error, true)),
+            Some(Err(error)) => state.status = Some((error.to_string(), true)),
             None if job.is_pending() => state.flow = Some(Flow::Import(job)),
             None => {}
         },
@@ -583,7 +587,7 @@ fn poll(state: &mut State, host: &AppThemeHost) {
                 state.status = Some((tr!("Exported “{file}”.", file = file), false));
             }
             Some(Ok(None)) => {}
-            Some(Err(error)) => state.status = Some((error, true)),
+            Some(Err(error)) => state.status = Some((error.to_string(), true)),
             None if job.is_pending() => state.flow = Some(Flow::Export(job, name)),
             None => {}
         },
@@ -630,8 +634,8 @@ fn dialogs(ctx: &egui::Context, state: &mut State, host: &AppThemeHost, view: &V
                             edit(state, host, id);
                             None
                         }
-                        Err(message) => {
-                            error = Some(message);
+                        Err(refused) => {
+                            error = Some(refused.to_string());
                             Some(Dialog::Create {
                                 name,
                                 source,
@@ -679,8 +683,8 @@ fn dialogs(ctx: &egui::Context, state: &mut State, host: &AppThemeHost, view: &V
                         }
                         None
                     }
-                    Err(message) => {
-                        error = Some(message);
+                    Err(refused) => {
+                        error = Some(refused.to_string());
                         Some(Dialog::Rename {
                             id,
                             name,
@@ -723,7 +727,7 @@ fn dialogs(ctx: &egui::Context, state: &mut State, host: &AppThemeHost, view: &V
                 },
             ) {
                 Some(kit::ConfirmOutcome::Confirmed) => {
-                    state.status = host.delete(id).err().map(|error| (error, true));
+                    state.status = host.delete(id).err().map(|error| (error.to_string(), true));
                     None
                 }
                 Some(kit::ConfirmOutcome::Cancelled) => None,
@@ -747,7 +751,10 @@ fn dialogs(ctx: &egui::Context, state: &mut State, host: &AppThemeHost, view: &V
                 },
             ) {
                 Some(kit::ConfirmOutcome::Confirmed) => {
-                    state.status = host.reset_all(id).err().map(|error| (error, true));
+                    state.status = host
+                        .reset_all(id)
+                        .err()
+                        .map(|error| (error.to_string(), true));
                     None
                 }
                 Some(kit::ConfirmOutcome::Cancelled) => None,

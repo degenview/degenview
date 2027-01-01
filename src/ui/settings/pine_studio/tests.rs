@@ -1,5 +1,7 @@
 use super::*;
 use crate::model::editor_theme::{ColorKey, Rgba, SyntaxRole, ThemeSource};
+use crate::service::editor_theme::files::ThemeFileError;
+use crate::service::snapshot::export::ExportError;
 use crate::service::work_queue::Pending;
 use crate::ui::editor_appearance::{Appearance, RestorePublished, current, editor_font};
 use crate::ui::render_tests::{Screen, gallery_dir};
@@ -401,13 +403,21 @@ fn an_import_wears_the_theme_and_says_what_it_skipped() {
     assert!(state.flow.is_none());
 
     // A dialog still open leaves the flow in place; a failure is an error, a cancel says nothing.
-    let (sender, receiver) = channel::<Result<Option<String>, String>>();
+    let (sender, receiver) = channel();
     state.flow = Some(Flow::Import(Pending::from_receiver(receiver)));
     poll(&mut state, &host);
     assert!(state.flow.is_some(), "still waiting");
-    sender.send(Err("could not read it".into())).unwrap();
+    sender
+        .send(Err(ThemeFileError::NoDownloads(ExportError::NoFolder)))
+        .unwrap();
     poll(&mut state, &host);
-    assert_eq!(state.status, Some(("could not read it".to_owned(), true)));
+    assert_eq!(
+        state.status,
+        Some((
+            "Could not find a folder to save the image in.".to_owned(),
+            true
+        ))
+    );
     state.status = None;
     let (sender, receiver) = channel();
     sender.send(Ok(None)).unwrap();

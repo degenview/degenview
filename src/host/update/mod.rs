@@ -9,7 +9,7 @@ use crate::build_info::VERSION;
 use crate::i18n::tr;
 use crate::model::changelog::ReleaseNotes;
 use crate::service::update::check::{self, Channel, Release, UpdateOutcome};
-use crate::service::update::install::{self, Prepared, Progress, Stage};
+use crate::service::update::install::{self, InstallError, Prepared, Progress, Stage};
 use crate::service::work_queue;
 use crate::store::{SharedStore, Store};
 use degenview_market_core::lock::lock;
@@ -31,10 +31,23 @@ const FIRST_CHECK_DELAY: Duration = Duration::from_secs(15);
 const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 /// Between checks after one failed (offline, rate limited).
 const RETRY_INTERVAL: Duration = Duration::from_secs(30 * 60);
-/// What an available update says about itself until `install_target` has answered. On macOS that
-/// runs `codesign`, which must not hold up the first window.
-fn pending_target() -> &'static str {
-    tr!("Checking whether this copy can update itself…")
+/// What an update can replace.
+enum Target {
+    /// `install_target` has not answered yet. On macOS that runs `codesign`, which must not hold up
+    /// the first window.
+    Checking,
+    Ready(PathBuf),
+    /// Nothing (a `cargo run` build, a folder that is not writable).
+    Refused(InstallError),
+}
+
+/// Why "Restart Now" did not swap the new version in.
+#[derive(Debug, thiserror::Error)]
+pub enum RestartError {
+    #[error("{}", tr!("There is no update ready to install."))]
+    NothingReady,
+    #[error(transparent)]
+    Install(#[from] InstallError),
 }
 
 /// Where installing the available release has got to.
@@ -69,9 +82,8 @@ struct State {
     /// (a failed refresh keeps a known update). The retry interval follows this, not `last`.
     last_failed: bool,
     install: Install,
-    /// The app bundle an update can replace, or why there is none (a `cargo run` build). Starts as
-    /// `pending_target()` and is resolved on the update worker (`tick`), never while the app starts.
-    target: Result<PathBuf, String>,
+    /// Resolved on the update worker (`tick`), never while the app starts.
+    target: Target,
     /// The lookup has not been started yet.
     target_pending: bool,
     /// Set when an installed update should ask for the restart (cleared by "Later").
@@ -179,10 +191,7 @@ impl UpdateHost {
     /// Starts on the running version's own channel (a release candidate keeps getting release
     /// candidates until the user picks one).
     pub fn new() -> Self {
-        let host = Self::with_target(
-            Err(pending_target().to_owned()),
-            Channel::of_version(VERSION),
-        );
+        let host = Self::with_target(Target::Checking, Channel::of_version(VERSION));
         host.lock().target_pending = true;
         host
     }
@@ -202,7 +211,7 @@ impl UpdateHost {
         host
     }
 
-    fn with_target(target: Result<PathBuf, String>, channel: Channel) -> Self {
+    fn with_target(target: Target, channel: Channel) -> Self {
         Self {
             shared: Arc::new(Mutex::new(State {
                 channel,
@@ -226,7 +235,7 @@ impl UpdateHost {
     #[cfg(test)]
     pub(crate) fn at_phase(phase: &Phase) -> Self {
         let host = Self::with_target(
-            Ok(PathBuf::from("/Applications/DegenView.app")),
+            Target::Ready(PathBuf::from("/Applications/DegenView.app")),
             Channel::Stable,
         );
         host.stand_at(phase);
@@ -381,7 +390,10 @@ impl UpdateHost {
         let host = self.clone();
         let ctx = ctx.clone();
         work_queue::UPDATES.submit(move || {
-            let target = install::install_target();
+            let target = match install::install_target() {
+                Ok(app) => Target::Ready(app),
+                Err(error) => Target::Refused(error),
+            };
             host.lock().target = target;
             host.repaint(&ctx);
         });
@@ -437,9 +449,10 @@ impl UpdateHost {
     pub fn install(&self, ctx: &egui::Context, version: &str) -> bool {
         let (app, release) = {
             let mut state = self.lock();
-            let Ok(app) = state.target.clone() else {
+            let Target::Ready(app) = &state.target else {
                 return false;
             };
+            let app = app.clone();
             let Some((UpdateOutcome::Available(release), _)) = &state.last else {
                 return false;
             };
@@ -471,7 +484,7 @@ impl UpdateHost {
         true
     }
 
-    fn finish_install(&self, version: String, result: Result<Prepared, String>) {
+    fn finish_install(&self, version: String, result: Result<Prepared, InstallError>) {
         let mut state = self.lock();
         match result {
             Ok(prepared) => {
@@ -482,7 +495,12 @@ impl UpdateHost {
                 };
                 state.restart_prompt = true;
             }
-            Err(message) => state.install = Install::Failed { version, message },
+            Err(error) => {
+                state.install = Install::Failed {
+                    version,
+                    message: error.to_string(),
+                };
+            }
         }
         state.settle();
     }
@@ -540,7 +558,7 @@ impl UpdateHost {
     }
 
     /// Swaps the prepared update in and schedules the reopen. On `Ok` the caller must quit now.
-    pub fn restart(&self) -> Result<(), String> {
+    pub fn restart(&self) -> Result<(), RestartError> {
         self.restart_with(install::apply)
     }
 
@@ -548,14 +566,17 @@ impl UpdateHost {
     /// app actually exits (`relaunch_if_armed`). Nothing is started yet: the quit that follows may
     /// still be called off by an unsaved-script question, and a new process started now would sit
     /// beside the old one instead of replacing it.
-    fn restart_with(&self, apply: impl Fn(&Prepared) -> Result<(), String>) -> Result<(), String> {
+    fn restart_with(
+        &self,
+        apply: impl Fn(&Prepared) -> Result<(), InstallError>,
+    ) -> Result<(), RestartError> {
         let (prepared, applied, version) = match &self.lock().install {
             Install::Ready {
                 prepared,
                 applied,
                 version,
             } => (prepared.clone(), *applied, version.clone()),
-            _ => return Err(tr!("There is no update ready to install.").to_owned()),
+            _ => return Err(RestartError::NothingReady),
         };
         // Outside the lock: this renames the bundle on disk. Not again after a quit that was
         // called off and is now asked for a second time: the new version is already in place, and
@@ -570,15 +591,15 @@ impl UpdateHost {
                 }
                 state.relaunch_on_exit = true;
             }
-            Err(message) => {
+            Err(error) => {
                 state.install = Install::Failed {
                     version,
-                    message: message.clone(),
+                    message: error.to_string(),
                 };
                 state.settle();
             }
         }
-        result
+        result.map_err(RestartError::Install)
     }
 
     /// The quit a restart asked for was called off (an unsaved script, Cancel): the app keeps
@@ -590,14 +611,14 @@ impl UpdateHost {
     /// Run when the app is certain to exit: starts the new version if "Restart Now" was chosen and
     /// the quit was not called off. A failure cannot be shown (the app is going); the new version is
     /// already in place, so the caller logs it and the user reopens the app.
-    pub fn relaunch_if_armed(&self) -> Result<(), String> {
+    pub fn relaunch_if_armed(&self) -> Result<(), InstallError> {
         self.relaunch_with(install::relaunch)
     }
 
     fn relaunch_with(
         &self,
-        relaunch: impl Fn(&Prepared) -> Result<(), String>,
-    ) -> Result<(), String> {
+        relaunch: impl Fn(&Prepared) -> Result<(), InstallError>,
+    ) -> Result<(), InstallError> {
         let prepared = {
             let state = self.lock();
             match &state.install {
@@ -651,16 +672,18 @@ fn phase(state: &State) -> Phase {
     }
 }
 
-fn available_phase(release: &Release, target: &Result<PathBuf, String>) -> Phase {
-    let installable = release.asset.is_some() && target.is_ok();
+fn available_phase(release: &Release, target: &Target) -> Phase {
+    let installable = release.asset.is_some() && matches!(target, Target::Ready(_));
     let note = if installable {
         None
     } else if let Some(reason) = release.manual_only {
         Some(reason.to_owned())
-    } else if let Err(reason) = target {
-        Some(reason.clone())
     } else {
-        Some(tr!("This release has no download for this computer.").to_owned())
+        Some(match target {
+            Target::Checking => tr!("Checking whether this copy can update itself…").to_owned(),
+            Target::Refused(error) => error.to_string(),
+            Target::Ready(_) => InstallError::NoDownload.to_string(),
+        })
     };
     Phase::Available {
         version: release.version.clone(),
@@ -731,9 +754,11 @@ mod tests {
         }
     }
 
+    const CHECKSUM_TEXT: &str = "The download does not match its published checksum.";
+
     fn host() -> UpdateHost {
         UpdateHost::with_target(
-            Ok(PathBuf::from("/Applications/DegenView.app")),
+            Target::Ready(PathBuf::from("/Applications/DegenView.app")),
             Channel::Stable,
         )
     }
@@ -814,7 +839,7 @@ mod tests {
         assert_eq!(note.as_deref(), Some("Download it from the release page."));
 
         let blocked = UpdateHost::with_target(
-            Err("Move DegenView to Applications.".to_owned()),
+            Target::Refused(InstallError::NoParentFolder),
             Channel::Stable,
         );
         blocked.finish_check(
@@ -828,7 +853,7 @@ mod tests {
             panic!("available");
         };
         assert!(!installable);
-        assert_eq!(note.as_deref(), Some("Move DegenView to Applications."));
+        assert_eq!(note.as_deref(), Some("The app has no parent folder."));
         // Nothing starts for a build that cannot install.
         assert!(!blocked.install(&ctx(), "9.9.9"));
         assert!(matches!(blocked.view().phase, Phase::Available { .. }));
@@ -851,10 +876,10 @@ mod tests {
         host.check_now(&ctx());
         assert!(!host.view().checking);
 
-        host.finish_install("9.9.9".to_owned(), Err("checksum".to_owned()));
+        host.finish_install("9.9.9".to_owned(), Err(InstallError::ChecksumMismatch));
         assert!(matches!(
             host.view().phase,
-            Phase::InstallFailed { ref message, .. } if message == "checksum"
+            Phase::InstallFailed { ref message, .. } if message == CHECKSUM_TEXT
         ));
         assert!(!host.restart_prompt_pending());
         // A new check clears the failure.
@@ -934,11 +959,18 @@ mod tests {
     fn a_failed_swap_stays_visible_and_arms_nothing() {
         let relaunches = std::cell::Cell::new(0);
         let host = ready_host();
-        let result = host.restart_with(|_| Err("Could not install the new app: busy".to_owned()));
-        assert!(result.is_err());
+        let result = host.restart_with(|_| {
+            Err(InstallError::PutInPlace {
+                error: std::io::Error::other("busy"),
+            })
+        });
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "Could not install the new app: busy"
+        );
         // The failure is what the tab bar shows (a red mark with this reason).
         assert!(
-            matches!(&host.lock().install, Install::Failed { message, .. } if message.contains("busy"))
+            matches!(&host.lock().install, Install::Failed { message, .. } if message == "Could not install the new app: busy")
         );
         host.relaunch_with(|_| {
             relaunches.set(relaunches.get() + 1);
@@ -950,7 +982,10 @@ mod tests {
 
     #[test]
     fn restart_without_a_ready_update_is_an_error() {
-        assert!(host().restart().is_err());
+        assert_eq!(
+            host().restart().unwrap_err().to_string(),
+            "There is no update ready to install."
+        );
     }
 
     #[test]
@@ -1015,7 +1050,7 @@ mod tests {
         // Until the worker answers, the update is on offer but not yet installable.
         assert!(matches!(
             host.view().phase,
-            Phase::Available { installable: false, note: Some(ref note), .. } if note == pending_target()
+            Phase::Available { installable: false, note: Some(ref note), .. } if note == "Checking whether this copy can update itself…"
         ));
         // The lookup is started once, by the first tick.
         host.tick(&ctx());
@@ -1055,7 +1090,7 @@ mod tests {
     fn a_scheduled_check_finds_the_release_that_replaces_a_failed_one() {
         let host = host();
         host.finish_check(newer("9.9.9"), Channel::Stable);
-        host.finish_install("9.9.9".to_owned(), Err("checksum".to_owned()));
+        host.finish_install("9.9.9".to_owned(), Err(InstallError::ChecksumMismatch));
         assert!(matches!(host.view().phase, Phase::InstallFailed { .. }));
         let born = host.lock().born;
         host.lock().last_started = Some(born);
@@ -1074,13 +1109,13 @@ mod tests {
     fn a_scheduled_check_keeps_the_error_of_the_release_that_failed() {
         let host = host();
         host.finish_check(newer("9.9.9"), Channel::Stable);
-        host.finish_install("9.9.9".to_owned(), Err("checksum".to_owned()));
+        host.finish_install("9.9.9".to_owned(), Err(InstallError::ChecksumMismatch));
         // Nothing new: the scheduled check does not wipe the error unseen.
         host.start_check(&ctx(), false);
         host.finish_check(newer("9.9.9"), Channel::Stable);
         assert!(matches!(
             host.view().phase,
-            Phase::InstallFailed { ref message, .. } if message == "checksum"
+            Phase::InstallFailed { ref message, .. } if message == CHECKSUM_TEXT
         ));
         // Nor does a check that could not reach GitHub.
         host.start_check(&ctx(), false);
@@ -1189,7 +1224,7 @@ mod tests {
         assert!(!other.review_open_in(MAIN));
 
         // After a failure the person has already seen the changes: the mark retries directly.
-        host.finish_install("9.9.9".to_owned(), Err("checksum".to_owned()));
+        host.finish_install("9.9.9".to_owned(), Err(InstallError::ChecksumMismatch));
         host.activate(&ctx());
         assert!(!host.review_open_in(MAIN));
         assert!(matches!(host.view().phase, Phase::Installing(_)));

@@ -160,7 +160,7 @@ fn work(source: Source, store: &SharedStore) -> Outcome {
                 Err(error) => return Outcome::Failed(error.message().to_owned()),
             },
             Ok(None) => return Outcome::Cancelled,
-            Err(message) => return Outcome::Failed(message),
+            Err(error) => return Outcome::Failed(error.to_string()),
         },
         Source::Clipboard => match crate::native_bridge::clipboard_picture() {
             Some(bytes) => (bytes, "Pasted image".to_owned()),

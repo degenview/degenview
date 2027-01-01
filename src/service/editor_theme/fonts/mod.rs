@@ -287,6 +287,17 @@ pub fn system_font_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// Why an installed font is not used.
+#[derive(Debug, thiserror::Error)]
+pub enum FontError {
+    #[error(transparent)]
+    Read(#[from] io::Error),
+    #[error("it is not a font this app can read")]
+    Unreadable,
+    #[error("it has no scalable letters to draw with (a bitmap font)")]
+    NoOutlines,
+}
+
 /// A font file read for use.
 pub struct LoadedFont {
     pub bytes: Vec<u8>,
@@ -310,7 +321,7 @@ pub fn read_font(entry: &FontEntry) -> io::Result<LoadedFont> {
 /// Whether `font` can draw letters: it parses, and `A`, `e` and `0` have outlines. Catches what the
 /// scan's table check cannot (a font whose outline tables are empty or broken), before the editor is
 /// handed a font that would draw nothing.
-pub fn check_outlines(font: &LoadedFont) -> Result<(), String> {
+pub fn check_outlines(font: &LoadedFont) -> Result<(), FontError> {
     struct Sink;
     impl ttf_parser::OutlineBuilder for Sink {
         fn move_to(&mut self, _: f32, _: f32) {}
@@ -319,14 +330,14 @@ pub fn check_outlines(font: &LoadedFont) -> Result<(), String> {
         fn curve_to(&mut self, _: f32, _: f32, _: f32, _: f32, _: f32, _: f32) {}
         fn close(&mut self) {}
     }
-    let face = ttf_parser::Face::parse(&font.bytes, font.index)
-        .map_err(|_| "it is not a font this app can read".to_owned())?;
+    let face =
+        ttf_parser::Face::parse(&font.bytes, font.index).map_err(|_| FontError::Unreadable)?;
     for letter in ['A', 'e', '0'] {
         let drawn = face
             .glyph_index(letter)
             .and_then(|glyph| face.outline_glyph(glyph, &mut Sink));
         if drawn.is_none() {
-            return Err("it has no scalable letters to draw with (a bitmap font)".to_owned());
+            return Err(FontError::NoOutlines);
         }
     }
     Ok(())

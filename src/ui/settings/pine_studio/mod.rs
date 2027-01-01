@@ -440,7 +440,7 @@ fn apply(action: TileAction, state: &mut PineStudioState, host: &EditorThemeHost
         TileAction::Customize(selection) => customize(state, host, selection, view),
         TileAction::Duplicate(source) => match host.duplicate(source) {
             Ok(_) => {}
-            Err(error) => state.status = Some((error, true)),
+            Err(error) => state.status = Some((error.to_string(), true)),
         },
         TileAction::Rename(id) => {
             let name = host.theme(id).map(|theme| theme.name).unwrap_or_default();
@@ -453,7 +453,7 @@ fn apply(action: TileAction, state: &mut PineStudioState, host: &EditorThemeHost
         }
         TileAction::Export(source) => match host.save_file(source) {
             Ok((stem, job)) => state.flow = Some(Flow::Export(job, stem)),
-            Err(error) => state.status = Some((error, true)),
+            Err(error) => state.status = Some((error.to_string(), true)),
         },
         TileAction::Delete(id) => state.dialog = Some(Dialog::Delete(id)),
     }
@@ -474,7 +474,7 @@ fn customize(
         other => match host.duplicate(source_of(other)) {
             Ok(id) => id,
             Err(error) => {
-                state.status = Some((error, true));
+                state.status = Some((error.to_string(), true));
                 return;
             }
         },
@@ -787,11 +787,11 @@ fn poll(state: &mut PineStudioState, host: &EditorThemeHost) {
                             false,
                         )
                     }
-                    Err(error) => (error, true),
+                    Err(error) => (error.to_string(), true),
                 });
             }
             Some(Ok(None)) => {}
-            Some(Err(error)) => state.status = Some((error, true)),
+            Some(Err(error)) => state.status = Some((error.to_string(), true)),
             None if job.is_pending() => state.flow = Some(Flow::Import(job)),
             None => {}
         },
@@ -804,7 +804,7 @@ fn poll(state: &mut PineStudioState, host: &EditorThemeHost) {
                 state.status = Some((tr!("Exported “{file}”.", file = file), false));
             }
             Some(Ok(None)) => {}
-            Some(Err(error)) => state.status = Some((error, true)),
+            Some(Err(error)) => state.status = Some((error.to_string(), true)),
             None if job.is_pending() => state.flow = Some(Flow::Export(job, name)),
             None => {}
         },
@@ -847,8 +847,8 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
                             }
                             None
                         }
-                        Err(message) => {
-                            error = Some(message);
+                        Err(refused) => {
+                            error = Some(refused.to_string());
                             Some(Dialog::Create {
                                 name,
                                 source,
@@ -896,8 +896,8 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
                         }
                         None
                     }
-                    Err(message) => {
-                        error = Some(message);
+                    Err(refused) => {
+                        error = Some(refused.to_string());
                         Some(Dialog::Rename {
                             id,
                             name,
@@ -939,7 +939,7 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
                 },
             ) {
                 Some(kit::ConfirmOutcome::Confirmed) => {
-                    state.status = host.delete(id).err().map(|error| (error, true));
+                    state.status = host.delete(id).err().map(|error| (error.to_string(), true));
                     None
                 }
                 Some(kit::ConfirmOutcome::Cancelled) => None,
@@ -963,7 +963,10 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
                 },
             ) {
                 Some(kit::ConfirmOutcome::Confirmed) => {
-                    state.status = host.reset_all(id).err().map(|error| (error, true));
+                    state.status = host
+                        .reset_all(id)
+                        .err()
+                        .map(|error| (error.to_string(), true));
                     None
                 }
                 Some(kit::ConfirmOutcome::Cancelled) => None,

@@ -139,7 +139,8 @@ impl McpServer {
         let acceptor = match &listen.tls {
             Some(identity) => match identity.server_config() {
                 Ok(config) => Some(tokio_rustls::TlsAcceptor::from(config)),
-                Err(message) => {
+                Err(error) => {
+                    let message = error.to_string();
                     shared.set_status(McpStatus::Failed(message.clone()));
                     return Err(message);
                 }

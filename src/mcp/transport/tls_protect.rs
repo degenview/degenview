@@ -16,12 +16,35 @@
 
 use crate::i18n::tr;
 
+/// Why the file could not be put into, or taken out of, the form it has on disk.
+#[derive(Debug, thiserror::Error)]
+pub enum AtRestError {
+    #[error("{}", tr!("The TLS file is not text"))]
+    NotText,
+    /// Not in the form this platform writes.
+    #[cfg(any(windows, test))]
+    #[error("{}", tr!("The TLS file is not protected for this Windows user, so it was not used"))]
+    NotProtected,
+    #[cfg(windows)]
+    #[error("{}", tr!("The TLS file is too large"))]
+    TooLarge,
+    #[cfg(any(windows, test))]
+    #[error("{}", tr!("Windows could not protect the TLS key (error {code})", code = code))]
+    Protect { code: u32 },
+    #[cfg(windows)]
+    #[error("{}", tr!(
+        "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged",
+        code = code
+    ))]
+    Unprotect { code: u32 },
+}
+
 /// The identity file's contents as they go to and come from disk.
 pub trait AtRest {
     /// The bytes to write for `text`.
-    fn wrap(&self, text: &str) -> Result<Vec<u8>, String>;
+    fn wrap(&self, text: &str) -> Result<Vec<u8>, AtRestError>;
     /// The text a file written by [`AtRest::wrap`] holds. The error names no path: the caller adds it.
-    fn unwrap(&self, bytes: &[u8]) -> Result<String, String>;
+    fn unwrap(&self, bytes: &[u8]) -> Result<String, AtRestError>;
 }
 
 /// The text as it is, for platforms where the file's mode is the protection.
@@ -29,12 +52,12 @@ pub trait AtRest {
 pub struct Plain;
 
 impl AtRest for Plain {
-    fn wrap(&self, text: &str) -> Result<Vec<u8>, String> {
+    fn wrap(&self, text: &str) -> Result<Vec<u8>, AtRestError> {
         Ok(text.as_bytes().to_vec())
     }
 
-    fn unwrap(&self, bytes: &[u8]) -> Result<String, String> {
-        String::from_utf8(bytes.to_vec()).map_err(|_| tr!("The TLS file is not text").to_owned())
+    fn unwrap(&self, bytes: &[u8]) -> Result<String, AtRestError> {
+        String::from_utf8(bytes.to_vec()).map_err(|_| AtRestError::NotText)
     }
 }
 
@@ -76,7 +99,7 @@ pub struct Dpapi;
 
 #[cfg(windows)]
 impl AtRest for Dpapi {
-    fn wrap(&self, text: &str) -> Result<Vec<u8>, String> {
+    fn wrap(&self, text: &str) -> Result<Vec<u8>, AtRestError> {
         use crate::service::keychain::windows_credentials::{Wiped, wide};
         use std::ptr::{null, null_mut};
         use windows_sys::Win32::Foundation::GetLastError;
@@ -86,7 +109,7 @@ impl AtRest for Dpapi {
 
         let mut input = Wiped(text.as_bytes().to_vec());
         let data = CRYPT_INTEGER_BLOB {
-            cbData: u32::try_from(input.0.len()).map_err(|_| tr!("The TLS file is too large"))?,
+            cbData: u32::try_from(input.0.len()).map_err(|_| AtRestError::TooLarge)?,
             pbData: input.0.as_mut_ptr(),
         };
         let entropy = entropy_blob();
@@ -110,10 +133,7 @@ impl AtRest for Dpapi {
         if ok == 0 {
             // SAFETY: no other Win32 call ran since the failure.
             let code = unsafe { GetLastError() };
-            return Err(tr!(
-                "Windows could not protect the TLS key (error {code})",
-                code = code
-            ));
+            return Err(AtRestError::Protect { code });
         }
         let blob = take(out);
         let mut bytes = Vec::with_capacity(MAGIC.len() + blob.0.len());
@@ -122,19 +142,17 @@ impl AtRest for Dpapi {
         Ok(bytes)
     }
 
-    fn unwrap(&self, bytes: &[u8]) -> Result<String, String> {
+    fn unwrap(&self, bytes: &[u8]) -> Result<String, AtRestError> {
         use std::ptr::{null, null_mut};
         use windows_sys::Win32::Foundation::GetLastError;
         use windows_sys::Win32::Security::Cryptography::{
             CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptUnprotectData,
         };
 
-        let body = strip_magic(bytes).ok_or_else(|| {
-            tr!("The TLS file is not protected for this Windows user, so it was not used")
-        })?;
+        let body = strip_magic(bytes).ok_or(AtRestError::NotProtected)?;
         let mut input = body.to_vec();
         let data = CRYPT_INTEGER_BLOB {
-            cbData: u32::try_from(input.len()).map_err(|_| tr!("The TLS file is too large"))?,
+            cbData: u32::try_from(input.len()).map_err(|_| AtRestError::TooLarge)?,
             pbData: input.as_mut_ptr(),
         };
         let entropy = entropy_blob();
@@ -157,14 +175,10 @@ impl AtRest for Dpapi {
         if ok == 0 {
             // SAFETY: no other Win32 call ran since the failure.
             let code = unsafe { GetLastError() };
-            return Err(tr!(
-                "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged",
-                code = code
-            ));
+            return Err(AtRestError::Unprotect { code });
         }
         let mut plain = take(out);
-        String::from_utf8(std::mem::take(&mut plain.0))
-            .map_err(|_| tr!("The TLS file is not text").to_owned())
+        String::from_utf8(std::mem::take(&mut plain.0)).map_err(|_| AtRestError::NotText)
     }
 }
 
@@ -206,18 +220,17 @@ pub struct Fake;
 
 #[cfg(test)]
 impl AtRest for Fake {
-    fn wrap(&self, text: &str) -> Result<Vec<u8>, String> {
+    fn wrap(&self, text: &str) -> Result<Vec<u8>, AtRestError> {
         let mut bytes: Vec<u8> = text.bytes().rev().collect();
         bytes.splice(0..0, b"FAKE:".iter().copied());
         Ok(bytes)
     }
 
-    fn unwrap(&self, bytes: &[u8]) -> Result<String, String> {
+    fn unwrap(&self, bytes: &[u8]) -> Result<String, AtRestError> {
         let body = bytes
             .strip_prefix(b"FAKE:")
-            .ok_or("The TLS file is not protected")?;
-        String::from_utf8(body.iter().rev().copied().collect())
-            .map_err(|_| "The TLS file is not text".to_owned())
+            .ok_or(AtRestError::NotProtected)?;
+        String::from_utf8(body.iter().rev().copied().collect()).map_err(|_| AtRestError::NotText)
     }
 }
 
@@ -230,7 +243,10 @@ mod tests {
         let bytes = Plain.wrap("-----BEGIN CERTIFICATE-----").unwrap();
         assert_eq!(bytes, b"-----BEGIN CERTIFICATE-----");
         assert_eq!(Plain.unwrap(&bytes).unwrap(), "-----BEGIN CERTIFICATE-----");
-        assert!(Plain.unwrap(&[0xFF, 0xFE]).is_err());
+        assert_eq!(
+            Plain.unwrap(&[0xFF, 0xFE]).unwrap_err().to_string(),
+            "The TLS file is not text"
+        );
     }
 
     #[test]
@@ -274,12 +290,19 @@ mod tests {
     #[test]
     fn dpapi_refuses_plain_text_and_a_damaged_blob() {
         let error = Dpapi.unwrap(b"-----BEGIN CERTIFICATE-----\n").unwrap_err();
-        assert!(error.contains("not protected"), "{error}");
+        assert_eq!(
+            error.to_string(),
+            "The TLS file is not protected for this Windows user, so it was not used"
+        );
         let mut bytes = Dpapi.wrap("secret key").unwrap();
         let last = bytes.len() - 1;
         bytes[last] ^= 0xFF;
-        let error = Dpapi.unwrap(&bytes).unwrap_err();
-        assert!(error.contains("cannot be decrypted"), "{error}");
+        let error = Dpapi.unwrap(&bytes).unwrap_err().to_string();
+        assert!(
+            error.starts_with("The TLS file cannot be decrypted by this Windows user (error ")
+                && error.ends_with("); it was made by another account or machine, or is damaged"),
+            "{error}"
+        );
         assert!(Dpapi.unwrap(MAGIC).is_err(), "an empty blob is not a file");
     }
 }

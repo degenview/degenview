@@ -1698,3 +1698,114 @@ fn the_metatrader_terminal_is_only_read() {
         }
     }
 }
+
+/// Modules whose functions fail with an error type of their own, as `module::path` under `src/`.
+/// Their errors are decided on by variant and worded where they are shown
+/// (`docs/agent-guides/core.md`, Errors).
+const TYPED_ERROR_MODULES: &[&str] = &[
+    "host::app_theme",
+    "host::editor_theme",
+    "host::sync::scripts",
+    "host::update",
+    "mcp::transport",
+    "service::editor_theme",
+    "service::system::file_dialog",
+    "service::update",
+    "sync::record",
+];
+
+/// The `Result`s of `code` whose error is text: `Result<_, String>`, `Result<_, &str>`.
+fn text_errors(code: &str) -> Vec<String> {
+    struct Find(Vec<String>);
+
+    fn is_text(ty: &syn::Type) -> bool {
+        match ty {
+            syn::Type::Path(path) => path
+                .path
+                .segments
+                .last()
+                .is_some_and(|last| last.ident == "String"),
+            syn::Type::Reference(reference) => {
+                matches!(&*reference.elem, syn::Type::Path(path) if path.path.is_ident("str"))
+            }
+            _ => false,
+        }
+    }
+
+    impl<'ast> Visit<'ast> for Find {
+        fn visit_path_segment(&mut self, node: &'ast syn::PathSegment) {
+            if node.ident == "Result"
+                && let syn::PathArguments::AngleBracketed(arguments) = &node.arguments
+                && let Some(syn::GenericArgument::Type(error)) = arguments.args.iter().nth(1)
+                && is_text(error)
+            {
+                self.0.push(format!("line {}", node.span().start().line));
+            }
+            visit::visit_path_segment(self, node);
+        }
+    }
+
+    let file = syn::parse_file(code).expect("production code parses");
+    let mut find = Find(Vec::new());
+    find.visit_file(&file);
+    find.0
+}
+
+#[test]
+fn modules_with_typed_errors_do_not_go_back_to_text() {
+    let mut seen = BTreeSet::new();
+    let mut offenders = Vec::new();
+    for module in EVERY_MODULE {
+        for (file, text) in module_sources(module) {
+            let path = module_of(&file)[1..].join("::");
+            let Some(typed) = TYPED_ERROR_MODULES.iter().find(|typed| {
+                path.strip_prefix(**typed)
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+            }) else {
+                continue;
+            };
+            seen.insert(*typed);
+            offenders.extend(
+                text_errors(&production_code(&text))
+                    .into_iter()
+                    .map(|at| format!("{file}, {at} of its production code")),
+            );
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "give the failure a variant of the module's error, and word it in its `#[error]`:\n{}",
+        offenders.join("\n")
+    );
+    let gone: Vec<_> = TYPED_ERROR_MODULES
+        .iter()
+        .filter(|module| !seen.contains(*module))
+        .collect();
+    assert!(
+        gone.is_empty(),
+        "TYPED_ERROR_MODULES names modules that are not there: {gone:?}"
+    );
+}
+
+#[test]
+fn a_text_error_is_found_wherever_a_type_can_stand() {
+    let found = |code: &str| text_errors(code).len();
+    assert_eq!(found("fn f() -> Result<(), String> { Ok(()) }"), 1);
+    assert_eq!(
+        found("type T = Result<Option<u8>, std::string::String>;"),
+        1
+    );
+    assert_eq!(
+        found("fn f() -> std::result::Result<u8, &'static str> { Ok(1) }"),
+        1
+    );
+    assert_eq!(found("struct S { a: Vec<Result<u8, String>> }"), 1);
+    assert_eq!(
+        found("trait T { fn f(&self) -> Result<String, String>; }"),
+        1
+    );
+    assert_eq!(found("fn f(g: impl Fn() -> Result<(), String>) {}"), 1);
+    assert_eq!(found("fn f() { let _ = g::<Result<u8, String>>(); }"), 1);
+    assert_eq!(found("fn f() -> Result<String, MyError> { todo!() }"), 0);
+    assert_eq!(found("fn f() -> io::Result<String> { todo!() }"), 0);
+}

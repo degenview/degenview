@@ -25,6 +25,83 @@ const MAIN_EXECUTABLE: &str = "Contents/MacOS/DegenView";
 pub(crate) const HELPER_APP: &str = "Contents/Library/LoginItems/DegenViewAlertAgent.app";
 const HELPER_EXECUTABLE: &str = "Contents/MacOS/DegenViewAlertAgent";
 
+/// Why a download was not unpacked, or not accepted once it was, in the words the update banner
+/// shows.
+#[derive(Debug, thiserror::Error)]
+pub enum ArchiveError {
+    #[error("{}", tr!("The download is not a valid zip."))]
+    InvalidZip,
+    /// A zip with ZIP64 sizes, which an update never needs.
+    #[error("{}", tr!("The download uses an unsupported zip format."))]
+    UnsupportedZip,
+    #[cfg(any(target_os = "linux", test))]
+    #[error("{}", tr!("The download is not a valid archive."))]
+    InvalidTarball,
+    /// No entry at all, or more than `MAX_ENTRIES`.
+    #[error("{}", tr!("The download has an unexpected number of files."))]
+    FileCount,
+    /// An entry name that is absolute or climbs out.
+    #[error("{}", tr!("The download contains an unsafe file path."))]
+    UnsafePath,
+    /// More than `MAX_UNPACKED_BYTES`, declared or counted.
+    #[error("{}", tr!("The download unpacks to more data than an update should."))]
+    TooMuchData,
+    #[cfg(any(windows, test))]
+    #[error("{}", tr!("The download contains the same file twice."))]
+    DuplicateFile,
+    #[error("{}", tr!("Could not unpack the download: {error}", error = error))]
+    Unpack {
+        #[from]
+        error: UnpackError,
+    },
+    /// What an update replaces is missing, or is not the kind of file it should be.
+    #[error("{}", tr!("The download is not a DegenView app."))]
+    NotDegenView,
+    /// The bundle holds something the app does not have.
+    #[error("{}", tr!("The download is not a DegenView app ({problem}).", problem = problem))]
+    Bundle {
+        #[from]
+        problem: BundleProblem,
+    },
+    #[cfg(any(windows, target_os = "linux", test))]
+    #[error("{}", tr!("The download is for a different kind of processor."))]
+    OtherProcessor,
+}
+
+/// What stopped the unpacking itself.
+#[derive(Debug, thiserror::Error)]
+pub enum UnpackError {
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    #[cfg(any(windows, test))]
+    #[error(transparent)]
+    Zip(#[from] zip::result::ZipError),
+    /// The unpacking program said it failed.
+    #[error("{}", tr!("unpacking failed ({status})", status = status))]
+    Failed { status: std::process::ExitStatus },
+    #[error("{}", tr!("it unpacks to more data than an update should"))]
+    TooMuchData,
+    /// A size that cannot be measured cannot be bounded.
+    #[error("{}", tr!("could not measure it ({error})", error = error))]
+    Unmeasured {
+        #[source]
+        error: std::io::Error,
+    },
+    #[error("{}", tr!("unpacking took too long"))]
+    TimedOut,
+}
+
+/// What an unpacked bundle holds, or could not be read for, that the app's own does not.
+#[derive(Debug, thiserror::Error)]
+pub enum BundleProblem {
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    #[error("{}", tr!("{relative} links outside the app", relative = relative))]
+    LinkOutside { relative: String },
+    #[error("{}", tr!("unexpected executable {relative}", relative = relative))]
+    UnexpectedExecutable { relative: String },
+}
+
 // MARK: Zip directory
 
 fn le16(bytes: &[u8], at: usize) -> Option<usize> {
@@ -37,8 +114,8 @@ fn le32(bytes: &[u8], at: usize) -> Option<u64> {
 
 /// Reads the zip's central directory (no decompression) and refuses archives that declare too
 /// many entries, too much data, ZIP64 sizes, or an entry name that is absolute or climbs out.
-pub fn precheck(zip: &[u8]) -> Result<(), String> {
-    let invalid = || tr!("The download is not a valid zip.").to_owned();
+pub fn precheck(zip: &[u8]) -> Result<(), ArchiveError> {
+    let invalid = || ArchiveError::InvalidZip;
     let last = zip.len().checked_sub(22).ok_or_else(invalid)?;
     let first = last.saturating_sub(usize::from(u16::MAX));
     let eocd = (first..=last)
@@ -49,10 +126,10 @@ pub fn precheck(zip: &[u8]) -> Result<(), String> {
     let directory_size = le32(zip, eocd + 12).ok_or_else(invalid)?;
     let directory_at = le32(zip, eocd + 16).ok_or_else(invalid)?;
     if count == 0xFFFF || directory_size == 0xFFFF_FFFF || directory_at == 0xFFFF_FFFF {
-        return Err(tr!("The download uses an unsupported zip format.").to_owned());
+        return Err(ArchiveError::UnsupportedZip);
     }
     if count == 0 || count > MAX_ENTRIES {
-        return Err(tr!("The download has an unexpected number of files.").to_owned());
+        return Err(ArchiveError::FileCount);
     }
     let mut at = usize::try_from(directory_at).map_err(|_| invalid())?;
     let mut total: u64 = 0;
@@ -68,14 +145,12 @@ pub fn precheck(zip: &[u8]) -> Result<(), String> {
         );
         let name = zip.get(at + 46..at + 46 + name_len).ok_or_else(invalid)?;
         if !is_safe_entry_name(name) {
-            return Err(tr!("The download contains an unsafe file path.").to_owned());
+            return Err(ArchiveError::UnsafePath);
         }
         total = total
             .checked_add(size)
             .filter(|total| *total <= MAX_UNPACKED_BYTES && size != 0xFFFF_FFFF)
-            .ok_or(tr!(
-                "The download unpacks to more data than an update should."
-            ))?;
+            .ok_or(ArchiveError::TooMuchData)?;
         at += 46 + name_len + extra_len + comment_len;
     }
     Ok(())
@@ -95,11 +170,11 @@ fn is_safe_entry_name(name: &[u8]) -> bool {
 
 /// Unpacks `zip` into `dest` with `ditto`, killing it if `dest` grows past `MAX_UNPACKED_BYTES`
 /// (declared sizes can lie) or it runs past the timeout.
-pub fn extract(zip: &Path, dest: &Path) -> Result<(), String> {
+pub fn extract(zip: &Path, dest: &Path) -> Result<(), ArchiveError> {
     let mut command = Command::new("/usr/bin/ditto");
     command.arg("-x").arg("-k").arg(zip).arg(dest);
-    run_bounded(&mut command, dest, MAX_UNPACKED_BYTES, EXTRACT_TIMEOUT)
-        .map_err(|error| tr!("Could not unpack the download: {error}", error = error))
+    run_bounded(&mut command, dest, MAX_UNPACKED_BYTES, EXTRACT_TIMEOUT)?;
+    Ok(())
 }
 
 fn run_bounded(
@@ -107,43 +182,36 @@ fn run_bounded(
     watch: &Path,
     max_bytes: u64,
     timeout: Duration,
-) -> Result<(), String> {
+) -> Result<(), UnpackError> {
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn()
-        .map_err(|error| error.to_string())?;
+        .spawn()?;
     let started = Instant::now();
-    let fail = |child: &mut std::process::Child, message: &str| {
+    let fail = |child: &mut std::process::Child, error: UnpackError| {
         let _ = child.kill();
         let _ = child.wait();
-        Err(message.to_owned())
+        Err(error)
     };
     loop {
-        match child.try_wait().map_err(|error| error.to_string())? {
+        match child.try_wait()? {
             Some(status) if status.success() => return Ok(()),
-            Some(status) => return Err(tr!("unpacking failed ({status})", status = status)),
+            Some(status) => return Err(UnpackError::Failed { status }),
             None => {}
         }
         match directory_bytes(watch) {
             Ok(bytes) if bytes <= max_bytes => {}
             Ok(_) => {
-                return fail(
-                    &mut child,
-                    tr!("it unpacks to more data than an update should"),
-                );
+                return fail(&mut child, UnpackError::TooMuchData);
             }
             // A size that cannot be measured cannot be bounded: stop rather than let it grow.
             Err(error) => {
-                return fail(
-                    &mut child,
-                    &tr!("could not measure it ({error})", error = error),
-                );
+                return fail(&mut child, UnpackError::Unmeasured { error });
             }
         }
         if started.elapsed() > timeout {
-            return fail(&mut child, tr!("unpacking took too long"));
+            return fail(&mut child, UnpackError::TimedOut);
         }
         std::thread::sleep(POLL);
     }
@@ -187,32 +255,29 @@ pub const EXE_NAME: &str = "degenview.exe";
 /// `MAX_UNPACKED_BYTES`. The output name is fixed, so nothing in the archive picks where a file
 /// lands, and every other entry is ignored. `precheck` has already bounded the directory itself.
 #[cfg(any(windows, test))]
-pub fn extract_exe(bytes: &[u8], dest_dir: &Path) -> Result<std::path::PathBuf, String> {
+pub fn extract_exe(bytes: &[u8], dest_dir: &Path) -> Result<std::path::PathBuf, ArchiveError> {
     use std::io::Read;
 
-    let failed = |error: &dyn std::fmt::Display| {
-        tr!("Could not unpack the download: {error}", error = error)
-    };
     let mut archive =
-        zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|error| failed(&error))?;
+        zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(UnpackError::Zip)?;
     // Two entries of one name would leave it to the reader which one is "the" executable.
     if archive.has_duplicate_names() {
-        return Err(tr!("The download contains the same file twice.").to_owned());
+        return Err(ArchiveError::DuplicateFile);
     }
     let mut entry = archive
         .by_name(EXE_NAME)
-        .map_err(|_| tr!("The download is not a DegenView app.").to_owned())?;
+        .map_err(|_| ArchiveError::NotDegenView)?;
     if !entry.is_file() || entry.size() > MAX_UNPACKED_BYTES {
-        return Err(tr!("The download is not a DegenView app.").to_owned());
+        return Err(ArchiveError::NotDegenView);
     }
-    std::fs::create_dir_all(dest_dir).map_err(|error| failed(&error))?;
+    std::fs::create_dir_all(dest_dir).map_err(UnpackError::Io)?;
     let dest = dest_dir.join(EXE_NAME);
-    let mut out = std::fs::File::create(&dest).map_err(|error| failed(&error))?;
+    let mut out = std::fs::File::create(&dest).map_err(UnpackError::Io)?;
     // Declared sizes can lie: count what actually comes out.
     let copied = std::io::copy(&mut (&mut entry).take(MAX_UNPACKED_BYTES + 1), &mut out)
-        .map_err(|error| failed(&error))?;
+        .map_err(UnpackError::Io)?;
     if copied > MAX_UNPACKED_BYTES {
-        return Err(tr!("The download unpacks to more data than an update should.").to_owned());
+        return Err(ArchiveError::TooMuchData);
     }
     Ok(dest)
 }
@@ -229,23 +294,23 @@ const fn expected_machine() -> u16 {
 
 /// The machine type in the PE header of `exe`, or an error if it is not a PE image.
 #[cfg(any(windows, test))]
-fn pe_machine(exe: &Path) -> Result<u16, String> {
+fn pe_machine(exe: &Path) -> Result<u16, ArchiveError> {
     use std::io::{Read, Seek, SeekFrom};
 
-    let not_degenview = || tr!("The download is not a DegenView app.").to_owned();
-    let mut file = std::fs::File::open(exe).map_err(|_| not_degenview())?;
+    let mut file = std::fs::File::open(exe).map_err(|_| ArchiveError::NotDegenView)?;
     let mut dos = [0u8; 64];
-    file.read_exact(&mut dos).map_err(|_| not_degenview())?;
+    file.read_exact(&mut dos)
+        .map_err(|_| ArchiveError::NotDegenView)?;
     if &dos[..2] != b"MZ" {
-        return Err(not_degenview());
+        return Err(ArchiveError::NotDegenView);
     }
     let pe_at = u32::from_le_bytes([dos[0x3C], dos[0x3D], dos[0x3E], dos[0x3F]]);
     let mut pe = [0u8; 6];
     file.seek(SeekFrom::Start(pe_at.into()))
         .and_then(|_| file.read_exact(&mut pe))
-        .map_err(|_| not_degenview())?;
+        .map_err(|_| ArchiveError::NotDegenView)?;
     if &pe[..4] != b"PE\0\0" {
-        return Err(not_degenview());
+        return Err(ArchiveError::NotDegenView);
     }
     Ok(u16::from_le_bytes([pe[4], pe[5]]))
 }
@@ -253,9 +318,9 @@ fn pe_machine(exe: &Path) -> Result<u16, String> {
 /// Structural check of an unpacked Windows executable: a PE image for this CPU. It cannot prove the
 /// file is genuine; that is the signed tag, the immutable release and the SHA-256.
 #[cfg(any(windows, test))]
-pub fn check_exe(exe: &Path) -> Result<(), String> {
+pub fn check_exe(exe: &Path) -> Result<(), ArchiveError> {
     if pe_machine(exe)? != expected_machine() {
-        return Err(tr!("The download is for a different kind of processor.").to_owned());
+        return Err(ArchiveError::OtherProcessor);
     }
     Ok(())
 }
@@ -272,7 +337,10 @@ pub const BINARY_NAME: &str = "degenview";
 /// an unsafe entry name anywhere, and a `BINARY_NAME` that is not a regular file or appears twice.
 /// The output name is fixed, so nothing in the archive picks where a file lands.
 #[cfg(any(target_os = "linux", test))]
-pub fn extract_tar_gz_binary(bytes: &[u8], dest_dir: &Path) -> Result<std::path::PathBuf, String> {
+pub fn extract_tar_gz_binary(
+    bytes: &[u8],
+    dest_dir: &Path,
+) -> Result<std::path::PathBuf, ArchiveError> {
     extract_tar_gz_binary_within(bytes, dest_dir, MAX_UNPACKED_BYTES)
 }
 
@@ -283,51 +351,45 @@ fn extract_tar_gz_binary_within(
     bytes: &[u8],
     dest_dir: &Path,
     max_bytes: u64,
-) -> Result<std::path::PathBuf, String> {
+) -> Result<std::path::PathBuf, ArchiveError> {
     use std::io::Read;
 
-    let failed = |error: &dyn std::fmt::Display| {
-        tr!("Could not unpack the download: {error}", error = error)
-    };
-    let not_degenview = || tr!("The download is not a DegenView app.").to_owned();
     if bytes.get(..2) != Some(&[0x1f, 0x8b]) {
-        return Err(tr!("The download is not a valid archive.").to_owned());
+        return Err(ArchiveError::InvalidTarball);
     }
     // Declared sizes can lie, and so can compression ratios: bound what actually comes out.
     let stream = flate2::read::GzDecoder::new(bytes).take(max_bytes);
     let mut archive = tar::Archive::new(stream);
     let mut written = None;
-    for (index, entry) in archive.entries().map_err(|e| failed(&e))?.enumerate() {
+    for (index, entry) in archive.entries().map_err(UnpackError::Io)?.enumerate() {
         if index >= MAX_ENTRIES {
-            return Err(tr!("The download has an unexpected number of files.").to_owned());
+            return Err(ArchiveError::FileCount);
         }
-        let mut entry = entry.map_err(|e| failed(&e))?;
-        let path = entry.path().map_err(|e| failed(&e))?;
-        let name = path
-            .to_str()
-            .ok_or(tr!("The download contains an unsafe file path."))?;
+        let mut entry = entry.map_err(UnpackError::Io)?;
+        let path = entry.path().map_err(UnpackError::Io)?;
+        let name = path.to_str().ok_or(ArchiveError::UnsafePath)?;
         if !is_safe_entry_name(name.as_bytes()) {
-            return Err(tr!("The download contains an unsafe file path.").to_owned());
+            return Err(ArchiveError::UnsafePath);
         }
         if name.trim_start_matches("./") != BINARY_NAME {
             continue;
         }
         if written.is_some() || !entry.header().entry_type().is_file() {
-            return Err(not_degenview());
+            return Err(ArchiveError::NotDegenView);
         }
-        std::fs::create_dir_all(dest_dir).map_err(|e| failed(&e))?;
+        std::fs::create_dir_all(dest_dir).map_err(UnpackError::Io)?;
         let dest = dest_dir.join(BINARY_NAME);
-        let mut out = std::fs::File::create(&dest).map_err(|e| failed(&e))?;
-        std::io::copy(&mut (&mut entry).take(max_bytes), &mut out).map_err(|e| failed(&e))?;
+        let mut out = std::fs::File::create(&dest).map_err(UnpackError::Io)?;
+        std::io::copy(&mut (&mut entry).take(max_bytes), &mut out).map_err(UnpackError::Io)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(0o755))
-                .map_err(|e| failed(&e))?;
+                .map_err(UnpackError::Io)?;
         }
         written = Some(dest);
     }
-    written.ok_or_else(not_degenview)
+    written.ok_or(ArchiveError::NotDegenView)
 }
 
 /// The ELF `e_machine` of the running build, which an update for another CPU must not replace.
@@ -343,18 +405,17 @@ const fn expected_elf_machine() -> u16 {
 /// The ELF `e_machine` of `path`, once its header says it is a 64-bit little-endian ELF executable
 /// or PIE.
 #[cfg(any(target_os = "linux", test))]
-fn elf_machine(path: &Path) -> Result<u16, String> {
+fn elf_machine(path: &Path) -> Result<u16, ArchiveError> {
     use std::io::Read;
 
-    let not_degenview = || tr!("The download is not a DegenView app.").to_owned();
     let mut header = [0u8; 20];
     std::fs::File::open(path)
         .and_then(|mut file| file.read_exact(&mut header))
-        .map_err(|_| not_degenview())?;
+        .map_err(|_| ArchiveError::NotDegenView)?;
     let kind = u16::from_le_bytes([header[16], header[17]]);
     // ELF magic, ELFCLASS64, ELFDATA2LSB; ET_EXEC or ET_DYN.
     if header[..4] != *b"\x7fELF" || header[4] != 2 || header[5] != 1 || !matches!(kind, 2 | 3) {
-        return Err(not_degenview());
+        return Err(ArchiveError::NotDegenView);
     }
     Ok(u16::from_le_bytes([header[18], header[19]]))
 }
@@ -363,9 +424,9 @@ fn elf_machine(path: &Path) -> Result<u16, String> {
 /// this CPU. It cannot prove the file is genuine; that is the signed tag, the immutable release and
 /// the SHA-256.
 #[cfg(any(target_os = "linux", test))]
-pub fn check_elf(path: &Path) -> Result<(), String> {
+pub fn check_elf(path: &Path) -> Result<(), ArchiveError> {
     if elf_machine(path)? != expected_elf_machine() {
-        return Err(tr!("The download is for a different kind of processor.").to_owned());
+        return Err(ArchiveError::OtherProcessor);
     }
     Ok(())
 }
@@ -374,8 +435,7 @@ pub fn check_elf(path: &Path) -> Result<(), String> {
 
 /// The unpacked bundle must be exactly DegenView: both of its executables with our bundle ids, no
 /// other launchable file, and no link that leaves the bundle.
-pub fn check_bundle(app: &Path) -> Result<(), String> {
-    let not_degenview = || tr!("The download is not a DegenView app.").to_owned();
+pub fn check_bundle(app: &Path) -> Result<(), ArchiveError> {
     let helper = app.join(HELPER_APP);
     let declares = |bundle: &Path, id: &str| {
         std::fs::read_to_string(bundle.join("Contents/Info.plist"))
@@ -388,41 +448,37 @@ pub fn check_bundle(app: &Path) -> Result<(), String> {
         || !main_executable.is_file()
         || !helper_executable.is_file()
     {
-        return Err(not_degenview());
+        return Err(ArchiveError::NotDegenView);
     }
     // If the bundle's layout changes on purpose, update the constants above.
     let expected = [main_executable, helper_executable];
-    inspect(app, app, &expected).map_err(|problem| {
-        tr!(
-            "The download is not a DegenView app ({problem}).",
-            problem = problem
-        )
-    })
+    inspect(app, app, &expected)?;
+    Ok(())
 }
 
-fn inspect(root: &Path, dir: &Path, expected: &[std::path::PathBuf]) -> Result<(), String> {
-    let entries = std::fs::read_dir(dir).map_err(|error| error.to_string())?;
+fn inspect(root: &Path, dir: &Path, expected: &[std::path::PathBuf]) -> Result<(), BundleProblem> {
+    let entries = std::fs::read_dir(dir)?;
     for entry in entries {
-        let path = entry.map_err(|error| error.to_string())?.path();
-        let meta = std::fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
+        let path = entry?.path();
+        let meta = std::fs::symlink_metadata(&path)?;
         let relative = path
             .strip_prefix(root)
             .unwrap_or(&path)
             .display()
             .to_string();
         if meta.file_type().is_symlink() {
-            let target = std::fs::read_link(&path).map_err(|error| error.to_string())?;
+            let target = std::fs::read_link(&path)?;
             let escapes = target.is_absolute()
                 || target
                     .components()
                     .any(|part| matches!(part, std::path::Component::ParentDir));
             if escapes {
-                return Err(tr!("{relative} links outside the app", relative = relative));
+                return Err(BundleProblem::LinkOutside { relative });
             }
         } else if meta.is_dir() {
             inspect(root, &path, expected)?;
         } else if is_executable(&meta) && !expected.contains(&path) {
-            return Err(tr!("unexpected executable {relative}", relative = relative));
+            return Err(BundleProblem::UnexpectedExecutable { relative });
         }
     }
     Ok(())
@@ -542,13 +598,13 @@ mod tests {
             ("DegenView.app/Contents/MacOS/DegenView", 30_000_000),
             ("__MACOSX/._DegenView.app", 100),
         ]);
-        assert_eq!(precheck(&zip), Ok(()));
+        precheck(&zip).unwrap();
     }
 
     #[test]
     fn bombs_floods_and_traversal_are_refused() {
         let big = directory_only_zip(&[("a", 400_000_000), ("b", 400_000_000)]);
-        assert!(precheck(&big).unwrap_err().contains("more data"));
+        assert!(matches!(precheck(&big), Err(ArchiveError::TooMuchData)));
         let names: Vec<String> = (0..=MAX_ENTRIES).map(|i| format!("f{i}")).collect();
         let many: Vec<(&str, u32)> = names.iter().map(|n| (n.as_str(), 1)).collect();
         assert!(precheck(&directory_only_zip(&many)).is_err());
@@ -586,7 +642,7 @@ mod tests {
         let started = Instant::now();
         let error =
             run_bounded(&mut command, &out, 1024 * 1024, Duration::from_secs(10)).unwrap_err();
-        assert!(error.contains("more data"), "{error}");
+        assert!(matches!(error, UnpackError::TooMuchData), "{error}");
         assert!(started.elapsed() < Duration::from_secs(4));
         let _ = fs::remove_dir_all(root);
     }
@@ -598,13 +654,10 @@ mod tests {
         let mut slow = Command::new("/bin/sh");
         slow.arg("-c").arg("sleep 5");
         let error = run_bounded(&mut slow, &root, 1024, Duration::from_millis(300)).unwrap_err();
-        assert!(error.contains("too long"), "{error}");
+        assert!(matches!(error, UnpackError::TimedOut), "{error}");
         let mut small = Command::new("/bin/sh");
         small.arg("-c").arg("echo hi > \"$0/f\"").arg(&root);
-        assert_eq!(
-            run_bounded(&mut small, &root, 1024, Duration::from_secs(5)),
-            Ok(())
-        );
+        run_bounded(&mut small, &root, 1024, Duration::from_secs(5)).unwrap();
         let mut failing = Command::new("/bin/sh");
         failing.arg("-c").arg("exit 3");
         assert!(run_bounded(&mut failing, &root, 1024, Duration::from_secs(5)).is_err());
@@ -622,7 +675,7 @@ mod tests {
         fs::write(app.join("Contents/Resources/DegenView.icns"), "icon").unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink("DegenView.icns", app.join("Contents/Resources/alias")).unwrap();
-        assert_eq!(check_bundle(&app), Ok(()));
+        check_bundle(&app).unwrap();
         let _ = fs::remove_dir_all(root);
     }
 
@@ -669,15 +722,31 @@ mod tests {
         fs::write(&extra, "#!/bin/sh").unwrap();
         make_executable(&extra);
         let error = check_bundle(&app).unwrap_err();
-        assert!(error.contains("unexpected executable"), "{error}");
+        assert!(
+            matches!(
+                error,
+                ArchiveError::Bundle {
+                    problem: BundleProblem::UnexpectedExecutable { .. }
+                }
+            ),
+            "{error}"
+        );
         fs::remove_file(&extra).unwrap();
-        assert_eq!(check_bundle(&app), Ok(()));
+        check_bundle(&app).unwrap();
         for target in ["/etc/passwd", "../../outside"] {
             let link = app.join("Contents/Resources/link");
             let _ = fs::remove_file(&link);
             std::os::unix::fs::symlink(target, &link).unwrap();
             let error = check_bundle(&app).unwrap_err();
-            assert!(error.contains("links outside"), "{target}: {error}");
+            assert!(
+                matches!(
+                    error,
+                    ArchiveError::Bundle {
+                        problem: BundleProblem::LinkOutside { .. }
+                    }
+                ),
+                "{target}: {error}"
+            );
         }
         let _ = fs::remove_dir_all(root);
     }
@@ -741,7 +810,7 @@ mod tests {
         }
         assert!(extract_exe(&zip, &root.join("fine")).is_ok());
         let error = extract_exe(&doubled, &root.join("out")).unwrap_err();
-        assert!(error.contains("twice"), "{error}");
+        assert!(matches!(error, ArchiveError::DuplicateFile), "{error}");
         let _ = fs::remove_dir_all(root);
     }
 
@@ -1016,5 +1085,174 @@ mod tests {
         assert_eq!(elf_machine(&binary).unwrap(), expected);
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
         let _ = fs::remove_dir_all(root);
+    }
+
+    // MARK: Texts
+
+    fn says<T: std::fmt::Debug, E: std::fmt::Display>(result: Result<T, E>) -> String {
+        match result {
+            Ok(value) => panic!("expected a refusal, got {value:?}"),
+            Err(error) => error.to_string(),
+        }
+    }
+
+    /// The words the update banner shows, whole: they are what a person quotes in a report.
+    #[test]
+    fn a_refused_zip_is_reported_in_these_words() {
+        let zip = |entries: &[(&str, u32)]| directory_only_zip(entries);
+        assert_eq!(says(precheck(b"")), "The download is not a valid zip.");
+        let mut zip64 = zip(&[("a", 1)]);
+        let eocd = zip64.len() - 22;
+        zip64[eocd + 10..eocd + 12].copy_from_slice(&[0xFF, 0xFF]);
+        assert_eq!(
+            says(precheck(&zip64)),
+            "The download uses an unsupported zip format."
+        );
+        assert_eq!(
+            says(precheck(&zip(&[]))),
+            "The download has an unexpected number of files."
+        );
+        assert_eq!(
+            says(precheck(&zip(&[("../x", 1)]))),
+            "The download contains an unsafe file path."
+        );
+        assert_eq!(
+            says(precheck(&zip(&[("a", 0xFFFF_FFFF)]))),
+            "The download unpacks to more data than an update should."
+        );
+    }
+
+    #[test]
+    fn a_refused_binary_is_reported_in_these_words() {
+        let root = scratch("texts");
+        let out = root.join("out");
+        let not_degenview = "The download is not a DegenView app.";
+        let other_cpu = "The download is for a different kind of processor.";
+
+        let zip = make_zip(&[("README.md", b"x")], zip::CompressionMethod::Stored);
+        assert_eq!(says(extract_exe(&zip, &out)), not_degenview);
+        let unreadable = says(extract_exe(b"not a zip", &out));
+        assert!(
+            unreadable.starts_with("Could not unpack the download: ")
+                && unreadable.len() > "Could not unpack the download: ".len(),
+            "{unreadable}"
+        );
+        let exe = root.join("exe");
+        fs::write(&exe, fake_pe(0x014C)).unwrap();
+        assert_eq!(says(check_exe(&exe)), other_cpu);
+        assert_eq!(says(check_exe(&root.join("missing"))), not_degenview);
+
+        assert_eq!(
+            says(extract_tar_gz_binary(b"not gzip", &out)),
+            "The download is not a valid archive."
+        );
+        let unsafe_name = make_targz(&[("../evil", b"x", Kind::File)]);
+        assert_eq!(
+            says(extract_tar_gz_binary(&unsafe_name, &out)),
+            "The download contains an unsafe file path."
+        );
+        let missing = make_targz(&[("./README.md", b"x", Kind::File)]);
+        assert_eq!(says(extract_tar_gz_binary(&missing, &out)), not_degenview);
+        let damaged = says(extract_tar_gz_binary(&[0x1f, 0x8b, 0, 0], &out));
+        assert!(
+            damaged.starts_with("Could not unpack the download: "),
+            "{damaged}"
+        );
+        let elf = root.join("elf");
+        fs::write(&elf, fake_elf(0x03)).unwrap();
+        assert_eq!(says(check_elf(&elf)), other_cpu);
+        assert_eq!(says(check_elf(&root.join("missing"))), not_degenview);
+        // A folder that cannot be made: the system's own words follow.
+        let blocked = root.join("elf").join("out");
+        let whole = make_targz(&[("./degenview", b"x", Kind::File)]);
+        let system = fs::create_dir_all(&blocked).unwrap_err();
+        assert_eq!(
+            says(extract_tar_gz_binary(&whole, &blocked)),
+            format!("Could not unpack the download: {system}")
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_refused_bundle_and_a_failed_extraction_are_reported_in_these_words() {
+        let root = scratch("bundle-texts");
+        let app = fake_app(&root, "x");
+        assert_eq!(
+            says(check_bundle(&root.join("Missing.app"))),
+            "The download is not a DegenView app."
+        );
+        let extra = app.join("Contents/payload");
+        fs::write(&extra, "#!/bin/sh").unwrap();
+        make_executable(&extra);
+        assert_eq!(
+            says(check_bundle(&app)),
+            "The download is not a DegenView app (unexpected executable Contents/payload)."
+        );
+        fs::remove_file(&extra).unwrap();
+        std::os::unix::fs::symlink("/etc/passwd", app.join("Contents/link")).unwrap();
+        assert_eq!(
+            says(check_bundle(&app)),
+            "The download is not a DegenView app (Contents/link links outside the app)."
+        );
+
+        let sh = |script: &str| {
+            let mut command = Command::new("/bin/sh");
+            command.arg("-c").arg(script);
+            command
+        };
+        let limit = Duration::from_secs(5);
+        assert_eq!(
+            says(run_bounded(&mut sh("exit 3"), &root, 1 << 20, limit)),
+            "unpacking failed (exit status: 3)"
+        );
+        assert_eq!(
+            says(run_bounded(
+                &mut sh("sleep 5"),
+                &root,
+                1 << 20,
+                Duration::from_millis(50)
+            )),
+            "unpacking took too long"
+        );
+        assert_eq!(
+            says(run_bounded(&mut sh("sleep 5"), &root, 1, limit)),
+            "it unpacks to more data than an update should"
+        );
+        let absent = Command::new(root.join("absent")).spawn().unwrap_err();
+        assert_eq!(
+            says(run_bounded(
+                &mut Command::new(root.join("absent")),
+                &root,
+                1,
+                limit
+            )),
+            absent.to_string()
+        );
+        #[cfg(target_os = "macos")]
+        assert_eq!(
+            says(extract(&root.join("absent.zip"), &root.join("out"))),
+            "Could not unpack the download: unpacking failed (exit status: 1)"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_refusal_and_its_cause_follow_the_language() {
+        use crate::i18n::{Locale, with_locale};
+        let pseudo = with_locale(Locale::PSEUDO, || says(precheck(b"")));
+        assert_ne!(pseudo, says(precheck(b"")));
+        #[cfg(unix)]
+        {
+            let root = scratch("locale");
+            let app = fake_app(&root, "x");
+            std::os::unix::fs::symlink("/etc/passwd", app.join("Contents/link")).unwrap();
+            let pseudo = with_locale(Locale::PSEUDO, || says(check_bundle(&app)));
+            assert!(pseudo.contains("Contents/link"), "{pseudo}");
+            for english in ["The download is not", "links outside"] {
+                assert!(!pseudo.contains(english), "{pseudo}");
+            }
+            let _ = fs::remove_dir_all(root);
+        }
     }
 }
