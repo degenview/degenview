@@ -2,5 +2,6 @@
 //! store implements the traits here, so a picker never holds the database: it can read and write
 //! its own lists and nothing else.
 
+pub mod indicator;
 pub mod market;
 pub mod timeframe;

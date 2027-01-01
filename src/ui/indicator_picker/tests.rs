@@ -6,7 +6,7 @@ use crate::model::indicators::catalog;
 use crate::model::pine::bundled;
 use crate::model::pine::script::ScriptType;
 use crate::model::{BuiltIn, IndicatorConfig};
-use crate::store::indicator_picker::PickerPlace;
+use crate::store::SharedStore;
 use crate::ui::chart::indicator_action::Action;
 use crate::ui::chart::indicator_host::{
     self, Availability, Output, Target, action_for, availability,
@@ -136,7 +136,7 @@ fn a_clicked_section_is_where_the_picker_opens_next_time() {
     }
 
     // Another tab's picker, as after a restart: it reads the store.
-    let saved = |place| rig.store.lock().unwrap().picker_section::<Section>(place);
+    let saved = |place| rig.store.lock().unwrap().picker_section(place);
     assert_eq!(saved(PickerPlace::Chart), Some(Section::MyScripts));
     assert_eq!(
         saved(PickerPlace::Editor),

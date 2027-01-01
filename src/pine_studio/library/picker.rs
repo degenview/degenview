@@ -9,11 +9,11 @@ use super::empty_library;
 use super::script_actions::script_groups;
 use crate::i18n::tr;
 use crate::model::indicators::catalog::{self, CatalogEntry, Depth, EntryKey, Origin};
+use crate::model::picker::indicator::PickerPlace;
 use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::script::{LocalScript, ScriptId, ScriptType};
 use crate::pine_studio::commands::Cmd;
 use crate::store::SharedStore;
-use crate::store::indicator_picker::PickerPlace;
 use crate::ui::icons::{self, Icon};
 use crate::ui::indicator_picker::{
     Activation, BUILT_IN, Host, IndicatorPicker, LIBRARY, Listing, Look, Section, SidebarGroup,

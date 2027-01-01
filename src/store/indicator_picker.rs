@@ -9,8 +9,8 @@
 use super::Store;
 use super::scripts::ScriptStore;
 use crate::model::indicators::catalog::EntryKey;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
+use crate::model::picker::indicator::{IndicatorPickerPrefs, PickerPlace, Section};
+use std::sync::{Arc, Mutex};
 
 /// Where the favorites are kept (`sync::record::policy` lists it as a portable setting).
 pub const FAVORITES_KEY: &str = "indicatorPicker.favorites";
@@ -19,36 +19,54 @@ pub const RECENTS_KEY: &str = "indicatorPicker.recents";
 /// How many recently used ones are remembered.
 const RECENTS_MAX: usize = 24;
 
-/// Where a picker is shown. The two list different sections.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PickerPlace {
-    Chart,
-    Editor,
+/// Where `place`'s last section is kept. It stays on this computer.
+fn section_key(place: PickerPlace) -> &'static str {
+    match place {
+        PickerPlace::Chart => "indicatorPicker.chartSection",
+        PickerPlace::Editor => "indicatorPicker.editorSection",
+    }
 }
 
-impl PickerPlace {
-    /// Where its last section is kept. It stays on this computer.
-    fn section_key(self) -> &'static str {
-        match self {
-            Self::Chart => "indicatorPicker.chartSection",
-            Self::Editor => "indicatorPicker.editorSection",
+/// A store that cannot be used reads as one with nothing saved, and what is set is dropped.
+impl IndicatorPickerPrefs for Mutex<Store> {
+    fn section(&self, place: PickerPlace) -> Option<Section> {
+        self.lock().ok()?.picker_section(place)
+    }
+
+    fn set_section(&self, place: PickerPlace, section: Section) {
+        if let Ok(store) = self.lock() {
+            let _ = store.set_picker_section(place, section);
         }
+    }
+
+    fn favorites(&self) -> Arc<Vec<EntryKey>> {
+        self.lock()
+            .map(|store| store.indicator_favorites_cached())
+            .unwrap_or_default()
+    }
+
+    fn toggle_favorite(&self, key: &EntryKey) {
+        if let Ok(store) = self.lock() {
+            let _ = store.toggle_indicator_favorite(key);
+        }
+    }
+
+    fn recents(&self) -> Vec<EntryKey> {
+        self.lock()
+            .map(|store| store.recent_indicators())
+            .unwrap_or_default()
     }
 }
 
 impl Store {
     /// The sidebar section `place`'s picker was left on; `None` before one was chosen, or for one
-    /// this build does not have. The section's type is the picker's.
-    pub fn picker_section<T: DeserializeOwned>(&self, place: PickerPlace) -> Option<T> {
-        self.setting(place.section_key())
+    /// this build does not have.
+    pub fn picker_section(&self, place: PickerPlace) -> Option<Section> {
+        self.setting(section_key(place))
     }
 
-    pub fn set_picker_section<T: Serialize>(
-        &self,
-        place: PickerPlace,
-        section: &T,
-    ) -> rusqlite::Result<()> {
-        self.set_setting(place.section_key(), section)
+    pub fn set_picker_section(&self, place: PickerPlace, section: Section) -> rusqlite::Result<()> {
+        self.set_setting(section_key(place), &section)
     }
 
     /// The favorite built-in and bundled indicators, in the order they were starred.
@@ -164,15 +182,22 @@ mod tests {
     #[test]
     fn each_place_keeps_its_own_section_and_an_unknown_one_is_none() {
         let store = Store::open_in_memory().expect("open");
-        let read = |place| store.picker_section::<String>(place);
+        let read = |place| store.picker_section(place);
         assert_eq!(read(PickerPlace::Chart), None);
         store
-            .set_picker_section(PickerPlace::Chart, &"favorites")
+            .set_picker_section(PickerPlace::Chart, Section::MyScripts)
             .unwrap();
-        assert_eq!(read(PickerPlace::Chart).as_deref(), Some("favorites"));
+        assert_eq!(read(PickerPlace::Chart), Some(Section::MyScripts));
+        assert_eq!(
+            store.setting::<String>("indicatorPicker.chartSection"),
+            Some("myScripts".to_owned())
+        );
         assert_eq!(read(PickerPlace::Editor), None);
-        // A section a later build saved, as a type this build cannot read.
-        assert_eq!(store.picker_section::<u8>(PickerPlace::Chart), None);
+        // A section a later build saved.
+        store
+            .set_setting("indicatorPicker.chartSection", &"somethingNew")
+            .unwrap();
+        assert_eq!(read(PickerPlace::Chart), None);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use super::migrate_swift::parse_swift_index;
 use super::*;
+use crate::model::picker::indicator::PickerPlace;
 use crate::store::Store;
-use crate::store::indicator_picker::PickerPlace;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use eframe::egui::{Event, pos2, vec2};
 use library::prefs::{ChartPosition, DrawerTab};
@@ -230,7 +230,7 @@ fn the_script_picker_reopens_on_the_section_it_was_left_on() {
         .shared
         .lock()
         .unwrap()
-        .set_picker_section(PickerPlace::Editor, &Section::Recents)
+        .set_picker_section(PickerPlace::Editor, Section::Recents)
         .unwrap();
     let mut screen = Screen::new(vec2(1100.0, 760.0));
     manager.picker.open(None);
