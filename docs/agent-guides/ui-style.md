@@ -23,6 +23,8 @@ Limit restyling to the requested screens.
   selected): no tile, disc, circle, rounded square or colour behind. Cards use `kit::paint_card_badge`
   (18px, no tile); sidebars 16px icons. Exception: a brand logo (broker, data source) keeps its own
   mark, with a hairline.
+- **A new icon** is one entry in `src/ui/icons/catalogue.rs`, under its family: a name and the parts it
+  is drawn with on a 16×16 grid. What cannot be listed (a curve, a star) is a function in `shapes.rs`.
 - **Picture headers** (`ui::kit::art`, `settings_art`, `alert_art`) may colour marks inside the picture;
   Settings pictures set `Art::flat` so no coloured disc sits behind them.
 - **Colour means state or data.** Selected row `theme::selected_tint`, status `kit::status_badge`,

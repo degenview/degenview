@@ -107,9 +107,9 @@ Relevant files:
 - `src/ui/chart/buttons.rs`
 - `src/ui/chart/settings/mod.rs`
 - `src/ui/kit/popover.rs`
-- `src/ui/kit.rs`
-- `src/ui/theme.rs`
-- `src/ui/icons.rs`
+- `src/ui/kit/mod.rs`
+- `src/ui/theme/mod.rs`
+- `src/ui/icons/mod.rs`
 - `src/ui/accessibility.rs`
 
 ### Drawings
