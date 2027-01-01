@@ -11,6 +11,7 @@ use super::{BreakpointEdit, DebugFeed, DebugPanel, PanelAction, Shown, StartMode
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::store::{SharedStore, Store};
 use degenview_market_core::Timeframe;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_pine::compiler;
 use degenview_pine::compiler::program::{ChartTheme, SymbolInfo};
 use degenview_pine::debug::{
@@ -45,6 +46,13 @@ impl Desk {
         let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
         let mut panel = DebugPanel::load(&shared);
         panel.script_changed("one");
+        let times: Vec<i64> = studio_tests::bars(40).iter().map(|b| b.open_time).collect();
+        let calendar = Calendar {
+            grid: Grid::Utc,
+            timeframe: Timeframe::HOUR_1,
+        };
+        let key = Some((times.len(), times[0], times[39]));
+        panel.set_bars(times, Some(calendar), key);
         let mut desk = Self {
             panel,
             shared,

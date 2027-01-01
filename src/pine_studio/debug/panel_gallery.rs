@@ -156,6 +156,7 @@ impl Shot {
         self.save("stopped");
 
         // To the end, and into an error.
+        self.desk.write(SOURCE);
         self.desk.act(PanelAction::EnableAllBreakpoints(false));
         self.desk.act(PanelAction::ClearBarBreak);
         self.desk.start(StartMode::Run);
