@@ -14,12 +14,12 @@ use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::host::settings::{SettingsHost, SettingsHostAction};
 use crate::host::setup::{Outcome, SetupAssistant};
 use crate::host::snapshot::SnapshotHost;
-use crate::host::tab::window::TabWindowHost;
+use crate::host::tab::window::{CloseTarget, TabWindowHost};
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
 use crate::model::tab::saved_window::WindowState;
-use crate::model::tab::windows::WindowId;
+use crate::model::tab::windows::{TabId, WindowId};
 use crate::native_bridge;
 use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
@@ -61,6 +61,32 @@ const LIVE_FRAME_EVERY: Duration = Duration::from_millis(250);
 /// drawn, and so stops asking.
 pub(super) fn keep_live(ctx: &egui::Context) {
     ctx.request_repaint_after(LIVE_FRAME_EVERY);
+}
+
+/// The windows that have the keyboard: one, or none while another program has it. Each window's
+/// answer is as of its own last frame, and a window that gains or loses the focus draws one.
+fn focused_viewports(ctx: &egui::Context) -> Vec<egui::ViewportId> {
+    ctx.input(|input| {
+        input
+            .raw
+            .viewports
+            .iter()
+            .filter(|(_, info)| info.focused == Some(true))
+            .map(|(id, _)| *id)
+            .collect()
+    })
+}
+
+/// Carries out Close Tab for the window in front. One without tabs is closed here, by the request
+/// its own close button makes; the tab to close is returned, since a script with edits asks first.
+pub(super) fn close_front(ctx: &egui::Context, windows: &TabWindowHost) -> Option<TabId> {
+    match windows.close_target(focused_viewports(ctx))? {
+        CloseTarget::Tab(tab) => Some(tab),
+        CloseTarget::Window(viewport) => {
+            ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Close);
+            None
+        }
+    }
 }
 
 /// Titles the window, but only when the title changed. Every viewport command asks egui for

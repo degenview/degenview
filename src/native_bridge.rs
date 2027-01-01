@@ -26,7 +26,7 @@ pub enum NativeCommand {
     /// Help ▸ Buy Me a Coffee.
     OpenCoffee,
     SaveCurrentLayout,
-    /// File ▸ Close Tab.
+    /// File ▸ Close Tab: the tab in front, or the whole window in front if it holds no tabs.
     CloseTab,
     /// Window ▸ Move Tab to New Window, for the window in front.
     MoveTabToNewWindow,

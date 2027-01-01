@@ -1,6 +1,8 @@
+use super::alert::window::{alerts_viewport_id, script_editor_viewport_id};
 use super::session::PersistedSession;
-use super::window::set_window_title;
+use super::window::{close_front, doji_viewport_id, set_window_title, settings_viewport_id};
 use super::*;
+use crate::host::tab::window::TabWindowHost;
 use crate::workspace::PersistedChart;
 use crate::workspace::PersistedWorkspace;
 use degenview_chart_core::grid::{self, ChartColumn};
@@ -32,6 +34,62 @@ fn a_window_is_titled_only_when_its_title_changes() {
     assert_eq!(title_commands(&ctx, "BTCUSDT"), 0);
     assert_eq!(title_commands(&ctx, "ETHUSDT"), 1);
     assert_eq!(title_commands(&ctx, "ETHUSDT"), 0);
+}
+
+/// What ⌘W does while `focused` has the keyboard: the tab it asks the app to close, and the
+/// windows it asks to close themselves.
+fn close_tab_with(
+    tabs: &TabWindowHost,
+    open: &[egui::ViewportId],
+    focused: egui::ViewportId,
+) -> (Option<u64>, Vec<egui::ViewportId>) {
+    let mut input = egui::RawInput::default();
+    for viewport in open.iter().chain([&egui::ViewportId::ROOT]) {
+        let info = egui::ViewportInfo {
+            focused: Some(*viewport == focused),
+            ..Default::default()
+        };
+        input.viewports.insert(*viewport, info);
+    }
+    let ctx = egui::Context::default();
+    // Windows of their own, as eframe makes them.
+    ctx.set_embed_viewports(false);
+    let mut tab = None;
+    let mut output = ctx.run_ui(input, |ui| {
+        for viewport in open {
+            let builder = egui::ViewportBuilder::default();
+            ui.ctx()
+                .show_viewport_deferred(*viewport, builder, |_, _| {});
+        }
+        tab = close_front(ui.ctx(), tabs);
+    });
+    output.textures_delta.clear();
+    let closed = output
+        .viewport_output
+        .iter()
+        .filter(|(_, viewport)| viewport.commands.contains(&egui::ViewportCommand::Close))
+        .map(|(id, _)| *id)
+        .collect();
+    (tab, closed)
+}
+
+#[test]
+fn close_tab_closes_each_window_without_tabs_and_leaves_the_tab_behind_it() {
+    let tabs = TabWindowHost::restore([1], Placement::default());
+    let window = TabWindowHost::viewport_id(tabs.focused_window().unwrap());
+    let without_tabs = [
+        settings_viewport_id(),
+        doji_viewport_id(),
+        alerts_viewport_id(),
+        script_editor_viewport_id(),
+        financials::viewport_id(),
+    ];
+    let open: Vec<_> = without_tabs.into_iter().chain([window]).collect();
+    for focused in without_tabs {
+        assert_eq!(close_tab_with(&tabs, &open, focused), (None, vec![focused]));
+    }
+    // The tab window itself is never told to close: its tab is the app's to close, and may ask.
+    assert_eq!(close_tab_with(&tabs, &open, window), (Some(1), Vec::new()));
 }
 
 #[test]

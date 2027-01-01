@@ -126,8 +126,11 @@
   (`native_bridge::x11_pointer`, one cached connection, button 1 from the mask). Wayland has no
   cursor or window positions: a lone tab uses OS drag, no drop onto another window, merge via
   **Move Tab to Window**.
-- macOS menus emit `NativeCommand`s. Windows/Linux: `ui::shortcut` for tab create/close; next/previous
-  tab everywhere. No menu bar there, so Settings is Ctrl+, or the strip's settings button (left of
+- macOS menus emit `NativeCommand`s. They belong to the app, so one also arrives while a window
+  without tabs (Settings, Alerts, the script alert editor, Financials, Doji's own) has the
+  keyboard. Close Tab (⌘W) then closes that window as its close button would
+  (`TabWindowHost::close_target`), never the tab behind it. Windows/Linux: `ui::shortcut`
+  for tab create/close; next/previous tab everywhere. No menu bar there, so Settings is Ctrl+, or the strip's settings button (left of
   the window buttons), both `TabRequest::OpenSettings`. macOS: Settings… in its menu, no button.
 - A window left maximized is built maximized (`Placement::apply`), at its saved place, so its first frame is drawn at the size it is shown at and the OS puts it on the display it was left on; `degenview-eframe` holds it hidden until that frame is painted. A window left fullscreen is built as an ordinary window and switched into fullscreen after it has drawn (one made fullscreen from the start opens on the main display; `Opening`). Where the OS ignores a hidden window's maximized state (X11 window managers), the same switch maximizes it after the first draw. A window manager may also maximize a large new window by itself (GNOME does), so a maximized window opening fullscreen is still switched (`Opening::reached`).
 - macOS full screen is View ▸ Enter Full Screen (⌃⌘F): AppKit's `toggleFullScreen:` with no target,

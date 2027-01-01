@@ -356,6 +356,15 @@ impl State {
     }
 }
 
+/// What File ▸ Close Tab (⌘W) closes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CloseTarget {
+    /// The tab showing in the tab window in front.
+    Tab(TabId),
+    /// A window that holds no tabs (Settings, Alerts and the like), as its close button would.
+    Window(ViewportId),
+}
+
 #[derive(Clone, Default)]
 pub struct TabWindowHost {
     state: Arc<Mutex<State>>,
@@ -1032,6 +1041,30 @@ impl TabWindowHost {
         let window = state.focused()?;
         state.windows.window(window).map(|window| window.active)
     }
+
+    /// What Close Tab closes while the viewports in `focused` have the keyboard. The menu belongs
+    /// to the app, not to a window, so its command also arrives while Settings is in front, and
+    /// the tab window last worked in must then stay as it is. A window without tabs is known by
+    /// what it is not, so one added later needs no entry here. With no window focused it is the
+    /// tab window that was in front last.
+    pub fn close_target(
+        &self,
+        focused: impl IntoIterator<Item = ViewportId>,
+    ) -> Option<CloseTarget> {
+        let tab_windows: Vec<ViewportId> = self
+            .lock()
+            .windows
+            .windows()
+            .iter()
+            .map(|window| Self::viewport_id(window.id))
+            .collect();
+        focused
+            .into_iter()
+            // The root is the hidden coordinator: closing it would quit the app.
+            .find(|viewport| *viewport != ViewportId::ROOT && !tab_windows.contains(viewport))
+            .map(CloseTarget::Window)
+            .or_else(|| self.focused_tab().map(CloseTarget::Tab))
+    }
 }
 
 /// Where the cursor sits relative to a window's top-left while it carries a torn-off tab: over
@@ -1103,6 +1136,47 @@ mod tests {
         let reopened = host.focused_window().expect("a window holds the new tab");
         assert_ne!(reopened, closed);
         assert_eq!(host.window_of(2), Some(reopened));
+    }
+
+    #[test]
+    fn close_tab_closes_the_focused_window_when_it_holds_no_tabs() {
+        let host = TabWindowHost::restore([1, 2], Placement::default());
+        let home = host.focused_window().unwrap();
+        host.note_focused(home);
+        let settings = ViewportId::from_hash_of("settings");
+        assert_eq!(
+            host.close_target([settings]),
+            Some(CloseTarget::Window(settings)),
+            "not the tab behind it"
+        );
+        // With every tab window closed (macOS keeps running) there is still a window to close.
+        let empty = TabWindowHost::default();
+        assert_eq!(
+            empty.close_target([settings]),
+            Some(CloseTarget::Window(settings))
+        );
+        assert_eq!(empty.close_target([]), None);
+    }
+
+    #[test]
+    fn close_tab_closes_the_tab_showing_in_the_focused_tab_window() {
+        let host = TabWindowHost::restore([1, 2, 3], Placement::default());
+        let home = host.focused_window().unwrap();
+        host.apply(home, vec![TabBarEvent::MoveToNewWindow(3)]);
+        let second = host.window_of(3).unwrap();
+        for (window, tab) in [(home, 1), (second, 3)] {
+            host.note_focused(window);
+            assert_eq!(
+                host.close_target([TabWindowHost::viewport_id(window)]),
+                Some(CloseTarget::Tab(tab))
+            );
+        }
+        // Nothing says it has the keyboard, or only the hidden root does: the last one in front.
+        assert_eq!(host.close_target([]), Some(CloseTarget::Tab(3)));
+        assert_eq!(
+            host.close_target([ViewportId::ROOT]),
+            Some(CloseTarget::Tab(3))
+        );
     }
 
     #[test]

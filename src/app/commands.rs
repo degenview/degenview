@@ -2,6 +2,7 @@ use super::AppAction;
 use super::DegenViewApp;
 use super::now_ms;
 use super::tabs::TabContent;
+use super::window::close_front;
 use crate::host::settings::SettingsHost;
 use crate::host::tab::window::TabRequest;
 use crate::host::tradingview::Start;
@@ -55,7 +56,7 @@ impl DegenViewApp {
                     self.add_tab(window);
                 }
                 NativeCommand::CloseTab => {
-                    if let Some(tab) = self.tabs.windows().focused_tab() {
+                    if let Some(tab) = close_front(ctx, self.tabs.windows()) {
                         self.tabs.request_close(ctx, tab);
                     }
                 }

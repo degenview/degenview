@@ -48,7 +48,7 @@ pub(super) struct FinancialsWindow {
     shown: Arc<Mutex<Shown>>,
 }
 
-fn viewport_id() -> egui::ViewportId {
+pub(super) fn viewport_id() -> egui::ViewportId {
     egui::ViewportId::from_hash_of("degenview-financials")
 }
 
