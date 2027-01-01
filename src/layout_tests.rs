@@ -1073,7 +1073,7 @@ fn a_view_naming_the_store_is_found_however_it_is_written() {
     assert!(
         !beyond("fn f() { crate::store::scripts::ScriptStore::default_location(); }").is_empty()
     );
-    assert!(!beyond("use super::super::super::store as saved;").is_empty());
+    assert!(!beyond("use super::super::store as saved;").is_empty());
     assert!(beyond("use crate::store::sync::Elsewhere;").is_empty());
     assert!(beyond("#[cfg(test)]\nuse crate::store::Store;").is_empty());
     assert!(is_declared_for_tests("ui/trade/sheet_gallery.rs"));
