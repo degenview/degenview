@@ -11,9 +11,9 @@ use crate::model::{Caps, Drawing, Geometry, Tool};
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::chart::settings::style::{number_field, picker_row};
 use crate::ui::drawing::template_save::replace_question_id;
+use crate::ui::drawing::tool_icon::tool_icon;
 use crate::ui::icons::Icon;
 use crate::ui::kit::date_picker;
-use crate::ui::workspace::tool_sidebar::tool_icon;
 use crate::ui::{
     kit::{self, sheet},
     settings::card,

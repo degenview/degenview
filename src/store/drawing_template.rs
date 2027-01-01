@@ -14,6 +14,7 @@ use crate::clock::now_ms;
 use crate::model::chart::template::{TemplateError, TemplateId, new_user_id};
 use crate::model::drawings::synced::Reach;
 use crate::model::drawings::template::{DrawingTemplate, TemplateBook, style_for};
+use crate::model::drawings::tool_menu::ToolMenu;
 use crate::model::{CursorMode, DrawingStyle, Tool};
 use crate::store::{Document, SharedStore, Store};
 use degenview_market_core::lock::lock;
@@ -167,28 +168,44 @@ impl Default for DrawingPrefs {
 }
 
 impl DrawingPrefs {
+    /// The tool the tile of `menu` shows and arms: the last one used from it.
+    pub const fn menu_tool(&self, menu: ToolMenu) -> Tool {
+        match menu {
+            ToolMenu::Lines => self.line_tool,
+            ToolMenu::Fib => self.fib_tool,
+            ToolMenu::Patterns => self.pattern_tool,
+            ToolMenu::Forecast => self.forecast_tool,
+            ToolMenu::Shapes => self.group_tool,
+            ToolMenu::Notes => self.note_tool,
+        }
+    }
+
+    const fn menu_tool_mut(&mut self, menu: ToolMenu) -> &mut Tool {
+        match menu {
+            ToolMenu::Lines => &mut self.line_tool,
+            ToolMenu::Fib => &mut self.fib_tool,
+            ToolMenu::Patterns => &mut self.pattern_tool,
+            ToolMenu::Forecast => &mut self.forecast_tool,
+            ToolMenu::Shapes => &mut self.group_tool,
+            ToolMenu::Notes => &mut self.note_tool,
+        }
+    }
+
+    /// Remembers `tool` as the one the tile of its menu shows, when it is in one.
+    pub fn remember_tool(&mut self, tool: Tool) {
+        if let Some(menu) = ToolMenu::of(tool) {
+            *self.menu_tool_mut(menu) = tool;
+        }
+    }
+
     /// The prefs with each tile's tool brought back to one its menu holds, so a stored value
     /// that names something else (a hand-edited row) cannot leave a tile with the wrong glyph.
     pub fn sanitized(mut self) -> Self {
-        use crate::model::ToolGroup;
         let defaults = Self::default();
-        if !ToolGroup::MENU.contains(&self.group_tool.spec().group) {
-            self.group_tool = defaults.group_tool;
-        }
-        if !ToolGroup::LINE_MENU.contains(&self.line_tool.spec().group) {
-            self.line_tool = defaults.line_tool;
-        }
-        if !ToolGroup::NOTE_MENU.contains(&self.note_tool.spec().group) {
-            self.note_tool = defaults.note_tool;
-        }
-        if !ToolGroup::PATTERN_MENU.contains(&self.pattern_tool.spec().group) {
-            self.pattern_tool = defaults.pattern_tool;
-        }
-        if !ToolGroup::FORECAST_MENU.contains(&self.forecast_tool.spec().group) {
-            self.forecast_tool = defaults.forecast_tool;
-        }
-        if !ToolGroup::FIB_MENU.contains(&self.fib_tool.spec().group) {
-            self.fib_tool = defaults.fib_tool;
+        for menu in ToolMenu::ALL {
+            if !menu.contains(self.menu_tool(menu)) {
+                *self.menu_tool_mut(menu) = defaults.menu_tool(menu);
+            }
         }
         self.cursor = self.cursor.resting();
         self

@@ -27,8 +27,16 @@ parity checklist at the end is a manual test matrix, not a result.
 
 ## Tool strip tiles
 
+`ui/workspace/tool_sidebar/` is the strip. `entries.rs` lists what is on it, from the top and from the
+bottom, and says of each entry whether it gives way on a short window; `layout.rs` is the one place that
+puts entries into the strip; `tile.rs` draws a tile and its label; `flyout.rs` holds the menus beside
+tiles. A new tile is a new entry. Which tools a menu lists, and under which headings, is
+`model/drawings/tool_menu.rs` (`ToolMenu`) over the tools' own groups; which of them the tile shows is
+`DrawingPrefs::menu_tool`. What the pointer holds, by which the strip and the favorites bar light their
+buttons, is a `Hand` (`ui/workspace/hand.rs`).
+
 Every tile of the rail that opens a menu (Cursors, Lines, Fibonacci and Gann, Patterns, Forecasting,
-Shapes, Text and notes) follows one rule, `tool_sidebar::flyout_tile`, so a click never means two
+Shapes, Text and notes) follows one rule, `Flyout::show_tile` (`ui/workspace/tool_sidebar/flyout.rs`), so a click never means two
 things. Observed on TradingView, signed in, on its Cursor, Trendline, Fib and Measure tiles:
 
 - **The tile arms what it shows**, the last tool used from its menu, and opens nothing. Arming

@@ -6,6 +6,7 @@ use crate::model::{CursorMode, Drawing, DrawingStyle, MagnetMode, Tool};
 use crate::store::drawing_template::{DrawingPrefs, DrawingTemplateStore};
 use crate::ui::TemplateSaveDialog;
 use crate::ui::drawing::properties::DrawingProperties;
+use crate::ui::workspace::hand::Hand;
 
 pub(in crate::workspace) struct DrawingTools {
     pub(super) active: Tool,
@@ -89,6 +90,15 @@ impl DrawingTools {
     /// The cursor the user chose, whether or not a tool holds the pointer now.
     pub(in crate::workspace) fn chosen_cursor(&self) -> CursorMode {
         self.cursor
+    }
+
+    /// What the pointer holds, for the views that light a button by it.
+    pub(in crate::workspace) fn hand(&self) -> Hand {
+        Hand {
+            tool: self.active,
+            zoom_armed: self.zoom_armed,
+            cursor: self.chosen_cursor(),
+        }
     }
 
     /// Puts the pointer on `mode`: any armed drawing tool and Zoom In are put down.

@@ -198,8 +198,8 @@ Read [chart overlays](../chart-overlays.md) first.
   variant, a projection (`shape::shape`; `line_shapes::project` for lines/channels/pitchforks;
   `pattern_shapes::project` for patterns/Elliott waves/cycles) and an icon. Controller, toolbar,
   dialog and tests (`every_tool_…` loops over `Tool::GROUPED`) pick it up. No `match tool` in
-  pointer handling. Flyouts: `ToolGroup::MENU`, `LINE_MENU`, `NOTE_MENU`, `PATTERN_MENU`,
-  `FORECAST_MENU`, `FIB_MENU`. Over four anchors needs the fixtures' seven: every-tool loops slice a
+  pointer handling. Flyouts: `ToolMenu` (`model/drawings/tool_menu.rs`) over `ToolGroup::MENU`,
+  `LINE_MENU`, `NOTE_MENU`, `PATTERN_MENU`, `FORECAST_MENU`, `FIB_MENU`. Over four anchors needs the fixtures' seven: every-tool loops slice a
   seven-point array by `Placement::Points(n)`.
 - Fibonacci/Gann (`fib_shapes`, `gann_shapes`; maths `model::{fib, gann, fib_style}`,
   `ui::drawing::geometry::fib`): levels in `DrawingStyle.fib: Option<FibStyle>` (`None` = tool defaults, so

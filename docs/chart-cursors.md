@@ -50,11 +50,11 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
   position, which is a frame behind). Only when the dot hid the pointer on the last frame, only the
   chart the pointer is over, on the plot and the script panes. Live only; snapshots never contain
   it.
-- **Tile and menu.** `tool_sidebar::cursor_tile` is a `flyout_tile` like the rail's other menu
+- **Tile and menu.** `Flyout::Cursors` opens from a tile that acts like the rail's other menu
   tiles ([Tool strip tiles](drawing-tools.md#tool-strip-tiles)). With a drawing tool or Zoom In in hand a click
   picks the chosen cursor the tile shows (`SetCursor(chosen_cursor())`, which also puts them down,
   as Esc does) and opens nothing; with the cursor already in hand (the tile is lit) the same click
-  opens the menu (`ui/workspace/cursor_menu.rs`), and shuts it again. The tile's arrow and Right arrow
+  opens the menu (`ui/workspace/tool_sidebar/cursor_menu.rs`), and shuts it again. The tile's arrow and Right arrow
   while the tile has focus open it without picking; a right-click does nothing. Width is measured from the labels (`cursor_menu::width`), never guessed; the picked row is a light
   plate with dark text so it reads in both themes.
 

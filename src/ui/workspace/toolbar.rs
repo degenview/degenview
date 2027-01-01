@@ -1,67 +1,72 @@
 //! The chart window's toolbar, on the shared flat bar (`ui::kit::bar`). Left to right: the symbol
 //! of the focused chart, the timeframe, Indicators, the chart type, Replay and Alert (the last two
 //! icon only), Undo and Redo, in groups divided by separators. On the right: the layout menu, the
-//! chart grid menu (presets and linking), chart settings, the snapshot menu, Portfolio, Pine Studio and the watchlist toggle. The replay
-//! bar under it (`replay_bar.rs`) uses the same flat style. The symbol, chart type, Indicators and
-//! chart settings act on the focused chart.
+//! chart grid menu (presets and linking), chart settings, the snapshot menu, Portfolio, Pine Studio
+//! and the watchlist toggle. The replay bar under it (`ui/replay/bar.rs`) uses the same flat style.
+//! The symbol, chart type, Indicators and chart settings act on the focused chart.
 
 use crate::i18n::tr;
 use crate::model::{ChartSyncSettings, ChartType};
 use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::chart::type_menu;
-use crate::ui::icons::{self, Icon};
+use crate::ui::icons::Icon;
+use crate::ui::kit::BOLD;
 use crate::ui::kit::bar::{self, Glyph};
-use crate::ui::kit::timeframe_picker::{self, TimeframePick};
-use crate::ui::kit::{self, BOLD, REGULAR, SEMIBOLD, size};
+use crate::ui::kit::timeframe_picker::{self, TimeframePick, TimeframePickerInput};
 use crate::ui::shortcut;
 use crate::ui::theme;
 use crate::ui::workspace::grid::menu::{self as grid_menu, GridMenu};
+use crate::ui::workspace::layout_menu::{self, LayoutMenu};
+use crate::ui::workspace::snapshot_menu::{self, SnapshotMenu};
 use degenview_chart_core::grid;
-use degenview_market_core::{DataSource, Listing, Timeframe};
-use eframe::egui::{self, Color32, Id, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
+use degenview_market_core::{DataSource, Timeframe};
+use eframe::egui::{Response, Ui};
 use std::sync::Arc;
 
 pub struct ToolbarInput<'a> {
-    pub timeframe: Timeframe,
-    /// `false` when no chart would take a pick: a portfolio card in focus, timeframes unlinked.
-    pub can_pick_timeframe: bool,
-    /// The custom timeframes pinned in the timeframe picker.
-    pub pinned: &'a [Timeframe],
-    /// The presets removed from the picker.
-    pub hidden: &'a [Timeframe],
-    /// The favorite timeframes, shown as buttons after the timeframe button.
-    pub favorites: &'a [Timeframe],
-    /// The market sources of the tab's charts: the picker warns of one that cannot draw a
-    /// timeframe.
-    pub sources: &'a [Listing],
-    /// `None` on a tab with no chart to arrange.
-    pub grid: Option<GridMenu>,
-    pub layout_name: &'a str,
-    pub unsaved: bool,
-    pub autosave: AutosaveState,
-    /// `(id, name)` of every saved layout, and which one is open.
-    pub layouts: &'a [(u64, String)],
-    pub active_layout: Option<u64>,
-    pub watchlist_visible: bool,
-    pub market_flow_visible: bool,
-    pub news_visible: bool,
-    /// Doji's window is open.
-    pub doji_visible: bool,
-    pub object_tree_visible: bool,
-    /// There is a chart to list the objects of (or a tree to close).
-    pub can_list_objects: bool,
     /// The market the focused chart shows, as its exchange names it; `None` with no chart.
     pub symbol: Option<&'a str>,
     /// The focused market chart the chart type, Indicators and settings buttons act on; `None`
     /// on an empty tab or with a portfolio card focused.
     pub chart: Option<ToolbarChart>,
+    /// The timeframe the tab is on and the picker's lists; the favorites are buttons of their own.
+    pub timeframe: TimeframePickerInput<'a>,
+    /// `false` when no chart would take a pick: a portfolio card in focus, timeframes unlinked.
+    pub can_pick_timeframe: bool,
+    pub replay: ReplayState,
+    pub history: HistoryState,
+    pub layout: LayoutMenu<'a>,
+    /// `None` on a tab with no chart to arrange.
+    pub grid: Option<GridMenu>,
+    /// What the camera menu needs: whether a snapshot is under way, and what the hosted rows lack.
+    pub snapshot: SnapshotMenu<'a>,
+    pub panels: PanelsState,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ReplayState {
+    pub open: bool,
+    /// There is a market to replay (or a replay to close).
+    pub available: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct HistoryState {
     pub can_undo: bool,
     pub can_redo: bool,
-    pub replay_open: bool,
-    /// There is a market to replay (or a replay to close).
-    pub can_replay: bool,
-    /// What the camera menu needs: whether a snapshot is under way, and what the hosted rows lack.
-    pub snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu<'a>,
+}
+
+/// What opens beside the charts, and whether it is open now: the button of each is lit.
+#[derive(Clone, Copy, Debug)]
+pub struct PanelsState {
+    /// Doji's window.
+    pub doji: bool,
+    pub market_flow: bool,
+    pub news: bool,
+    pub object_tree: bool,
+    /// There is a chart to list the objects of (or a tree to close).
+    pub can_list_objects: bool,
+    pub watchlist: bool,
 }
 
 /// What the toolbar needs of the focused chart.
@@ -82,16 +87,6 @@ pub struct ToolbarChart {
     pub indicators: bool,
 }
 
-/// What the layout menu's Autosave row shows.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct AutosaveState {
-    /// The tab is on a saved layout; an unnamed tab has nothing to autosave.
-    pub available: bool,
-    pub on: bool,
-    /// The last autosave did not reach disk.
-    pub failed: bool,
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ToolbarAction {
     SetTimeframe(Timeframe),
@@ -108,14 +103,8 @@ pub enum ToolbarAction {
     ApplyPreset(grid::Preset),
     /// What the tab's charts share, from the grid menu's link column.
     SetSync(ChartSyncSettings),
-    SaveLayout,
-    ToggleAutosave,
-    NewLayout,
-    CopyLayout,
-    RenameLayout,
-    OpenLayout(u64),
-    ImportTradingView,
-    DeleteLayout(u64),
+    /// A row of the layout menu.
+    Layout(layout_menu::Pick),
     ToggleWatchlist,
     ToggleMarketFlow,
     ToggleNews,
@@ -130,12 +119,8 @@ pub enum ToolbarAction {
     ToggleReplay,
     /// Start a price alert on the focused chart's market.
     CreateAlert,
-    /// Take this snapshot of the focused chart.
-    Snapshot(crate::model::chart::snapshot::SnapshotAction),
-    /// Start choosing which part of the charts to capture.
-    SelectPortion,
-    /// Open the Snapshots page of Settings.
-    SnapshotSettings,
+    /// A row of the camera menu, for the focused chart.
+    Snapshot(snapshot_menu::Pick),
     Undo,
     Redo,
 }
@@ -170,73 +155,42 @@ pub fn show(ui: &mut Ui, input: &ToolbarInput) -> Vec<ToolbarAction> {
         ui,
         &left_items(input),
         &right_items(input),
-        |ui, menu, response, actions| match menu {
-            Menu::ChartType => {
-                if let Some(chart) = input.chart
-                    && let Some(picked) = type_menu::menu(
-                        ui,
-                        response,
-                        (chart.source, chart.has_volume),
-                        chart.chart_type,
-                        chart.id,
-                    )
-                {
-                    actions.push(ToolbarAction::SetChartType(picked));
-                }
-            }
-            Menu::Timeframe => {
-                let picker = timeframe_picker::TimeframePickerInput {
-                    current: input.timeframe,
-                    pinned: input.pinned,
-                    hidden: input.hidden,
-                    favorites: input.favorites,
-                    sources: input.sources,
-                };
-                match timeframe_picker::show(ui, response, &picker) {
-                    Some(TimeframePick::Chart(timeframe)) => {
-                        actions.push(ToolbarAction::SetTimeframe(timeframe));
-                    }
-                    Some(TimeframePick::ChartAndKeep(timeframe)) => {
-                        actions.push(ToolbarAction::KeepAndSetTimeframe(timeframe));
-                    }
-                    Some(TimeframePick::Edit(edit)) => {
-                        actions.push(ToolbarAction::EditTimeframes(edit));
-                    }
-                    None => {}
-                }
-            }
-            Menu::Grid => {
-                match input
-                    .grid
-                    .as_ref()
-                    .and_then(|menu| grid_menu::show(ui, response, menu))
-                {
-                    Some(grid_menu::Pick::Preset(preset)) => {
-                        actions.push(ToolbarAction::ApplyPreset(preset));
-                    }
-                    Some(grid_menu::Pick::Sync(sync)) => {
-                        actions.push(ToolbarAction::SetSync(sync));
-                    }
-                    None => {}
-                }
-            }
-            Menu::Layout => layout_popup(ui, response, input, actions),
-            Menu::Snapshot => {
-                match crate::ui::workspace::snapshot_menu::menu(ui, response, &input.snapshot) {
-                    Some(crate::ui::workspace::snapshot_menu::Pick::Take(picked)) => {
-                        actions.push(ToolbarAction::Snapshot(picked));
-                    }
-                    Some(crate::ui::workspace::snapshot_menu::Pick::SelectPortion) => {
-                        actions.push(ToolbarAction::SelectPortion);
-                    }
-                    Some(crate::ui::workspace::snapshot_menu::Pick::Configure) => {
-                        actions.push(ToolbarAction::SnapshotSettings);
-                    }
-                    None => {}
-                }
-            }
-        },
+        |ui, menu, response, actions| actions.extend(show_menu(ui, menu, response, input)),
     )
+}
+
+/// Draws the popup `menu` of the button `response` came from, and returns what was picked in it.
+fn show_menu(
+    ui: &mut Ui,
+    menu: Menu,
+    response: &Response,
+    input: &ToolbarInput,
+) -> Option<ToolbarAction> {
+    match menu {
+        Menu::ChartType => {
+            let chart = input.chart?;
+            let market = (chart.source, chart.has_volume);
+            type_menu::menu(ui, response, market, chart.chart_type, chart.id)
+                .map(ToolbarAction::SetChartType)
+        }
+        Menu::Timeframe => {
+            timeframe_picker::show(ui, response, &input.timeframe).map(|pick| match pick {
+                TimeframePick::Chart(timeframe) => ToolbarAction::SetTimeframe(timeframe),
+                TimeframePick::ChartAndKeep(timeframe) => {
+                    ToolbarAction::KeepAndSetTimeframe(timeframe)
+                }
+                TimeframePick::Edit(edit) => ToolbarAction::EditTimeframes(edit),
+            })
+        }
+        Menu::Grid => grid_menu::show(ui, response, input.grid.as_ref()?).map(|pick| match pick {
+            grid_menu::Pick::Preset(preset) => ToolbarAction::ApplyPreset(preset),
+            grid_menu::Pick::Sync(sync) => ToolbarAction::SetSync(sync),
+        }),
+        Menu::Layout => layout_menu::menu(ui, response, &input.layout).map(ToolbarAction::Layout),
+        Menu::Snapshot => {
+            snapshot_menu::menu(ui, response, &input.snapshot).map(ToolbarAction::Snapshot)
+        }
+    }
 }
 
 fn left_items(input: &ToolbarInput) -> Vec<Item> {
@@ -272,8 +226,8 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
     // favorites.
     items.extend(
         timeframe_picker::bar_buttons(
-            input.timeframe,
-            input.favorites,
+            input.timeframe.current,
+            input.timeframe.favorites,
             Menu::Timeframe,
             ToolbarAction::SetTimeframe,
         )
@@ -314,11 +268,11 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
 
     let mut replay = Button::new(
         "replay",
-        replay_tooltip(input.replay_open, input.can_replay),
+        replay_tooltip(input.replay.open, input.replay.available),
     )
     .icon(Icon::Rewind)
-    .enabled(input.can_replay || input.replay_open)
-    .active(input.replay_open)
+    .enabled(input.replay.available || input.replay.open)
+    .active(input.replay.open)
     .on_click(ToolbarAction::ToggleReplay);
     replay.tint = Some(theme::REPLAY);
     items.push(Item::Button(replay));
@@ -340,7 +294,7 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
             tr!("Undo ({shortcut})", shortcut = shortcut::UNDO.label()),
         )
         .icon(Icon::Undo)
-        .enabled(input.can_undo)
+        .enabled(input.history.can_undo)
         .on_click(ToolbarAction::Undo),
     ));
     items.push(Item::Button(
@@ -349,7 +303,7 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
             tr!("Redo ({shortcut})", shortcut = shortcut::REDO.label()),
         )
         .icon(Icon::Redo)
-        .enabled(input.can_redo)
+        .enabled(input.history.can_redo)
         .on_click(ToolbarAction::Redo),
     ));
     items
@@ -357,19 +311,19 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
 
 /// In display order, left to right.
 fn right_items(input: &ToolbarInput) -> Vec<Item> {
-    let help = if input.autosave.failed {
+    let help = if input.layout.autosave.failed {
         tr!(
             "{layout} — Autosave could not save; choose Save layout",
-            layout = input.layout_name
+            layout = input.layout.name
         )
-    } else if input.unsaved {
-        tr!("{layout} — unsaved changes", layout = input.layout_name)
+    } else if input.layout.unsaved {
+        tr!("{layout} — unsaved changes", layout = input.layout.name)
     } else {
-        input.layout_name.to_owned()
+        input.layout.name.to_owned()
     };
     let mut layout = Button::new("layout", help.clone());
-    layout.label = Some(input.layout_name.to_owned());
-    layout.suffix = input.unsaved.then(|| tr!("(unsaved)").to_owned());
+    layout.label = Some(input.layout.name.to_owned());
+    layout.suffix = input.layout.unsaved.then(|| tr!("(unsaved)").to_owned());
     layout.chevron = true;
     layout.menu = Some(Menu::Layout);
     layout.access = Some(tr!("Layout: {help}", help = help));
@@ -385,18 +339,18 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
         .busy(input.snapshot.working);
     snapshot.menu = Some(Menu::Snapshot);
 
-    let watchlist_tip = if input.watchlist_visible {
+    let watchlist_tip = if input.panels.watchlist {
         tr!("Hide Watchlists")
     } else {
         tr!("Show Watchlists")
     };
     let tree_hint = shortcut::OBJECT_TREE.label();
-    let object_tree_tip = if input.object_tree_visible {
+    let object_tree_tip = if input.panels.object_tree {
         tr!("Hide object tree ({shortcut})", shortcut = tree_hint)
     } else {
         tr!("Show object tree ({shortcut})", shortcut = tree_hint)
     };
-    let doji_tip = if input.doji_visible {
+    let doji_tip = if input.panels.doji {
         tr!(
             "Hide Doji ({shortcut})",
             shortcut = shortcut::TOGGLE_DOJI.label()
@@ -407,12 +361,12 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
             shortcut = shortcut::TOGGLE_DOJI.label()
         )
     };
-    let market_flow_tip = if input.market_flow_visible {
+    let market_flow_tip = if input.panels.market_flow {
         tr!("Hide Market Flow")
     } else {
         tr!("Show Market Flow")
     };
-    let news_tip = if input.news_visible {
+    let news_tip = if input.panels.news {
         tr!("Hide News")
     } else {
         tr!("Show News")
@@ -444,283 +398,45 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
         Item::Button(
             Button::new("doji", doji_tip)
                 .icon(Icon::Doji)
-                .active(input.doji_visible)
+                .active(input.panels.doji)
                 .on_click(ToolbarAction::ToggleDoji),
         ),
         Item::Button(
             Button::new("market-flow", market_flow_tip)
                 .icon(Icon::Flame)
-                .active(input.market_flow_visible)
+                .active(input.panels.market_flow)
                 .on_click(ToolbarAction::ToggleMarketFlow),
         ),
         Item::Button(
             Button::new("news", news_tip)
                 .icon(Icon::Newspaper)
-                .active(input.news_visible)
+                .active(input.panels.news)
                 .on_click(ToolbarAction::ToggleNews),
         ),
         Item::Button(
             Button::new("object-tree", object_tree_tip)
                 .icon(Icon::Layers)
-                .active(input.object_tree_visible)
-                .enabled(input.can_list_objects)
+                .active(input.panels.object_tree)
+                .enabled(input.panels.can_list_objects)
                 .on_click(ToolbarAction::ToggleObjectTree),
         ),
         Item::Button(
             Button::new("watchlist", watchlist_tip)
                 .icon(Icon::List)
-                .active(input.watchlist_visible)
+                .active(input.panels.watchlist)
                 .on_click(ToolbarAction::ToggleWatchlist),
         ),
     ]
-}
-
-/// The menu under the layout button: what can be done with the layout.
-fn layout_popup(
-    ui: &mut Ui,
-    response: &Response,
-    input: &ToolbarInput,
-    actions: &mut Vec<ToolbarAction>,
-) {
-    // As wide as the fixed rows and the layout names need. A layout row also holds a trash button
-    // at its end, which the two em spaces stand in for when measuring.
-    let save_hint = shortcut::SAVE.label();
-    let mut rows: Vec<(&str, Option<&str>)> = vec![
-        (tr!("Save layout"), Some(&save_hint)),
-        (tr!("Autosave"), None),
-        (tr!("New layout"), None),
-        (tr!("Make a copy"), None),
-        (tr!("Rename"), None),
-        (tr!("Import from TradingView…"), None),
-    ];
-    rows.extend(
-        input
-            .layouts
-            .iter()
-            .map(|(_, name)| (name.as_str(), Some("\u{2003}\u{2003}"))),
-    );
-    kit::fitted_menu_rows(ui, response, egui::RectAlign::BOTTOM_END, &rows, |ui| {
-        if kit::menu_item_with_shortcut(
-            ui,
-            Icon::Download,
-            tr!("Save layout"),
-            Some(&shortcut::SAVE.label()),
-            true,
-            false,
-        ) {
-            actions.push(ToolbarAction::SaveLayout);
-            ui.close();
-        }
-        if autosave_row(ui, input.autosave) {
-            actions.push(ToolbarAction::ToggleAutosave);
-            ui.close();
-        }
-        kit::menu_separator(ui);
-        if kit::menu_item(ui, Icon::Plus, tr!("New layout"), true, false) {
-            actions.push(ToolbarAction::NewLayout);
-            ui.close();
-        }
-        if kit::menu_item(
-            ui,
-            Icon::CopyDoc,
-            tr!("Make a copy"),
-            input.active_layout.is_some(),
-            false,
-        ) {
-            actions.push(ToolbarAction::CopyLayout);
-            ui.close();
-        }
-        if kit::menu_item(
-            ui,
-            Icon::Pencil,
-            tr!("Rename"),
-            input.active_layout.is_some(),
-            false,
-        ) {
-            actions.push(ToolbarAction::RenameLayout);
-            ui.close();
-        }
-        if kit::menu_item(
-            ui,
-            Icon::Download,
-            tr!("Import from TradingView…"),
-            true,
-            false,
-        ) {
-            actions.push(ToolbarAction::ImportTradingView);
-            ui.close();
-        }
-        if !input.layouts.is_empty() {
-            kit::menu_separator(ui);
-            ui.add_space(2.0);
-            ui.horizontal(|ui| {
-                ui.add_space(10.0);
-                ui.label(kit::text(
-                    tr!("Layouts"),
-                    size::CAPTION + 0.5,
-                    SEMIBOLD,
-                    theme::text_tertiary(),
-                ));
-            });
-            ui.add_space(4.0);
-            for (id, name) in input.layouts {
-                match layout_row(ui, *id, name, input.active_layout == Some(*id)) {
-                    Some(LayoutRow::Open) => {
-                        actions.push(ToolbarAction::OpenLayout(*id));
-                        ui.close();
-                    }
-                    Some(LayoutRow::Delete) => {
-                        actions.push(ToolbarAction::DeleteLayout(*id));
-                        ui.close();
-                    }
-                    None => {}
-                }
-            }
-        }
-    });
-}
-
-/// The Autosave toggle: a check while it is on, dimmed for a tab with no saved layout, and a
-/// warning tint when the last autosave failed.
-fn autosave_row(ui: &mut Ui, state: AutosaveState) -> bool {
-    let width = ui.available_width();
-    let sense = if state.available {
-        Sense::click()
-    } else {
-        Sense::hover()
-    };
-    let (rect, response) = ui.allocate_exact_size(vec2(width, 24.0), sense);
-    let hovered = state.available && response.hovered();
-    let painter = ui.painter();
-    if hovered {
-        painter.rect_filled(rect, 5.0, theme::selected_tint(true));
-    }
-    let color = if state.available {
-        theme::text_primary()
-    } else {
-        theme::text_tertiary()
-    };
-    if state.on {
-        icons::paint(
-            painter,
-            Rect::from_center_size(pos2(rect.left() + 16.0, rect.center().y), Vec2::splat(11.0)),
-            Icon::Check,
-            color,
-        );
-    }
-    let label = kit::galley(
-        ui,
-        tr!("Autosave"),
-        size::BODY,
-        REGULAR,
-        color,
-        width - 70.0,
-    );
-    let label_width = label.size().x;
-    painter.galley(
-        pos2(rect.left() + 32.0, rect.center().y - label.size().y / 2.0),
-        label,
-        color,
-    );
-    if state.failed {
-        icons::paint(
-            painter,
-            Rect::from_center_size(
-                pos2(rect.left() + 32.0 + label_width + 14.0, rect.center().y),
-                Vec2::splat(11.0),
-            ),
-            Icon::TriangleFill,
-            if hovered { Color32::WHITE } else { kit::ORANGE },
-        );
-    }
-    let response = crate::ui::accessibility::label(
-        response,
-        if state.on {
-            tr!("Autosave, on")
-        } else {
-            tr!("Autosave, off")
-        },
-    );
-    let response = if state.available {
-        response.on_hover_text(if state.failed {
-            tr!("The last autosave could not be written. Choose Save layout.")
-        } else {
-            tr!("Write changes to this layout a moment after you make them.")
-        })
-    } else {
-        response.on_hover_text(tr!(
-            "Save the layout first, then Autosave can keep it up to date."
-        ))
-    };
-    state.available && response.clicked()
-}
-
-enum LayoutRow {
-    Open,
-    Delete,
-}
-
-/// A saved layout in the menu: a check on the open one, the name, and a trash button on hover.
-fn layout_row(ui: &mut Ui, id: u64, name: &str, current: bool) -> Option<LayoutRow> {
-    let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(vec2(width, 24.0), Sense::hover());
-    let trash = Rect::from_min_size(
-        pos2(rect.right() - 26.0, rect.top() + 2.0),
-        Vec2::splat(20.0),
-    );
-    let row = ui.interact(rect, Id::unique(("toolbar-layout-row", id)), Sense::click());
-    let delete = ui
-        .interact(
-            trash,
-            Id::unique(("toolbar-layout-delete", id)),
-            Sense::click(),
-        )
-        .on_hover_text(tr!("Delete this layout"));
-    let hovered = row.hovered() || delete.hovered();
-    let painter = ui.painter();
-    if hovered {
-        painter.rect_filled(rect, 5.0, theme::selected_tint(true));
-    }
-    let color = theme::text_primary();
-    if current {
-        icons::paint(
-            painter,
-            Rect::from_center_size(pos2(rect.left() + 16.0, rect.center().y), Vec2::splat(11.0)),
-            Icon::Check,
-            color,
-        );
-    }
-    let label = kit::galley(ui, name, size::BODY, REGULAR, color, width - 70.0);
-    painter.galley(
-        pos2(rect.left() + 32.0, rect.center().y - label.size().y / 2.0),
-        label,
-        color,
-    );
-    if hovered {
-        if delete.hovered() {
-            painter.rect_filled(trash, 5.0, theme::ink(40));
-        }
-        icons::paint(
-            painter,
-            Rect::from_center_size(trash.center(), Vec2::splat(11.0)),
-            Icon::Trash,
-            theme::text_primary(),
-        );
-    }
-    if delete.clicked() {
-        Some(LayoutRow::Delete)
-    } else if row.clicked() {
-        Some(LayoutRow::Open)
-    } else {
-        None
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::ui::kit::bar::{EDGE, HEIGHT};
+    use crate::ui::workspace::layout_menu::AutosaveState;
+    use degenview_market_core::Listing;
     use degenview_market_core::exchange::Market;
+    use eframe::egui::{self, Rect, pos2, vec2};
 
     const BINANCE_SPOT: [Listing; 1] = [Listing::new(DataSource::Binance, Market::Spot)];
 
@@ -731,23 +447,6 @@ mod tests {
 
     fn input<'a>(layouts: &'a [(u64, String)], focused: bool) -> ToolbarInput<'a> {
         ToolbarInput {
-            timeframe: Timeframe::DAY_1,
-            can_pick_timeframe: true,
-            pinned: &[],
-            hidden: &[],
-            favorites: &[],
-            sources: &BINANCE_SPOT,
-            layout_name: "Morning",
-            unsaved: false,
-            autosave: AutosaveState::default(),
-            layouts,
-            active_layout: None,
-            watchlist_visible: true,
-            market_flow_visible: false,
-            news_visible: false,
-            doji_visible: false,
-            object_tree_visible: false,
-            can_list_objects: focused,
             symbol: focused.then_some("BTCUSDT"),
             chart: focused.then_some(ToolbarChart {
                 has_volume: true,
@@ -759,16 +458,43 @@ mod tests {
                 compare: true,
                 indicators: true,
             }),
-            can_undo: true,
-            can_redo: false,
-            replay_open: false,
-            can_replay: focused,
+            timeframe: TimeframePickerInput {
+                current: Timeframe::DAY_1,
+                pinned: &[],
+                hidden: &[],
+                favorites: &[],
+                sources: &BINANCE_SPOT,
+            },
+            can_pick_timeframe: true,
+            replay: ReplayState {
+                open: false,
+                available: focused,
+            },
+            history: HistoryState {
+                can_undo: true,
+                can_redo: false,
+            },
+            layout: LayoutMenu {
+                name: "Morning",
+                unsaved: false,
+                autosave: AutosaveState::default(),
+                layouts,
+                active: None,
+            },
             grid: None,
-            snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu {
+            snapshot: SnapshotMenu {
                 busy: false,
                 working: false,
                 hosting_unavailable: None,
                 shortcut: &|_| None,
+            },
+            panels: PanelsState {
+                doji: false,
+                market_flow: false,
+                news: false,
+                object_tree: false,
+                can_list_objects: focused,
+                watchlist: true,
             },
         }
     }
@@ -783,9 +509,9 @@ mod tests {
             (false, None, true),
         ] {
             let mut input = input(&layouts, focused);
-            input.unsaved = unsaved;
-            input.active_layout = active;
-            input.autosave = AutosaveState {
+            input.layout.unsaved = unsaved;
+            input.layout.active = active;
+            input.layout.autosave = AutosaveState {
                 available: active.is_some(),
                 on: unsaved,
                 failed: false,
@@ -898,7 +624,7 @@ mod tests {
         let _theme = theme::RestoreDefaultTheme;
         let layouts = vec![(1, "Morning".to_owned()), (2, "Swing trades".to_owned())];
         let mut input = input(&layouts, true);
-        input.unsaved = true;
+        input.layout.unsaved = true;
         with_locale(Locale::PSEUDO, || {
             let mut previous_labels = true;
             for width in [1600.0_f32, 1100.0, 900.0, 760.0] {
@@ -972,7 +698,7 @@ mod tests {
         width: f32,
     ) -> (Vec<Timeframe>, Vec<ToolbarAction>) {
         let mut data = input(&[], true);
-        data.favorites = favorites;
+        data.timeframe.favorites = favorites;
         let mut shown = Vec::new();
         let mut rest = Vec::new();
         for action in layout_at(&data, width).1.into_iter().filter_map(|b| b.2) {
@@ -991,7 +717,7 @@ mod tests {
             let (_, without) = favorites_and_the_rest(&[], width);
             assert_eq!(rest, without, "a favorite cost a button at {width}");
             // The current timeframe is on the bar whatever else gives way.
-            let current = input(&[], true).timeframe;
+            let current = input(&[], true).timeframe.current;
             let others: Vec<Timeframe> = shown.into_iter().filter(|tf| *tf != current).collect();
             assert_eq!(
                 others,
@@ -1016,7 +742,7 @@ mod tests {
         let mut frame = |favorites: &[Timeframe], events: Vec<egui::Event>| {
             time += 0.1;
             let mut data = input(&[], true);
-            data.favorites = favorites;
+            data.timeframe.favorites = favorites;
             let raw = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1600.0, 900.0))),
                 time: Some(time),
@@ -1119,7 +845,7 @@ mod tests {
     fn one_button_names_the_timeframe_at_every_width() {
         let layouts = Vec::new();
         let mut input = input(&layouts, true);
-        input.timeframe = Timeframe::HOUR_4;
+        input.timeframe.current = Timeframe::HOUR_4;
         let labelled = left_items(&input)
             .into_iter()
             .filter_map(|item| match item {
@@ -1292,8 +1018,8 @@ mod tests {
     fn each_new_button_asks_for_its_action() {
         let layouts = Vec::new();
         let mut input = input(&layouts, true);
-        input.can_undo = true;
-        input.can_redo = true;
+        input.history.can_undo = true;
+        input.history.can_redo = true;
         for target in [
             ToolbarAction::Undo,
             ToolbarAction::Redo,
@@ -1314,7 +1040,7 @@ mod tests {
         let layouts = Vec::new();
         // No focused chart, nothing to undo or redo, nothing to replay.
         let mut input = input(&layouts, false);
-        input.can_undo = false;
+        input.history.can_undo = false;
         let ctx = egui::Context::default();
         let mut buttons = Vec::new();
         run(&ctx, screen(1400.0), |ui| {
@@ -1366,7 +1092,7 @@ mod tests {
         };
         type Tweak = fn(&mut ToolbarInput);
         let favorites: Tweak = |input| {
-            input.favorites = &[
+            input.timeframe.favorites = &[
                 Timeframe::MINUTE_15,
                 Timeframe::HOUR_1,
                 Timeframe::HOUR_4,
@@ -1388,9 +1114,9 @@ mod tests {
                 "toolbar-replay",
                 1400.0,
                 |input| {
-                    input.replay_open = true;
-                    input.unsaved = true;
-                    input.can_redo = true;
+                    input.replay.open = true;
+                    input.layout.unsaved = true;
+                    input.history.can_redo = true;
                 },
                 None,
             ),
@@ -1400,12 +1126,17 @@ mod tests {
                 1400.0,
                 |input| {
                     input.chart = None;
-                    input.can_undo = false;
-                    input.can_replay = false;
+                    input.history.can_undo = false;
+                    input.replay.available = false;
                 },
                 None,
             ),
-            ("toolbar-tiny", 900.0, |input| input.unsaved = true, None),
+            (
+                "toolbar-tiny",
+                900.0,
+                |input| input.layout.unsaved = true,
+                None,
+            ),
             ("toolbar-narrowest", 960.0, |_| {}, None),
             (
                 "toolbar-snapshot-busy",
@@ -1519,12 +1250,12 @@ mod tests {
         ] {
             for (name, pinned, sources, typed) in cases {
                 let mut input = input(&layouts, true);
-                input.timeframe = Timeframe::HOUR_1;
-                input.pinned = pinned;
+                input.timeframe.current = Timeframe::HOUR_1;
+                input.timeframe.pinned = pinned;
                 if name == "starred" {
-                    input.favorites = &starred;
+                    input.timeframe.favorites = &starred;
                 }
-                input.sources = sources;
+                input.timeframe.sources = sources;
                 let height = if typed.is_some() { 640.0 } else { HEIGHT };
                 let mut screen = Screen::new(vec2(width, height));
                 theme::apply(&screen.ctx, app_theme);

@@ -4,8 +4,8 @@
 //! state they share. The list and the bar's place live in the store (`store::drawing_favorites`),
 //! the same for every tab and window.
 
+use crate::model::CursorMode;
 use crate::model::drawings::favorites::Favorite;
-use crate::model::{CursorMode, Tool};
 use crate::ui::workspace::favorites_bar::{self, FavoritesBarAction, FavoritesBarInput};
 use crate::workspace::ChartWorkspace;
 use degenview_market_core::lock::lock;
@@ -37,9 +37,7 @@ impl ChartWorkspace {
         match item {
             Favorite::Tool(tool) => self.toggle_tool(tool),
             Favorite::Cursor(mode) => {
-                let lit = self.tools.active_tool() == Tool::Cursor
-                    && !self.tools.is_zoom_armed()
-                    && self.tools.cursor() == mode;
+                let lit = self.tools.hand().holds(item);
                 let next = if lit { CursorMode::Cross } else { mode };
                 self.tools.choose_cursor(next);
                 self.drop_rulers();
@@ -80,9 +78,7 @@ impl ChartWorkspace {
         let input = FavoritesBarInput {
             id: self.favorites_bar_id(),
             items: &items,
-            active_tool: self.tools.active_tool(),
-            cursor: self.tools.cursor(),
-            zoom_armed: self.tools.is_zoom_armed(),
+            hand: self.tools.hand(),
             prefs: *prefs,
             area,
             window,

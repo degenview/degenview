@@ -117,7 +117,7 @@ Relevant files:
 - `src/model/drawings/mod.rs`
 - `src/ui/drawing/layer/mod.rs`
 - `src/ui/drawing/render.rs`
-- `src/ui/workspace/tool_sidebar.rs`
+- `src/ui/workspace/tool_sidebar/mod.rs`
 
 ### Indicators and Pine
 

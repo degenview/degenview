@@ -51,7 +51,9 @@ one, like the chart toolbar's two buttons, which stay. Windows and Linux have no
 buttons are their entry.
 
 `src/ui/workspace/toolbar.rs` draws the bar above a tab's charts; `src/workspace/toolbar.rs` builds its
-input and applies what it asks for. It is flat like TradingView's and LuxAlgo's: no capsules, a
+input and applies what it asks for. The menus under its buttons are modules of their own, each returns
+what was picked, which the toolbar passes on: `layout_menu.rs`, `snapshot_menu.rs`, `grid/menu.rs`,
+`ui/chart/type_menu.rs` and `ui/kit/timeframe_picker/`. It is flat like TradingView's and LuxAlgo's: no capsules, a
 faint tint on hover, hairline separators between groups, small corner radius.
 
 ## Layout
