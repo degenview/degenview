@@ -99,16 +99,10 @@ pub(super) fn show_tab(
             }
             env.alert_fx
                 .with(|rates| workspace.set_alert_fx_rates(rates));
-            workspace.set_card_env(&env.card_env);
-            workspace.set_trading_hub(&env.trading_hub);
-            workspace.set_snapshots(&env.snapshots);
+            env.charts.attach(workspace);
             workspace.set_doji(env.doji.host());
-            workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
-            workspace.set_fundamentals(env.fundamentals.as_ref());
-            workspace.set_calendar(&env.calendar);
-            workspace.set_news(&env.news);
             workspace.set_link_host(env.tabs.links());
-            let actions = workspace.ui(ui, &env.paper_host);
+            let actions = workspace.ui(ui, &env.charts.paper);
             if workspace.has_link_signals() {
                 // The root window collects them; it only draws when asked.
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);

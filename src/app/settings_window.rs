@@ -221,7 +221,7 @@ impl DegenViewApp {
             services: SettingsServices {
                 updates: self.updates.clone(),
                 sync: self.sync.clone(),
-                trading_hub: Arc::clone(&self.trading_hub),
+                trading_hub: Arc::clone(&self.charts.trading_hub),
             },
             alert_host: Arc::clone(self.alerts.host()),
             registration: self.alerts.registration().clone(),

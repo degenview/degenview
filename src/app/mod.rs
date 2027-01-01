@@ -3,6 +3,7 @@ const WINDOW_FRAME_SETTLE_MS: u64 = 1_000;
 
 mod alert;
 mod background;
+mod chart_hosts;
 mod commands;
 mod financials;
 mod mcp;
@@ -13,6 +14,7 @@ mod tabs;
 mod window;
 
 use crate::app::alert::AlertCoordinator;
+use crate::app::chart_hosts::ChartHosts;
 use crate::app::commands::ActionQueue;
 use crate::app::mcp::McpState;
 use crate::app::session::PersistedSpecialTab;
@@ -130,31 +132,14 @@ pub struct DegenViewApp {
     quote_book: WatchlistQuoteBook,
     quote_coordinator: WatchlistQuoteCoordinator,
     portfolio_quotes: PortfolioQuoteFeed,
-    /// How portfolio cards on chart grids reach the portfolios.
-    card_env: PortfolioCardEnv,
     portfolio: Arc<Mutex<PortfolioHost>>,
-    paper: Arc<Mutex<PaperHost>>,
+    /// What every window's charts share: the trading venues, the event and market-flow feeds.
+    charts: ChartHosts,
     /// Live broker connections, shared by every window (never reachable from MCP or scripts).
     broker_host: Arc<crate::host::broker::BrokerHost>,
-    /// The venues the user trades on (paper and each connected broker), shared by every window and
-    /// Settings: the one owner of a venue's lifecycle.
-    trading_hub: Arc<crate::host::trading::TradingHub>,
     settings_host: Arc<Mutex<SettingsHost>>,
-    /// What the user chose about chart snapshots, shared by every window and Settings.
-    snapshots: SnapshotHost,
-    /// The forced-liquidation feed every window's panel reads.
-    liquidations: crate::host::liquidation::LiquidationHost,
     /// The Financials window.
     financials: financials::FinancialsWindow,
-    /// Corporate events for every window's stock charts; absent without a cache folder.
-    fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
-    /// Economic releases for every window's charts.
-    calendar: crate::host::calendar::CalendarHost,
-    news: crate::host::news::NewsHost,
-    /// The taker-flow feed every window's panel reads.
-    taker_flow: crate::host::taker_flow::TakerFlowHost,
-    /// The order-book feeds, one per market a panel is looking at.
-    depth: crate::host::depth::DepthHost,
     /// The editor's themes and typography, shared by every window and Settings.
     app_themes: AppThemeHost,
     editor_themes: EditorThemeHost,
@@ -461,23 +446,25 @@ impl DegenViewApp {
             watchlist,
             quote_book,
             quote_coordinator,
-            card_env: PortfolioCardEnv::new(Arc::clone(&portfolio), portfolio_quotes.clone()),
+            charts: ChartHosts {
+                card_env: PortfolioCardEnv::new(Arc::clone(&portfolio), portfolio_quotes.clone()),
+                paper,
+                trading_hub,
+                snapshots,
+                liquidations: Default::default(),
+                taker_flow: crate::host::taker_flow::TakerFlowHost::new(
+                    crate::service::taker_flow::euro_rate(fx_rates),
+                ),
+                depth: Default::default(),
+                fundamentals,
+                calendar: Default::default(),
+                news: Default::default(),
+            },
             portfolio_quotes,
             portfolio,
-            paper,
             broker_host,
-            trading_hub,
             settings_host,
-            snapshots,
-            liquidations: crate::host::liquidation::LiquidationHost::default(),
-            fundamentals,
-            calendar: Default::default(),
-            news: Default::default(),
             financials: Default::default(),
-            taker_flow: crate::host::taker_flow::TakerFlowHost::new(
-                crate::service::taker_flow::euro_rate(fx_rates),
-            ),
-            depth: crate::host::depth::DepthHost::default(),
             app_themes,
             editor_themes,
             mcp,
@@ -518,7 +505,8 @@ impl eframe::App for DegenViewApp {
         self.sync_alerts_viewport(ctx);
         self.financials.sync_viewport(
             ctx,
-            self.fundamentals
+            self.charts
+                .fundamentals
                 .clone()
                 .map(|fundamentals| financials::Sources {
                     fundamentals,
