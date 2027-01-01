@@ -13,8 +13,7 @@
 use crate::i18n::tr;
 use crate::model::drawings::favorites::{BarPrefs, Favorite, Region};
 use crate::model::{CursorMode, Tool};
-use crate::ui::workspace::cursor_menu;
-use crate::ui::workspace::tool_sidebar::tool_icon;
+use crate::ui::drawing::tool_icon::{cursor_icon, tool_icon};
 use crate::ui::{icons, kit, shortcut, theme};
 use eframe::egui::{
     self, Context, CursorIcon, Id, PointerButton, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2,
@@ -134,7 +133,7 @@ fn label(item: Favorite) -> &'static str {
 fn icon(item: Favorite) -> icons::Icon {
     match item {
         Favorite::Tool(tool) => tool_icon(tool),
-        Favorite::Cursor(mode) => cursor_menu::icon(mode),
+        Favorite::Cursor(mode) => cursor_icon(mode),
     }
 }
 

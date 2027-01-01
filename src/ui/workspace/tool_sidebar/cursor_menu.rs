@@ -5,11 +5,12 @@
 //! Rows are as wide as their longest label (`width`), the picked one is a light plate with dark
 //! text (the menu's own fill, so it reads in both themes), never an accent colour.
 
-use super::tool_sidebar::{ROW_STAR, STAR_TARGET, row_star_target};
+use super::{ROW_STAR, STAR_TARGET, row_star_target};
 use crate::i18n::tr;
 use crate::model::CursorMode;
 use crate::model::drawings::favorites::Favorite;
-use crate::ui::icons::{self, Icon};
+use crate::ui::drawing::tool_icon::cursor_icon;
+use crate::ui::icons;
 use crate::ui::{accessibility, kit, theme};
 use eframe::egui::{self, Color32, Id, Sense, Ui, Vec2, pos2, vec2};
 
@@ -38,17 +39,6 @@ pub enum CursorMenuAction {
     /// Star this cursor, or take its star away. The menu stays open.
     ToggleFavorite(CursorMode),
     ToggleValuesTooltip,
-}
-
-/// The glyph of a cursor, on the strip's tile and in the menu.
-pub fn icon(mode: CursorMode) -> Icon {
-    match mode {
-        CursorMode::Cross => Icon::CursorCross,
-        CursorMode::Dot => Icon::CursorDot,
-        CursorMode::Arrow => Icon::CursorArrow,
-        CursorMode::Demonstration => Icon::CursorDemonstration,
-        CursorMode::Eraser => Icon::CursorEraser,
-    }
 }
 
 /// The popup's width: the longest row, and the toggle's label with its switch, plus the frame.
@@ -151,7 +141,7 @@ fn row(
             pos2(rect.left() + ICON_CENTRE, rect.center().y),
             Vec2::splat(GLYPH),
         ),
-        icon(mode),
+        cursor_icon(mode),
         ink,
     );
     let galley = kit::galley(

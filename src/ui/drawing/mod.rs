@@ -7,3 +7,4 @@ pub mod properties;
 pub mod render;
 pub mod sync;
 pub mod template_save;
+pub mod tool_icon;
