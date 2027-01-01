@@ -4,16 +4,45 @@
 //! The rows are flattened to a list first, so only the ones on screen are laid out however many
 //! values are open.
 
+use std::collections::HashSet;
+
 use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Stroke, Ui, pos2, vec2};
 
 use crate::i18n::tr;
-use crate::pine_studio::debug::{PanelAction, Shown};
+use crate::pine_studio::debug::PanelAction;
+use crate::pine_studio::debug::run::{Loaded, Shown};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
 use degenview_pine::debug::{Group, ValueRef, Variable, VariableGroup};
 
 use super::widgets::ROW;
+
+/// The values of a stop, and which of their rows are open.
+#[derive(Clone, Copy)]
+pub struct Tree<'a> {
+    pub shown: &'a Shown,
+    pub open_rows: &'a HashSet<String>,
+}
+
+impl<'a> Tree<'a> {
+    pub fn is_open(&self, key: &str) -> bool {
+        self.open_rows.contains(key)
+    }
+
+    fn loaded(&self, reference: &ValueRef) -> Option<&'a Loaded> {
+        self.shown.loaded.get(reference)
+    }
+
+    /// Asks for the parts of the open row `key` when they have not arrived yet.
+    pub fn ask_for_parts(&self, key: &str, reference: &ValueRef, actions: &mut Vec<PanelAction>) {
+        if self.is_open(key) && self.loaded(reference).is_none() {
+            actions.push(PanelAction::LoadMore {
+                reference: reference.clone(),
+            });
+        }
+    }
+}
 
 /// One line of the flattened list.
 pub enum Line<'a> {
@@ -46,10 +75,10 @@ fn matches(name: &str, filter: &str) -> bool {
 }
 
 /// The variables of the frame being looked at, by group, filtered by name.
-pub fn variable_lines<'a>(shown: &'a Shown, filter: &str) -> Vec<Line<'a>> {
+pub fn variable_lines<'a>(tree: Tree<'a>, filter: &str) -> Vec<Line<'a>> {
     let filter = filter.trim().to_lowercase();
     let mut lines = Vec::new();
-    for VariableGroup { group, variables } in &shown.variables {
+    for VariableGroup { group, variables } in &tree.shown.variables {
         let wanted: Vec<&Variable> = variables
             .iter()
             .filter(|variable| matches(&variable.name, &filter))
@@ -62,7 +91,7 @@ pub fn variable_lines<'a>(shown: &'a Shown, filter: &str) -> Vec<Line<'a>> {
             count: wanted.len(),
         });
         for variable in wanted {
-            push_variable(shown, &mut lines, variable.name.clone(), 0, variable);
+            push_variable(tree, &mut lines, variable.name.clone(), 0, variable);
         }
     }
     lines
@@ -80,7 +109,7 @@ pub struct Navigation {
 pub fn navigate(
     ui: &Ui,
     lines: &[Line<'_>],
-    shown: &Shown,
+    tree: Tree<'_>,
     cursor: Option<&str>,
     actions: &mut Vec<PanelAction>,
 ) -> Navigation {
@@ -117,7 +146,7 @@ pub fn navigate(
     }
     if let Some(at) = at {
         let (_, key, variable) = rows[at];
-        let open = shown.open.contains(key);
+        let open = tree.is_open(key);
         let toggle = |actions: &mut Vec<PanelAction>| {
             if let Some(reference) = &variable.expand {
                 actions.push(PanelAction::ToggleRow {
@@ -157,14 +186,14 @@ pub fn navigate(
 }
 
 /// The parts of a watch's value, when the watch is open.
-pub fn watch_children<'a>(shown: &'a Shown, index: usize, variable: &'a Variable) -> Vec<Line<'a>> {
+pub fn watch_children<'a>(tree: Tree<'a>, index: usize, variable: &'a Variable) -> Vec<Line<'a>> {
     let mut lines = Vec::new();
-    push_children(shown, &mut lines, &format!("watch:{index}"), 0, variable);
+    push_children(tree, &mut lines, &format!("watch:{index}"), 0, variable);
     lines
 }
 
 fn push_variable<'a>(
-    shown: &'a Shown,
+    tree: Tree<'a>,
     lines: &mut Vec<Line<'a>>,
     key: String,
     depth: usize,
@@ -175,11 +204,11 @@ fn push_variable<'a>(
         depth,
         variable,
     });
-    push_children(shown, lines, &key, depth, variable);
+    push_children(tree, lines, &key, depth, variable);
 }
 
 fn push_children<'a>(
-    shown: &'a Shown,
+    tree: Tree<'a>,
     lines: &mut Vec<Line<'a>>,
     key: &str,
     depth: usize,
@@ -188,14 +217,14 @@ fn push_children<'a>(
     let Some(reference) = &variable.expand else {
         return;
     };
-    if !shown.open.contains(key) {
+    if !tree.is_open(key) {
         return;
     }
-    match shown.loaded.get(reference) {
+    match tree.loaded(reference) {
         Some(loaded) => {
             for child in &loaded.items {
                 push_variable(
-                    shown,
+                    tree,
                     lines,
                     format!("{key}/{}", child.name),
                     depth + 1,
@@ -252,7 +281,7 @@ fn swatch(value: &str) -> Option<Color32> {
 pub fn show_rows(
     ui: &mut Ui,
     lines: &[Line<'_>],
-    shown: &Shown,
+    tree: Tree<'_>,
     actions: &mut Vec<PanelAction>,
     allow_watch: bool,
     cursor: Option<&str>,
@@ -272,7 +301,7 @@ pub fn show_rows(
                     variable,
                     selected: cursor == Some(key.as_str()),
                 },
-                shown,
+                tree,
                 actions,
                 allow_watch,
             ),
@@ -495,7 +524,7 @@ struct Row<'a> {
 fn variable_row(
     ui: &mut Ui,
     row: Row<'_>,
-    shown: &Shown,
+    tree: Tree<'_>,
     actions: &mut Vec<PanelAction>,
     allow_watch: bool,
 ) {
@@ -509,7 +538,7 @@ fn variable_row(
     if !ui.is_rect_visible(rect) {
         return;
     }
-    let open = shown.open.contains(key);
+    let open = tree.is_open(key);
     if selected {
         ui.painter()
             .rect_filled(rect, 0.0, theme::selected_tint(false));
@@ -533,14 +562,8 @@ fn variable_row(
             });
         }
     }
-    // An open row whose parts have not arrived yet asks for them.
-    if open
-        && let Some(reference) = &variable.expand
-        && !shown.loaded.contains_key(reference)
-    {
-        actions.push(PanelAction::LoadMore {
-            reference: reference.clone(),
-        });
+    if let Some(reference) = &variable.expand {
+        tree.ask_for_parts(key, reference, actions);
     }
     egui::Popup::context_menu(&response)
         .frame(kit::menu_frame())

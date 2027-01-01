@@ -3,26 +3,23 @@
 use eframe::egui::{self, Align, Align2, FontId, Layout, Rect, Sense, Ui, pos2, vec2};
 
 use crate::i18n::tr;
-use crate::pine_studio::debug::{DebugPanel, PanelAction, PanelUi};
+use crate::pine_studio::debug::PanelAction;
+use crate::pine_studio::debug::run::Shown;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
 use degenview_pine::debug::{Variable, WatchRow, Watched};
 
-use super::tree;
+use super::tree::{self, Tree};
 use super::widgets::{ROW, text_field};
+use super::{Context, PanelUi};
 
-pub fn watches(
-    ui: &mut Ui,
-    panel: &DebugPanel,
-    state: &mut PanelUi,
-    actions: &mut Vec<PanelAction>,
-) {
-    let results: &[WatchRow] = panel
-        .shown
-        .as_ref()
-        .map_or(&[], |shown| shown.watches.as_slice());
-    for (index, text) in panel.state.watches.iter().enumerate() {
+pub(super) fn show(ui: &mut Ui, context: &mut Context<'_>) {
+    let view = context.view;
+    let (state, actions) = (&mut *context.state, &mut *context.actions);
+    let shown = view.shown();
+    let results: &[WatchRow] = shown.map_or(&[], |shown| shown.watches.as_slice());
+    for (index, text) in view.state.watches.iter().enumerate() {
         if state
             .editing_watch
             .as_ref()
@@ -32,7 +29,7 @@ pub fn watches(
             continue;
         }
         let result = results.get(index).filter(|row| row.text == *text);
-        watch_row(ui, panel, index, text, result, state, actions);
+        watch_row(ui, shown, index, text, result, state, actions);
     }
     // The line that adds one: the field, and the button that adds what it holds (Enter does too).
     ui.add_space(8.0);
@@ -99,7 +96,7 @@ const WATCH_ACTIONS: f32 = 50.0;
 
 fn watch_row(
     ui: &mut Ui,
-    panel: &DebugPanel,
+    shown: Option<&Shown>,
     index: usize,
     text: &str,
     result: Option<&WatchRow>,
@@ -138,10 +135,7 @@ fn watch_row(
     let failed = matches!(result.map(|row| &row.result), Some(Watched::Error(_)));
     match &value {
         Some(variable) => {
-            let open = panel
-                .shown
-                .as_ref()
-                .is_some_and(|shown| shown.open.contains(&key));
+            let open = state.open_rows.contains(&key);
             let mut shown_variable = variable.clone();
             shown_variable.name = text.to_owned();
             tree::paint_variable(
@@ -181,12 +175,7 @@ fn watch_row(
                         reference: reference.clone(),
                     });
                 }
-                if open
-                    && panel
-                        .shown
-                        .as_ref()
-                        .is_some_and(|shown| !shown.loaded.contains_key(reference))
-                {
+                if open && shown.is_some_and(|shown| !shown.loaded.contains_key(reference)) {
                     actions.push(PanelAction::LoadMore {
                         reference: reference.clone(),
                     });
@@ -278,10 +267,14 @@ fn watch_row(
                 ui.close();
             }
         });
-    if let (Some(shown), Some(variable)) = (panel.shown.as_ref(), value.as_ref())
+    if let (Some(shown), Some(variable)) = (shown, value.as_ref())
         && !failed
     {
-        let lines = tree::watch_children(shown, index, variable);
-        tree::show_rows(ui, &lines, shown, actions, false, None);
+        let tree = Tree {
+            shown,
+            open_rows: &state.open_rows,
+        };
+        let lines = tree::watch_children(tree, index, variable);
+        tree::show_rows(ui, &lines, tree, actions, false, None);
     }
 }

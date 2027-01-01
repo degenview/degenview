@@ -85,7 +85,8 @@ fn gallery_of_the_debugger() {
                 .rig
                 .manager
                 .debug
-                .state
+                .kept
+                .state()
                 .breakpoints
                 .iter()
                 .map(|b| b.spec.id)
@@ -126,8 +127,7 @@ fn gallery_of_the_debugger() {
                 .rig
                 .manager
                 .debug
-                .shown
-                .as_ref()
+                .shown()
                 .and_then(|shown| {
                     shown
                         .variables
@@ -198,10 +198,14 @@ fn gallery_of_series_and_select_bar() {
         scene.rig.set_source(
             "//@version=6\nindicator(\"MACD Histogram\", overlay = false)\nfastLength = input.int(12, \"Fast length\")\nslowLength = input.int(26, \"Slow length\")\nsignalLength = input.int(9, \"Signal length\")\nrisingUp = input.color(color.new(color.teal, 0), \"Above zero, rising\")\nfadingUp = input.color(color.new(color.teal, 60), \"Above zero, fading\")\n[macdLine, signalLine, histogram] = ta.macd(close, fastLength, slowLength, signalLength)\ngrowing = histogram > histogram[1]\nhistogramColor = histogram >= 0 ? (growing ? risingUp : fadingUp) : risingUp\nplot(histogram, \"Histogram\", color = histogramColor)\n",
         );
-        scene.rig.manager.debug.state.remove_all();
+        scene
+            .rig
+            .manager
+            .debug
+            .apply(PanelAction::RemoveAllBreakpoints);
         scene.push(Cmd::Gutter(GutterEvent::Toggle { line: 10 }));
         scene.frames(2);
-        let id = scene.rig.manager.debug.state.breakpoints[0].spec.id;
+        let id = scene.rig.manager.debug.kept.state().breakpoints[0].spec.id;
         scene.push(Cmd::DebugPanel(PanelAction::EditBreakpoint {
             id,
             edit: BreakpointEdit::Condition("bar_index > 30".into()),
@@ -218,8 +222,7 @@ fn gallery_of_series_and_select_bar() {
                 .rig
                 .manager
                 .debug
-                .shown
-                .as_ref()
+                .shown()
                 .and_then(|shown| {
                     shown
                         .variables
@@ -251,7 +254,7 @@ fn gallery_of_series_and_select_bar() {
             edit: BreakpointEdit::LogMessage(Some("Bar {bar_index}: close={close}".into())),
         }));
         scene.frames(2);
-        let stored = scene.rig.manager.debug.state.breakpoints[0].clone();
+        let stored = scene.rig.manager.debug.kept.state().breakpoints[0].clone();
         scene.rig.manager.debug.ui.open_editor(&stored, false);
         scene.frames(3);
         scene.save("breakpoint-editor");

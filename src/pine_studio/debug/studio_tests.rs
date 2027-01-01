@@ -15,7 +15,7 @@ use crate::pine_studio::library::prefs;
 use crate::pine_studio::*;
 use crate::store::Store;
 use degenview_market_core::Kline;
-use degenview_pine::debug::{DebugCommand, DebugState, Outcome};
+use degenview_pine::debug::{BarBreak, DebugCommand, DebugState, Outcome};
 
 /// Line 3 is `calculate`; the body is lines 4-6, `value = …` is 9, `plot` is 11.
 const SOURCE: &str = "//@version=6
@@ -173,7 +173,7 @@ impl Rig {
     }
 
     pub fn stopped_line(&self) -> Option<usize> {
-        let shown = self.manager.debug.shown.as_ref()?;
+        let shown = self.manager.debug.shown()?;
         shown
             .snapshot
             .stack
@@ -186,7 +186,8 @@ impl Rig {
 fn breakpoint_lines(manager: &PineStudio) -> Vec<usize> {
     manager
         .debug
-        .state
+        .kept
+        .state()
         .breakpoints
         .iter()
         .map(|b| b.spec.line)
@@ -273,14 +274,7 @@ fn stepping_with_the_toolbar_commands_and_the_call_stack() {
     rig.paused();
     assert_eq!(rig.stopped_line(), Some(8));
     assert_eq!(
-        rig.manager
-            .debug
-            .shown
-            .as_ref()
-            .unwrap()
-            .snapshot
-            .stop
-            .bar_index,
+        rig.manager.debug.shown().unwrap().snapshot.stop.bar_index,
         1
     );
 }
@@ -297,7 +291,7 @@ fn selecting_a_caller_frame_marks_its_line_and_shows_its_variables() {
         .push(Cmd::DebugPanel(PanelAction::SelectFrame(caller)));
     rig.frame();
     rig.until("the caller's variables", |m| {
-        m.debug.shown.as_ref().is_some_and(|s| {
+        m.debug.shown().is_some_and(|s| {
             s.frame == caller
                 && s.variables
                     .iter()
@@ -316,7 +310,7 @@ fn selecting_a_caller_frame_marks_its_line_and_shows_its_variables() {
 fn a_conditional_breakpoint_stops_only_when_it_holds() {
     let mut rig = Rig::new("condition");
     rig.gutter(GutterEvent::Toggle { line: 9 });
-    let id = rig.manager.debug.state.breakpoints[0].spec.id;
+    let id = rig.manager.debug.kept.state().breakpoints[0].spec.id;
     rig.manager
         .cmds
         .push(Cmd::DebugPanel(PanelAction::EditBreakpoint {
@@ -331,14 +325,7 @@ fn a_conditional_breakpoint_stops_only_when_it_holds() {
     rig.run(DebugCommand::Continue);
     rig.paused();
     assert_eq!(
-        rig.manager
-            .debug
-            .shown
-            .as_ref()
-            .unwrap()
-            .snapshot
-            .stop
-            .bar_index,
+        rig.manager.debug.shown().unwrap().snapshot.stop.bar_index,
         7
     );
 }
@@ -347,7 +334,7 @@ fn a_conditional_breakpoint_stops_only_when_it_holds() {
 fn a_logpoint_writes_to_the_logs_tab_and_does_not_stop() {
     let mut rig = Rig::new("logpoint");
     rig.gutter(GutterEvent::AddLogpoint { line: 9 });
-    let id = rig.manager.debug.state.breakpoints[0].spec.id;
+    let id = rig.manager.debug.kept.state().breakpoints[0].spec.id;
     rig.manager
         .cmds
         .push(Cmd::DebugPanel(PanelAction::EditBreakpoint {
@@ -361,11 +348,11 @@ fn a_logpoint_writes_to_the_logs_tab_and_does_not_stop() {
     );
     rig.run(DebugCommand::Continue);
     rig.until("the run to end", |m| {
-        m.debug.outcome == Some(Outcome::Completed)
+        m.debug.outcome().cloned() == Some(Outcome::Completed)
     });
-    assert_eq!(rig.manager.debug.logs.len(), 40);
-    assert!(rig.manager.debug.has_logs());
-    let first = rig.manager.debug.logs.buffer().iter().next().unwrap();
+    let logs = &rig.manager.debug.logs().expect("a session").history;
+    assert_eq!(logs.len(), 40);
+    let first = logs.buffer().iter().next().unwrap();
     assert_eq!(first.message, "bar 0 value");
     assert_eq!(first.range.start.line, 9);
 }
@@ -377,14 +364,7 @@ fn stepping_into_a_start_stops_on_the_first_statement() {
     rig.paused();
     assert_eq!(rig.stopped_line(), Some(8));
     assert_eq!(
-        rig.manager
-            .debug
-            .shown
-            .as_ref()
-            .unwrap()
-            .snapshot
-            .stop
-            .bar_index,
+        rig.manager.debug.shown().unwrap().snapshot.stop.bar_index,
         0
     );
 }
@@ -405,7 +385,7 @@ fn watches_follow_the_stops_and_are_saved() {
     rig.gutter(GutterEvent::Toggle { line: 9 });
     rig.run(DebugCommand::Continue);
     rig.paused();
-    let rows = rig.manager.debug.shown.as_ref().unwrap().watches.clone();
+    let rows = rig.manager.debug.shown().unwrap().watches.clone();
     assert_eq!(rows.len(), 3);
     assert!(matches!(&rows[0].result, degenview_pine::debug::Watched::Value(v) if v.value == "1"));
     assert!(matches!(&rows[1].result, degenview_pine::debug::Watched::Value(v) if v.value == "0"));
@@ -418,7 +398,7 @@ fn watches_follow_the_stops_and_are_saved() {
         .push(Cmd::DebugPanel(PanelAction::RemoveWatch(0)));
     rig.frame();
     rig.until("the shorter list", |m| {
-        m.debug.shown.as_ref().is_some_and(|s| s.watches.len() == 2)
+        m.debug.shown().is_some_and(|s| s.watches.len() == 2)
     });
 }
 
@@ -432,11 +412,17 @@ fn breakpoints_and_watches_come_back_after_a_restart_of_the_app() {
         .push(Cmd::DebugPanel(PanelAction::AddWatch("close".into())));
     rig.frame();
     let id = rig.manager.open.as_ref().unwrap().id.clone();
-    let saved = rig.manager.debug.state.clone();
+    let saved = rig.manager.debug.kept.state().clone();
     let rig = rig.restarted();
     assert_eq!(rig.manager.open.as_ref().unwrap().id, id);
-    assert_eq!(rig.manager.debug.state.breakpoints, saved.breakpoints);
-    assert_eq!(rig.manager.debug.state.watches, vec!["close".to_owned()]);
+    assert_eq!(
+        rig.manager.debug.kept.state().breakpoints,
+        saved.breakpoints
+    );
+    assert_eq!(
+        rig.manager.debug.kept.state().watches,
+        vec!["close".to_owned()]
+    );
 }
 
 #[test]
@@ -451,7 +437,7 @@ fn breakpoints_follow_the_text_when_lines_are_added_above() {
     let without = edited.replacen("value = calculate(close)\n", "", 1);
     rig.set_source(&without);
     rig.frame();
-    let stored = &rig.manager.debug.state.breakpoints[0];
+    let stored = &rig.manager.debug.kept.state().breakpoints[0];
     assert!(stored.unresolved);
     assert!(rig.manager.debug.marks().breakpoints.is_empty());
 }
@@ -517,7 +503,7 @@ fn a_runtime_error_stops_with_its_location_and_cannot_be_continued() {
     assert!(rig.manager.debug.failure().is_some());
     rig.run(DebugCommand::Stop);
     rig.until("the failure", |m| {
-        matches!(m.debug.outcome, Some(Outcome::Failed(_)))
+        matches!(m.debug.outcome(), Some(Outcome::Failed(_)))
     });
 }
 
@@ -556,7 +542,7 @@ fn switching_scripts_ends_the_session_and_deleting_one_forgets_its_state() {
     rig.frame();
     assert!(!rig.manager.debug.has_session());
     assert!(
-        rig.manager.debug.state.breakpoints.is_empty(),
+        rig.manager.debug.kept.state().breakpoints.is_empty(),
         "each script has its own"
     );
     rig.manager.open_script(&first);
@@ -564,7 +550,7 @@ fn switching_scripts_ends_the_session_and_deleting_one_forgets_its_state() {
     assert_eq!(breakpoint_lines(&rig.manager), vec![5]);
     rig.manager.delete_script(&first);
     let reloaded = super::DebugPanel::load(&rig.shared);
-    assert!(reloaded.state.breakpoints.is_empty());
+    assert!(reloaded.kept.state().breakpoints.is_empty());
     let states: Option<super::state::DebugStates> =
         rig.shared.lock().unwrap().setting(super::state::KEY);
     assert!(states.is_none_or(|s| s.get(&first).is_empty()));
@@ -597,18 +583,11 @@ fn bar_breaks_take_an_index_or_a_time_and_report_a_bad_one() {
         .cmds
         .push(Cmd::DebugPanel(PanelAction::BreakOnBar("12".into())));
     rig.frame();
-    assert_eq!(rig.manager.debug.bar_break.as_deref(), Some("12"));
+    assert_eq!(rig.manager.debug.bar_break, Some(BarBreak::Index(12)));
     rig.run(DebugCommand::Continue);
     rig.paused();
     assert_eq!(
-        rig.manager
-            .debug
-            .shown
-            .as_ref()
-            .unwrap()
-            .snapshot
-            .stop
-            .bar_index,
+        rig.manager.debug.shown().unwrap().snapshot.stop.bar_index,
         12
     );
 }
@@ -619,7 +598,7 @@ fn the_arrow_keys_walk_the_variables_and_open_and_close_rows() {
     rig.manager.prefs.debug_open = true;
     rig.gutter(GutterEvent::Toggle { line: 10 });
     // Stop once the array has something in it.
-    let id = rig.manager.debug.state.breakpoints[0].spec.id;
+    let id = rig.manager.debug.kept.state().breakpoints[0].spec.id;
     rig.manager
         .cmds
         .push(Cmd::DebugPanel(PanelAction::EditBreakpoint {
@@ -643,8 +622,9 @@ fn the_arrow_keys_walk_the_variables_and_open_and_close_rows() {
     // Right opens the array; its rows load and Right again steps into them.
     rig.press(egui::Key::ArrowRight);
     rig.until("the array's rows", |m| {
-        m.debug.shown.as_ref().is_some_and(|s| {
-            s.open.contains("levels") && s.loaded.values().any(|l| !l.items.is_empty())
+        m.debug.shown().is_some_and(|s| {
+            m.debug.ui.open_rows.contains("levels")
+                && s.loaded.values().any(|l| !l.items.is_empty())
         })
     });
     rig.press(egui::Key::ArrowRight);
@@ -653,15 +633,7 @@ fn the_arrow_keys_walk_the_variables_and_open_and_close_rows() {
     rig.press(egui::Key::ArrowLeft);
     assert_eq!(cursor(&rig).as_deref(), Some("levels"));
     rig.press(egui::Key::ArrowLeft);
-    assert!(
-        !rig.manager
-            .debug
-            .shown
-            .as_ref()
-            .unwrap()
-            .open
-            .contains("levels")
-    );
+    assert!(!rig.manager.debug.ui.open_rows.contains("levels"));
     // Down moves on to the next variable, Up back, Home and End go to the ends.
     rig.press(egui::Key::ArrowDown);
     let next = cursor(&rig);
@@ -701,13 +673,10 @@ fn select_bar_waits_for_a_candle_and_arms_the_stop_at_it() {
     rig.manager.preview.pick_for_test(sixth);
     rig.frame();
     assert!(!rig.manager.preview.is_picking_bar());
-    assert_eq!(
-        rig.manager.debug.bar_break.as_deref(),
-        Some(super::bars::bar_time_text(sixth).as_str())
-    );
+    assert_eq!(rig.manager.debug.bar_break, Some(BarBreak::Time(sixth)));
     rig.run(DebugCommand::Continue);
     rig.paused();
-    let stop = &rig.manager.debug.shown.as_ref().unwrap().snapshot.stop;
+    let stop = &rig.manager.debug.shown().unwrap().snapshot.stop;
     assert_eq!(stop.bar_index, 5);
     assert_eq!(stop.reason, degenview_pine::debug::StopReason::Bar);
 }
@@ -736,6 +705,7 @@ fn the_debug_panel_draws_in_every_state_without_panicking() {
     rig.until("the console answer", |m| {
         m.debug
             .console
+            .lines()
             .last()
             .is_some_and(|line| line.result.is_some())
     });

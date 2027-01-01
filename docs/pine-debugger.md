@@ -230,6 +230,28 @@ names after its text, and a tooltip with a name's value on hover. Picking a row 
 the list the keyboard: Up/Down, Home/End, Right opens (or steps into) a row, Left closes it (or goes to
 its parent), Return toggles; the other lists are reached with the mouse and Tab.
 
+### In the code
+
+`src/pine_studio/debug/`. `DebugPanel` (`mod.rs`) holds one part for each thing with a life of its own,
+and the rules between them:
+
+| Part | What it is | Until |
+|---|---|---|
+| `kept.rs`, `state.rs` | the breakpoints and watches, and their rules (ids, order, how a line follows an edit); read through `Kept::state`, changed through `Kept::change`, which saves | the script is deleted |
+| `lines.rs` | the text the breakpoints' lines are those of, its source map, what became of each breakpoint | another script |
+| `run.rs` | the session: `Run` owns the engine's handle, the last stop and its loaded rows, the questions in flight, the hit counts, the messages and how it ended; `Phase` says where it is, with what is only known there | the next session, another script |
+| `console.rs` | the expressions typed and their answers, by line | another script |
+| `bars.rs` | the preview chart's bars cut into days, and how a bar is written and read | the bars change |
+
+So there is nothing to reset when a session ends: dropping the `Run` ends its thread and forgets all it
+said, and an answer to a question of an earlier session has nowhere to arrive. What concerns more than
+the session (a notice, an answer for the console) leaves `Run::poll` as `News`.
+
+`panel/` draws a read-only `View` of these parts and returns `PanelAction`s; `DebugPanel::apply` carries
+them out. It changes only `PanelUi`, what its own controls hold: text being typed, open rows, the
+breakpoint editor. `host.rs` is the window's side: shortcuts, the gutter, starting a session from the
+preview's bars.
+
 ## Performance
 
 Measured with `tools/pine-bench.sh f4fab25` (the commit that added the harness, before any engine
@@ -295,11 +317,14 @@ prints the time from a Pause request to the stop and from a step to the next sto
 ## Tests
 
 `cargo test --lib pine::debug` (engine: stepping matrix, breakpoints, inspection, watches, Pine
-specifics, realtime, sessions, stress) and `pine_studio::debug_*` (through the window).
+specifics, realtime, sessions, stress) and `cargo test --lib pine_studio::debug`: `session_tests`
+(whole sessions on `DebugPanel` alone, where the test decides when an answer is read) and `studio_tests`
+(through the window).
 `tools/pine-bench.sh <base> [head]` is the A/B benchmark; `cargo test --release --lib
 pine::tests::bench -- --ignored --nocapture` prints one workload per line, with
 `--features alloc-count` adding allocations and peak memory. Pictures: `DEGENVIEW_GALLERY_DIR=… cargo
-test --lib pine_studio::debug::gallery -- --ignored`.
+test --lib pine_studio::debug -- --ignored` (`gallery`: the window; `panel_gallery`: the panel alone in
+every state of a session, wide and narrow).
 
 A narrated walkthrough of the panel is recorded from the real app by `tools/tutorial-video` (the
 `pine-debugger` tutorial). Its clicks are positions inside the panel, so retake it, and measure the new

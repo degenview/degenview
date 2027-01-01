@@ -6,8 +6,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::marks::{GutterEvent, MarkKind};
+use super::run::{Run, Shown};
 use super::state::{KEY, StoredBreakpoint};
-use super::{BreakpointEdit, DebugFeed, DebugPanel, PanelAction, Shown, StartMode, studio_tests};
+use super::{BreakpointEdit, DebugFeed, DebugPanel, PanelAction, StartMode, studio_tests};
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::store::{SharedStore, Store};
 use degenview_market_core::Timeframe;
@@ -132,6 +133,11 @@ impl Desk {
         self.paused();
     }
 
+    /// The bar of the stop shown.
+    pub fn bar_index(&self) -> Option<i64> {
+        self.panel.shown().map(|shown| shown.snapshot.bar.bar_index)
+    }
+
     pub fn line(&self) -> Option<usize> {
         let shown = shown(&self.panel)?;
         let frame = shown
@@ -193,40 +199,38 @@ impl Desk {
 // What the tests read of the panel.
 
 fn shown(panel: &DebugPanel) -> Option<&Shown> {
-    panel.shown.as_ref()
+    panel.shown()
 }
 
 fn breakpoints(panel: &DebugPanel) -> &[StoredBreakpoint] {
-    &panel.state.breakpoints
+    &panel.kept.state().breakpoints
 }
 
 fn watches(panel: &DebugPanel) -> &[String] {
-    &panel.state.watches
+    &panel.kept.state().watches
 }
 
 fn outcome(panel: &DebugPanel) -> Option<&Outcome> {
-    panel.outcome.as_ref()
+    panel.outcome()
 }
 
 fn hits(panel: &DebugPanel) -> &[(u64, u64)] {
-    &panel.hits
+    panel.run.as_ref().map_or(&[], Run::all_hits)
 }
 
 fn console(panel: &DebugPanel) -> Vec<(String, Option<Watched>)> {
     panel
         .console
+        .lines()
         .iter()
         .map(|line| (line.input.clone(), line.result.clone()))
         .collect()
 }
 
 fn logged(panel: &DebugPanel) -> Vec<String> {
-    panel
-        .logs
-        .buffer()
-        .iter()
-        .map(|event| event.message.clone())
-        .collect()
+    let logs = panel.logs().expect("a session");
+    let events = logs.history.buffer().iter();
+    events.map(|event| event.message.clone()).collect()
 }
 
 fn answered(result: &Option<Watched>) -> Option<&str> {
@@ -240,7 +244,7 @@ fn answered(result: &Option<Watched>) -> Option<&str> {
 fn a_session_from_the_first_stop_to_a_second_run() {
     let mut desk = Desk::new();
     assert_eq!(desk.panel.state_of_session(), DebugState::Idle);
-    assert!(desk.panel.would_start() && !desk.panel.has_session() && !desk.panel.has_logs());
+    assert!(desk.panel.would_start() && !desk.panel.has_session() && desk.panel.logs().is_none());
     assert_eq!(desk.panel.wants_frames(), None);
     assert!(!desk.panel.command(DebugCommand::Continue), "nothing to go");
     desk.toggle(5);
@@ -253,7 +257,7 @@ fn a_session_from_the_first_stop_to_a_second_run() {
     assert_eq!(hits(&desk.panel), [(1, 1)]);
     assert_eq!(desk.panel.take_stop_to_reveal(), Some(5));
     assert_eq!(desk.panel.take_stop_to_reveal(), None, "told once");
-    assert_eq!(desk.panel.bar().map(|bar| bar.bar_index), Some(0));
+    assert_eq!(desk.bar_index(), Some(0));
 
     desk.step(DebugCommand::StepOver);
     assert_eq!(desk.line(), Some(6));
@@ -280,7 +284,7 @@ fn a_session_from_the_first_stop_to_a_second_run() {
     assert!(hits(&desk.panel).is_empty(), "counted from zero");
     desk.ended();
     assert_eq!(outcome(&desk.panel), Some(&Outcome::Completed));
-    assert!(desk.panel.bar().is_none() && desk.panel.stack().is_empty());
+    assert!(desk.bar_index().is_none() && desk.panel.stack().is_empty());
 
     desk.panel.end_session();
     assert_eq!(desk.panel.state_of_session(), DebugState::Idle);
@@ -303,7 +307,7 @@ fn a_run_shows_the_last_stop_until_the_next_one() {
     assert!(!desk.panel.allows(DebugCommand::StepOver) && desk.panel.allows(DebugCommand::Pause));
     assert!(!desk.panel.command(DebugCommand::StepOver), "not twice");
     desk.paused();
-    assert_eq!(desk.panel.bar().map(|bar| bar.bar_index), Some(1));
+    assert_eq!(desk.bar_index(), Some(1));
 }
 
 #[test]
@@ -442,7 +446,7 @@ fn breakpoints_changed_while_stopped_count_for_the_same_run() {
     desk.paused();
     desk.edit(1, BreakpointEdit::Condition("bar_index == 4".into()));
     desk.step(DebugCommand::Continue);
-    assert_eq!(desk.panel.bar().map(|bar| bar.bar_index), Some(4));
+    assert_eq!(desk.bar_index(), Some(4));
     desk.toggle(10);
     desk.act(PanelAction::SetBreakpointEnabled {
         id: 1,
@@ -481,13 +485,13 @@ fn a_logpoint_writes_to_the_runs_logs_and_the_next_run_starts_them_anew() {
     desk.edit(1, BreakpointEdit::Hit(HitRule::GreaterThan(1)));
     for _ in 0..2 {
         desk.start(StartMode::Run);
-        assert!(desk.panel.has_logs() && logged(&desk.panel).is_empty());
+        assert!(desk.panel.logs().is_some() && logged(&desk.panel).is_empty());
         desk.ended();
         assert_eq!(logged(&desk.panel), ["at 1", "at 2"]);
         assert_eq!(hits(&desk.panel), [(1, 3)]);
     }
     desk.panel.end_session();
-    assert!(!desk.panel.has_logs());
+    assert!(desk.panel.logs().is_none());
 }
 
 #[test]
@@ -645,7 +649,7 @@ fn breakpoints_and_watches_are_written_as_they_change_and_nothing_else_is() {
     desk.panel.script_changed("two");
     assert!(!desk.panel.has_session() && desk.panel.bar_break.is_none());
     assert!(breakpoints(&desk.panel).is_empty() && console(&desk.panel).is_empty());
-    assert!(desk.panel.map().is_none());
+    assert!(!desk.panel.has_map());
     desk.panel.script_changed("one");
     assert_eq!(desk.lines(), [(9, false)]);
     assert_eq!(watches(&desk.panel), ["close"]);

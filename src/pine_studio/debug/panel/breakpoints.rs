@@ -3,8 +3,8 @@
 use eframe::egui::{self, Align, Align2, FontId, Layout, Rect, Sense, Stroke, Ui, pos2, vec2};
 
 use crate::i18n::{tr, tr_c};
+use crate::pine_studio::debug::PanelAction;
 use crate::pine_studio::debug::state::StoredBreakpoint;
-use crate::pine_studio::debug::{DebugPanel, PanelAction, PanelUi};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
@@ -12,16 +12,12 @@ use degenview_pine::debug::BreakpointState;
 
 use super::breakpoint_editor::breakpoint_editor;
 use super::widgets::{ROW, pill, placeholder};
+use super::{Context, PanelUi, View};
 
-pub fn breakpoints(
-    ui: &mut Ui,
-    panel: &DebugPanel,
-    statuses: &[(u64, BreakpointState)],
-    source: &str,
-    state: &mut PanelUi,
-    actions: &mut Vec<PanelAction>,
-) {
-    if panel.state.breakpoints.is_empty() {
+pub(super) fn show(ui: &mut Ui, context: &mut Context<'_>) {
+    let view = context.view;
+    let (state, actions) = (&mut *context.state, &mut *context.actions);
+    if view.state.breakpoints.is_empty() {
         placeholder(
             ui,
             tr!("No breakpoints"),
@@ -31,12 +27,8 @@ pub fn breakpoints(
         );
         return;
     }
-    for stored in &panel.state.breakpoints {
-        let status = statuses
-            .iter()
-            .find(|(id, _)| *id == stored.spec.id)
-            .map(|(_, status)| status);
-        breakpoint_row(ui, panel, stored, status, source, state, actions);
+    for stored in &view.state.breakpoints {
+        breakpoint_row(ui, view, stored, state, actions);
         if state
             .editor
             .as_ref()
@@ -59,15 +51,13 @@ fn hits_text(rule: degenview_pine::debug::HitRule) -> Option<String> {
 
 fn breakpoint_row(
     ui: &mut Ui,
-    panel: &DebugPanel,
+    view: View<'_>,
     stored: &StoredBreakpoint,
-    status: Option<&BreakpointState>,
-    source: &str,
     state: &mut PanelUi,
     actions: &mut Vec<PanelAction>,
 ) {
     let spec = &stored.spec;
-    let problem = match status {
+    let problem = match view.lines.status(spec.id) {
         _ if stored.unresolved => {
             Some(tr!("Its line was deleted. Remove it, or set it again.").to_owned())
         }
@@ -168,13 +158,9 @@ fn breakpoint_row(
     if let Some(text) = hits_text(spec.hit) {
         x = pill(ui, x, center_y, &text, theme::syntax::keyword()) + 4.0;
     }
-    let hits = panel
-        .hits
-        .iter()
-        .find(|(id, _)| *id == spec.id)
-        .map_or(0, |(_, hits)| *hits);
+    let hits = view.run.map_or(0, |run| run.hits(spec.id));
     let right_clip = rect.right() - 58.0;
-    if let Some(line) = source.lines().nth(spec.line.saturating_sub(1)) {
+    if let Some(line) = view.source.lines().nth(spec.line.saturating_sub(1)) {
         let clip = Rect::from_min_max(pos2(x, rect.top()), pos2(right_clip - 40.0, rect.bottom()));
         if clip.width() > 20.0 {
             ui.painter().with_clip_rect(clip).text(

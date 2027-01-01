@@ -3,28 +3,25 @@
 use eframe::egui::{self, Ui};
 
 use crate::i18n::tr;
-use crate::pine_studio::debug::{DebugPanel, PanelAction, PanelUi};
-use crate::ui::icons::Icon;
+use crate::pine_studio::debug::PanelAction;
 use crate::ui::kit;
 use crate::ui::theme;
 use degenview_pine::debug::Watched;
 
-use super::widgets::{icon_button, mono, placeholder, text_field};
+use super::widgets::{mono, placeholder, text_field};
+use super::{Context, clear_console_button};
 
-pub fn console(
-    ui: &mut Ui,
-    panel: &DebugPanel,
-    state: &mut PanelUi,
-    actions: &mut Vec<PanelAction>,
-) {
-    if panel.console.is_empty() {
+pub(super) fn show(ui: &mut Ui, context: &mut Context<'_>) {
+    let console = context.view.console;
+    let (state, actions) = (&mut *context.state, &mut *context.actions);
+    if console.is_empty() {
         placeholder(
             ui,
             tr!("Evaluate Pine expressions"),
             tr!("Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."),
         );
     }
-    for line in &panel.console {
+    for line in console.lines() {
         ui.horizontal_wrapped(|ui| {
             ui.add_space(12.0);
             ui.label(mono(
@@ -98,9 +95,8 @@ pub fn console(
             )));
             response.request_focus();
         }
-        if !panel.console.is_empty() && icon_button(ui, Icon::Trash, true, tr!("Clear the console"))
-        {
-            actions.push(PanelAction::ClearConsole);
+        if !console.is_empty() {
+            clear_console_button(ui, actions);
         }
     });
     ui.add_space(6.0);

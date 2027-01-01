@@ -53,10 +53,10 @@ pub(in crate::pine_studio) fn tab(
 ) {
     // While there is a debugging session its messages are shown: the script's own `log.*()` calls,
     // and the logpoints. The pane is the same; only what feeds it changes.
-    let debugging = debug.has_logs();
+    let debugging = debug.logs();
     let scripts = vec![ScriptEntry {
         id: PREVIEW_INSTANCE,
-        label: if debugging {
+        label: if debugging.is_some() {
             tr!("{name} (debugger)", name = name)
         } else {
             name.to_owned()
@@ -64,10 +64,10 @@ pub(in crate::pine_studio) fn tab(
     }];
     state.select_valid(&scripts);
     let nothing = LogHistory::default();
-    let feed = if debugging {
+    let feed = if let Some(logs) = debugging {
         Feed {
-            epoch: debug.log_epoch,
-            history: &debug.logs,
+            epoch: logs.epoch,
+            history: &logs.history,
             logging: true,
         }
     } else {
@@ -126,7 +126,7 @@ impl PineStudio {
                 self.preview.begin_range_pick();
             }
             LogsAction::CancelPick => self.preview.cancel_range_pick(),
-            LogsAction::Clear if self.debug.has_logs() => self.debug.logs.clear(),
+            LogsAction::Clear if self.debug.logs().is_some() => self.debug.clear_logs(),
             LogsAction::Clear => self.preview.clear_logs(),
             LogsAction::SetLogging(_, enabled) => self.preview.set_logging(enabled),
             LogsAction::Source(sequence) => {
@@ -171,10 +171,9 @@ impl PineStudio {
     }
 
     fn logged(&self, sequence: u64) -> Option<degenview_pine::logs::LogEvent> {
-        if self.debug.has_logs() {
-            return self
-                .debug
-                .logs
+        if let Some(logs) = self.debug.logs() {
+            return logs
+                .history
                 .buffer()
                 .iter()
                 .find(|event| event.sequence == sequence)

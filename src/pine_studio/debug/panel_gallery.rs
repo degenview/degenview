@@ -218,7 +218,7 @@ impl Shot {
         let editor = self.desk.panel.ui.editor.as_mut().unwrap();
         editor.condition = "close >".into();
         editor.count = "none".into();
-        editor.hit = super::HitKind::EveryNth;
+        editor.hit = panel::HitKind::EveryNth;
         editor.is_logpoint = true;
         self.save("editor-mistakes");
         let editor = self.desk.panel.ui.editor.as_mut().unwrap();

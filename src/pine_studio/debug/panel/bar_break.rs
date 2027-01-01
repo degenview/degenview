@@ -5,11 +5,11 @@
 
 use eframe::egui::{self, Align, Layout, Rect, Sense, Ui, Vec2, vec2};
 
-use super::Context;
-use super::widgets::text_field;
+use super::widgets::{icon_button, text_field};
+use super::{Context, View};
 use crate::i18n::{tr, tr_c};
-use crate::pine_studio::debug::bars::{bar_time_text, parse_bar_break};
-use crate::pine_studio::debug::{DebugPanel, PanelAction};
+use crate::pine_studio::debug::PanelAction;
+use crate::pine_studio::debug::bars::{ChartBars, bar_time_text};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::pine::bar_time;
@@ -25,47 +25,40 @@ enum Armed {
     Missing(String),
 }
 
-fn armed(panel: &DebugPanel) -> Option<Armed> {
-    let text = panel.bar_break.as_deref()?;
-    let times = &panel.bar_times;
-    Some(match parse_bar_break(text)? {
-        BarBreak::Index(index) => match usize::try_from(index).ok().filter(|i| *i < times.len()) {
-            Some(index) => Armed::Bar(index),
-            None => Armed::Missing(match times.len().checked_sub(1) {
-                Some(last) => tr!(
-                    "Bar {index} is past the last bar ({last})",
-                    index = index,
-                    last = last
-                ),
-                None => tr!("Bar {index} is past the last bar", index = index),
-            }),
+/// Where a stop at `target` lands among `bars`.
+fn armed(target: BarBreak, bars: &ChartBars) -> Armed {
+    if let Some(bar) = bars.find(target) {
+        return Armed::Bar(bar);
+    }
+    Armed::Missing(match target {
+        BarBreak::Index(index) => match bars.count().checked_sub(1) {
+            Some(last) => tr!(
+                "Bar {index} is past the last bar ({last})",
+                index = index,
+                last = last
+            ),
+            None => tr!("Bar {index} is past the last bar", index = index),
         },
-        BarBreak::Time(time) => {
-            let index = times.partition_point(|open| *open < time);
-            if index < times.len() {
-                Armed::Bar(index)
-            } else {
-                Armed::Missing(tr!(
-                    "No bar opens at or after {time}",
-                    time = missing_text(panel, time)
-                ))
-            }
-        }
+        BarBreak::Time(time) => tr!(
+            "No bar opens at or after {time}",
+            time = missing_text(bars, time)
+        ),
     })
 }
 
 /// A time no bar reaches, as the list of dates would write it. A date the chart does have (the time
 /// is of a shorter bar, picked before the timeframe changed) is written with its time.
-fn missing_text(panel: &DebugPanel, time_ms: i64) -> String {
-    bar_time::iso_date(panel.bar_calendar, time_ms)
-        .filter(|date| panel.day_labels.last() != Some(date))
+fn missing_text(bars: &ChartBars, time_ms: i64) -> String {
+    bar_time::iso_date(bars.calendar(), time_ms)
+        .filter(|date| bars.day_labels().last() != Some(date))
         .unwrap_or_else(|| bar_time_text(time_ms))
 }
 
 pub(super) fn show(ui: &mut Ui, context: &mut Context<'_>) {
-    let panel = context.panel;
-    let bars = panel.bar_times.len();
-    let armed = armed(panel);
+    let View {
+        bars, bar_break, ..
+    } = context.view;
+    let armed = bar_break.map(|target| armed(target, bars));
     let armed_bar = match &armed {
         Some(Armed::Bar(index)) => Some(*index),
         _ => None,
@@ -93,10 +86,10 @@ pub(super) fn show(ui: &mut Ui, context: &mut Context<'_>) {
                 theme::text_tertiary(),
             ));
             ui.add_space(2.0);
-            controls(ui, context, bars, armed_bar);
+            controls(ui, context, bars.count(), armed_bar);
             if let Some(armed) = &armed {
                 ui.add_space(2.0);
-                status(ui, context, armed);
+                status(ui, bars, armed, context.actions);
             }
         });
     ui.add_space(12.0);
@@ -168,7 +161,7 @@ fn index_field(ui: &mut Ui, context: &mut Context<'_>, bars: usize, armed_bar: O
 
 /// "Select bar": wait for a click on a candle of the preview chart.
 fn select_button(ui: &mut Ui, context: &mut Context<'_>) {
-    let picking = context.panel.picking_bar;
+    let picking = context.view.picking_bar;
     let button = kit::push_button(
         ui,
         Some(Icon::ScrollToBar),
@@ -203,64 +196,46 @@ fn select_button(ui: &mut Ui, context: &mut Context<'_>) {
 
 /// The date and the time of day, each a list of the ones that have a bar.
 fn pickers(ui: &mut Ui, context: &mut Context<'_>, armed_bar: Option<usize>) {
-    let panel = context.panel;
-    let times = &panel.bar_times;
-    let days = &panel.bar_days;
-    let day = armed_bar.and_then(|bar| {
-        days.iter()
-            .position(|day| (day.first..day.end).contains(&bar))
-    });
-    let dated = panel.bar_calendar.is_some_and(Calendar::holds_sessions);
+    let bars = context.view.bars;
+    let day = armed_bar.and_then(|bar| bars.day_of(bar));
+    let dated = bars.calendar().is_some_and(Calendar::holds_sessions);
     // A chart of daily bars has one a day; the time of day would only ever say 00:00.
-    let intraday = days.iter().any(|day| day.end - day.first > 1);
+    let intraday = bars.are_intraday();
+    let chosen = kit::menu_picker_hinted(
+        ui,
+        if intraday { 112.0 } else { 150.0 },
+        bars.day_labels(),
+        day.unwrap_or(usize::MAX),
+        !bars.day_labels().is_empty(),
+        if dated {
+            tr!("Date")
+        } else {
+            tr!("Date (UTC)")
+        },
+    );
+    let mut stop_at = |bar: usize| {
+        let text = bar_time_text(bars.open_time(bar));
+        context.actions.push(PanelAction::BreakOnBar(text));
+    };
+    if let Some(chosen) = chosen {
+        // The time of day is kept when the new date has a bar at it.
+        stop_at(bars.on_day(chosen, armed_bar));
+    }
+    if !intraday {
+        return;
+    }
+    let range = day.map_or(0..0, |day| bars.of_day(day));
+    let labels: Vec<String> = range
+        .clone()
+        .map(|bar| bar_time_text(bars.open_time(bar))[11..].to_owned())
+        .collect();
+    let selected = armed_bar
+        .filter(|bar| range.contains(bar))
+        .map_or(usize::MAX, |bar| bar - range.start);
+    if let Some(chosen) =
+        kit::menu_picker_hinted(ui, 86.0, &labels, selected, day.is_some(), tr!("Time"))
     {
-        let chosen = kit::menu_picker_hinted(
-            ui,
-            if intraday { 112.0 } else { 150.0 },
-            &panel.day_labels,
-            day.unwrap_or(usize::MAX),
-            !days.is_empty(),
-            if dated {
-                tr!("Date")
-            } else {
-                tr!("Date (UTC)")
-            },
-        );
-        if let Some(chosen) = chosen {
-            // Keep the time of day when the new date has a bar at it, else take the first.
-            let wanted = armed_bar.map(|bar| times[bar].rem_euclid(86_400_000));
-            let range = days[chosen].first..days[chosen].end;
-            let bar = wanted
-                .and_then(|wanted| {
-                    range
-                        .clone()
-                        .find(|bar| times[*bar].rem_euclid(86_400_000) == wanted)
-                })
-                .unwrap_or(range.start);
-            context
-                .actions
-                .push(PanelAction::BreakOnBar(bar_time_text(times[bar])));
-        }
-        if intraday {
-            let range = day.map(|day| days[day].first..days[day].end);
-            let labels: Vec<String> = range
-                .clone()
-                .into_iter()
-                .flatten()
-                .map(|bar| bar_time_text(times[bar])[11..].to_owned())
-                .collect();
-            let selected = armed_bar
-                .zip(range.as_ref())
-                .map_or(usize::MAX, |(bar, range)| bar - range.start);
-            if let Some(chosen) =
-                kit::menu_picker_hinted(ui, 86.0, &labels, selected, day.is_some(), tr!("Time"))
-            {
-                let range = range.expect("a time is chosen from a day's list");
-                context.actions.push(PanelAction::BreakOnBar(bar_time_text(
-                    times[range.start + chosen],
-                )));
-            }
-        }
+        stop_at(range.start + chosen);
     }
 }
 
@@ -271,12 +246,12 @@ fn bar_open_text(calendar: Option<Calendar>, open_ms: i64) -> String {
 }
 
 /// What is armed, in words, and a way to take it back.
-fn status(ui: &mut Ui, context: &mut Context<'_>, armed: &Armed) {
+fn status(ui: &mut Ui, bars: &ChartBars, armed: &Armed, actions: &mut Vec<PanelAction>) {
     let (accent, headline, detail) = match armed {
         Armed::Bar(index) => (
             true,
             tr!("Stops at bar {index}", index = index),
-            bar_open_text(context.panel.bar_calendar, context.panel.bar_times[*index]),
+            bar_open_text(bars.calendar(), bars.open_time(*index)),
         ),
         Armed::Missing(reason) => (false, reason.clone(), String::new()),
     };
@@ -319,8 +294,8 @@ fn status(ui: &mut Ui, context: &mut Context<'_>, armed: &Armed) {
                     ));
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if super::icon_button(ui, Icon::Xmark, true, tr!("Don't stop at this bar")) {
-                        context.actions.push(PanelAction::ClearBarBreak);
+                    if icon_button(ui, Icon::Xmark, true, tr!("Don't stop at this bar")) {
+                        actions.push(PanelAction::ClearBarBreak);
                     }
                 });
             });
@@ -330,9 +305,7 @@ fn status(ui: &mut Ui, context: &mut Context<'_>, armed: &Armed) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::{SharedStore, Store};
     use degenview_market_core::{Timeframe, market::bucket::Grid};
-    use std::sync::{Arc, Mutex};
 
     const HOUR: i64 = 3_600_000;
     /// 22 December 2026, 00:00 UTC.
@@ -340,13 +313,10 @@ mod tests {
 
     /// What the panel says of a stop at `time_ms` past its only bar, stamped `TUESDAY`.
     fn missing(grid: Grid, time_ms: i64) -> String {
-        let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
-        let mut panel = DebugPanel::load(&shared);
         let timeframe = Timeframe::DAY_1;
-        panel.set_bars(vec![TUESDAY], Some(Calendar { grid, timeframe }), None);
-        panel.bar_break = Some(bar_time_text(time_ms));
-        match armed(&panel) {
-            Some(Armed::Missing(reason)) => reason,
+        let bars = ChartBars::new(vec![TUESDAY], Some(Calendar { grid, timeframe }), None);
+        match armed(BarBreak::Time(time_ms), &bars) {
+            Armed::Missing(reason) => reason,
             _ => panic!("the stop lands on a bar"),
         }
     }

@@ -3,11 +3,12 @@
 use eframe::egui::{self, Ui};
 
 use crate::i18n::{tr, tr_c};
-use crate::pine_studio::debug::{BreakpointEdit, HitKind, PanelAction, PanelUi};
+use crate::pine_studio::debug::{BreakpointEdit, PanelAction};
 use crate::ui::kit;
 use crate::ui::theme;
 use degenview_pine::debug::{Template, parse_expression};
 
+use super::ui_state::{HitKind, PanelUi};
 use super::widgets::text_field;
 
 pub fn breakpoint_editor(ui: &mut Ui, state: &mut PanelUi, actions: &mut Vec<PanelAction>) {

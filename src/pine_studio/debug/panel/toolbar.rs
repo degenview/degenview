@@ -3,7 +3,7 @@
 use eframe::egui::{Color32, Sense, Ui, vec2};
 
 use crate::i18n::tr;
-use crate::pine_studio::debug::DebugPanel;
+use crate::pine_studio::debug::run::{self, Run};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::kit::bar;
@@ -41,9 +41,9 @@ pub fn panel_button<A, M>(panel_open: bool, on_click: A) -> bar::Button<A, M> {
 }
 
 /// The transport buttons and what the session is doing. Returns the commands pressed.
-pub fn transport(ui: &mut Ui, panel: &DebugPanel) -> Vec<DebugCommand> {
+pub fn transport(ui: &mut Ui, run: Option<&Run>) -> Vec<DebugCommand> {
     let mut commands = Vec::new();
-    let (continue_tip, continue_icon) = if panel.would_start() {
+    let (continue_tip, continue_icon) = if run::would_start(run) {
         (
             shortcut::DEBUG_CONTINUE.hint(tr!("Start debugging")),
             Icon::PlayFill,
@@ -108,7 +108,7 @@ pub fn transport(ui: &mut Ui, panel: &DebugPanel) -> Vec<DebugCommand> {
         ),
     ];
     for (command, icon, color, tip) in steps {
-        let enabled = panel.allows(command);
+        let enabled = run::allows(run, command);
         if button(ui, icon, color, enabled, &tip) {
             commands.push(command);
         }
