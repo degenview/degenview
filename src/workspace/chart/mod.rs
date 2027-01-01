@@ -939,17 +939,17 @@ impl Chart {
     }
 
     fn take_in(&mut self, fetched: Fetched, timeframe: Timeframe) {
-        let rewritten = self.load.is_rewritten();
         let grid = self.grid();
-        self.candles = self.load.join(
+        let joined = self.load.join(
             (self.source, &self.symbol),
             grid,
             timeframe,
             &self.candles,
             (fetched.candles, fetched.bars),
-            rewritten,
+            false,
         );
-        if rewritten {
+        self.candles = joined.candles;
+        if joined.rewritten {
             self.load.forget_history();
         }
         self.held.borrowed = fetched.borrowed;

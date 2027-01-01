@@ -891,6 +891,28 @@ fn an_overlay_of_another_feed_keeps_nothing_of_the_one_held() {
     assert_eq!(hours(&hub), [11]);
 }
 
+/// Another broker clock makes every bar read from MetaTrader wrong: none of them stays beside the
+/// new ones, as on a chart.
+#[test]
+fn an_overlay_whose_past_was_rewritten_keeps_none_of_it() {
+    let (mut hub, fake, now) = paging_hub();
+    fake.run_jobs();
+    hub.poll(&egui::Context::default(), now);
+    assert_eq!(hours(&hub).first(), Some(&2));
+    let later = now + refresh_after(DataSource::Binance, "ETHUSDT", 1, false, None);
+    fake.answer("ETHUSDT", Ok(vec![candle(11 * HOUR, 3.0)]));
+    hub.poll(&egui::Context::default(), later);
+    for series in hub.series.values_mut() {
+        let (any, restated) = (1, 1);
+        series
+            .load
+            .set_asked_version(crate::service::custom::changes::Version { any, restated });
+    }
+    fake.run_jobs();
+    hub.poll(&egui::Context::default(), later);
+    assert_eq!(hours(&hub), [11]);
+}
+
 /// The worker that had a compared market's request ends without an answer.
 #[test]
 fn a_lost_request_is_an_error_asked_again_after_the_back_off() {

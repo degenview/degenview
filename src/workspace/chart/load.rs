@@ -4,9 +4,10 @@
 //!
 //! An answer belongs to the question it was asked with. A newer request, or [`CandleLoad::forget`]
 //! when the market, timeframe or session changes, drops the handle of the one before it: a job that
-//! has not begun is then skipped, and the answer of one that has reaches nobody. A page of older
-//! candles may outlive what the chart shows, so it keeps what it was asked about and is refused
-//! when that is no longer so. A worker that ended without an answer is an interrupted request.
+//! has not begun is then skipped, and the answer of one that has reaches nobody. Nobody says so when a
+//! provider changes its feed, though, so a page of older candles keeps what it was asked about and is
+//! refused when any of that is no longer so. A worker that ended without an answer is an interrupted
+//! request.
 
 use crate::service::custom::changes::{self, Version};
 use crate::service::notify::Notify;
@@ -79,6 +80,13 @@ impl PageOf {
     }
 }
 
+/// An answer joined to the candles held.
+pub(in crate::workspace) struct Joined {
+    pub(in crate::workspace) candles: Vec<Kline>,
+    /// The user's series had its past rewritten since the candles held before were read.
+    pub(in crate::workspace) rewritten: bool,
+}
+
 /// What became of the page asked for.
 pub(in crate::workspace) enum PageAnswer {
     /// None was asked for, or it is still on its way.
@@ -141,7 +149,8 @@ impl<A: Send + 'static> CandleLoad<A> {
 
     /// Joins an answer to the candles `held`, and returns what the market's candles are now. They
     /// start again, and what was learnt of the history behind them goes, where the answer does not
-    /// continue them or is of another feed; `replaces` has it stand in for all of them.
+    /// continue them or is of another feed. It stands in for all of them where the past was
+    /// rewritten, or where the caller `replaces` them in any case.
     pub(in crate::workspace) fn join(
         &mut self,
         (source, symbol): Market,
@@ -150,7 +159,7 @@ impl<A: Send + 'static> CandleLoad<A> {
         held: &[Kline],
         (candles, bars): (Vec<Kline>, Vec<Kline>),
         replaces: bool,
-    ) -> Vec<Kline> {
+    ) -> Joined {
         let count = history::refresh_count(
             source,
             symbol,
@@ -178,12 +187,17 @@ impl<A: Send + 'static> CandleLoad<A> {
             live_open,
             count as usize,
         );
-        let refreshed = history::refreshed(source, held, fresh, replaces || another_feed);
+        let restated = self.asked.version.restated;
+        let rewritten = std::mem::replace(&mut self.restated, restated) != restated;
+        let replaces = replaces || rewritten || another_feed;
+        let refreshed = history::refreshed(source, held, fresh, replaces);
         if refreshed.restarted || another_feed {
             self.forget_history();
         }
-        self.restated = self.asked.version.restated;
-        refreshed.candles
+        Joined {
+            candles: refreshed.candles,
+            rewritten,
+        }
     }
 
     /// Asks for the candles of `market` before the oldest one held.
@@ -256,12 +270,6 @@ impl<A: Send + 'static> CandleLoad<A> {
     /// Whether the user's series changed since they were last asked for.
     pub(in crate::workspace) fn has_news(&self, (source, symbol): Market) -> bool {
         changes::version_of(source, symbol).any != self.asked.version.any
-    }
-
-    /// Whether the past of the user's series was rewritten between the candles held and the latest
-    /// request. Read it before [`Self::join`] takes the answer for what is held.
-    pub(in crate::workspace) fn is_rewritten(&self) -> bool {
-        self.asked.version.restated != self.restated
     }
 
     /// The candles held are of a feed no longer served: only a refresh may touch them.

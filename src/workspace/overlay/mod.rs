@@ -733,10 +733,9 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
     let restates = source.restates_history(&series.instrument.symbol);
     match answer {
         Ok(fresh) => {
-            let rewritten = series.load.is_rewritten();
             let grid = series.grid();
             // An overlay feeds no script, so a source that may rewrite replaces what is held.
-            let candles = series.load.join(
+            let joined = series.load.join(
                 (source, &series.instrument.symbol),
                 grid,
                 timeframe,
@@ -744,10 +743,10 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 (fresh.candles, fresh.bars),
                 restates,
             );
-            if rewritten {
+            if joined.rewritten {
                 series.load.older.rewritten();
             }
-            series.set_candles(candles);
+            series.set_candles(joined.candles);
             series.status = OverlayStatus::Ready;
             series.retry_at = None;
         }
