@@ -64,14 +64,14 @@ fn unknown_zone(function: &str, name: &str, range: SourceRange) -> Diagnostic {
 impl Session {
     /// The market grid of the series now running: a request's, else the chart's.
     fn running_grid(&self) -> Grid {
-        self.request_grid.unwrap_or(self.symbol.grid)
+        self.series.requested_grid().unwrap_or(self.symbol.grid)
     }
 
     /// The length of a `timeframe.*` function's argument. `""` is the running series' own
     /// timeframe (inside a request, the requested one); `None` until that is known.
     fn seconds_of_argument(&self, text: &str) -> Option<f64> {
         if text.is_empty() {
-            Some(self.bar_seconds).filter(|seconds| *seconds > 0.0)
+            Some(self.series.bar_seconds).filter(|seconds| *seconds > 0.0)
         } else {
             crate::time::seconds_of_timeframe(text)
         }
@@ -88,10 +88,11 @@ impl Session {
             return start;
         }
         // By each bar's own period: an extended day's evening is past the next one's UTC start.
-        let first = self.series_bars.partition_point(|logged| {
+        let first = self.series.bars.partition_point(|logged| {
             crate::time::bucket::start(grid, logged.bar.open_time, seconds) < start
         });
-        self.series_bars
+        self.series
+            .bars
             .get(first)
             .map_or(bar, |logged| logged.bar.open_time.min(bar))
     }
@@ -323,7 +324,7 @@ impl Session {
                         ));
                     };
                     // The chart's own timeframe keeps the bar's real open.
-                    if seconds != self.bar_seconds {
+                    if seconds != self.series.bar_seconds {
                         let grid = self.running_grid();
                         start = crate::time::bucket::start(grid, start, seconds);
                         // A stock's longer period is dated at a midnight, as its candle is.

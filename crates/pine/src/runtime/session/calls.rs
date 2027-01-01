@@ -140,18 +140,12 @@ impl Session {
                     .and_then(|blanks| blanks.get(&site)),
             }
             .copied();
-            let outer = std::mem::replace(&mut self.request_scope, context.scope.clone());
-            let value = self.security_call(arguments, site, range, context);
-            self.request_scope = outer;
-            let value = value?;
+            let value = self.security_call(arguments, site, range, context)?;
             self.run_on_chart(arguments, context)?;
             return Ok(value.or_blank(blank.unwrap_or_default()));
         }
         if name == "request.security_lower_tf" {
-            let outer = std::mem::replace(&mut self.request_scope, context.scope.clone());
-            let value = self.security_lower_tf_call(arguments, site, range, context);
-            self.request_scope = outer;
-            let value = value?;
+            let value = self.security_lower_tf_call(arguments, site, range, context)?;
             self.run_on_chart(arguments, context)?;
             return Ok(value);
         }
@@ -769,9 +763,11 @@ impl Session {
                 &saved,
             );
         }
-        self.call_path.push((range.start.offset, range.end.offset));
+        self.requests
+            .call_path
+            .push((range.start.offset, range.end.offset));
         let result = self.run(&function.body, context);
-        self.call_path.pop();
+        self.requests.call_path.pop();
         if self.hooks.is_some() {
             self.hook_leave_function();
         }

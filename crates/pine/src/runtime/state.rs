@@ -73,24 +73,8 @@ pub struct LoggedBar {
 pub struct SiteId {
     /// The call site's key (`Session::site_key`).
     pub site: usize,
-    /// The index of what was asked for in `Session::request_contexts`.
+    /// The index among the series the run asked for (`request::AskedFor`).
     pub context: usize,
-}
-
-/// The series a request asks for, which decides what its state holds.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct RequestContext {
-    pub symbol: String,
-    /// The requested bar length, as `f64::to_bits`.
-    pub interval: u64,
-}
-
-/// The arguments TradingView takes as `simple`: a call site passes the same ones on every bar.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct FixedOptions {
-    pub gaps_on: bool,
-    pub lookahead_on: bool,
-    pub recent_bars: usize,
 }
 
 /// What one series of a `request.security` call site remembers between chart bars.

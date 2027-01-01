@@ -11,7 +11,7 @@ use crate::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::outputs::drawings;
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::reclaim::Reclaimer;
-use crate::runtime::security_slice;
+use crate::runtime::request::{Requests, RunningSeries};
 use crate::runtime::state::RuntimeState;
 use crate::runtime::support::{LibraryLinkage, SecurityDataProvider};
 use crate::runtime::types::RuntimeFunction;
@@ -19,7 +19,6 @@ use crate::strategy::broker::Broker;
 use crate::syntax::ast::{DeclarationMode, Expression, Statement};
 use crate::syntax::rename;
 use crate::syntax::traversal::for_each_statement_mut;
-use degenview_market_core::market::bucket::Grid;
 
 impl Session {
     #[allow(clippy::too_many_arguments)]
@@ -125,16 +124,8 @@ impl Session {
             .collect();
         let history_builtins =
             history_builtin_names(&program.statements, &linkage, &declared_builtins);
-        let security_slices = security_slice::build(&program.statements, &program.imports);
-        let changing_requests =
-            security_slice::changing_requests(&program.statements, &program.imports);
+        let requests = Requests::new(&program, symbol.grid, security_data);
         let reclaim = Reclaimer::new(&program);
-        // A call a script skips is replayed from the log (`request.security`), and a stock's periods
-        // are named by the first bar the series has in them (`timeframe.change`).
-        let keeps_series_bars = calls(&program, "request.security")
-            || calls(&program, "request.security_lower_tf")
-            || (symbol.grid != Grid::Utc && calls(&program, "timeframe.change"));
-        let keeps_known_bars = looks_ahead(&program);
         let mut inputs = inputs;
         program.input_schema.type_values(&mut inputs);
         let input_ids = program.input_sites.clone();
@@ -199,42 +190,29 @@ impl Session {
             input_ids,
             input_variables,
             linkage,
-            security_data,
-            security_series: HashMap::new(),
-            security_retry_after: super::SECURITY_RETRY_AFTER,
-            security_live_refresh: super::SECURITY_LIVE_REFRESH,
             library_constants: FastMap::default(),
             constants_in_progress: HashSet::new(),
             uncommitted: false,
             working: RuntimeState::default(),
+            series: RunningSeries::default(),
+            requests,
             reclaim,
             intrabar: FastMap::default(),
             intrabar_objects: Vec::new(),
-            request_carried: FastMap::default(),
-            request_path: Vec::new(),
-            request_contexts: Vec::new(),
-            request_options: FastMap::default(),
             intrabar_key: String::new(),
             slice_claims: Default::default(),
             halted: None,
             bulk_replay: false,
             varip_fields,
             last_open_time: None,
-            security_globals: None,
-            security_slices,
-            call_path: Vec::new(),
-            request_scope: Default::default(),
-            changing_requests,
             theme: crate::compiler::program::ChartTheme::DARK,
-            security_depth: 0,
             history_builtins,
             #[cfg(any(test, feature = "corpus"))]
             ignore_routes: false,
             last_bar_index: -1,
             last_bar_time: None,
             first_bar_time: None,
-            history_end: None,
-            history_close: None,
+            loaded_history: None,
             now_ms: None,
             visible_range,
             last_committed_open_time: None,
@@ -243,21 +221,11 @@ impl Session {
             logs: crate::logs::LogSink::default(),
             mintick: supplied_mintick.unwrap_or(DEFAULT_MINTICK),
             footprints: Default::default(),
-            series_bars: Default::default(),
-            request_grid: None,
-            replay_globals: None,
-            keeps_series_bars,
-            bar_opens: Vec::new(),
-            known_bars: None,
-            keeps_known_bars,
-            bar_seconds: 0.0,
-            chart_bar_seconds: None,
             alert_mode: false,
             fixed_bar_seconds: None,
             configured_timeframe: None,
             drawing_limits,
             supplied_mintick,
-            lookahead_warned: false,
             unseeded: Generator::seeded(random_seed),
             random_seed,
             deadline_at: None,
@@ -452,105 +420,4 @@ fn history_builtin_names(
         }
     }
     names
-}
-
-/// Whether the script, or a library it imports, calls `function` anywhere (in a function body or a
-/// block too). Read off the parsed calls, so the way the call is spelled cannot hide it.
-fn calls(program: &CompiledProgram, function: &str) -> bool {
-    let mut found = false;
-    crate::syntax::traversal::for_each_call(&program.statements, &mut |name, _| {
-        found |= name == function;
-    });
-    found
-        || program.imports.iter().any(|import| {
-            import
-                .library
-                .as_deref()
-                .is_some_and(|library| calls(library, function))
-        })
-}
-
-/// Whether a `request.security` call, in the script or an imported library, may read its
-/// higher-timeframe bar ahead: its `lookahead` is given and is not literally `barmerge.lookahead_off`.
-fn looks_ahead(program: &CompiledProgram) -> bool {
-    const LOOKAHEAD_POSITION: usize = 4;
-    let mut found = false;
-    crate::syntax::traversal::for_each_call_with_args(
-        &program.statements,
-        &mut |name, arguments, _| {
-            if name != "request.security" {
-                return;
-            }
-            let mut position = 0;
-            let lookahead = arguments.iter().find_map(|argument| {
-                let at = position;
-                if argument.name.is_none() {
-                    position += 1;
-                }
-                match argument.name.as_deref() {
-                    Some("lookahead") => Some(&argument.value),
-                    None if at == LOOKAHEAD_POSITION => Some(&argument.value),
-                    _ => None,
-                }
-            });
-            found |= lookahead.is_some_and(|value| {
-                !matches!(value, Expression::Identifier(name, _) if name == "barmerge.lookahead_off")
-            });
-        },
-    );
-    found
-        || program
-            .imports
-            .iter()
-            .any(|import| import.library.as_deref().is_some_and(looks_ahead))
-}
-
-#[cfg(test)]
-mod request_detection_tests {
-    use super::*;
-    use crate::compiler::{self, NoLibraries};
-    use crate::syntax::token::Limits;
-
-    fn finds(body: &str) -> bool {
-        let source = format!("//@version=6\nindicator(\"T\")\n{body}\n");
-        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
-        assert!(program.is_valid(), "{:?}", program.diagnostics);
-        calls(&program, "request.security")
-    }
-
-    fn looks(arguments: &str) -> bool {
-        let source = format!(
-            "//@version=6\nindicator(\"T\")\nplot(request.security(syminfo.tickerid, \"D\", close{arguments}))\n"
-        );
-        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
-        assert!(program.is_valid(), "{:?}", program.diagnostics);
-        looks_ahead(&program)
-    }
-
-    #[test]
-    fn a_request_looks_ahead_unless_its_lookahead_is_literally_off() {
-        assert!(!looks(""));
-        assert!(!looks(", lookahead = barmerge.lookahead_off"));
-        assert!(!looks(", barmerge.gaps_off, barmerge.lookahead_off"));
-        assert!(looks(", lookahead = barmerge.lookahead_on"));
-        assert!(looks(", barmerge.gaps_off, barmerge.lookahead_on"));
-        assert!(looks(
-            ", lookahead = true ? barmerge.lookahead_off : barmerge.lookahead_on"
-        ));
-    }
-
-    #[test]
-    fn a_request_is_found_however_it_is_written_and_wherever_it_sits() {
-        let call = "request.security(syminfo.tickerid, \"D\", close)";
-        assert!(finds(&format!("plot({call})")));
-        assert!(finds(
-            "plot(request . security(syminfo.tickerid, \"D\", close))"
-        ));
-        assert!(finds(&format!("daily() =>\n    {call}\nplot(daily())")));
-        assert!(finds(&format!("x = close > open ? {call} : 0.0\nplot(x)")));
-        assert!(!finds("plot(close)"));
-        assert!(!finds(
-            "// request.security is not called here\nplot(close)"
-        ));
-    }
 }

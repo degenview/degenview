@@ -237,7 +237,7 @@ impl Session {
         // A request evaluates another series, and the chart's own run is what fires alerts: an event
         // from a slice or a function the expression calls would repeat the chart's and use up its
         // once-per-bar ledger.
-        if self.security_depth > 0 {
+        if self.series.is_requested() {
             return Ok(RuntimeValue::Void);
         }
         let args = self.eval_args(arguments, context)?;
@@ -255,7 +255,7 @@ impl Session {
             &mut self.once_per_bar_ledger,
             &self.symbol,
             self.mintick,
-            self.bar_seconds,
+            self.series.bar_seconds,
             &context.bar,
             context.time,
         )? {
@@ -426,7 +426,7 @@ impl Session {
             let anchor =
                 passed(1).then(|| bound.get("anchor").and_then(RuntimeValue::bool) == Some(true));
             let multiplier = bound.get("stdev_mult").and_then(RuntimeValue::number);
-            let grid = self.request_grid.unwrap_or(self.symbol.grid);
+            let grid = self.series.requested_grid().unwrap_or(self.symbol.grid);
             let key = self.site_key(site, context);
             let state = self.ta_state(key);
             return Ok(ta::evaluate_vwap(

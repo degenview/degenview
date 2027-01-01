@@ -4,7 +4,7 @@
 use super::*;
 use crate::compiler::program::{BarEvent, BarPhase, SymbolInfo};
 use crate::compiler::{self, NoLibraries};
-use crate::runtime::support::SecurityDataProvider;
+use crate::runtime::support::{ChartSpan, SecurityDataProvider};
 use crate::syntax::token::Limits;
 
 mod asks;

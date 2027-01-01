@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use super::Footprint;
 use crate::builtins::array;
 use crate::footprint;
+use crate::runtime::request::AskedOn;
 use crate::runtime::session::Session;
 use crate::runtime::support::{MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
 use crate::runtime::types::RuntimeContext;
@@ -132,7 +133,7 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         const PARAMETERS: [&str; 3] = ["ticks_per_row", "va_percent", "imbalance_percent"];
-        if self.security_depth > 0 {
+        if self.series.is_requested() {
             return Err(error(
                 "PINE4034",
                 "request.footprint() is not supported inside another request's expression.",
@@ -222,14 +223,14 @@ impl Session {
         realtime: bool,
     ) -> Option<(Arc<Vec<Kline>>, Range<usize>)> {
         // A price-based chart's bars do not span fixed times.
-        if self.fixed_bar_seconds.is_some() || self.bar_seconds <= 0.0 {
+        if self.fixed_bar_seconds.is_some() || self.series.bar_seconds <= 0.0 {
             return None;
         }
-        let bar_ms = (self.bar_seconds * 1000.0).round() as i64;
+        let bar_ms = (self.series.bar_seconds * 1000.0).round() as i64;
         let span_ms = self.last_bar_time? - self.first_bar_time? + bar_ms;
         let seconds = INTRABAR_SECONDS.iter().copied().find(|seconds| {
-            *seconds < self.bar_seconds
-                && (self.bar_seconds / seconds).fract() == 0.0
+            *seconds < self.series.bar_seconds
+                && (self.series.bar_seconds / seconds).fract() == 0.0
                 && span_ms as f64 / (seconds * 1000.0) <= MAX_SERIES_CANDLES as f64
         })?;
         let key = SecurityKey {
@@ -242,25 +243,25 @@ impl Session {
             let end = candles.partition_point(|candle| candle.open_time < bar.open_time + bar_ms);
             first..end
         };
-        if let Some(held) = self.security_series.get(&key) {
+        if let Some(held) = self.requests.source.held(&key) {
             let covered = held
                 .candles
                 .as_ref()
                 .is_some_and(|candles| !inside(candles).is_empty());
             if realtime {
                 if self.footprints.live_is_due(bar.open_time) {
-                    self.security_series.remove(&key);
+                    self.requests.source.forget(&key);
                 }
             } else if !covered && !self.footprints.refetched {
                 self.footprints.refetched = true;
-                self.security_series.remove(&key);
+                self.requests.source.forget(&key);
             }
         }
         if realtime && self.footprints.live_is_due(bar.open_time) {
             self.footprints.live = Some((bar.open_time, Instant::now()));
         }
         // The footprint cache above decides when its series is fetched again: no second policy.
-        let candles = self.series(key, false, true)?;
+        let candles = self.provider_candles(key, AskedOn::History)?;
         let found = inside(&candles);
         (!found.is_empty()).then_some((candles, found))
     }

@@ -197,11 +197,7 @@ impl ExecutionController {
     /// How many candles of requests have something kept for their next live tick.
     #[cfg(test)]
     pub(crate) fn carried_candles(&self) -> usize {
-        self.session
-            .request_carried
-            .values()
-            .map(std::collections::HashMap::len)
-            .sum()
+        self.session.requests.carried_candles()
     }
 
     /// Fixes the bar length scripts read as `timeframe.in_seconds()`. A price-based chart's bars
@@ -442,8 +438,8 @@ impl ExecutionController {
             }
         }
         // An interrupted replay is run again, so it has not yet said what the script reads.
-        if takes_ticks && let Some(provider) = &self.session.security_data {
-            provider.replay_finished();
+        if takes_ticks {
+            self.session.requests.source.replay_finished();
         }
         self.partial = !takes_ticks;
         self.live_open_time = live.map(|bar| bar.open_time).filter(|_| takes_ticks);
@@ -1319,7 +1315,7 @@ mod tests {
             "4:00, 4:15 and 4:30 at the load"
         );
         // 4:50: the 4:45 candle has opened, the bar's price has moved, and the series is old enough.
-        controller.session.security_live_refresh = std::time::Duration::ZERO;
+        controller.session.requests.source.live_refresh = std::time::Duration::ZERO;
         bars[4].close = 2.0;
         let update = controller.update(&bars, None, 4 * hour + 50 * 60_000);
         assert_eq!(
@@ -1541,7 +1537,7 @@ mod tests {
         let update = stepped_to(&mut controller, 24);
         assert_eq!(update.output.plots[1].values[24], Some(100.0), "kept");
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 2);
-        controller.session.security_retry_after = std::time::Duration::ZERO;
+        controller.session.requests.source.retry_after = std::time::Duration::ZERO;
         let update = controller.update(&hours(26), None, AFTER);
         assert_eq!(
             update.output.plots[1].values[25],
@@ -1646,7 +1642,7 @@ mod tests {
         let (mut controller, values) =
             stepping("300", Box::new(FailsTheSecondAsk(Default::default())));
         assert_eq!(values, [Some(9.0); 5]);
-        controller.session.security_retry_after = std::time::Duration::ZERO;
+        controller.session.requests.source.retry_after = std::time::Duration::ZERO;
         let update = controller.update(&hours(16), None, AFTER);
         assert_eq!(update.output.plots[0].values[15], Some(14.0), "once it is");
     }
