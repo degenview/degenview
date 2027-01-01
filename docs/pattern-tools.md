@@ -236,7 +236,7 @@ handles.
 ABCD and a Three drives with ratios worked on paper, bullish and mirrored, degenerate legs, negative
 and huge prices, every degree against the wiki table, repeats at fractional and negative periods and
 at the limit). `ui/drawing/geometry/pattern.rs` checks the apex, arcs and sine against the algebra, their
-sampling error, and extreme sizes. `drawing_layer/pattern_tests.rs` projects every tool onto the
+sampling error, and extreme sizes. `ui/drawing/layer/pattern_tests.rs` projects every tool onto the
 100 px a bar, 10 px a price plot of the line tests and checks each position by hand, the preview
 against the finished drawing, the same labels on a logarithmic scale, and the off-plot and too-dense
 cases. A snapshot of each tool is compared shape for shape with the live frame. The every-tool loops of the drawing layer (one gesture is one undo step, Escape cancels, select

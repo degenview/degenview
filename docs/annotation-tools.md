@@ -65,7 +65,7 @@ dialog. A Price label's text is its price, formatted at paint time with the char
   `emoji_shown`, `emoji_fill`) are `Copy`, clamped in `sanitized()` and left out of a stored row while
   they hold their defaults, like the pitchfork levels.
 * Geometry is pure and tested in `ui/drawing/geometry/annotation.rs` (bubble with a tail, pin, flag,
-  signpost, note rectangles); projection is `drawing_layer/note_shapes.rs` and
+  signpost, note rectangles); projection is `ui/drawing/layer/note_shapes.rs` and
   `table_shapes.rs`. Boxes are sized with the context that paints (`TextMeasure`, in `Projection`),
   so hit shapes, handles, the toolbar and a snapshot agree on every box's size.
 * Text with no background still has to be clickable: `Screen.hit` holds regions that count for a
@@ -76,7 +76,7 @@ dialog. A Price label's text is its price, formatted at paint time with the char
 
 ### Text editing
 
-`drawing_layer/text_edit.rs` edits a drawing's text in place with a real focused egui `TextEdit`
+`ui/drawing/layer/text_edit.rs` edits a drawing's text in place with a real focused egui `TextEdit`
 (so selection, the clipboard and `egui_wants_keyboard_input` work as in any field, and shortcuts
 leave the keys alone). A selected drawing that takes text shows a faint "Add text" where its text goes;
 a click there opens the editor. Return, or leaving the field, keeps the text; Shift+Return adds a line;
@@ -212,10 +212,10 @@ exposed.
 
 ## Tests
 
-Every `every_tool_…` loop in `ui/drawing/layer/tests.rs` runs over all 45 grouped tools, content tools
+Every `every_tool_…` loop in `ui/drawing/layer/tests/mod.rs` runs over all 45 grouped tools, content tools
 included (through `Drawing::sample` and `sample_content`): placement in one gesture and one undo step,
 select, move, delete, every handle, save and reopen, the toolbar. Per-area suites:
-`drawing_layer/tests/{note,table,image,card}_tests.rs`, `service/annotation/ingest.rs`,
+`ui/drawing/layer/tests/{note,table,image,card}_tests.rs`, `service/annotation/ingest.rs`,
 `sync/tests/asset.rs` (on `MockCloud`), `service/annotation/link_fetch.rs` (parsers on fixtures),
 `ui/drawing/content/card.rs`, `workspace/chart/context/tests.rs` (paste, consent, fetch results). Galleries that
 write PNGs for a person to look at:

@@ -33,10 +33,38 @@ changes through `set_chart_type`.
 `Drawing` holds the brush and the ruler plus one `Shape` variant that
 carries a typed `Geometry` for every newer tool, all with time+price anchors. The interactive layer
 (`ui::drawing::layer`) is one controller driven by each tool's `Placement`; it reports
-`DrawingCommand`s and never mutates drawings. Lines, channels and pitchforks are projected by
-`drawing_layer/line_shapes.rs` from the pure `ui::drawing::geometry::line` and `model::drawings::regression`, and a
-line's text is edited in place by `drawing_layer/text_edit.rs`. The chart patterns, Elliott waves
-and cycles are projected by `drawing_layer/pattern_shapes.rs` from `model::{pattern, elliott,
+`DrawingCommand`s and never mutates drawings.
+
+Inside the layer (`ui/drawing/layer/`) a frame is read in one order, in `DrawingLayer::update_pane`:
+stale gestures are dropped, then the middle click, the Eraser, an inert cursor, the keys, the hover,
+and the primary button's press, drag and click, the right-click and the pointer's move. What each
+state of the pointer does is beside its state:
+
+| Module | Holds |
+|---|---|
+| `draft.rs` | a drawing being placed (`Draft`), and turning it into a command |
+| `drag.rs` | drags: `Edit` moves or reshapes, `marquee.rs` is the selection box |
+| `select.rs` | a press and a click with the cursor in hand, the middle click |
+| `erase.rs`, `measure.rs`, `nudge.rs`, `keys.rs` | the Eraser, Shift's measurement, the arrow keys, the other keys |
+| `edit.rs` | what moving, reshaping, duplicating and vertex edits do to a drawing's anchors |
+| `content.rs`, `text_edit.rs` | placing and replacing pictures and link cards; typing in place |
+| `aim.rs` | where a point lands: bar, magnet, the shape Shift holds |
+| `pick.rs` | the hit tests, in their order, and the cursor each part shows |
+| `menu.rs`, `toolbar.rs`, `style_controls.rs` | the right-click menu as sections of rows, the floating toolbar; both pick an `Action`, which `actions.rs` carries out |
+| `projection.rs`, `snap.rs`, `text.rs` | `Projection` between anchors and pixels, the magnet, measuring text |
+| `shape.rs` | `Screen`, a drawing projected to the plot by `build`, which hands every `Geometry` to its family |
+| `paint.rs`, `draw.rs` | the passes over a pane; the steps one drawing is painted in |
+
+A `Screen` holds what any tool may have (lines, outlines, fills, labels, handles). What one family
+alone has is in `Screen::own`: a table's cells, a note's popup, a line's angle and end prices, a
+stroke's ink. Each family's geometry is in one module: `freehand_shapes.rs`, `figure_shapes.rs`
+(rectangles, circles, paths, curves), `arrow_shapes.rs`, `note_shapes.rs`, `table_shapes.rs` and
+those below.
+
+Lines, channels and pitchforks are projected by
+`drawing/layer/line_shapes.rs` from the pure `ui::drawing::geometry::line` and `model::drawings::regression`, and a
+line's text is edited in place by `drawing/layer/text_edit.rs`. The chart patterns, Elliott waves
+and cycles are projected by `drawing/layer/pattern_shapes.rs` from `model::{pattern, elliott,
 cycle}` (pivots, ratios, degrees, repeats) and the pure `ui::drawing::geometry::pattern` (apex, arcs, sine);
 see [chart patterns, Elliott waves and cycles](../pattern-tools.md). Positions, forecasts, the
 bars pattern, ghost feed, sector, anchored VWAP, volume profiles and measurers are projected by
