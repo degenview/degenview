@@ -79,6 +79,8 @@ mod gallery_tests;
 mod navigation_tests;
 #[cfg(test)]
 mod swatch_tests;
+#[cfg(test)]
+mod view_tests;
 
 const TEXT_INSET: f32 = 8.0;
 
