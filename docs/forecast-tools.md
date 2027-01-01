@@ -213,7 +213,7 @@ anchors, or an anchor to the latest bar).
   the value area dimmer; the point of control (optionally run on to the edge of the chart) and the value area's
   high and low as lines.
 - Rows are laid on whole physical pixels, each starting where the one below ends, and painted as one mesh
-  without softened edges (`Screen::box_mesh`): softened rectangles that share an edge show a slit or a darker line there.
+  without softened edges (`Screen::meshes`): softened rectangles that share an edge show a slit or a darker line there.
   Of rows that share a pixel the longest is drawn.
 
 **What the data can and cannot say.** A bar carries one volume and a range, not the trades inside it. TradingView

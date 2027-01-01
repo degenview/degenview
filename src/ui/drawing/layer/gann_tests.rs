@@ -2,6 +2,7 @@
 //! (bar `i` is centred on x = 50 + 100 i), and prices 80 to 120 down a 400 px plot
 //! (y = (120 − price) × 10). Every expected number below is worked out by hand.
 
+use super::aim::held;
 use super::edit::Part;
 use super::line_tests::{at, bars, near, projection, scale};
 use super::shape::{LabelLook, Screen, Styled};
@@ -9,6 +10,7 @@ use super::*;
 use crate::model::DrawingStyle;
 use crate::model::drawings::style::MiddleLine;
 use crate::model::fib::style::FibStyle;
+use crate::ui::chart::card::PriceScale;
 use eframe::egui::{pos2, vec2};
 
 fn built_on(tool: Tool, anchors: &[Anchor], style: DrawingStyle, slot_width: f32) -> Screen {

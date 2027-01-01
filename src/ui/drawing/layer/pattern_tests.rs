@@ -6,7 +6,9 @@ use super::line_tests::{PLOT, at, bars, near, projection, scale};
 use super::shape::{LabelLook, Screen};
 use super::*;
 use crate::model::DrawingStyle;
+use crate::model::Geometry;
 use crate::model::pattern::elliott::Degree;
+use crate::ui::chart::card::PriceScale;
 use eframe::egui::{pos2, vec2};
 
 fn built_on(tool: Tool, anchors: &[Anchor], style: DrawingStyle, logarithmic: bool) -> Screen {

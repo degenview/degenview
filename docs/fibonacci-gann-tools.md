@@ -192,7 +192,7 @@ list has at most 24 levels, so a set of time lines or levels is at most that man
 - `ui::drawing::geometry::fib`: a ring is one radius everywhere and flat to a quarter of a pixel, a circle far
   bigger than the plot is sampled only where it crosses, the spiral is φ wider a quarter turn on and
   bounded, the discs, annuli and fans have the right area and cover the right points.
-- `drawing_layer::fib_tests` and `gann_tests`: each tool on a plot of 100 px a bar and 10 px a price
+- `ui::drawing::layer::fib_tests` and `gann_tests`: each tool on a plot of 100 px a bar and 10 px a price
   step: levels, spans, fills, labels, reverse, extend, the log switch, bars not calendar time,
   picking, moving, the 1×1 through the second anchor at several zooms and price scales, the fixed
   square, the ratio held under Shift.

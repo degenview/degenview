@@ -22,6 +22,11 @@ fn placed(tool: Tool) -> (Rig, u64) {
     (rig, id)
 }
 
+/// What the tool of the drawing `id` writes above its text.
+fn heading(rig: &mut Rig, id: u64) -> Option<String> {
+    rig.screen_of(id).note().expect("a note").heading.clone()
+}
+
 // MARK: Text and Comment: nothing without their text
 
 #[test]
@@ -222,7 +227,7 @@ fn a_price_label_shows_the_price_of_its_anchor_and_follows_it() {
     rig.place(Tool::PriceLabel);
     let id = rig.last().id();
     let (_, at) = annotation_at(&rig);
-    let shown = |rig: &mut Rig| rig.screen_of(id).heading.clone().expect("a price");
+    let shown = |rig: &mut Rig| heading(rig, id).expect("a price");
     assert_eq!(shown(&mut rig), PriceFormat::AUTO.format(at.price));
     // It is worked out when drawn, never stored: the drawing holds no price text.
     assert_eq!(rig.last().text(), "");
@@ -313,7 +318,7 @@ fn clicking_a_pin_opens_its_note_and_clicking_again_or_elsewhere_shuts_it() {
     rig.click(pin);
     assert!(rig.layer.open_notes.contains(&id));
     // A click on the note itself leaves it open.
-    let note = rig.screen_of(id).popup.as_ref().unwrap().rect;
+    let note = rig.screen_of(id).popup().unwrap().rect;
     assert!(PLOT.contains_rect(note), "the note stays on the plot");
     rig.click(note.center());
     assert!(
@@ -331,7 +336,7 @@ fn a_pins_note_can_be_picked_only_while_it_is_open_and_escape_shuts_it() {
     let (mut rig, id) = placed(Tool::Pin);
     rig.drawings[0].set_text("Earnings gap");
     rig.settle();
-    let note = rig.screen_of(id).popup.as_ref().unwrap().rect;
+    let note = rig.screen_of(id).popup().unwrap().rect;
     let inside = note.center();
     rig.selected.clear();
     rig.click(inside);
@@ -378,7 +383,7 @@ fn a_pins_note_opens_clear_of_the_pin_and_inside_the_plot_near_every_edge() {
             .set_text("A note that is long enough to need two lines when it wraps at its width");
         let id = rig.last().id();
         let screen = rig.screen_of(id);
-        let note = screen.popup.as_ref().unwrap().rect;
+        let note = screen.popup().unwrap().rect;
         assert!(PLOT.contains_rect(note), "{point:?}: {note:?}");
         let glyph = screen.solids[0].iter().fold(Rect::NOTHING, |all, p| {
             all.union(Rect::from_min_max(*p, *p))
@@ -581,7 +586,7 @@ fn a_price_note_is_added_at_once_and_writes_the_price_of_its_anchor() {
     let (kind, at, _) = leader_at(&rig);
     assert_eq!(kind, LeaderKind::PriceNote);
     assert_eq!(
-        rig.screen_of(id).heading,
+        heading(&mut rig, id),
         Some(PriceFormat::AUTO.format(at.price))
     );
     // It follows the anchor.
@@ -590,10 +595,7 @@ fn a_price_note_is_added_at_once_and_writes_the_price_of_its_anchor() {
         at.price = 87.5;
     }
     rig.drawings = vec![moved];
-    assert_eq!(
-        rig.screen_of(id).heading,
-        Some(PriceFormat::AUTO.format(87.5))
-    );
+    assert_eq!(heading(&mut rig, id), Some(PriceFormat::AUTO.format(87.5)));
     // Its text is its own, below the price, and the price is not stored in it.
     rig.drawings[0].set_text("support");
     assert_eq!(rig.last().text(), "support");
@@ -680,7 +682,7 @@ fn a_signposts_plate_keeps_clear_of_its_marker_on_the_side_it_was_put() {
 fn a_signposts_emoji_pin_is_shown_on_a_disc_of_its_own_colour_only_when_asked() {
     let (mut rig, id) = placed(Tool::Signpost);
     let plain = rig.screen_of(id);
-    assert!(plain.glyph.is_none() && plain.discs.len() == 1);
+    assert!(plain.note().is_none() && plain.discs.len() == 1);
     let small = plain.discs[0].1;
     let mut with = rig.last().clone();
     let mut style = *with.style().unwrap();
@@ -690,7 +692,10 @@ fn a_signposts_emoji_pin_is_shown_on_a_disc_of_its_own_colour_only_when_asked() 
     with.set_style(style);
     rig.drawings = vec![with];
     let screen = rig.screen_of(id);
-    let (_, glyph, _) = screen.glyph.expect("the emoji");
+    let (_, glyph, _) = screen
+        .note()
+        .and_then(|note| note.glyph)
+        .expect("the emoji");
     assert_eq!(glyph, crate::model::drawings::style::Emoji::Crown.glyph());
     assert_eq!(screen.discs[0].2, [200, 20, 20, 255]);
     assert!(screen.discs[0].1 > small);

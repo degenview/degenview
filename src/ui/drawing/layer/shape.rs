@@ -1,20 +1,19 @@
 //! A drawing projected onto the screen: the polylines to stroke, the polygon to fill, the solid
 //! glyphs, the handles and the bounds. It is built once from a drawing and the projection and
 //! reused until either changes, so panning the pointer never re-flattens a curve.
+//!
+//! [`Screen`] holds what any tool may have. What one family of tools has alone is in its [`Own`]
+//! parts. [`build`] hands the geometry to its family's module (`*_shapes.rs`), where all of that
+//! family's geometry is.
 
-use super::Projection;
 use super::edit::{BoxHandle, Part};
-use super::fib_shapes;
-use super::forecast_shapes;
-use super::gann_shapes;
-use super::line_shapes;
-use super::note_shapes;
-use super::pattern_shapes;
-use super::table_shapes;
-use super::volume_shapes;
+use super::{
+    Projection, arrow_shapes, fib_shapes, figure_shapes, forecast_shapes, freehand_shapes,
+    gann_shapes, line_shapes, note_shapes, pattern_shapes, table_shapes, volume_shapes,
+};
 use crate::model::chart::kind::{LineDash, Rgba};
-use crate::model::drawings::style::{DrawingStyle, LineEnd, MiddleLine};
-use crate::model::{ArrowDirection, Drawing, Geometry};
+use crate::model::drawings::style::{DrawingStyle, MiddleLine};
+use crate::model::{Drawing, Geometry};
 use crate::ui::chart::series;
 use crate::ui::drawing::geometry as geo;
 use eframe::egui::{self, Mesh, Pos2, Rect, Vec2, pos2};
@@ -29,6 +28,38 @@ pub(super) struct HandleSpot {
     pub control: bool,
     /// On the middle of a side, which it moves alone: drawn as a rounded square.
     pub side: bool,
+}
+
+impl HandleSpot {
+    pub(super) fn new(part: Part, pos: Pos2) -> Self {
+        Self {
+            part,
+            pos,
+            control: false,
+            side: false,
+        }
+    }
+
+    /// The handle of the anchor at `index`.
+    pub(super) fn anchor(index: usize, pos: Pos2) -> Self {
+        Self::new(Part::Anchor(index), pos)
+    }
+
+    /// [`Self::anchor`] on the middle of a side.
+    pub(super) fn side_anchor(index: usize, pos: Pos2) -> Self {
+        Self {
+            side: true,
+            ..Self::anchor(index, pos)
+        }
+    }
+
+    /// A control point, drawn hollow.
+    pub(super) fn control(part: Part, pos: Pos2) -> Self {
+        Self {
+            control: true,
+            ..Self::new(part, pos)
+        }
+    }
 }
 
 /// Where a shape's text sits.
@@ -57,6 +88,8 @@ pub(super) enum TextPlace {
 pub(super) struct Popup {
     pub rect: Rect,
     pub outline: Vec<Pos2>,
+    /// The background; `None` when the drawing has no fill.
+    pub mesh: Option<Arc<Mesh>>,
 }
 
 /// A picture to paint: which stored picture, where, and how opaque.
@@ -290,89 +323,119 @@ pub(super) struct Candle {
     pub look: CandleLook,
 }
 
-pub(super) struct Screen {
-    /// Open polylines to stroke.
-    pub lines: Vec<Vec<Pos2>>,
-    /// Lines with a look of their own, drawn under the main ones.
-    pub styled: Vec<Styled>,
-    /// Filled regions with their own colour.
-    pub bands: Vec<Band>,
-    /// The bands as meshes, made when the shape is built.
-    pub band_meshes: Vec<Arc<Mesh>>,
-    /// Axis tags (see [`Tag`]).
-    pub tags: Vec<Tag>,
-    pub end_labels: Vec<EndLabel>,
-    pub angle: Option<AngleMark>,
-    pub readout: Option<Readout>,
-    /// Names and ratios pinned to points of the shape.
-    pub labels: Vec<PivotLabel>,
-    /// Solid rectangles in their own colours (see [`ColorBox`]).
-    pub boxes: Vec<ColorBox>,
-    /// The boxes as one mesh, made when the shape is built. Its edges are not softened: boxes that
-    /// share an edge would each fade out along it, and show as a slit or a darker line there.
-    pub box_mesh: Option<Arc<Mesh>>,
-    /// Candles and bars (see [`Candle`]).
-    pub candles: Vec<Candle>,
-    /// Filled regions that are painted whether or not the drawing has a fill (the shade between a
-    /// VWAP's bands), already cut to the plot.
-    pub shades: Vec<Band>,
-    /// The shades as meshes, made when the shape is built.
-    pub shade_meshes: Vec<Arc<Mesh>>,
-    /// Closed outlines to stroke.
-    pub outlines: Vec<Vec<Pos2>>,
-    /// The containers of text (a note's box, a callout's bubble), stroked in the drawing's
-    /// border rather than its stroke. The background is `fill`.
-    pub frames: Vec<Vec<Pos2>>,
-    /// Regions that are on the shape for a click though nothing is painted there (the inside of
-    /// a text box with no background).
-    pub hit: Vec<Rect>,
-    /// A picture, painted in its rectangle.
-    pub picture: Option<PictureDraw>,
-    /// A Post card, painted in its rectangle.
-    pub card: Option<CardDraw>,
-    /// A table's inner grid lines, stroked in the drawing's border.
+/// A table's cells.
+pub(super) struct TableParts {
+    /// The inner grid lines, stroked in the drawing's border.
     pub rules: Vec<[Pos2; 2]>,
-    /// A table's cell texts, each with the cell it sits in.
+    /// The cells with text, each with its text.
     pub cell_texts: Vec<(Rect, String)>,
-    /// The borders a table's rows and columns are resized by.
+    /// The borders the rows and columns are resized by.
     pub dividers: Vec<Divider>,
-    /// Where a table's cells are.
-    pub grid: Option<Grid>,
-    /// Discs painted white on the shape (the hole of a pin).
-    pub studs: Vec<(Pos2, f32)>,
-    /// Solid discs in a colour of their own: the dot where a note's leader meets its anchor, the
-    /// round marker of a signpost.
-    pub discs: Vec<(Pos2, f32, Rgba)>,
-    /// An emoji painted at a point, at a size.
-    pub glyph: Option<(Pos2, &'static str, f32)>,
+    pub grid: Grid,
+}
+
+/// What the text and note tools have besides a box of text.
+#[derive(Default)]
+pub(super) struct NoteParts {
     /// Text the tool writes itself (a price), shown above the drawing's own.
     pub heading: Option<String>,
     /// A note shown only while it is open.
     pub popup: Option<Popup>,
-    /// The popup's background as a mesh, made when the shape is built.
-    pub popup_mesh: Option<Arc<Mesh>>,
-    /// The region to fill (even-odd); empty for none.
-    pub fill: Vec<Pos2>,
+    /// A disc painted white on the shape: the hole of a pin.
+    pub stud: Option<(Pos2, f32)>,
+    /// An emoji painted at a point, at a size.
+    pub glyph: Option<(Pos2, &'static str, f32)>,
+}
+
+/// What lines, arrows and channels say about themselves.
+#[derive(Default)]
+pub(super) struct LineParts {
+    /// The two ends of a line with statistics.
+    pub ends: Option<(Pos2, Pos2)>,
+    /// A dot at the middle of the line.
+    pub middle_dot: Option<Pos2>,
+    pub angle: Option<AngleMark>,
+    pub end_labels: Vec<EndLabel>,
+    pub readout: Option<Readout>,
+}
+
+/// How a freehand stroke is painted.
+pub(super) enum Ink {
+    /// As one antialiased mesh.
+    Mesh(Arc<Mesh>),
+    /// A translucent one: a coverage map painted as one image, whose texture is made the first
+    /// time it is painted.
+    Mask {
+        mask: geo::StrokeMask,
+        texture: OnceLock<egui::TextureHandle>,
+    },
+}
+
+/// The parts of a [`Screen`] that only one family of tools has.
+#[derive(Default)]
+pub(super) enum Own {
+    #[default]
+    None,
+    Freehand(Ink),
+    Picture(PictureDraw),
+    Card(CardDraw),
+    Table(TableParts),
+    Note(NoteParts),
+    Line(LineParts),
+    Candles(Vec<Candle>),
+}
+
+/// The filled parts of a [`Screen`] as meshes, made once when the shape is built.
+#[derive(Default)]
+pub(super) struct Meshes {
+    /// [`Screen::bands`], where the drawing has a fill.
+    pub bands: Vec<Arc<Mesh>>,
+    pub shades: Vec<Arc<Mesh>>,
+    /// The boxes as one mesh. Its edges are not softened: boxes that share an edge would each
+    /// fade out along it, and show as a slit or a darker line there.
+    pub boxes: Option<Arc<Mesh>>,
+    /// [`Screen::fill`] in the drawing's fill colour; `None` when it has no fill.
+    pub fill: Option<Arc<Mesh>>,
+}
+
+pub(super) struct Screen {
+    /// Open polylines to stroke.
+    pub lines: Vec<Vec<Pos2>>,
+    /// Closed outlines to stroke.
+    pub outlines: Vec<Vec<Pos2>>,
     /// Solid polygons painted in the stroke colour: arrowheads, the arrow marker, the marks.
     pub solids: Vec<Vec<Pos2>>,
+    /// Lines with a look of their own, drawn under the main ones.
+    pub styled: Vec<Styled>,
+    /// The containers of text (a note's box, a callout's bubble), stroked in the drawing's
+    /// border rather than its stroke. The background is `fill`.
+    pub frames: Vec<Vec<Pos2>>,
+    /// The region to fill (even-odd); empty for none.
+    pub fill: Vec<Pos2>,
+    /// Filled regions with their own colour.
+    pub bands: Vec<Band>,
+    /// Filled regions that are painted whether or not the drawing has a fill (the shade between a
+    /// VWAP's bands), already cut to the plot.
+    pub shades: Vec<Band>,
+    /// Solid rectangles in their own colours (see [`ColorBox`]).
+    pub boxes: Vec<ColorBox>,
+    /// Solid discs in a colour of their own: the dot where a note's leader meets its anchor, the
+    /// round marker of a signpost.
+    pub discs: Vec<(Pos2, f32, Rgba)>,
     /// Construction lines shown only while selected (a curve's control arms).
     pub guides: Vec<[Pos2; 2]>,
-    /// A rectangle's middle line.
-    pub middle: Option<[Pos2; 2]>,
-    /// A dot at the middle of an arrow.
-    pub middle_dot: Option<Pos2>,
-    /// A freehand stroke as one antialiased mesh.
-    pub stroke: Option<Arc<Mesh>>,
-    /// A translucent freehand stroke as a coverage map painted as one image.
-    pub mask: Option<geo::StrokeMask>,
-    /// The mask's texture, made the first time it is painted.
-    pub mask_texture: OnceLock<egui::TextureHandle>,
-    /// The fill as a mesh in the drawing's fill colour; `None` when it has no fill.
-    pub fill_mesh: Option<Arc<Mesh>>,
-    /// The two ends of an arrow, for its statistics.
-    pub arrow: Option<(Pos2, Pos2)>,
+    /// Regions that are on the shape for a click though nothing is painted there (the inside of
+    /// a text box with no background).
+    pub hit: Vec<Rect>,
+    /// Names and ratios pinned to points of the shape.
+    pub labels: Vec<PivotLabel>,
     pub text: Option<TextPlace>,
+    /// Axis tags (see [`Tag`]).
+    pub tags: Vec<Tag>,
     pub handles: Vec<HandleSpot>,
+    /// What only this family of tools has.
+    pub own: Own,
+    pub meshes: Meshes,
     pub bounds: Rect,
 }
 
@@ -380,48 +443,59 @@ impl Screen {
     pub(super) fn empty() -> Self {
         Self {
             lines: Vec::new(),
-            styled: Vec::new(),
-            bands: Vec::new(),
-            band_meshes: Vec::new(),
-            tags: Vec::new(),
-            end_labels: Vec::new(),
-            angle: None,
-            readout: None,
-            labels: Vec::new(),
-            boxes: Vec::new(),
-            box_mesh: None,
-            candles: Vec::new(),
-            shades: Vec::new(),
-            shade_meshes: Vec::new(),
             outlines: Vec::new(),
-            frames: Vec::new(),
-            hit: Vec::new(),
-            picture: None,
-            card: None,
-            rules: Vec::new(),
-            cell_texts: Vec::new(),
-            dividers: Vec::new(),
-            grid: None,
-            studs: Vec::new(),
-            discs: Vec::new(),
-            glyph: None,
-            heading: None,
-            popup: None,
-            popup_mesh: None,
-            fill: Vec::new(),
             solids: Vec::new(),
+            styled: Vec::new(),
+            frames: Vec::new(),
+            fill: Vec::new(),
+            bands: Vec::new(),
+            shades: Vec::new(),
+            boxes: Vec::new(),
+            discs: Vec::new(),
             guides: Vec::new(),
-            middle: None,
-            middle_dot: None,
-            stroke: None,
-            mask: None,
-            mask_texture: OnceLock::new(),
-            fill_mesh: None,
-            arrow: None,
+            hit: Vec::new(),
+            labels: Vec::new(),
             text: None,
+            tags: Vec::new(),
             handles: Vec::new(),
+            own: Own::None,
+            meshes: Meshes::default(),
             bounds: Rect::NOTHING,
         }
+    }
+
+    pub(super) fn table(&self) -> Option<&TableParts> {
+        match &self.own {
+            Own::Table(table) => Some(table),
+            _ => None,
+        }
+    }
+
+    pub(super) fn note(&self) -> Option<&NoteParts> {
+        match &self.own {
+            Own::Note(note) => Some(note),
+            _ => None,
+        }
+    }
+
+    pub(super) fn line(&self) -> Option<&LineParts> {
+        match &self.own {
+            Own::Line(line) => Some(line),
+            _ => None,
+        }
+    }
+
+    /// The candles of a ghost feed or a bars pattern; empty for every other tool.
+    pub(super) fn candles(&self) -> &[Candle] {
+        match &self.own {
+            Own::Candles(candles) => candles,
+            _ => &[],
+        }
+    }
+
+    /// The note that opens from its marker.
+    pub(super) fn popup(&self) -> Option<&Popup> {
+        self.note()?.popup.as_ref()
     }
 
     /// Computes the bounds from everything the shape touches, grown by `margin`.
@@ -453,7 +527,7 @@ impl Screen {
         for color_box in &self.boxes {
             all.extend([color_box.rect.left_top(), color_box.rect.right_bottom()]);
         }
-        for candle in &self.candles {
+        for candle in self.candles() {
             all.extend([
                 pos2(candle.x - candle.half, candle.high.min(candle.low)),
                 pos2(candle.x + candle.half, candle.high.max(candle.low)),
@@ -462,7 +536,6 @@ impl Screen {
         for shade in &self.shades {
             all.extend(&shade.polygon);
         }
-        all.extend(self.middle.iter().flatten());
         all.extend(self.fill.iter());
         if !geo::all_finite(&all) {
             return None;
@@ -493,8 +566,7 @@ impl Screen {
     ) -> bool {
         let in_popup = open
             && self
-                .popup
-                .as_ref()
+                .popup()
                 .is_some_and(|popup| popup.rect.expand(tolerance).contains(point));
         if in_popup {
             return true;
@@ -518,9 +590,6 @@ impl Screen {
                 .iter()
                 .any(|color_box| color_box.rect.expand(tolerance).contains(point))
             || self
-                .middle
-                .is_some_and(|line| geo::distance_to_segment(point, line[0], line[1]) <= tolerance)
-            || self
                 .solids
                 .iter()
                 .any(|solid| geo::polygon_contains(solid, point) || near(solid, true))
@@ -532,8 +601,7 @@ impl Screen {
     pub(super) fn touches(&self, area: Rect, open: bool) -> bool {
         let popup = open
             && self
-                .popup
-                .as_ref()
+                .popup()
                 .is_some_and(|popup| popup.rect.intersects(area));
         let path = |path: &Vec<Pos2>, closed: bool| geo::polyline_meets_rect(path, closed, area);
         popup
@@ -547,9 +615,6 @@ impl Screen {
                 .iter()
                 .any(|color_box| color_box.rect.intersects(area))
             || self
-                .middle
-                .is_some_and(|line| geo::segment_meets_rect(line[0], line[1], area))
-            || self
                 .solids
                 .iter()
                 .any(|solid| path(solid, true) || geo::polygon_contains(solid, area.center()))
@@ -557,7 +622,8 @@ impl Screen {
 
     /// The row or column border within `reach` of `point`, the nearest when two meet.
     pub(super) fn divider_at(&self, point: Pos2, reach: f32) -> Option<Part> {
-        self.dividers
+        self.table()?
+            .dividers
             .iter()
             .map(|divider| {
                 (
@@ -581,54 +647,11 @@ impl Screen {
     }
 }
 
-/// The arrowhead size for a line of `width`.
-fn head_size(width: f32) -> (f32, f32) {
-    let length = 8.0 + width * 2.5;
-    (length, length * 0.5)
-}
-
-/// `points` with arrowheads at the chosen ends: the line is pulled back so it does not poke
-/// through a head, and each head is a solid triangle.
-pub(super) fn with_heads(
-    mut points: Vec<Pos2>,
-    left: LineEnd,
-    right: LineEnd,
-    width: f32,
-) -> (Vec<Pos2>, Vec<Vec<Pos2>>) {
-    let mut heads = Vec::new();
-    let (length, half) = head_size(width);
-    if points.len() >= 2 && right == LineEnd::Arrow {
-        let (from, tip) = (points[points.len() - 2], points[points.len() - 1]);
-        let reach = length.min(from.distance(tip) * 0.9);
-        if let Some(head) = geo::arrowhead(from, tip, reach, half * reach / length) {
-            heads.push(head.to_vec());
-            let direction = (tip - from) / from.distance(tip).max(1e-3);
-            let last = points.len() - 1;
-            points[last] = tip - direction * (reach * 0.8);
-        }
-    }
-    if points.len() >= 2 && left == LineEnd::Arrow {
-        let (from, tip) = (points[1], points[0]);
-        let reach = length.min(from.distance(tip) * 0.9);
-        if let Some(head) = geo::arrowhead(from, tip, reach, half * reach / length) {
-            heads.push(head.to_vec());
-            let direction = (tip - from) / from.distance(tip).max(1e-3);
-            points[0] = tip - direction * (reach * 0.8);
-        }
-    }
-    (points, heads)
-}
-
 pub(super) fn vertex_handles(points: &[Pos2]) -> Vec<HandleSpot> {
     points
         .iter()
         .enumerate()
-        .map(|(index, pos)| HandleSpot {
-            part: Part::Anchor(index),
-            pos: *pos,
-            control: false,
-            side: false,
-        })
+        .map(|(index, pos)| HandleSpot::anchor(index, *pos))
         .collect()
 }
 
@@ -636,13 +659,11 @@ pub(super) fn box_handles(rect: Rect) -> Vec<HandleSpot> {
     BoxHandle::ALL
         .iter()
         .map(|handle| HandleSpot {
-            part: Part::Box(*handle),
-            pos: handle.position(rect),
-            control: false,
             side: matches!(
                 handle,
                 BoxHandle::Top | BoxHandle::Bottom | BoxHandle::Left | BoxHandle::Right
             ),
+            ..HandleSpot::new(Part::Box(*handle), handle.position(rect))
         })
         .collect()
 }
@@ -656,12 +677,12 @@ pub(super) fn build(drawing: &Drawing, proj: &Projection) -> Option<Screen> {
             style,
             smooth,
             ..
-        } => freehand(points, *smooth, style, proj),
+        } => freehand_shapes::project(points, *smooth, style, proj),
         Drawing::Shape {
             geometry: Geometry::Highlighter { points, smooth },
             style,
             ..
-        } => freehand(points, *smooth, style, proj),
+        } => freehand_shapes::project(points, *smooth, style, proj),
         Drawing::Shape {
             geometry: Geometry::Crossline { at },
             style,
@@ -671,102 +692,49 @@ pub(super) fn build(drawing: &Drawing, proj: &Projection) -> Option<Screen> {
             // Seen from another pane, a crossline is its vertical line: the horizontal one has
             // a price that means nothing on this pane's scale.
             let geometry = Geometry::VerticalLine { at: *at };
-            finished(shape(&geometry, style, text, proj)?, style)
+            Some(with_meshes(shape(&geometry, style, text, proj)?, style))
         }
         Drawing::Shape {
             geometry,
             style,
             text,
             ..
-        } => finished(shape(geometry, style, text, proj)?, style),
+        } => Some(with_meshes(shape(geometry, style, text, proj)?, style)),
         _ => None,
     }
 }
 
-/// `screen` with the meshes of its fill and its bands made.
-fn finished(mut screen: Screen, style: &DrawingStyle) -> Option<Screen> {
-    if style.fill.enabled && !screen.fill.is_empty() {
-        let mesh = geo::fill_mesh(&screen.fill, series::color(style.fill.color));
-        screen.fill_mesh = Some(Arc::new(mesh));
+/// `screen` with the meshes of its filled parts made.
+fn with_meshes(mut screen: Screen, style: &DrawingStyle) -> Screen {
+    let regions = |regions: &[Band]| -> Vec<Arc<Mesh>> {
+        regions
+            .iter()
+            .filter(|region| region.polygon.len() >= 3)
+            .map(|region| Arc::new(geo::fill_mesh(&region.polygon, series::color(region.color))))
+            .collect()
+    };
+    if style.fill.enabled {
+        screen.meshes.fill = (!screen.fill.is_empty()).then(|| {
+            Arc::new(geo::fill_mesh(
+                &screen.fill,
+                series::color(style.fill.color),
+            ))
+        });
+        screen.meshes.bands = regions(&screen.bands);
     }
-    if style.fill.enabled
-        && let Some(popup) = &screen.popup
-    {
-        let mesh = geo::fill_mesh(&popup.outline, series::color(style.fill.color));
-        screen.popup_mesh = Some(Arc::new(mesh));
-    }
-    screen.shade_meshes = screen
-        .shades
-        .iter()
-        .filter(|shade| shade.polygon.len() >= 3)
-        .map(|shade| Arc::new(geo::fill_mesh(&shade.polygon, series::color(shade.color))))
-        .collect();
+    screen.meshes.shades = regions(&screen.shades);
     if !screen.boxes.is_empty() {
         let mut mesh = Mesh::default();
         for color_box in &screen.boxes {
             mesh.add_colored_rect(color_box.rect, series::color(color_box.color));
         }
-        screen.box_mesh = Some(Arc::new(mesh));
+        screen.meshes.boxes = Some(Arc::new(mesh));
     }
-    if style.fill.enabled {
-        screen.band_meshes = screen
-            .bands
-            .iter()
-            .filter(|band| band.polygon.len() >= 3)
-            .map(|band| Arc::new(geo::fill_mesh(&band.polygon, series::color(band.color))))
-            .collect();
-    }
-    Some(screen)
+    screen
 }
 
-fn freehand(
-    points: &[crate::model::Anchor],
-    smooth: bool,
-    style: &DrawingStyle,
-    proj: &Projection,
-) -> Option<Screen> {
-    // The samples of an older stroke stand between bars too.
-    let raw: Vec<Pos2> = points
-        .iter()
-        .map(|point| proj.place(*point, smooth))
-        .collect();
-    if !geo::all_finite(&raw) {
-        return None;
-    }
-    let smoothed = if smooth {
-        geo::brush_curve(&raw)
-    } else {
-        geo::smooth(&raw, 2, 40_000)
-    };
-    // Smoothing multiplies the points; most are now on straight runs, so drop them again.
-    let smoothed: Vec<Pos2> = geo::simplify_indices(&smoothed, 0.15)
-        .into_iter()
-        .map(|index| smoothed[index])
-        .collect();
-    let width = style.stroke.width;
-    let mut screen = Screen::empty();
-    // A stroke wholly off the plot is neither painted nor picked, so nothing is built for it;
-    // panning it into view builds it then.
-    let on_plot =
-        geo::bounds(&smoothed).is_some_and(|bounds| bounds.expand(width).intersects(proj.plot));
-    // Translucent strokes are painted from a coverage map so a stroke that crosses itself
-    // stays one even alpha; opaque ones are a plain mesh.
-    if on_plot && style.stroke.color[3] < 255 {
-        screen.mask = geo::rasterize_stroke(&smoothed, width, proj.pixels_per_point);
-    }
-    if on_plot && screen.mask.is_none() {
-        screen.stroke = geo::stroke_mesh(&smoothed, width, series::color(style.stroke.color), 1.0)
-            .map(Arc::new);
-    }
-    screen.lines = vec![if smoothed.len() == 1 {
-        // A dot: give it a hair of length so distance tests treat it as a segment.
-        vec![smoothed[0], smoothed[0] + eframe::egui::vec2(0.01, 0.0)]
-    } else {
-        smoothed
-    }];
-    screen.finish(width / 2.0 + 2.0)
-}
-
+/// The geometry of each tool is its family's: every variant is listed, so that a new one has to
+/// say whose it is.
 fn shape(
     geometry: &Geometry,
     style: &DrawingStyle,
@@ -782,294 +750,57 @@ fn shape(
     if !geo::all_finite(&anchors) {
         return None;
     }
-    let width = style.stroke.width;
-    let mut screen = Screen::empty();
     match geometry {
-        Geometry::Highlighter { .. } => return None,
-        Geometry::ArrowMarker { .. } => {
-            let (a, b) = (anchors[0], anchors[1]);
-            if let Some(polygon) = geo::arrow_marker(a, b, width) {
-                screen.solids.push(polygon);
-            } else {
-                screen.lines.push(vec![a, b]);
-            }
-            screen.handles = vertex_handles(&anchors);
-            screen.text = Some(TextPlace::At {
-                point: a.lerp(b, 0.5),
-                above: true,
-            });
+        // Built from its samples (see `build`).
+        Geometry::Highlighter { .. } => None,
+        Geometry::ArrowMarker { .. } | Geometry::Arrow { .. } | Geometry::ArrowMark { .. } => {
+            arrow_shapes::project(geometry, style, &anchors)
         }
-        Geometry::Arrow { .. } => {
-            let (a, b) = (anchors[0], anchors[1]);
-            let (line, heads) = with_heads(vec![a, b], style.head_start, style.head_end, width);
-            screen.lines.push(line);
-            screen.solids = heads;
-            screen.arrow = Some((a, b));
-            screen.middle_dot = style.middle_point.then(|| a.lerp(b, 0.5));
-            screen.handles = vertex_handles(&anchors);
-            screen.text = Some(TextPlace::At {
-                point: a.lerp(b, 0.5),
-                above: true,
-            });
-        }
-        Geometry::ArrowMark { direction, .. } => {
-            let up = *direction == ArrowDirection::Up;
-            let glyph = geo::arrow_mark(anchors[0], up);
-            let far = glyph.iter().map(|point| point.y).fold(
-                if up { f32::MIN } else { f32::MAX },
-                |acc, y| {
-                    if up { acc.max(y) } else { acc.min(y) }
-                },
-            );
-            screen.text = Some(TextPlace::At {
-                point: pos2(anchors[0].x, far),
-                above: !up,
-            });
-            screen.solids.push(glyph);
-            screen.handles = vec![HandleSpot {
-                part: Part::Anchor(0),
-                pos: anchors[0],
-                control: false,
-                side: false,
-            }];
-        }
-        Geometry::Rectangle { .. } => {
-            let rect = Rect::from_two_pos(anchors[0], anchors[1]);
-            let left = if style.extend_left {
-                proj.plot.left().min(rect.left())
-            } else {
-                rect.left()
-            };
-            let right = if style.extend_right {
-                proj.plot.right().max(rect.right())
-            } else {
-                rect.right()
-            };
-            let (top, bottom) = (rect.top(), rect.bottom());
-            let polygon = vec![
-                pos2(left, top),
-                pos2(right, top),
-                pos2(right, bottom),
-                pos2(left, bottom),
-            ];
-            if style.extend_left || style.extend_right {
-                screen.lines.push(vec![pos2(left, top), pos2(right, top)]);
-                screen
-                    .lines
-                    .push(vec![pos2(left, bottom), pos2(right, bottom)]);
-                if !style.extend_left {
-                    screen.lines.push(vec![pos2(left, top), pos2(left, bottom)]);
-                }
-                if !style.extend_right {
-                    screen
-                        .lines
-                        .push(vec![pos2(right, top), pos2(right, bottom)]);
-                }
-            } else {
-                screen.outlines.push(polygon.clone());
-            }
-            if style.middle_line.enabled {
-                let y = rect.center().y;
-                screen.middle = Some([pos2(left, y), pos2(right, y)]);
-            }
-            screen.fill = polygon;
-            screen.handles = box_handles(rect);
-            screen.text = Some(TextPlace::Label(rect));
-        }
-        Geometry::RotatedRectangle { .. } => {
-            let (a, b, c) = (anchors[0], anchors[1], anchors[2]);
-            match geo::rotated_rect(a, b, c) {
-                Some(corners) => {
-                    screen.outlines.push(corners.to_vec());
-                    screen.fill = corners.to_vec();
-                    screen.handles = vec![
-                        HandleSpot {
-                            part: Part::Anchor(0),
-                            pos: a,
-                            control: false,
-                            side: false,
-                        },
-                        HandleSpot {
-                            part: Part::Anchor(1),
-                            pos: b,
-                            control: false,
-                            side: false,
-                        },
-                        HandleSpot {
-                            part: Part::Anchor(2),
-                            pos: corners[2].lerp(corners[3], 0.5),
-                            control: false,
-                            side: true,
-                        },
-                    ];
-                }
-                None => {
-                    screen.lines.push(vec![a, b]);
-                    screen.handles = vertex_handles(&[a, b, c]);
-                }
-            }
-        }
-        Geometry::Path { .. } => {
-            let (line, heads) =
-                with_heads(anchors.clone(), style.head_start, style.head_end, width);
-            screen.lines.push(line);
-            screen.solids = heads;
-            screen.handles = vertex_handles(&anchors);
-        }
-        Geometry::Polyline { closed, .. } => {
-            if *closed && anchors.len() >= 3 {
-                screen.outlines.push(anchors.clone());
-                screen.fill = anchors.clone();
-            } else {
-                screen.lines.push(anchors.clone());
-            }
-            screen.handles = vertex_handles(&anchors);
-        }
-        Geometry::Circle { .. } => {
-            let (center, edge) = (anchors[0], anchors[1]);
-            let radius = center.distance(edge);
-            let polygon = geo::ellipse_polygon(center, radius, radius);
-            if polygon.is_empty() {
-                return None;
-            }
-            screen.outlines.push(polygon.clone());
-            screen.fill = polygon;
-            screen.handles = vec![
-                HandleSpot {
-                    part: Part::Anchor(1),
-                    pos: edge,
-                    control: false,
-                    side: false,
-                },
-                HandleSpot {
-                    part: Part::Body,
-                    pos: center,
-                    control: true,
-                    side: false,
-                },
-            ];
-            screen.text = Some(TextPlace::Label(Rect::from_center_size(
-                center,
-                eframe::egui::vec2(radius * 2.0, radius * 2.0),
-            )));
-        }
-        Geometry::Ellipse { .. } => {
-            let rect = Rect::from_two_pos(anchors[0], anchors[1]);
-            let polygon =
-                geo::ellipse_polygon(rect.center(), rect.width() / 2.0, rect.height() / 2.0);
-            if polygon.is_empty() {
-                return None;
-            }
-            screen.outlines.push(polygon.clone());
-            screen.fill = polygon;
-            screen.handles = box_handles(rect);
-            screen.text = Some(TextPlace::Label(rect));
-        }
-        Geometry::Triangle { .. } => {
-            screen.outlines.push(anchors.clone());
-            screen.fill = anchors.clone();
-            screen.handles = vertex_handles(&anchors);
-        }
-        Geometry::Arc { .. } => {
-            let (start, end, through) = (anchors[0], anchors[1], anchors[2]);
-            match geo::arc_through(start, end, through) {
-                Some(arc) => {
-                    let curve = arc.flatten();
-                    screen.fill = curve.clone();
-                    screen.lines.push(curve);
-                }
-                None => screen.lines.push(vec![start, end]),
-            }
-            screen.handles = vertex_handles(&anchors);
-        }
-        Geometry::Curve { .. } => {
-            let (a, b, control) = (anchors[0], anchors[1], anchors[2]);
-            let curve = geo::flatten_quad(a, control, b);
-            curved(
-                &mut screen,
-                curve,
-                style,
-                proj,
-                [a - control, b - control],
-                [a, b],
-            );
-            screen.guides = vec![[a, control], [b, control]];
-            screen.handles = curve_handles(&anchors);
-        }
-        Geometry::DoubleCurve { .. } => {
-            let (a, b, c1, c2) = (anchors[0], anchors[1], anchors[2], anchors[3]);
-            let curve = geo::flatten_cubic(a, c1, c2, b);
-            curved(&mut screen, curve, style, proj, [a - c1, b - c2], [a, b]);
-            screen.guides = vec![[a, c1], [b, c2]];
-            screen.handles = curve_handles(&anchors);
-        }
-        Geometry::Table(table) => return table_shapes::project(table, style, proj),
-        Geometry::Image(image) => return note_shapes::picture(image, &anchors),
-        Geometry::Card { card, .. } => return note_shapes::card(card, style, proj, &anchors),
+        Geometry::Rectangle { .. }
+        | Geometry::RotatedRectangle { .. }
+        | Geometry::Path { .. }
+        | Geometry::Polyline { .. }
+        | Geometry::Circle { .. }
+        | Geometry::Ellipse { .. }
+        | Geometry::Triangle { .. }
+        | Geometry::Arc { .. }
+        | Geometry::Curve { .. }
+        | Geometry::DoubleCurve { .. } => figure_shapes::project(geometry, style, proj, &anchors),
+        Geometry::TrendLine { .. }
+        | Geometry::Ray { .. }
+        | Geometry::InfoLine { .. }
+        | Geometry::ExtendedLine { .. }
+        | Geometry::TrendAngle { .. }
+        | Geometry::HorizontalLine { .. }
+        | Geometry::HorizontalRay { .. }
+        | Geometry::VerticalLine { .. }
+        | Geometry::Crossline { .. }
+        | Geometry::ParallelChannel { .. }
+        | Geometry::Regression { .. }
+        | Geometry::FlatChannel { .. }
+        | Geometry::DisjointChannel { .. }
+        | Geometry::Pitchfork { .. } => line_shapes::project(geometry, style, proj, anchors),
+        Geometry::Table(table) => table_shapes::project(table, style, proj),
+        Geometry::Image(image) => note_shapes::picture(image, &anchors),
+        Geometry::Card { card, .. } => note_shapes::card(card, style, proj, &anchors),
         Geometry::Annotation { .. } | Geometry::Leader { .. } | Geometry::Signpost { .. } => {
-            return note_shapes::project(geometry, style, text, proj, &anchors);
+            note_shapes::project(geometry, style, text, proj, &anchors)
         }
-        Geometry::Fib { .. } => return fib_shapes::project(geometry, style, proj, anchors),
-        Geometry::Gann { .. } => return gann_shapes::project(geometry, style, proj, anchors),
+        Geometry::Fib { .. } => fib_shapes::project(geometry, style, proj, anchors),
+        Geometry::Gann { .. } => gann_shapes::project(geometry, style, proj, anchors),
         Geometry::Pattern { .. } | Geometry::Wave { .. } | Geometry::Cycle { .. } => {
-            return pattern_shapes::project(geometry, style, proj, anchors);
+            pattern_shapes::project(geometry, style, proj, anchors)
         }
         Geometry::Position { .. }
         | Geometry::Forecast { .. }
         | Geometry::Bars(_)
         | Geometry::Ghost { .. }
         | Geometry::Sector { .. }
-        | Geometry::Measure { .. } => {
-            return forecast_shapes::project(geometry, style, proj, anchors);
-        }
+        | Geometry::Measure { .. } => forecast_shapes::project(geometry, style, proj, anchors),
         Geometry::Vwap { .. }
         | Geometry::FixedProfile { .. }
         | Geometry::AnchoredProfile { .. } => {
-            return volume_shapes::project(geometry, style, proj, anchors);
-        }
-        _ => return line_shapes::project(geometry, style, proj, anchors),
-    }
-    screen.finish(width / 2.0 + 8.0)
-}
-
-/// A curve's handles: the two ends solid, the controls hollow.
-fn curve_handles(anchors: &[Pos2]) -> Vec<HandleSpot> {
-    anchors
-        .iter()
-        .enumerate()
-        .map(|(index, pos)| HandleSpot {
-            part: Part::Anchor(index),
-            pos: *pos,
-            control: index >= 2,
-            side: false,
-        })
-        .collect()
-}
-
-/// Fills in a curve's line, heads, extensions and fill. `away` is the direction each end leaves
-/// the curve (from its control towards the end), `ends` the two end points.
-fn curved(
-    screen: &mut Screen,
-    mut curve: Vec<Pos2>,
-    style: &DrawingStyle,
-    proj: &Projection,
-    away: [eframe::egui::Vec2; 2],
-    ends: [Pos2; 2],
-) {
-    screen.fill = curve.clone();
-    // "Left" and "right" are the ends as they sit on screen, whichever was placed first.
-    let left = usize::from(ends[0].x > ends[1].x);
-    for (wanted, end) in [(style.extend_left, left), (style.extend_right, 1 - left)] {
-        if wanted && away[end].length() > 1e-3 {
-            let (_, reach) =
-                geo::extend_to_rect(ends[end], ends[end] + away[end], proj.plot, false, true);
-            screen.lines.push(vec![ends[end], reach]);
+            volume_shapes::project(geometry, style, proj, anchors)
         }
     }
-    let (line, heads) = {
-        let moved = std::mem::take(&mut curve);
-        with_heads(moved, style.head_start, style.head_end, style.stroke.width)
-    };
-    screen.lines.insert(0, line);
-    screen.solids.extend(heads);
 }

@@ -7,11 +7,12 @@
 //! or a forecast knows only what the replay has shown. A position is a **drawing**: nothing here
 //! can place, change or cancel an order.
 
-use super::Part;
 use super::Projection;
+use super::arrow_shapes::with_heads;
+use super::edit::Part;
 use super::shape::{
-    Candle, CandleLook, ColorBox, LabelLook, LabelPlace, PivotLabel, Screen, Styled, Tag,
-    vertex_handles, with_heads,
+    Candle, CandleLook, ColorBox, LabelLook, LabelPlace, Own, PivotLabel, Screen, Styled, Tag,
+    vertex_handles,
 };
 use crate::format::group_thousands;
 use crate::i18n::tr;
@@ -19,8 +20,10 @@ use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::{DrawingStyle, LineEnd};
 use crate::model::forecast;
 use crate::model::forecast::measure::MeasureKind;
-use crate::model::forecast::position::{Evaluation, ForecastResult, Levels, Outcome, Side, Sizing};
-use crate::model::forecast::style::{GhostOptions, PositionOptions};
+use crate::model::forecast::position::{
+    Evaluation, ForecastResult, Levels, Outcome, Side, Sizing, Stats,
+};
+use crate::model::forecast::style::{GhostOptions, MeasureOptions, PositionOptions};
 use crate::model::pattern::bars::{BarsMode, BarsPattern};
 use crate::model::watchlist::quote::compact_number;
 use crate::model::{Anchor, Geometry, PriceFormat, Tool};
@@ -259,37 +262,8 @@ fn position(
     let [entry, target, stop] = stored;
     let (at_entry, at_target, at_stop) = (points[0], points[1], points[2]);
     let options = &style.position;
-    let (left, right) = (at_entry.x.min(at_target.x), at_entry.x.max(at_target.x));
-    let middle = (left + right) / 2.0;
     let mut screen = Screen::empty();
-    // As on TradingView: entry, target and stop down the entry's side, and the width on the other.
-    let at_end = pos2(at_target.x, at_entry.y);
-    screen.handles = vertex_handles(&[
-        at_entry,
-        pos2(at_entry.x, at_target.y),
-        pos2(at_entry.x, at_stop.y),
-        at_end,
-    ]);
-    if let Some(width) = screen.handles.last_mut() {
-        width.part = Part::Width;
-        width.side = true;
-    }
-
-    // The zones, and the three levels across them.
-    if right - left >= 0.5 {
-        for (end, color) in [(at_target.y, options.profit), (at_stop.y, options.stop)] {
-            screen.boxes.push(ColorBox {
-                rect: Rect::from_min_max(
-                    pos2(left, at_entry.y.min(end)),
-                    pos2(right, at_entry.y.max(end)),
-                ),
-                color,
-            });
-        }
-    }
-    for y in [at_entry.y, at_target.y, at_stop.y] {
-        screen.lines.push(vec![pos2(left, y), pos2(right, y)]);
-    }
+    position_zones(&mut screen, options, [at_entry, at_target, at_stop]);
 
     // What the trade works out to.
     let levels = Levels {
@@ -297,7 +271,8 @@ fn position(
         stop: stop.price,
         target: target.price,
     };
-    let stats = forecast::position::stats(side, levels, &sizing(options, proj.point_value));
+    let sizing = sizing(options, proj.point_value);
+    let stats = forecast::position::stats(side, levels, &sizing);
     let tick = proj.format.tick_size(entry.price);
     let ticks = |distance: f64| forecast::measure::ticks_between(0.0, distance, tick);
     let evaluation = forecast::position::evaluate(
@@ -311,108 +286,51 @@ fn position(
     if let Some(evaluation) = evaluation {
         position_progress(&mut screen, side, entry.price, evaluation, style, proj);
     }
-    let when_selected = !options.always_stats;
-    let away = |y: f32| if y < at_entry.y { -1.0 } else { 1.0 };
-    let mut tag =
-        |y: f32, name: &str, distance: f64, percent: Option<f64>, balance: Option<f64>| {
-            let text = if options.compact {
-                offset_text(proj.format, distance, percent, None)
-            } else {
-                let offset = offset_text(proj.format, distance, percent, ticks(distance));
-                match balance {
-                    Some(balance) => tr!(
-                        "{name}: {offset}, Amount: {amount}",
-                        name = name,
-                        offset = offset,
-                        amount = money(balance)
-                    ),
-                    None => tr!("{name}: {offset}", name = name, offset = offset),
-                }
-            };
-            let mut label = plate(
-                pos2(middle, y),
-                text,
-                options.label,
-                style.text.color,
-                LabelPlace::Beside,
-                away(y),
-            );
-            label.on_select = when_selected;
-            screen.labels.push(label);
-        };
-    tag(
-        at_target.y,
-        tr!("Target"),
-        stats.target_distance,
-        stats.target_percent,
-        stats.balance_at_target,
-    );
-    tag(
-        at_stop.y,
-        tr!("Stop"),
-        stats.stop_distance,
-        stats.stop_percent,
-        stats.balance_at_stop,
-    );
-
-    // The middle: what it is, how it stands, its size and its reward over its risk. A position is
-    // a drawing, not an order, and says so.
-    let name = match side {
-        Side::Long => tr!("Long"),
-        Side::Short => tr!("Short"),
+    let middle = (at_entry.x + at_target.x) / 2.0;
+    let mut say = |y: f32, text: String, fill: Rgba, place: LabelPlace, push: f32| {
+        let mut label = plate(pos2(middle, y), text, fill, style.text.color, place, push);
+        label.on_select = !options.always_stats;
+        screen.labels.push(label);
     };
+    for (y, name, distance, percent, balance) in [
+        (
+            at_target.y,
+            tr!("Target"),
+            stats.target_distance,
+            stats.target_percent,
+            stats.balance_at_target,
+        ),
+        (
+            at_stop.y,
+            tr!("Stop"),
+            stats.stop_distance,
+            stats.stop_percent,
+            stats.balance_at_stop,
+        ),
+    ] {
+        let text = if options.compact {
+            offset_text(proj.format, distance, percent, None)
+        } else {
+            let offset = offset_text(proj.format, distance, percent, ticks(distance));
+            level_text(name, &offset, balance)
+        };
+        let away = if y < at_entry.y { -1.0 } else { 1.0 };
+        say(y, text, options.label, LabelPlace::Beside, away);
+    }
     let amount = evaluation
         .zip(stats.quantity)
         .and_then(|(found, quantity)| {
-            forecast::position::profit_at(
-                side,
-                entry.price,
-                found.exit_price,
-                quantity,
-                &sizing(options, proj.point_value),
-            )
+            let exit = found.exit_price;
+            forecast::position::profit_at(side, entry.price, exit, quantity, &sizing)
         });
-    let closed = || amount.map(|amount| tr!("Closed P&L: {amount}", amount = signed_money(amount)));
-    let (standing, fill) = match evaluation.map(|found| found.outcome) {
-        Some(Outcome::Target) => (closed(), options.success),
-        Some(Outcome::Stop) => (closed(), options.failure),
-        Some(Outcome::Open) => (
-            amount.map(|amount| tr!("Open P&L: {amount}", amount = signed_money(amount))),
-            options.label,
-        ),
-        None => (None, options.label),
+    let outcome = evaluation.map(|found| found.outcome);
+    let fill = match outcome {
+        Some(Outcome::Target) => options.success,
+        Some(Outcome::Stop) => options.failure,
+        Some(Outcome::Open) | None => options.label,
     };
-    let standing = standing.unwrap_or_else(|| tr!("P&L: —").to_owned());
-    let quantity = stats.quantity.map_or_else(
-        || "—".to_owned(),
-        |quantity| quantity_text(quantity, options.qty_precision),
-    );
-    let mut lines = vec![tr!("{name} (hypothetical)", name = name)];
-    if options.compact {
-        lines.push(standing);
-    } else {
-        lines.push(tr!(
-            "{standing}, Qty: {quantity}",
-            standing = standing,
-            quantity = quantity
-        ));
-        lines.push(tr!(
-            "Risk/Reward Ratio: {ratio}",
-            ratio = stats
-                .risk_reward
-                .map_or_else(|| "—".to_owned(), |ratio| format!("{ratio:.2}"))
-        ));
-    }
-    let mut label = plate(
-        pos2(middle, at_entry.y),
-        lines.join("\n"),
-        fill,
-        style.text.color,
-        LabelPlace::On,
-        -1.0,
-    );
-    label.on_select = when_selected;
-    screen.labels.push(label);
+    let summary = position_summary(side, &stats, outcome, amount, options);
+    say(at_entry.y, summary, fill, LabelPlace::On, -1.0);
 
     // The prices, on the axis.
     if style.price_labels {
@@ -427,6 +345,95 @@ fn position(
         }
     }
     Some(screen)
+}
+
+/// The handles, the zones and the three levels across them.
+fn position_zones(screen: &mut Screen, options: &PositionOptions, points: [Pos2; 3]) {
+    let [at_entry, at_target, at_stop] = points;
+    // As on TradingView: entry, target and stop down the entry's side, and the width on the other.
+    screen.handles = vertex_handles(&[
+        at_entry,
+        pos2(at_entry.x, at_target.y),
+        pos2(at_entry.x, at_stop.y),
+        pos2(at_target.x, at_entry.y),
+    ]);
+    if let Some(width) = screen.handles.last_mut() {
+        width.part = Part::Width;
+        width.side = true;
+    }
+    let (left, right) = (at_entry.x.min(at_target.x), at_entry.x.max(at_target.x));
+    if right - left >= 0.5 {
+        for (end, color) in [(at_target.y, options.profit), (at_stop.y, options.stop)] {
+            screen.boxes.push(ColorBox {
+                rect: Rect::from_min_max(
+                    pos2(left, at_entry.y.min(end)),
+                    pos2(right, at_entry.y.max(end)),
+                ),
+                color,
+            });
+        }
+    }
+    for y in [at_entry.y, at_target.y, at_stop.y] {
+        screen.lines.push(vec![pos2(left, y), pos2(right, y)]);
+    }
+}
+
+/// What the target or the stop says: how far it is, and the account after it.
+fn level_text(name: &str, offset: &str, balance: Option<f64>) -> String {
+    match balance {
+        Some(balance) => tr!(
+            "{name}: {offset}, Amount: {amount}",
+            name = name,
+            offset = offset,
+            amount = money(balance)
+        ),
+        None => tr!("{name}: {offset}", name = name, offset = offset),
+    }
+}
+
+/// The middle of a position: what it is, how it stands, its size and its reward over its risk. A
+/// position is a drawing, not an order, and says so.
+fn position_summary(
+    side: Side,
+    stats: &Stats,
+    outcome: Option<Outcome>,
+    amount: Option<f64>,
+    options: &PositionOptions,
+) -> String {
+    let name = match side {
+        Side::Long => tr!("Long"),
+        Side::Short => tr!("Short"),
+    };
+    let amount = amount.map(signed_money);
+    let standing = match outcome {
+        Some(Outcome::Target | Outcome::Stop) => {
+            amount.map(|amount| tr!("Closed P&L: {amount}", amount = amount))
+        }
+        Some(Outcome::Open) => amount.map(|amount| tr!("Open P&L: {amount}", amount = amount)),
+        None => None,
+    }
+    .unwrap_or_else(|| tr!("P&L: —").to_owned());
+    let mut lines = vec![tr!("{name} (hypothetical)", name = name)];
+    if options.compact {
+        lines.push(standing);
+        return lines.join("\n");
+    }
+    let quantity = stats.quantity.map_or_else(
+        || "—".to_owned(),
+        |quantity| quantity_text(quantity, options.qty_precision),
+    );
+    lines.push(tr!(
+        "{standing}, Qty: {quantity}",
+        standing = standing,
+        quantity = quantity
+    ));
+    lines.push(tr!(
+        "Risk/Reward Ratio: {ratio}",
+        ratio = stats
+            .risk_reward
+            .map_or_else(|| "—".to_owned(), |ratio| format!("{ratio:.2}"))
+    ));
+    lines.join("\n")
 }
 
 /// The part of the trade already played out: the zone it moved into shaded once more, and a dashed
@@ -574,6 +581,7 @@ fn bars_pattern(
     let first = proj.times.index_of(pattern.at.time_ms);
     let color = style.stroke.color;
     let mut path: Vec<Pos2> = Vec::new();
+    let mut candles = Vec::new();
     for (index, bar) in pattern.shown().iter().enumerate() {
         let x = proj.x_at_index(first + index as f64);
         let slot = proj.width_at(first + index as f64);
@@ -600,7 +608,7 @@ fn bars_pattern(
             },
             _ => CandleLook::Stick { color },
         };
-        screen.candles.push(Candle {
+        candles.push(Candle {
             x,
             open,
             high,
@@ -618,6 +626,7 @@ fn bars_pattern(
     if path.len() >= 2 {
         screen.lines.push(path);
     }
+    screen.own = Own::Candles(candles);
     Some(screen)
 }
 
@@ -661,7 +670,7 @@ fn ghost_feed(
         )
         .unwrap_or(0.005 * base)
     };
-    let candles = forecast::ghost::candles(
+    let run = forecast::ghost::candles(
         earlier.price,
         later.price,
         count,
@@ -669,7 +678,8 @@ fn ghost_feed(
         f64::from(options.variance) / 100.0,
         seed,
     );
-    for (index, candle) in candles.iter().enumerate() {
+    let mut candles = Vec::with_capacity(run.len());
+    for (index, candle) in run.iter().enumerate() {
         let x = proj.x_at_index(from + (index + 1) as f64);
         let slot = proj.width_at(from + (index + 1) as f64);
         let half = series::candle_half_width(slot);
@@ -683,7 +693,7 @@ fn ghost_feed(
             proj.scale.y(candle.close),
         ];
         let up = candle.close >= candle.open;
-        screen.candles.push(Candle {
+        candles.push(Candle {
             x,
             open,
             high,
@@ -706,6 +716,7 @@ fn ghost_feed(
             pos2(x + half, high.max(low)),
         ));
     }
+    screen.own = Own::Candles(candles);
     Some(screen)
 }
 
@@ -745,6 +756,71 @@ fn sector(points: &[Pos2]) -> Option<Screen> {
 }
 
 // MARK: Measurers
+
+/// What a measurer says: the price move on one line, the bars and the time on the next, then the
+/// volume.
+fn measured_lines(
+    kind: MeasureKind,
+    a: Anchor,
+    b: Anchor,
+    options: &MeasureOptions,
+    proj: &Projection,
+) -> Vec<String> {
+    let tick = proj.format.tick_size(a.price);
+    let secs = (b.time_ms - a.time_ms) / 1000;
+    let readout = RulerReadout::new(
+        a.price,
+        b.price,
+        proj.times.bars_between(a.time_ms, b.time_ms),
+        secs,
+    );
+    let mut lines: Vec<String> = Vec::new();
+    if kind.has_price() {
+        let mut parts: Vec<String> = Vec::new();
+        if options.price {
+            parts.push(readout.price_text(proj.format));
+        }
+        if options.percent && forecast::measure::percent_change(a.price, b.price).is_some() {
+            parts.push(format!("({})", readout.percent_text()));
+        }
+        if options.ticks
+            && let Some(ticks) = forecast::measure::ticks_between(a.price, b.price, tick)
+        {
+            let ticks = ticks.round();
+            parts.push(format!(
+                "{}{}",
+                if ticks > 0.0 { "+" } else { "" },
+                group_thousands(&format!("{ticks:.0}"))
+            ));
+        }
+        if !parts.is_empty() {
+            lines.push(parts.join(" "));
+        }
+    }
+    if kind.has_time() {
+        let mut parts: Vec<String> = Vec::new();
+        if options.bars {
+            parts.push(readout.bars_text());
+        }
+        let duration = readout.duration_text();
+        if options.time && !duration.is_empty() {
+            parts.push(duration);
+        }
+        if !parts.is_empty() {
+            lines.push(parts.join(" · "));
+        }
+        if options.volume
+            && let Some(volume) = forecast::measure::volume_over(
+                proj.times.bars(),
+                proj.times.index_of(a.time_ms),
+                proj.times.index_of(b.time_ms),
+            )
+        {
+            lines.push(tr!("Volume: {volume}", volume = compact_number(volume)));
+        }
+    }
+    lines
+}
 
 fn measurement(
     kind: MeasureKind,
@@ -804,60 +880,7 @@ fn measurement(
         arrow(pos2(pa.x, y), pos2(pb.x, y));
     }
 
-    // What it says.
-    let tick = proj.format.tick_size(a.price);
-    let secs = (b.time_ms - a.time_ms) / 1000;
-    let readout = RulerReadout::new(
-        a.price,
-        b.price,
-        proj.times.bars_between(a.time_ms, b.time_ms),
-        secs,
-    );
-    let mut lines: Vec<String> = Vec::new();
-    if kind.has_price() {
-        let mut parts: Vec<String> = Vec::new();
-        if options.price {
-            parts.push(readout.price_text(proj.format));
-        }
-        if options.percent && forecast::measure::percent_change(a.price, b.price).is_some() {
-            parts.push(format!("({})", readout.percent_text()));
-        }
-        if options.ticks
-            && let Some(ticks) = forecast::measure::ticks_between(a.price, b.price, tick)
-        {
-            let ticks = ticks.round();
-            parts.push(format!(
-                "{}{}",
-                if ticks > 0.0 { "+" } else { "" },
-                group_thousands(&format!("{ticks:.0}"))
-            ));
-        }
-        if !parts.is_empty() {
-            lines.push(parts.join(" "));
-        }
-    }
-    if kind.has_time() {
-        let mut parts: Vec<String> = Vec::new();
-        if options.bars {
-            parts.push(readout.bars_text());
-        }
-        let duration = readout.duration_text();
-        if options.time && !duration.is_empty() {
-            parts.push(duration);
-        }
-        if !parts.is_empty() {
-            lines.push(parts.join(" · "));
-        }
-        if options.volume
-            && let Some(volume) = forecast::measure::volume_over(
-                proj.times.bars(),
-                proj.times.index_of(a.time_ms),
-                proj.times.index_of(b.time_ms),
-            )
-        {
-            lines.push(tr!("Volume: {volume}", volume = compact_number(volume)));
-        }
-    }
+    let lines = measured_lines(kind, a, b, options, proj);
     if !lines.is_empty() {
         let (at, place, push) = match kind {
             MeasureKind::Date => (middle, LabelPlace::On, -1.0),

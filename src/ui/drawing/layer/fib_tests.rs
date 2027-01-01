@@ -3,11 +3,13 @@
 //! (y = (120 − price) × 10). Every expected number below is worked out by hand, not read back from
 //! the code under test.
 
+use super::aim::held;
 use super::edit::{self, Part};
 use super::line_tests::{PLOT, at, bars, near, projection, scale};
 use super::shape::{LabelLook, Screen};
 use super::*;
 use crate::model::DrawingStyle;
+use crate::model::Placement;
 use crate::model::fib::style::FibStyle;
 use eframe::egui::{pos2, vec2};
 
@@ -704,11 +706,11 @@ fn a_time_zones_lines_are_labelled_with_their_multiple_beside_them() {
 fn a_time_zones_background_is_off_until_asked_for() {
     let anchors = [at(1, 100.0), at(2, 100.0)];
     let plain = built(Tool::FibTimeZone, &anchors);
-    assert!(plain.band_meshes.is_empty());
+    assert!(plain.meshes.bands.is_empty());
     let mut style = Tool::FibTimeZone.default_style();
     style.fill.enabled = true;
     let filled = built_on(Tool::FibTimeZone, &anchors, style, false);
-    assert!(!filled.band_meshes.is_empty());
+    assert!(!filled.meshes.bands.is_empty());
 }
 
 #[test]

@@ -397,7 +397,7 @@ pub(super) fn pinned(drawing: &Drawing) -> bool {
 
 /// Where the cells of a table drawing are on screen now.
 fn grid_of(drawing: &Drawing, proj: &Projection) -> Option<super::shape::Grid> {
-    super::shape::build(drawing, proj)?.grid
+    Some(super::shape::build(drawing, proj)?.table()?.grid.clone())
 }
 
 /// The smallest a picture is resized to, on each side, in px.

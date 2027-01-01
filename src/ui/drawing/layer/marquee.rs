@@ -1,7 +1,8 @@
 //! Ctrl/⌘-drag on empty chart: a box that selects the drawings it touches, as TradingView's does
 //! (measured on its charting library demo, 2026-12-31).
 
-use super::{DrawingFrame, DrawingLayer, Projection, hit_legacy, ruler_rect};
+use super::pick::{hit_legacy, ruler_rect};
+use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::model::Drawing;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::render;
@@ -84,14 +85,7 @@ impl DrawingLayer {
                 };
                 let id = drawing.id();
                 screen.touches(area, self.open_notes.contains(&id))
-                    || self
-                        .plates
-                        .get(&id)
-                        .is_some_and(|plates| plates.iter().any(|plate| plate.intersects(area)))
-                    || self
-                        .text_boxes
-                        .get(&id)
-                        .is_some_and(|text| text.meets(area))
+                    || self.painted.get(&id).is_some_and(|words| words.meets(area))
             }
             // A ruler is its outline: a box wholly inside it misses it.
             Drawing::Ruler { a, b, .. } => {

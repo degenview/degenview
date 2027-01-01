@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::model::annotation::table::{DEFAULT_COLUMN_WIDTH, DEFAULT_ROW_HEIGHT, TableData};
-use menu::TableOp;
+use actions::TableOp;
 
 fn table_of(rig: &Rig) -> TableData {
     match rig.last().geometry() {
@@ -40,12 +40,14 @@ fn type_text(rig: &mut Rig, text: &str) {
     rig.frame(vec![Event::Text(text.to_owned())]);
 }
 
+fn grid(rig: &mut Rig, id: u64) -> shape::Grid {
+    rig.screen_of(id).table().expect("a table").grid.clone()
+}
+
 /// Where cell (`row`, `column`) of table `id` is on screen.
 fn cell_center(rig: &mut Rig, id: u64, row: usize, column: usize) -> Pos2 {
-    rig.screen_of(id)
-        .grid
-        .as_ref()
-        .and_then(|grid| grid.cell_rect(row, column))
+    grid(rig, id)
+        .cell_rect(row, column)
         .expect("a cell")
         .center()
 }
@@ -267,6 +269,8 @@ fn dragging_a_border_resizes_that_column_or_row_alone() {
     let before = table_of(&rig);
     let screen = rig.screen_of(id);
     let column = screen
+        .table()
+        .unwrap()
         .dividers
         .iter()
         .find(|d| d.part == Part::Column(0))
@@ -285,6 +289,8 @@ fn dragging_a_border_resizes_that_column_or_row_alone() {
     assert_eq!(rig.undo_steps, 2);
     let screen = rig.screen_of(id);
     let row = screen
+        .table()
+        .unwrap()
         .dividers
         .iter()
         .find(|d| d.part == Part::Row(1))
@@ -302,6 +308,8 @@ fn dragging_a_border_resizes_that_column_or_row_alone() {
     // Dragged to nothing it stops at the narrowest.
     let screen = rig.screen_of(id);
     let column = screen
+        .table()
+        .unwrap()
         .dividers
         .iter()
         .find(|d| d.part == Part::Column(1))
@@ -354,7 +362,7 @@ fn the_corner_resizes_the_whole_table_and_the_top_left_moves_it() {
 #[test]
 fn a_row_grows_to_hold_wrapped_text_and_a_cell_never_spills() {
     let (mut rig, id) = resting_table();
-    let plain = rig.screen_of(id).grid.clone().unwrap();
+    let plain = grid(&mut rig, id);
     let mut long = rig.last().clone();
     long.set_table_cell(
         1,
@@ -362,7 +370,7 @@ fn a_row_grows_to_hold_wrapped_text_and_a_cell_never_spills() {
         &"a very long cell of words that has to wrap ".repeat(6),
     );
     rig.drawings = vec![long];
-    let tall = rig.screen_of(id).grid.clone().unwrap();
+    let tall = grid(&mut rig, id);
     assert!(
         tall.ys[2] - tall.ys[1] > plain.ys[2] - plain.ys[1] + 20.0,
         "the row grew"
@@ -374,8 +382,9 @@ fn a_row_grows_to_hold_wrapped_text_and_a_cell_never_spills() {
     );
     assert_eq!(tall.xs, plain.xs, "and no column moved");
     let screen = rig.screen_of(id);
-    assert_eq!(screen.cell_texts.len(), 1);
-    assert_eq!(screen.cell_texts[0].0, tall_rect(&tall, 1, 1));
+    let cell_texts = &screen.table().unwrap().cell_texts;
+    assert_eq!(cell_texts.len(), 1);
+    assert_eq!(cell_texts[0].0, tall_rect(&tall, 1, 1));
 }
 
 fn tall_rect(grid: &super::super::shape::Grid, row: usize, column: usize) -> Rect {

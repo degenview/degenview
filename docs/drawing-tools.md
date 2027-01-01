@@ -325,7 +325,7 @@ is selected or moves: a press places a point.
   ones excepted, locked ones included. A box begun on a drawing copies instead. Measured on
   TradingView's charting library demo (2026-12-31).
 - With several selected, the floating toolbar sets line, fill, border and text colour, width and
-  line style on every unlocked one that has it (`Look` in `menu.rs`). Drawings that differ show a
+  line style on every unlocked one that has it (`Look` in `style_controls.rs`). Drawings that differ show a
   two-colour swatch or "Mixed". One drag of a picker is one undo step, and it changes no tool's
   defaults.
 - A locked drawing is selected but does not move: the drag pans.
@@ -352,7 +352,7 @@ is selected or moves: a press places a point.
 
 Measured on TradingView (web, signed in, 2026-12-11), from its page code and by pointer events on
 trend lines, rectangles, circles, ellipses and its other shapes. Only the painter can size words, so
-the layer keeps where it painted them (`plates`, `text_boxes`). **Different here:** a drag starts
+the layer keeps where it painted them (`DrawingLayer::painted`). **Different here:** a drag starts
 after egui's 6 pt rather than TradingView's 5 pt (across plus down); touch has the mouse's margins.
 Handle pointers
 there, mirrored: the plain arrow on most points, resize arrows on a rectangle's box, on a position's

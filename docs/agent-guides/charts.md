@@ -214,8 +214,8 @@ Read [chart overlays](../chart-overlays.md) first.
   Cycles counted in bars (`model::pattern::cycle`, `TimeIndex::index_of`); curves sampled only over
   the plot (`ui::drawing::geometry::pattern`). [Chart patterns, Elliott waves and cycles](../pattern-tools.md).
 - Forecast/volume/measure (`forecast_shapes`, `volume_shapes`; maths
-  `model::{position, volume_profile, ghost, bars_pattern, measure}`) add `Screen.boxes`, `candles`,
-  `shade_meshes`. Read only the chart's drawn bars; never fetch or reach an order, alert or script.
+  `model::{position, volume_profile, ghost, bars_pattern, measure}`) add `Screen.boxes`, `shades` and
+  `Own::Candles`. Read only the chart's drawn bars; never fetch or reach an order, alert or script.
   Positions are hypothetical (a test pins that trading and alert engines don't mention drawings).
   `ProjectionKey` includes newest bar's volume.
   [Forecasting, volume and measurement tools](../forecast-tools.md).
@@ -225,7 +225,7 @@ Read [chart overlays](../chart-overlays.md) first.
   Polygons fill even-odd; translucent freehand strokes paint from a coverage map
   (`rasterize_stroke`), never overlapping triangles. Endless lines cut to the plot with
   `line_in_rect`; never draw from an enormous coordinate.
-- Text belongs to the drawing: `Drawing::set_text`, inline editor `drawing_layer/text_edit.rs`,
+- Text belongs to the drawing: `Drawing::set_text`, inline editor `ui/drawing/layer/text_edit.rs`,
   placement `TextPlace`. Axis tags painted by `paint_frame`'s label pass, never the drawing painter
   (clipped to plot).
 - Layer never mutates drawings: returns `DrawingCommand`s in the `DrawingFrame`, applied by

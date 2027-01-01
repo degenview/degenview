@@ -5,7 +5,7 @@
 use super::Projection;
 use super::draw::TEXT_PAD;
 use super::edit::{BoxHandle, Part};
-use super::shape::{Divider, Grid, HandleSpot, Screen};
+use super::shape::{Divider, Grid, HandleSpot, Own, Screen, TableParts};
 use crate::model::annotation::table::{ScreenAnchor, TableData};
 use crate::model::drawings::style::DrawingStyle;
 use eframe::egui::{Pos2, Rect, pos2};
@@ -83,26 +83,29 @@ pub(super) fn project(
     screen.fill = outline.clone();
     screen.frames.push(outline);
     screen.hit.push(rect);
+    let mut rules = Vec::new();
     for x in &xs[1..xs.len() - 1] {
-        screen.rules.push([pos2(*x, top), pos2(*x, bottom)]);
+        rules.push([pos2(*x, top), pos2(*x, bottom)]);
     }
     for y in &ys[1..ys.len() - 1] {
-        screen.rules.push([pos2(left, *y), pos2(right, *y)]);
+        rules.push([pos2(left, *y), pos2(right, *y)]);
     }
     let grid = Grid { xs, ys };
+    let mut cell_texts = Vec::new();
     for row in 0..table.row_count() {
         for column in 0..table.column_count() {
             let text = table.cell(row, column);
             if !text.is_empty()
                 && let Some(cell) = grid.cell_rect(row, column)
             {
-                screen.cell_texts.push((cell, text.to_owned()));
+                cell_texts.push((cell, text.to_owned()));
             }
         }
     }
+    let mut dividers = Vec::new();
     for column in 0..table.column_count() {
         let x = grid.xs[column + 1];
-        screen.dividers.push(Divider {
+        dividers.push(Divider {
             part: Part::Column(column),
             a: pos2(x, top),
             b: pos2(x, bottom),
@@ -110,26 +113,21 @@ pub(super) fn project(
     }
     for row in 0..table.row_count() {
         let y = grid.ys[row + 1];
-        screen.dividers.push(Divider {
+        dividers.push(Divider {
             part: Part::Row(row),
             a: pos2(left, y),
             b: pos2(right, y),
         });
     }
     screen.handles = vec![
-        HandleSpot {
-            part: Part::Anchor(0),
-            pos: pos2(left, top),
-            control: false,
-            side: false,
-        },
-        HandleSpot {
-            part: Part::Box(BoxHandle::BottomRight),
-            pos: pos2(right, bottom),
-            control: false,
-            side: false,
-        },
+        HandleSpot::anchor(0, pos2(left, top)),
+        HandleSpot::new(Part::Box(BoxHandle::BottomRight), pos2(right, bottom)),
     ];
-    screen.grid = Some(grid);
+    screen.own = Own::Table(TableParts {
+        rules,
+        cell_texts,
+        dividers,
+        grid,
+    });
     screen.finish(6.0)
 }

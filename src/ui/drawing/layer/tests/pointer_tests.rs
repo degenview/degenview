@@ -146,10 +146,10 @@ fn a_label_picks_and_moves_its_drawing() {
         // A point of a label that is clear of the shape itself.
         let at = rig
             .layer
-            .plates
+            .painted
             .get(&id)
             .into_iter()
-            .flatten()
+            .flat_map(|words| &words.plates)
             .map(|plate| plate.center())
             .find(|at| {
                 !screen.hits_body(*at, 3.0 + width / 2.0, false, false)
