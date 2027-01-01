@@ -2,7 +2,9 @@ use super::*;
 use crate::model::chart::canvas::BackgroundMode;
 use crate::model::chart::kind::ChartType;
 use crate::model::chart::template::BUILT_INS;
-use crate::store::Store;
+use crate::store::chart::template::ChartTemplateStore;
+use crate::store::{SharedStore, Store};
+use degenview_market_core::lock::lock;
 use eframe::egui::Rect;
 use std::sync::{Arc, Mutex};
 

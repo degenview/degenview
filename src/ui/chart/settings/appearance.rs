@@ -6,10 +6,10 @@ use crate::i18n::{tr, tr_n};
 use crate::model::chart::moment_format;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::template::ChartTemplateShelf;
 use crate::model::{
     ChartAppearance, DateFormat, MomentFormat, PriceFormat, SmallPrices, TimeFormat,
 };
-use crate::store::SharedStore;
 use crate::ui::chart::card::ChartCard;
 use crate::ui::chart::settings::templates::TemplateState;
 use crate::ui::icons::Icon;
@@ -398,7 +398,7 @@ fn line_colors(ui: &mut Ui, c: &mut ChartSettingsContext, templates: &mut Templa
 fn preview_row(
     ui: &mut Ui,
     card: &mut ChartCard,
-    store: &SharedStore,
+    store: &dyn ChartTemplateShelf,
     templates: &mut TemplateState,
 ) {
     let appearance = card.appearance();
