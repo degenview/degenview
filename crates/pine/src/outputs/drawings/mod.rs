@@ -50,10 +50,6 @@ pub const DEFAULT_COLOR: u32 = 0x2196_f3ff;
 const OPAQUE_BLACK: u32 = 0x0000_00ff;
 /// How many of each kind a script keeps when its declaration does not say.
 const DEFAULT_DRAWING_LIMIT: usize = 50;
-/// The most lines, labels or boxes a declaration may ask for.
-const MAX_DRAWING_LIMIT: i64 = 500;
-/// The most polylines a declaration may ask for.
-const MAX_POLYLINE_LIMIT: i64 = 100;
 pub(crate) const CHART_POINT_TYPE: &str = "chart.point";
 
 /// One evaluated argument, in source order (positional and named interleaved).
@@ -72,20 +68,34 @@ pub struct DrawingLimits {
 }
 
 impl DrawingLimits {
-    /// What `max_lines_count` and its siblings ask for, held to the range TradingView documents:
-    /// 1 to 500, for polylines 1 to 100. What it does with a number outside the range is not
-    /// documented or measured; here the script runs with the nearest end.
     pub fn declared(declaration: &DeclarationMetadata) -> Self {
-        let within = |count: Option<i64>, most: i64| {
-            count.map_or(DEFAULT_DRAWING_LIMIT, |count| count.clamp(1, most) as usize)
+        let limit = |parameter: &str, count: Option<i64>| {
+            count
+                .and_then(|count| count_in_range(parameter, count))
+                .map_or(DEFAULT_DRAWING_LIMIT, |(count, _)| count as usize)
         };
         Self {
-            max_lines: within(declaration.max_lines_count, MAX_DRAWING_LIMIT),
-            max_labels: within(declaration.max_labels_count, MAX_DRAWING_LIMIT),
-            max_boxes: within(declaration.max_boxes_count, MAX_DRAWING_LIMIT),
-            max_polylines: within(declaration.max_polylines_count, MAX_POLYLINE_LIMIT),
+            max_lines: limit("max_lines_count", declaration.max_lines_count),
+            max_labels: limit("max_labels_count", declaration.max_labels_count),
+            max_boxes: limit("max_boxes_count", declaration.max_boxes_count),
+            max_polylines: limit("max_polylines_count", declaration.max_polylines_count),
         }
     }
+}
+
+/// The count a script gets when its declaration gives `count` for `parameter`, and the most it may
+/// ask for: TradingView documents 1 to 500, for polylines 1 to 100. None for any other parameter.
+///
+/// A number outside the range gives its nearest end, with a warning from the compiler. Third
+/// parties report that TradingView refuses such a script (CE10178, for lines, labels and boxes);
+/// that is not measured, so it is no error here.
+pub(crate) fn count_in_range(parameter: &str, count: i64) -> Option<(i64, i64)> {
+    let most = match parameter {
+        "max_lines_count" | "max_labels_count" | "max_boxes_count" => 500,
+        "max_polylines_count" => 100,
+        _ => return None,
+    };
+    Some((count.clamp(1, most), most))
 }
 
 /// An enumeration of Pine builtin constants sharing a namespace (`size.tiny`, `line.style_solid`).

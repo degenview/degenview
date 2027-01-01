@@ -528,10 +528,12 @@ workers that fetch candles.
   stand in for each other. Label `yloc` stored with its price, ignored (may be `na`) above/below the
   bar; `PineLayer::label_y` resolves it against the candle, price scale unaffected.
 - `max_lines_count`, `max_labels_count`, `max_boxes_count` and `max_polylines_count` are held to
-  TradingView's documented range, 1 to 500 and for polylines 1 to 100, by
-  `DrawingLimits::declared`; 50 when not given or not a constant. Whether TradingView refuses a
-  number outside the range is not measured (its public compile check answered 403 on 2027-01-01), so
-  the script runs with the nearest end.
+  TradingView's documented range, 1 to 500 and for polylines 1 to 100, by `drawings::count_in_range`;
+  50 when not given or not a constant. A constant outside the range gives the nearest end and warns
+  (`PINE7001`). Third parties report that TradingView refuses such a script, with CE10178 for a
+  [larger number](https://joshautomated.com/pine-errors/ce10178) (lines, labels, boxes), and
+  [0 or less](https://www.tradingcode.net/tradingview/max-lines-setting/) too. Not measured, so not
+  an error here; measure it in a signed-in Pine Editor before refusing.
 - One table per position (`drawings::table::place_table`, measured on TradingView 2026-12-03):
   `table.new` and a `table.set_position` that moves a table delete the script's other table there,
   even when the newcomer has no cells; the deleted one leaves `table.all`, and deleting the newer one

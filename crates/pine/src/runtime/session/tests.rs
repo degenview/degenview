@@ -217,6 +217,55 @@ fn declared_drawing_limits_stay_within_the_documented_range() {
     }
 }
 
+/// A count that is not used as written says so, once, naming both numbers.
+#[test]
+fn a_declared_drawing_limit_outside_the_range_is_warned_about() {
+    let warnings = |declaration: &str, argument: &str| -> Vec<String> {
+        let source = format!(
+            "//@version=6\nBIG = 1000\nn = input.int(700, \"n\")\n\
+             {declaration}(\"T\", overlay = true, {argument})\nplot(close)"
+        );
+        let program =
+            crate::compiler::compile(&source, Limits::default(), &crate::compiler::NoLibraries);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        program
+            .diagnostics
+            .iter()
+            .map(|d| {
+                assert_eq!((d.code.as_str(), d.range.start.line), ("PINE7001", 4));
+                d.message.clone()
+            })
+            .collect()
+    };
+    for (kind, most) in [
+        ("lines", 500),
+        ("labels", 500),
+        ("boxes", 500),
+        ("polylines", 100),
+    ] {
+        for declaration in ["indicator", "strategy"] {
+            for (written, count, used) in [
+                (format!("{}", most + 1), most + 1, most),
+                ("BIG".to_owned(), 1000, most),
+                ("0".to_owned(), 0, 1),
+                ("-5".to_owned(), -5, 1),
+            ] {
+                let found = warnings(declaration, &format!("max_{kind}_count = {written}"));
+                assert_eq!(found.len(), 1, "{kind} {written}: {found:?}");
+                assert!(
+                    found[0].contains(&format!("`max_{kind}_count = {count}`"))
+                        && found[0].contains(&format!("so {used} is used")),
+                    "{found:?}"
+                );
+            }
+            for silent in ["1".to_owned(), format!("{most}"), "n".to_owned()] {
+                let found = warnings(declaration, &format!("max_{kind}_count = {silent}"));
+                assert!(found.is_empty(), "{kind} {silent}: {found:?}");
+            }
+        }
+    }
+}
+
 /// The counts are constants: one that an input gives is not known when the script is compiled.
 #[test]
 fn a_drawing_limit_from_an_input_is_the_default() {

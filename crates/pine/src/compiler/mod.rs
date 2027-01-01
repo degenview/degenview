@@ -15,6 +15,7 @@ use super::builtins::alert::frequency::AlertFrequency;
 use super::check::{identifier_rules, structure_validator};
 use super::inputs::activity;
 use super::inputs::arguments::InputArguments;
+use super::outputs::drawings;
 use super::outputs::{LineExtend, LineStyle, MarkerLocation, MarkerShape, Size, TablePosition};
 use super::runtime::operators;
 use super::runtime::session::Session;
@@ -420,6 +421,20 @@ fn apply_remaining(
         let Some(value) = constant_value(&argument.value, environment) else {
             continue;
         };
+        if let RuntimeValue::Int(count) = value
+            && let Some((used, most)) = drawings::count_in_range(name, count)
+            && used != count
+        {
+            diagnostics.push(crate::check::ignored_features::warning(
+                "PINE7001",
+                format!(
+                    "{}(): `{name} = {count}` is outside the range of 1 to {most}, so {used} is used. \
+                     TradingView is reported to refuse such a script.",
+                    declaration.name
+                ),
+                argument.name_range.unwrap_or(argument.value.range()),
+            ));
+        }
         apply_argument(name, value, metadata);
     }
     // A pane has an axis of its own: `scale.none` is for an overlay on the price axis.
