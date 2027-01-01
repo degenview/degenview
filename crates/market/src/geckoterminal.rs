@@ -6,6 +6,7 @@ use super::ports::http::{Http, Pace, Request};
 use super::venue::candles::{CandleRequest, Span};
 use crate::error::{ErrorKind, ProviderError};
 use crate::ports::http::{Error, Retry};
+use crate::url::encode_pool;
 use degenview_market_core::market::bucket::{self, FoldPlan};
 use degenview_market_core::market::natives::{GECKOTERMINAL_HISTORY_DAYS, GECKOTERMINAL_PAGE};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
@@ -194,6 +195,7 @@ impl GeckoTerminal {
         window: &Window,
         before: Option<i64>,
     ) -> Result<Vec<Kline>, Fetch> {
+        let pool = encode_pool(pool);
         let mut url = format!(
             "{BASE_URL}/networks/{network}/pools/{pool}/ohlcv/{}?aggregate={}&limit={}&currency=usd",
             window.timeframe, window.aggregate, window.fetch_limit
@@ -337,6 +339,7 @@ impl GeckoTerminal {
                 Side::Base
             };
         }
+        let pool = encode_pool(pool);
         let url =
             format!("{BASE_URL}/networks/{network}/pools/{pool}?include=base_token,quote_token");
         let Some((base, quote)) = self
@@ -381,7 +384,10 @@ impl GeckoTerminal {
     /// namespaced by network, and DEXScreener's chain names don't match GeckoTerminal's ids.
     fn lookup_network(&self, pair_address: &str) -> Result<String, ProviderError> {
         let key = pair_address.to_lowercase();
-        let url = format!("{BASE_URL}/search/pools?query={pair_address}");
+        let url = format!(
+            "{BASE_URL}/search/pools?query={}",
+            encode_pool(pair_address)
+        );
         let body = self.get(&url).map_err(|error| {
             ProviderError::http(DataSource::DexScreener, error).through(SERVICE)
         })?;

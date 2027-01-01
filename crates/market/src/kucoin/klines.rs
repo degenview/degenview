@@ -12,6 +12,7 @@ use crate::error::{Asked, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::ports::http::Retry;
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::bucket::next_bucket_start_ms;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
@@ -70,6 +71,7 @@ impl KlineEndpoint for KuCoin {
     ) -> Result<Vec<Kline>, ProviderError> {
         let interval =
             interval(base).ok_or_else(|| ProviderError::unsupported(DataSource::KuCoin, base))?;
+        let id = encode_component(id);
         let mut url = format!("{BASE_URL}/v1/market/candles?symbol={id}&type={interval}&startAt=1");
         if let Some(before) = before {
             // Rounded up: a cursor inside a second still takes the candle that opens at its start.

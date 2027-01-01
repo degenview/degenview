@@ -7,6 +7,7 @@ use super::{BASE_URL, Okx};
 use crate::error::{Asked, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::bucket::next_bucket_start_ms;
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -80,6 +81,7 @@ impl Okx {
         } else {
             "candles"
         };
+        let id = encode_component(id);
         let mut url = format!("{BASE_URL}/market/{endpoint}?instId={id}&bar={bar}&limit={limit}");
         if let Some(before) = before {
             url.push_str(&format!("&after={before}"));

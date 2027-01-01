@@ -13,7 +13,7 @@ use super::Alpaca;
 use super::wire::{MARKET_STATUSES, bars_statuses};
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use crate::ports::http::{Pace, Request, Retry};
-use crate::url::encode_component;
+use crate::url::{encode_component, encode_list};
 use crate::venue::options::{OptionChain, OptionChains, OptionQuote};
 use crate::venue::quotes::QuoteRequest;
 use crate::venue::ticker::{json, number};
@@ -152,8 +152,9 @@ impl Alpaca {
         }
         let today = session::local_day(now);
         let first = format!(
-            "{CONTRACTS_URL}?underlying_symbols={underlying}&expiration_date_gte={}\
+            "{CONTRACTS_URL}?underlying_symbols={}&expiration_date_gte={}\
              &expiration_date_lte={}&limit={CONTRACT_PAGE}",
+            encode_component(underlying),
             date(today),
             date(today + AHEAD_DAYS),
         );
@@ -186,7 +187,8 @@ impl Alpaca {
         day: i64,
     ) -> Result<Map<String, Value>, ProviderError> {
         let first = format!(
-            "{SNAPSHOTS_URL}/{underlying}?feed={FEED}&expiration_date={}&limit={SNAPSHOT_PAGE}",
+            "{SNAPSHOTS_URL}/{}?feed={FEED}&expiration_date={}&limit={SNAPSHOT_PAGE}",
+            encode_component(underlying),
             date(day)
         );
         let mut snapshots = Map::new();
@@ -211,7 +213,11 @@ impl Alpaca {
             .signed_in()
             .is_ok_and(|(auth, stamp)| self.plan(&auth, stamp).is_paid());
         let feed = if paid { "sip" } else { "iex" };
-        let url = format!("{}/snapshots?symbols={ticker}&feed={feed}", super::BARS_URL);
+        let url = format!(
+            "{}/snapshots?symbols={}&feed={feed}",
+            super::BARS_URL,
+            encode_component(ticker)
+        );
         let statuses = if paid {
             bars_statuses(AlpacaFeed::Sip)
         } else {
@@ -239,11 +245,7 @@ impl Alpaca {
     ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
         let mut quotes = HashMap::new();
         for batch in requests.chunks(QUOTED_AT_ONCE) {
-            let symbols = batch
-                .iter()
-                .map(|request| request.symbol.as_str())
-                .collect::<Vec<_>>()
-                .join(",");
+            let symbols = encode_list(batch.iter().map(|request| request.symbol.as_str()));
             let url = format!("{SNAPSHOTS_URL}?symbols={symbols}&feed={FEED}");
             // The caller owns backoff, as for shares: a refused round is not asked again.
             let value = self.get(&url, MARKET_STATUSES, Retry::Never, false)?;

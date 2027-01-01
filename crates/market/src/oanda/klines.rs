@@ -8,6 +8,7 @@ use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::ports::http::Retry;
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
@@ -107,7 +108,8 @@ impl CandleSource for Oanda {
 /// candles leading up to that time, including when the market was closed.
 fn candles_path(instrument: &str, bar: Timeframe, to_ms: Option<i64>, count: usize) -> String {
     let mut path = format!(
-        "/instruments/{instrument}/candles?price=M&granularity={}&alignmentTimezone=America%2FNew_York&dailyAlignment=17&count={}",
+        "/instruments/{}/candles?price=M&granularity={}&alignmentTimezone=America%2FNew_York&dailyAlignment=17&count={}",
+        encode_component(instrument),
         granularity(bar),
         count.clamp(1, MAX_PER_REQUEST),
     );

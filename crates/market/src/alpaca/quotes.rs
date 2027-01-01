@@ -19,6 +19,7 @@ use super::wire::{MARKET_STATUSES, bars_statuses};
 use super::{Alpaca, BARS_URL};
 use crate::error::{ErrorKind, ProviderError, Scope};
 use crate::ports::http::{Request, Retry};
+use crate::url::encode_list;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::DataSource;
@@ -81,11 +82,7 @@ impl Alpaca {
         requests: &[&QuoteRequest],
     ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
         let (auth, stamp) = self.signed_in()?;
-        let symbols = requests
-            .iter()
-            .map(|request| request.symbol.as_str())
-            .collect::<Vec<_>>()
-            .join(",");
+        let symbols = encode_list(requests.iter().map(|request| request.symbol.as_str()));
         let get = |url: String, statuses| {
             // The caller owns backoff: a refused round is not asked again.
             self.http.fetch(

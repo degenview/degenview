@@ -6,6 +6,7 @@ use super::wire::result_of;
 use super::{BASE_URL, Kraken};
 use crate::candles::plan;
 use crate::error::{Asked, ProviderError};
+use crate::url::encode_pair;
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, bucket_start_ms, next_bucket_start_ms};
 use degenview_market_core::market::natives::KRAKEN_BARS;
@@ -92,7 +93,7 @@ impl Kraken {
             interval(base).ok_or_else(|| ProviderError::unsupported(DataSource::Kraken, base))?;
         let mut url = format!(
             "{BASE_URL}/OHLC?pair={}&interval={minutes}",
-            symbol.as_str()
+            encode_pair(symbol.as_str())
         );
         if let Some(count) = recent.filter(|count| *count < KRAKEN_BARS) {
             let since = self.clock.now_ms() / 1_000 - (count as i64 + 1) * i64::from(minutes) * 60;

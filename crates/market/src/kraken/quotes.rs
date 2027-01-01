@@ -4,6 +4,7 @@ use super::wire::result_of;
 use super::{BASE_URL, Kraken};
 use crate::error::{Asked, ProviderError};
 use crate::ports::http::{Request, Retry};
+use crate::url::encode_pair;
 use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{DOLLAR_QUOTES, number};
 use degenview_market_core::DataSource;
@@ -18,9 +19,9 @@ impl QuoteSource for Kraken {
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         // One unknown pair refuses the whole call: the engine bisects for it.
-        let pairs: Vec<&str> = requests
+        let pairs: Vec<String> = requests
             .iter()
-            .map(|request| request.symbol.as_str())
+            .map(|request| encode_pair(request.symbol.as_str()))
             .collect();
         // No wait for Kraken's one-a-second slot here: a round joins every source's request before
         // anything is applied, so a sleeping Kraken call (up to `ISOLATION_BUDGET` of them while a

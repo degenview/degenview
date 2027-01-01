@@ -11,6 +11,7 @@ use super::{BASE_URL, Bitvavo};
 use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
@@ -82,6 +83,7 @@ impl KlineEndpoint for Bitvavo {
             return Ok(Vec::new());
         }
         let end = end_ms(base, before, self.clock.now_ms());
+        let id = encode_component(id);
         let url = format!("{BASE_URL}/{id}/candles?interval={interval}&limit={limit}&end={end}");
         parse_candles(&self.get(&url, MARKET_STATUSES)?, base)
     }

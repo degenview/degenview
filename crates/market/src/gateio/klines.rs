@@ -7,6 +7,7 @@ use super::{BASE_URL, Gate};
 use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::bucket::next_bucket_start_ms;
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -118,6 +119,7 @@ impl Gate {
     ) -> Result<Vec<Kline>, ProviderError> {
         let interval =
             interval(base).ok_or_else(|| ProviderError::unsupported(DataSource::Gate, base))?;
+        let id = encode_component(id);
         let mut url =
             format!("{BASE_URL}/candlesticks?currency_pair={id}&interval={interval}&limit={limit}");
         if let Some(to_s) = to_s {

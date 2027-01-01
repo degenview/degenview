@@ -10,6 +10,7 @@ use super::{BASE_URL, Bitstamp};
 use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::ticker::number;
 use degenview_market_core::market::bucket::next_bucket_start_ms;
@@ -46,7 +47,7 @@ impl KlineEndpoint for Bitstamp {
     ) -> Result<Vec<Kline>, ProviderError> {
         let step =
             step(base).ok_or_else(|| ProviderError::unsupported(DataSource::Bitstamp, base))?;
-        let market = id.to_lowercase();
+        let market = encode_component(&id.to_lowercase());
         let mut url = format!("{BASE_URL}/ohlc/{market}/?step={step}&limit={limit}");
         // An `end` past now answers only the forming candle, so the newest page names none.
         if let Some(before) = before.filter(|before| *before <= self.clock.now_ms()) {

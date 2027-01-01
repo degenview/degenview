@@ -5,6 +5,7 @@ use super::{BASE_URL, Coinbase, PRODUCT_STATUSES};
 use crate::candles::plan;
 use crate::error::ProviderError;
 use crate::ports::http::Request;
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::FoldPlan;
 use degenview_market_core::{DataSource, Kline};
@@ -160,6 +161,7 @@ impl Coinbase {
 /// to five minutes behind and then took several candles at once. The API ignores `end` without a
 /// `start`, so the answer is still the newest candles, however far back a quiet market's reach.
 fn page_url(id: &str, granularity: i64, window: Option<(i64, i64)>, now_ms: i64) -> String {
+    let id = encode_component(id);
     let url = format!("{BASE_URL}/products/{id}/candles?granularity={granularity}");
     match window {
         Some((start, end)) => format!(

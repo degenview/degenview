@@ -11,6 +11,7 @@ use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::ports::clock::Clock;
 use crate::ports::http::{Http, Request, Retry};
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::ticker::json;
 use degenview_market_core::calendar::civil_from_days;
@@ -81,6 +82,7 @@ impl Klines<'_> {
         to_ms: Option<i64>,
         budget: &mut usize,
     ) -> Result<Vec<Kline>, ProviderError> {
+        let id = encode_component(id);
         let mut candles = Vec::new();
         let mut start = 0;
         loop {
@@ -112,6 +114,7 @@ impl Klines<'_> {
     /// When the security's candles of `base` begin, `None` for a security the exchange does not
     /// list.
     fn first_open(&self, id: &str, base: Timeframe) -> Result<Option<i64>, ProviderError> {
+        let id = encode_component(id);
         let url =
             format!("{BASE_URL}/{MARKET_PATH}/securities/{id}/candleborders.json?iss.meta=off");
         let body = self.http.fetch(DataSource::Moex, &Request::get(&url))?;
