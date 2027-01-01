@@ -87,6 +87,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut SheetState, input: &SheetInput) -> Ve
         state.button_enabled = false;
     }
     let Some((info, backend)) = input.current else {
+        state.put_down();
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -117,7 +118,9 @@ pub fn show(ui: &mut egui::Ui, state: &mut SheetState, input: &SheetInput) -> Ve
                     ui.set_width(width - 28.0);
                     header(ui, info, &bstate, input, &mut actions);
                     ui.add_space(12.0);
-                    body(ui, state, info, backend, &bstate, input, &mut actions);
+                    if !body(ui, state, info, backend, &bstate, input, &mut actions) {
+                        state.put_down();
+                    }
                 });
         });
     // Something is in flight, or a price is moving: look again soon.
@@ -178,6 +181,7 @@ fn unavailable_card(ui: &mut egui::Ui, kind: UnavailableKind, text: &str) {
     kit::notice_card(ui, Icon::InfoCircle, tint, title, Some(text), None);
 }
 
+/// The form for the order, or why there is none. Returns whether the form was drawn.
 fn body(
     ui: &mut egui::Ui,
     state: &mut SheetState,
@@ -186,11 +190,7 @@ fn body(
     bstate: &BackendState,
     input: &SheetInput,
     actions: &mut Vec<SheetAction>,
-) {
-    if !matches!(bstate, BackendState::Paused(_) | BackendState::Ready) {
-        // A review of an order for a connection that is gone cannot be answered with "Place".
-        state.drop_review();
-    }
+) -> bool {
     match bstate {
         BackendState::NotConnected => {
             if kit::notice_card(
@@ -207,7 +207,7 @@ fn body(
             ) {
                 actions.push(SheetAction::OpenSettings);
             }
-            return;
+            return false;
         }
         BackendState::Connecting => {
             kit::notice_card(
@@ -218,7 +218,7 @@ fn body(
                 Some(tr!("Orders are available as soon as it is connected.")),
                 None,
             );
-            return;
+            return false;
         }
         BackendState::NeedsAttention(text) => {
             if kit::notice_card(
@@ -231,7 +231,7 @@ fn body(
             ) {
                 actions.push(SheetAction::OpenSettings);
             }
-            return;
+            return false;
         }
         BackendState::Paused(_) | BackendState::Ready => {}
     }
@@ -246,7 +246,7 @@ fn body(
             )),
             None,
         );
-        return;
+        return false;
     };
     state.follow(&market, info.venue);
     let access = backend.market(&market);
@@ -260,7 +260,7 @@ fn body(
         MarketAccess::Ready(rules) => rules,
         MarketAccess::Unavailable(Unavailable { kind, text }) => {
             unavailable_card(ui, kind, &text);
-            return;
+            return false;
         }
     };
     let context = FormContext {
@@ -274,6 +274,7 @@ fn body(
         confirm_cancel: input.confirm_cancel,
     };
     actions.extend(form::show(ui, state, &context).map(SheetAction::AskCancel));
+    true
 }
 
 /// The market in focus: logo, symbol and pair, last price and its move.

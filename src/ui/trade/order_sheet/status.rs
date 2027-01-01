@@ -1,7 +1,7 @@
 //! What the sheet tells the user about the order: messages between the fields, the venue's check
 //! and why the button is not pressable.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use eframe::egui;
 
@@ -9,6 +9,7 @@ use super::state::SheetState;
 use crate::i18n::tr;
 use crate::trading::draft::{DraftCheck, DraftField};
 use crate::trading::model::VenueInfo;
+use crate::trading::preview::Moment;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
 use degenview_brokers::model::preview::PreviewGate;
@@ -57,7 +58,7 @@ pub(super) fn line(
     check: &DraftCheck,
     gate: &PreviewGate,
     info: &VenueInfo,
-    now: Instant,
+    now: Moment,
 ) {
     if let Some(order_issue) = check.issue_for(DraftField::Order) {
         note(ui, order_issue, true);
@@ -85,10 +86,7 @@ pub(super) fn line(
                 ),
                 true,
             );
-            ui.add_space(6.0);
-            if kit::sheet_button(ui, tr!("Try again"), false, true).clicked() {
-                state.preview.retry(now);
-            }
+            try_again(ui, state, now);
         }
         PreviewGate::Blocked => {
             if let Some(preview) = state.preview.result() {
@@ -96,6 +94,9 @@ pub(super) fn line(
                     note(ui, problem, true);
                     ui.add_space(4.0);
                 }
+            }
+            if state.preview.gave_up() {
+                try_again(ui, state, now);
             }
         }
         PreviewGate::Ready => {
@@ -106,6 +107,13 @@ pub(super) fn line(
                 }
             }
         }
+    }
+}
+
+fn try_again(ui: &mut egui::Ui, state: &mut SheetState, now: Moment) {
+    ui.add_space(6.0);
+    if kit::sheet_button(ui, tr!("Try again"), false, true).clicked() {
+        state.preview.retry(now);
     }
 }
 

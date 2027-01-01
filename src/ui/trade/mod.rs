@@ -14,4 +14,6 @@ pub mod venue_pill;
 #[cfg(test)]
 pub(crate) mod pseudo_text;
 #[cfg(test)]
+mod refusing_front_tests;
+#[cfg(test)]
 mod sheet_gallery;
