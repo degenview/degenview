@@ -44,6 +44,8 @@ impl Session {
             "{} is routed to a family that does not own it",
             call.name
         );
+        // One result for all the arms: a `?` in each would give each a slot of its own in this frame,
+        // which every nested call pays for.
         let value = match route {
             Route::Receiver => {
                 return self.receiver_call(
@@ -54,34 +56,34 @@ impl Session {
                     context,
                 );
             }
-            Route::Scalar(function) => self.scalar_call(function, call, context)?,
-            Route::CalendarPart => self.calendar_part(call, context)?,
-            Route::DrawingCast(kind) => self.drawing_cast(kind, call, context)?,
-            Route::Array => self.array_call(call, context)?,
-            Route::Map => self.map_call(call, context)?,
-            Route::Matrix => self.matrix_call(call, context)?,
-            Route::Math => self.math_call(call, context)?,
-            Route::Strings => self.strings_call(call, context)?,
-            Route::TaTable => self.ta_table_call(call, context)?,
-            Route::TaInline(function) => self.inline_ta_call(function, call, context)?,
-            Route::TaExtra(function) => self.extra_ta_call(function, call, context)?,
-            Route::Drawings => self.drawings_call(call, context)?,
-            Route::Visuals => self.visuals_call(call, context)?,
-            Route::Strategy => self.strategy_call(call, context)?,
-            Route::StrategyTrade => self.strategy_trade_call(call, context)?,
-            Route::CurrencyConversion => self.currency_conversion(call, context)?,
-            Route::Alert => self.alert_call(call, context)?,
-            Route::Log(level) => self.log_call(level, call, context)?,
-            Route::Ticker(function) => self.ticker_call(function, call, context)?,
-            Route::Misc(function) => self.misc_call(function, call, context)?,
-            Route::Input => self.input_value(call.site, call.range, context)?,
+            Route::Scalar(function) => self.scalar_call(function, call, context),
+            Route::CalendarPart => self.calendar_part(call, context),
+            Route::DrawingCast(kind) => self.drawing_cast(kind, call, context),
+            Route::Array => self.array_call(call, context),
+            Route::Map => self.map_call(call, context),
+            Route::Matrix => self.matrix_call(call, context),
+            Route::Math => self.math_call(call, context),
+            Route::Strings => self.strings_call(call, context),
+            Route::TaTable => self.ta_table_call(call, context),
+            Route::TaInline(function) => self.inline_ta_call(function, call, context),
+            Route::TaExtra(function) => self.extra_ta_call(function, call, context),
+            Route::Drawings => self.drawings_call(call, context),
+            Route::Visuals => self.visuals_call(call, context),
+            Route::Strategy => self.strategy_call(call, context),
+            Route::StrategyTrade => self.strategy_trade_call(call, context),
+            Route::CurrencyConversion => self.currency_conversion(call, context),
+            Route::Alert => self.alert_call(call, context),
+            Route::Log(level) => self.log_call(level, call, context),
+            Route::Ticker(function) => self.ticker_call(function, call, context),
+            Route::Misc(function) => self.misc_call(function, call, context),
+            Route::Input => self.input_value(call.site, call.range, context),
             // Their arguments are read at compile time.
-            Route::Declaration => RuntimeValue::Na,
-            Route::Request(function) => self.request_call(function, call, context)?,
-            Route::FootprintMember => self.footprint_call(call, context)?,
-            Route::Stub => RuntimeValue::Na,
+            Route::Declaration => Ok(RuntimeValue::Na),
+            Route::Request(function) => self.request_call(function, call, context),
+            Route::FootprintMember => self.footprint_call(call, context),
+            Route::Stub => Ok(RuntimeValue::Na),
         };
-        Ok(Some(value))
+        value.map(Some)
     }
 
     #[inline(never)]
