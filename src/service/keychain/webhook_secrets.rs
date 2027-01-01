@@ -510,6 +510,17 @@ mod tests {
     }
 
     #[test]
+    fn the_items_are_in_the_group_the_alert_helper_reads() {
+        assert_eq!(
+            WEBHOOKS,
+            Scope {
+                service: "es.nico.degenview.webhook",
+                shared_group: true
+            }
+        );
+    }
+
+    #[test]
     fn only_the_shared_group_is_used() {
         let groups = vec![
             "TEAMID.com.example.other".to_owned(),
