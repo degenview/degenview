@@ -119,6 +119,9 @@ pub(super) fn text_view(
             };
             carets::resolve(ui.ctx(), state, &page);
             navigation::hover(ui, state, response, &page);
+            if let Some(rename) = &mut state.nav.rename {
+                rename.hang(&page);
+            }
             navigation::context_menu(ui.ctx(), state, response, &page);
 
             let moved = note_caret(state, &page, field.cursor_range);
