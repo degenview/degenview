@@ -53,6 +53,7 @@ impl TaExtra {
 
 impl Session {
     /// `ta.alma`, `ta.mfi`, `ta.valuewhen`, …
+    #[inline(never)]
     pub(crate) fn extra_ta_call(
         &mut self,
         function: TaExtra,

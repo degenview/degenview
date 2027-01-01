@@ -1450,8 +1450,10 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   - **New builtin → a name in its family's list, or a variant in `builtins::table` and the arm its
     handler then misses. New family → a `Route` and its arm in `call_routed`.** A handler takes the
     call as written (`BuiltinCall`) and the bar, and evaluates its own arguments.
-  - Decide in `call_binding::total` whether it may run ahead of its guard; the matches there are
-    exhaustive, so a new variant does not compile until it is decided.
+  - Decide in `call_binding::total` whether it may run ahead of its guard; the matches on
+    `Route`, `Scalar`, `TaInline` and `TaExtra` are exhaustive, so a new variant of those does not
+    compile until it is decided. A name added to `math::SUPPORTED` or `ta::SUPPORTED` may run ahead
+    without a decision: what those families compute must not fail or have an effect.
   - Guards: `call_binding::tests` (every registered function both ways, four argument shapes;
     workloads both ways; user methods/types/aliases that must be looked up at run time) and
     `PINE_CORPUS_DUAL=1` (every community script both ways). Bench with `tools/pine-bench.sh`:

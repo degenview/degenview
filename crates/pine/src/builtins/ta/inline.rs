@@ -32,6 +32,7 @@ fn length(bound: &Bound, parameter: &str, default: i64) -> i64 {
 }
 
 impl Session {
+    #[inline(never)]
     pub(crate) fn inline_ta_call(
         &mut self,
         function: TaInline,

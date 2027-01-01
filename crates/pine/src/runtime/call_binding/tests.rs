@@ -1,6 +1,7 @@
-//! `call_binding` against the chain it shortcuts: a routed run must give exactly what the chain gives.
+//! `call_binding` against the lookup it saves: a routed run must give exactly what one that looks
+//! every call up by name gives (called chained here).
 //!
-//! `Session::ignore_routes` (tests only) makes a session take the chain for every call, so each test
+//! `Session::ignore_routes` (tests only) makes a session look every call up, so each test
 //! runs a script both ways and compares everything the script produced.
 
 use std::collections::HashMap;
@@ -365,7 +366,7 @@ plot(math.max(close, open))
     bind(&mut program);
     let found = calls(&program.statements);
     let route = |name: &str| found.iter().find(|(call, _)| call == name).unwrap().1;
-    // The alias is captured, so every `ta.` call stays on the chain; `math.max` is not affected.
+    // The alias is captured, so every `ta.` call is looked up when it runs; `math.max` is not affected.
     assert_eq!(route("ta.sma"), None);
     assert_eq!(route("math.max"), Some(Route::Math));
     assert_eq!(outcome(source, &One, false), outcome(source, &One, true));
@@ -386,7 +387,7 @@ plot(array.get(a, 0) + array)
 #[test]
 fn a_call_in_a_debugger_expression_is_not_bound_and_still_runs() {
     // A watch expression is parsed on its own and never passes through `bind`: its calls have no
-    // route, and run the chain.
+    // route, and are looked up by name.
     let mut program = compiler::compile(
         "//@version=6\nindicator(\"T\")\nplot(math.max(1, 2))\n",
         limits(),
@@ -595,6 +596,9 @@ fn a_call_that_could_fail_or_change_something_stays_where_it_is() {
         "x = close > 0 ? runtime.error(\"x\")[1] : na",
         "x = close > 0 ? time(\"nonsense\")[1] : na",
         "x = close > 0 ? time_close(\"nonsense\")[1] : na",
+        // A method, whether or not its variable and the method are called like a builtin.
+        "method twice(float this) => this * 2\nvar u = 1.0\nx = close > 0 ? u.twice()[1] : na",
+        "type Foo\n    float v\nmethod info(Foo this, string s) => ta.sma(close, 3)\nvar log = Foo.new(1.0)\nx = close > 0 ? log.info(\"x\")[1] : na",
     ] {
         assert!(hoisted_calls(body).is_empty(), "{body}");
     }

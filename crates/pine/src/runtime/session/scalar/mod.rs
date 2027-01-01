@@ -13,6 +13,7 @@ use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::RuntimeValue;
 
 impl Session {
+    #[inline(never)]
     pub(crate) fn scalar_call(
         &mut self,
         function: Scalar,

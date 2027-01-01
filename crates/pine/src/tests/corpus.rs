@@ -230,7 +230,7 @@ fn run(source: &str, bars: &[Kline], libraries: &dyn LibraryResolver) -> Outcome
         return Outcome::ok(warnings);
     }
     let mut session = corpus_session(program, bars);
-    // `PINE_CORPUS_DUAL=1`: run the script again with every call on the chain and require the same
+    // `PINE_CORPUS_DUAL=1`: run the script again with every call looked up by name and require the same
     // output, which checks the routing of builtin calls (`call_binding`) on real scripts.
     // A script that shows the wall clock (`timenow`) differs between any two runs.
     let chained = std::env::var_os("PINE_CORPUS_DUAL")

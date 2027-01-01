@@ -66,6 +66,7 @@ fn log_message(values: &[RuntimeValue], mintick: f64) -> Result<String, String> 
 }
 
 impl Session {
+    #[inline(never)]
     pub(crate) fn misc_call(
         &mut self,
         function: Misc,
@@ -83,6 +84,7 @@ impl Session {
     }
 
     /// `box(na)` types an `na`; a handle of the same kind passes through.
+    #[inline(never)]
     pub(crate) fn drawing_cast(
         &mut self,
         kind: RefKind,
@@ -96,6 +98,7 @@ impl Session {
         })
     }
 
+    #[inline(never)]
     pub(crate) fn log_call(
         &mut self,
         level: LogLevel,
@@ -122,6 +125,7 @@ impl Session {
         Ok(RuntimeValue::Void)
     }
 
+    #[inline(never)]
     pub(crate) fn currency_conversion(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -257,6 +261,7 @@ impl Session {
     /// `ticker.standard` give a symbol with its session. Of the modifiers only the session is
     /// modelled: it travels with the symbol ([`session_choice`]), and `request.security` reads those
     /// hours. `adjustment` and the rest are dropped.
+    #[inline(never)]
     pub(crate) fn ticker_call(
         &mut self,
         function: Ticker,

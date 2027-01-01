@@ -167,6 +167,7 @@ impl Session {
 
     /// `hour(time, timezone)` and the other calendar parts: of `time` (the bar's own when
     /// there are no arguments), read in `timezone` (UTC when omitted).
+    #[inline(never)]
     pub(crate) fn calendar_part(
         &mut self,
         call: &BuiltinCall<'_>,

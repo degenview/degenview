@@ -29,6 +29,9 @@ pub(crate) struct BuiltinCall<'a> {
 impl Session {
     /// Evaluates a call with the handler of `route`. `None` is only for [`Route::Receiver`], when the
     /// name before the last dot holds nothing the member can be called on.
+    ///
+    /// A nested call recurses through here, so the handlers are never inlined: each would add its
+    /// locals to the stack every level takes.
     pub(crate) fn call_routed(
         &mut self,
         route: Route,
@@ -81,6 +84,7 @@ impl Session {
         Ok(Some(value))
     }
 
+    #[inline(never)]
     fn array_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -110,6 +114,7 @@ impl Session {
         array::call(name, &bound, &[], &mut self.working, self.mintick, range)
     }
 
+    #[inline(never)]
     fn map_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -130,6 +135,7 @@ impl Session {
         map::call(name, &bound, &mut self.working, range)
     }
 
+    #[inline(never)]
     fn matrix_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -146,6 +152,7 @@ impl Session {
         )
     }
 
+    #[inline(never)]
     fn math_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -155,6 +162,7 @@ impl Session {
         Ok(math::call(call.name, &values, self.mintick))
     }
 
+    #[inline(never)]
     fn strings_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -168,6 +176,7 @@ impl Session {
     }
 
     /// The functions `ta::evaluate` computes from one source and a length.
+    #[inline(never)]
     fn ta_table_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -201,6 +210,7 @@ impl Session {
         Ok(ta::evaluate(name, &source, &second, length, state))
     }
 
+    #[inline(never)]
     fn drawings_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -217,6 +227,7 @@ impl Session {
         )
     }
 
+    #[inline(never)]
     fn visuals_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -227,6 +238,7 @@ impl Session {
         visuals::call(call.name, &args, key, &mut self.working, call.range)
     }
 
+    #[inline(never)]
     fn strategy_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -238,6 +250,7 @@ impl Session {
         builtins::call(call.name, &args, &mut self.working, is_strategy, call.range)
     }
 
+    #[inline(never)]
     fn strategy_trade_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -253,6 +266,7 @@ impl Session {
         .ok_or_else(|| unknown_function(call.name, call.range))
     }
 
+    #[inline(never)]
     fn alert_call(
         &mut self,
         call: &BuiltinCall<'_>,
@@ -288,6 +302,7 @@ impl Session {
         Ok(RuntimeValue::Void)
     }
 
+    #[inline(never)]
     fn request_call(
         &mut self,
         function: Request,
@@ -326,6 +341,7 @@ impl Session {
         }
     }
 
+    #[inline(never)]
     fn footprint_call(
         &mut self,
         call: &BuiltinCall<'_>,
