@@ -202,7 +202,7 @@ which also owns the pointer while it runs: [Select portion](snapshots.md#select-
 **Zoom out** appears under Zoom in (as in TradingView) while the focused chart has a zoom to go back
 from: it restores the exact view the last zoom came from. The card keeps up to 8 (`MAX_BACK`), cleared
 by `reset_view`, a symbol or timeframe change and a switch to or from a price-based type; none is saved.
-Being outside a frame, it records the old view in `scroll_from` so linked charts follow it.
+Being outside a frame, it records the old view in `scrolled_from` so linked charts follow it.
 
 Both tiles give way to the bottom group on a short window, as the options below them do.
 
@@ -224,7 +224,7 @@ Zoom out's history (`MAX_BACK` = 8 views) follows undo and redo by an explicit `
 comparing what it holds: applying a step `Back` removes the history's newest entry if it still has one
 (a zoom older than the 8 it keeps finds none and adds none), applying it `Forward` adds the view it
 replaces. A zoom records `Back`, a Zoom out records `Forward`, and applying an entry records the
-inverse. The swap is made outside a frame, so it records `scroll_from` and linked charts follow it. A
+inverse. The swap is made outside a frame, so it records `scrolled_from` and linked charts follow it. A
 view is not part of a layout, so undoing a zoom does not mark one changed (it never calls
 `LayoutSession::drawings_edited`).
 
@@ -371,7 +371,7 @@ and says so; scrolling back from there loads history as usual.
 
 On a price-based type (Renko, Kagi, Line break, Point & figure) the bars are the constructed ones,
 which is also where scripts run and write their messages, so the scroll is over those. The scroll is
-made outside a frame, so the card remembers where the view was (`scroll_from`) and the next frame
+made outside a frame, so the card remembers where the view was (`scrolled_from`) and the next frame
 measures the change from there: that is how linked charts follow it.
 
 The marker (`chart_card/bar_marker.rs`) is a vertical line with a tag at the time axis, in the accent
