@@ -2,14 +2,21 @@
 //! `and`/`or` short-circuit, so the interpreter handles them before it gets here. Ported from
 //! `PineOperators.swift`.
 
+use super::string_limit::{self, TooLong};
 use super::value::RuntimeValue;
 use crate::syntax::ast::{AssignmentOperator, BinaryOperator};
 
-pub fn apply(op: BinaryOperator, a: &RuntimeValue, b: &RuntimeValue) -> RuntimeValue {
-    match op {
+/// `a op b`. Only joined strings can be refused, for their length.
+pub fn apply(
+    op: BinaryOperator,
+    a: &RuntimeValue,
+    b: &RuntimeValue,
+) -> Result<RuntimeValue, TooLong> {
+    Ok(match op {
         BinaryOperator::Add => {
             if let (RuntimeValue::String(x), RuntimeValue::String(y)) = (a, b) {
-                return RuntimeValue::String(format!("{x}{y}"));
+                string_limit::parts(&[x, y])?;
+                return Ok(RuntimeValue::String(format!("{x}{y}")));
             }
             arithmetic(op, a, b)
         }
@@ -25,16 +32,16 @@ pub fn apply(op: BinaryOperator, a: &RuntimeValue, b: &RuntimeValue) -> RuntimeV
         | BinaryOperator::Greater
         | BinaryOperator::GreaterEqual => compare(op, a, b),
         BinaryOperator::And | BinaryOperator::Or => RuntimeValue::Na,
-    }
+    })
 }
 
 pub fn apply_assignment(
     op: AssignmentOperator,
     old: &RuntimeValue,
     rhs: &RuntimeValue,
-) -> RuntimeValue {
+) -> Result<RuntimeValue, TooLong> {
     match op {
-        AssignmentOperator::Reassign => rhs.clone(),
+        AssignmentOperator::Reassign => Ok(rhs.clone()),
         AssignmentOperator::Compound(binary) => apply(binary, old, rhs),
     }
 }
@@ -145,6 +152,10 @@ fn float_relation(op: BinaryOperator, x: f64, y: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn apply(op: BinaryOperator, a: &RuntimeValue, b: &RuntimeValue) -> RuntimeValue {
+        super::apply(op, a, b).expect("no long string")
+    }
 
     #[test]
     fn int_arithmetic_wraps() {

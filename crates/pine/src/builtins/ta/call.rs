@@ -2,7 +2,7 @@
 //! parameters, finds the call site's state and hands both to the pure implementation.
 
 use super::extra;
-use crate::builtins::array::{Bound, new_array};
+use crate::builtins::array::{Bound, new_array_within_limits};
 use crate::builtins::market_values;
 use crate::runtime::session::Session;
 use crate::runtime::types::RuntimeContext;
@@ -180,7 +180,7 @@ impl Session {
                     .iter()
                     .map(|level| level.map_or(RuntimeValue::Na, RuntimeValue::Float))
                     .collect();
-                new_array(&mut self.working, values)
+                new_array_within_limits(&mut self.working, values)
             }
             _ => extra::tsi(
                 &source("source"),

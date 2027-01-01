@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "A Pine script that makes an extremely long text now stops with an error instead of using up all memory.",
+      "de": "Ein Pine-Skript, das einen extrem langen Text erzeugt, bricht jetzt mit einem Fehler ab, statt den gesamten Arbeitsspeicher zu belegen.",
+      "es": "Un script de Pine que crea un texto extremadamente largo ahora se detiene con un error en lugar de agotar toda la memoria.",
+      "hi": "बेहद लंबा टेक्स्ट बनाने वाली Pine स्क्रिप्ट अब पूरी मेमोरी भरने के बजाय त्रुटि के साथ रुक जाती है।",
+      "pl": "Skrypt Pine tworzący skrajnie długi tekst zatrzymuje się teraz z błędem, zamiast zużywać całą pamięć.",
+      "ru": "Pine-скрипт, создающий чрезвычайно длинный текст, теперь останавливается с ошибкой, а не занимает всю память.",
+      "zh": "生成超长文本的 Pine 脚本现在会报错停止，而不再耗尽全部内存。",
+      "zh-Hant": "產生超長文字的 Pine 腳本現在會顯示錯誤並停止，而不再耗盡全部記憶體。"
+    }
+  }
+]

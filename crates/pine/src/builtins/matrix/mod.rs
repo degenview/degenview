@@ -9,10 +9,11 @@
 
 pub mod linalg;
 
-use super::array::{self, Bound, new_array};
+use super::array::{self, Bound, new_array_within_limits};
 use crate::runtime::containers::Matrix;
 use crate::runtime::operators;
 use crate::runtime::rewind::Lent;
+use crate::runtime::size_limits;
 use crate::runtime::state::RuntimeState;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::ast::BinaryOperator;
@@ -112,6 +113,11 @@ pub fn handles(name: &str) -> bool {
 
 fn runtime_error(code: &str, message: String, range: SourceRange) -> Diagnostic {
     Diagnostic::error(code, DiagnosticCategory::Runtime, message, range)
+}
+
+/// Stops a call whose matrix would be larger than one may be. Asked before it is allocated.
+fn check_size(rows: usize, columns: usize, range: SourceRange) -> Result<(), Diagnostic> {
+    size_limits::matrix(rows, columns).map_err(|full| full.at(range))
 }
 
 fn new_matrix(state: &mut RuntimeState, matrix: Matrix) -> RuntimeValue {
@@ -241,10 +247,9 @@ pub fn call(
             .get("initial_value")
             .cloned()
             .unwrap_or(RuntimeValue::Na);
-        return Ok(new_matrix(
-            state,
-            Matrix::new(dimension("rows"), dimension("columns"), initial),
-        ));
+        let (rows, columns) = (dimension("rows"), dimension("columns"));
+        check_size(rows, columns, range)?;
+        return Ok(new_matrix(state, Matrix::new(rows, columns, initial)));
     }
     let not_a_matrix = || {
         runtime_error(
@@ -324,7 +329,7 @@ fn apply(
         "elements_count" => RuntimeValue::Int(matrix.count() as i64),
         "row" => {
             let at = index(bound.get("row"), matrix.rows(), false, None, name, range)?;
-            return Ok(new_array(state, matrix.row(at)));
+            return Ok(new_array_within_limits(state, matrix.row(at)));
         }
         "col" => {
             let at = index(
@@ -335,7 +340,7 @@ fn apply(
                 name,
                 range,
             )?;
-            return Ok(new_array(state, matrix.column(at)));
+            return Ok(new_array_within_limits(state, matrix.column(at)));
         }
         "add_row" => {
             let at = index(bound.get("row"), matrix.rows(), true, None, name, range)?;
@@ -344,6 +349,7 @@ fn apply(
             if matrix.is_empty() {
                 matrix.reshape_empty(0, values.len());
             }
+            check_size(matrix.rows() + 1, matrix.columns(), range)?;
             matrix.insert_row(at, &values);
             RuntimeValue::Void
         }
@@ -360,6 +366,7 @@ fn apply(
             if matrix.is_empty() {
                 matrix.reshape_empty(values.len(), 0);
             }
+            check_size(matrix.rows(), matrix.columns() + 1, range)?;
             matrix.insert_column(at, &values);
             RuntimeValue::Void
         }
@@ -376,7 +383,7 @@ fn apply(
                 name,
                 range,
             )?;
-            new_array(state, matrix.remove_row(at))
+            new_array_within_limits(state, matrix.remove_row(at))
         }
         "remove_col" => {
             if matrix.columns() == 0 {
@@ -391,7 +398,7 @@ fn apply(
                 name,
                 range,
             )?;
-            new_array(state, matrix.remove_column(at))
+            new_array_within_limits(state, matrix.remove_column(at))
         }
         "fill" => {
             let rows = span(call, matrix.rows(), "from_row", "to_row", "row")?;
@@ -505,7 +512,11 @@ fn apply(
                     range,
                 ));
             };
-            if rows < 0 || columns < 0 || (rows as usize) * (columns as usize) != matrix.count() {
+            let cells = usize::try_from(rows)
+                .ok()
+                .zip(usize::try_from(columns).ok())
+                .and_then(|(rows, columns)| rows.checked_mul(columns));
+            if cells != Some(matrix.count()) {
                 return Err(dimensions(
                     name,
                     &format!(
@@ -517,6 +528,7 @@ fn apply(
                     range,
                 ));
             }
+            check_size(rows as usize, columns as usize, range)?;
             matrix.reshape(rows as usize, columns as usize);
             RuntimeValue::Void
         }
@@ -687,7 +699,8 @@ fn linear_algebra(
     }
     let numbers = dense(matrix);
     let has_na = numbers.data().iter().any(|value| value.is_nan());
-    let na_array = |state: &mut RuntimeState| new_array(state, vec![RuntimeValue::Na; rows]);
+    let na_array =
+        |state: &mut RuntimeState| new_array_within_limits(state, vec![RuntimeValue::Na; rows]);
     Ok(match call.member {
         "det" if has_na => RuntimeValue::Na,
         "det" => RuntimeValue::Float(numbers.determinant()),
@@ -721,7 +734,10 @@ fn linear_algebra(
                 return Err(dimensions(name, "the QL iteration did not converge", range));
             };
             if call.member == "eigenvalues" {
-                new_array(state, values.into_iter().map(RuntimeValue::Float).collect())
+                new_array_within_limits(
+                    state,
+                    values.into_iter().map(RuntimeValue::Float).collect(),
+                )
             } else {
                 new_matrix(state, matrix_of(&vectors))
             }
@@ -821,7 +837,8 @@ fn binary(
                     .iter()
                     .zip(other.all_elements())
                     .map(|(a, b)| operators::apply(op, a, b))
-                    .collect(),
+                    .collect::<Result<_, _>>()
+                    .map_err(|too_long| too_long.at(range))?,
             )
         }
         ("sum" | "diff" | "mult", Operand::Scalar(scalar)) => {
@@ -833,7 +850,8 @@ fn binary(
                     .all_elements()
                     .iter()
                     .map(|element| operators::apply(op, element, scalar))
-                    .collect(),
+                    .collect::<Result<_, _>>()
+                    .map_err(|too_long| too_long.at(range))?,
             )
         }
         ("mult", Operand::Matrix(other)) => {
@@ -848,6 +866,7 @@ fn binary(
                     range,
                 ));
             }
+            check_size(matrix.rows(), other.columns(), range)?;
             let mut elements = Vec::with_capacity(matrix.rows() * other.columns());
             for row in 0..matrix.rows() {
                 for column in 0..other.columns() {
@@ -879,13 +898,21 @@ fn binary(
                     )
                 })
                 .collect();
-            return Ok(new_array(state, product));
+            return Ok(new_array_within_limits(state, product));
         }
-        ("kron", Operand::Matrix(other)) => matrix_of(&dense(matrix).kronecker(&dense(other))),
+        ("kron", Operand::Matrix(other)) => {
+            check_size(
+                matrix.rows().saturating_mul(other.rows()),
+                matrix.columns().saturating_mul(other.columns()),
+                range,
+            )?;
+            matrix_of(&dense(matrix).kronecker(&dense(other)))
+        }
         ("concat", Operand::Matrix(other)) => {
             if matrix.is_empty() {
                 **matrix = other.clone();
             } else if matrix.columns() == other.columns() {
+                check_size(matrix.rows() + other.rows(), matrix.columns(), range)?;
                 matrix.append_rows(other);
             } else {
                 return Err(dimensions(
@@ -929,9 +956,11 @@ fn dot<'a>(
     left: impl Iterator<Item = &'a RuntimeValue>,
     right: impl Iterator<Item = &'a RuntimeValue>,
 ) -> RuntimeValue {
+    // Only joined text can be refused, and a product is never text.
+    let apply = |op, a: &_, b: &_| operators::apply(op, a, b).unwrap_or(RuntimeValue::Na);
     left.zip(right)
-        .map(|(a, b)| operators::apply(BinaryOperator::Multiply, a, b))
-        .reduce(|sum, product| operators::apply(BinaryOperator::Add, &sum, &product))
+        .map(|(a, b)| apply(BinaryOperator::Multiply, a, b))
+        .reduce(|sum, product| apply(BinaryOperator::Add, &sum, &product))
         .unwrap_or(RuntimeValue::Int(0))
 }
 
@@ -1273,6 +1302,15 @@ mod tests {
         let error = run(&mut state, "matrix.sum", &[a, wide]).unwrap_err();
         assert_eq!(error.code, "PINE4037");
         assert!(error.message.contains("2×2 and 1×3"), "{}", error.message);
+        // Strings are joined, up to the longest one there may be.
+        let mut text = |length| {
+            let text = RuntimeValue::String("a".repeat(length));
+            ok(&mut state, "matrix.new", &[Int(1), Int(1), text])
+        };
+        let (half, longer) = (text(20_480), text(20_481));
+        ok(&mut state, "matrix.sum", &[half.clone(), half.clone()]);
+        let error = run(&mut state, "matrix.sum", &[half, longer]).unwrap_err();
+        assert_eq!(error.code, "PINE4043");
     }
 
     #[test]
@@ -1290,12 +1328,12 @@ mod tests {
             rows_of(&state, &scaled),
             [ints(&[2, 4, 6]), ints(&[8, 10, 12])]
         );
-        let vector = new_array(&mut state, ints(&[1, 0, 1]));
+        let vector = new_array_within_limits(&mut state, ints(&[1, 0, 1]));
         let applied = ok(&mut state, "matrix.mult", &[a.clone(), vector]);
         assert_eq!(items(&state, &applied), ints(&[4, 10]));
         let error = run(&mut state, "matrix.mult", &[a.clone(), a.clone()]).unwrap_err();
         assert_eq!(error.code, "PINE4037");
-        let short = new_array(&mut state, ints(&[1, 2]));
+        let short = new_array_within_limits(&mut state, ints(&[1, 2]));
         assert_eq!(
             run(&mut state, "matrix.mult", &[a, short])
                 .unwrap_err()

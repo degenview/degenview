@@ -94,7 +94,7 @@ impl Session {
                 .into_iter()
                 .map(RuntimeValue::String)
                 .collect();
-            return Ok(array::new_array(&mut self.working, pieces));
+            return array::new_array(&mut self.working, pieces, range);
         }
         if math::SUPPORTED.contains(&name) && name != "math.sum" {
             return self.math_call(name, arguments, site, context);
@@ -670,6 +670,7 @@ impl Session {
             AssignmentOperator::Compound(_) => {
                 let old = self.read_field(name, RuntimeValue::Ref(RefKind::Object, id), range)?;
                 operators::apply_assignment(op, &old, &rhs)
+                    .map_err(|too_long| too_long.at(range))?
             }
         };
         if let Some(object) = self.working.instances.get_mut(&id) {

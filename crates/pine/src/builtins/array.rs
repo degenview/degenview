@@ -6,9 +6,11 @@
 use std::cmp::Ordering;
 
 use super::number_format;
-use crate::runtime::arrays::{Array, MAX_SLICE_DEPTH, OutOfBounds, Removal, Window};
+use crate::runtime::arrays::{Array, MAX_SLICE_DEPTH, Refused, Removal, Window};
 use crate::runtime::fast_hash::FastMap;
+use crate::runtime::size_limits;
 use crate::runtime::state::RuntimeState;
+use crate::runtime::string_limit::Text;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 
@@ -164,8 +166,19 @@ fn runtime_error(code: &str, message: String, range: SourceRange) -> Diagnostic 
     Diagnostic::error(code, DiagnosticCategory::Runtime, message, range)
 }
 
-/// A fresh array holding `items`; the handle value a script keeps.
-pub fn new_array(state: &mut RuntimeState, items: Vec<RuntimeValue>) -> RuntimeValue {
+/// A fresh array holding `items`, or the error that stops the script when they are more than an
+/// array may hold; the handle value a script keeps.
+pub fn new_array(
+    state: &mut RuntimeState,
+    items: Vec<RuntimeValue>,
+    range: SourceRange,
+) -> Result<RuntimeValue, Diagnostic> {
+    size_limits::array(items.len()).map_err(|full| full.at(range))?;
+    Ok(new_array_within_limits(state, items))
+}
+
+/// `new_array` for no more items than another collection holds, or a fixed few: nothing is checked.
+pub fn new_array_within_limits(state: &mut RuntimeState, items: Vec<RuntimeValue>) -> RuntimeValue {
     allocate(state, Array::Own(items))
 }
 
@@ -174,6 +187,10 @@ fn allocate(state: &mut RuntimeState, array: Array) -> RuntimeValue {
 }
 
 fn insert(state: &mut RuntimeState, array: Array) -> usize {
+    debug_assert!(
+        size_limits::array(array.own().len()).is_ok(),
+        "unchecked array size"
+    );
     state.next_reference += 1;
     let id = state.next_reference;
     state.arrays.insert(id, array);
@@ -364,10 +381,11 @@ pub fn call(
             None | Some(RuntimeValue::Na) if name == "array.new_bool" => RuntimeValue::Bool(false),
             given => given.cloned().unwrap_or(RuntimeValue::Na),
         };
-        return Ok(new_array(state, vec![initial; size]));
+        size_limits::array(size).map_err(|full| full.at(range))?;
+        return Ok(new_array_within_limits(state, vec![initial; size]));
     }
     if name == "array.from" {
-        return Ok(new_array(state, all_arguments.to_vec()));
+        return new_array(state, all_arguments.to_vec(), range);
     }
     if let Some(read) = name.strip_prefix("array.").and_then(Read::of) {
         return read.run(&[bound.get("id"), bound.get("index")], state, range);
@@ -473,8 +491,11 @@ impl Context<'_> {
     /// Operations that change the array. None when the call is not one of them.
     fn mutate(&self, state: &mut RuntimeState) -> Result<Option<RuntimeValue>, Diagnostic> {
         let (id, size) = (self.id, self.size);
-        let refused = |error: OutOfBounds| {
-            out_of_bounds(self.name, &error.index.to_string(), error.size, self.range)
+        let refused = |refused: Refused| match refused {
+            Refused::OutOfBounds(error) => {
+                out_of_bounds(self.name, &error.index.to_string(), error.size, self.range)
+            }
+            Refused::TooLarge(full) => full.at(self.range),
         };
         match self.name {
             "array.push" => state
@@ -569,7 +590,7 @@ impl Context<'_> {
         Ok(Some(match self.name {
             "array.sort_indices" => {
                 let indices = sorted_indices(items, self.descending(), self.mintick);
-                new_array(state, indices)
+                new_array_within_limits(state, indices)
             }
             "array.first" => items.first().cloned().unwrap_or(RuntimeValue::Na),
             "array.last" => items.last().cloned().unwrap_or(RuntimeValue::Na),
@@ -598,7 +619,7 @@ impl Context<'_> {
                         other => other.clone(),
                     })
                     .collect();
-                new_array(state, absolute)
+                new_array_within_limits(state, absolute)
             }
             "array.standardize" => {
                 let numbers: Vec<f64> = items.iter().filter_map(RuntimeValue::number).collect();
@@ -614,7 +635,7 @@ impl Context<'_> {
                         None => RuntimeValue::Na,
                     })
                     .collect();
-                new_array(state, scaled)
+                new_array_within_limits(state, scaled)
             }
             "array.join" => {
                 let separator = self
@@ -622,13 +643,16 @@ impl Context<'_> {
                     .get("separator")
                     .and_then(RuntimeValue::text_value)
                     .unwrap_or(",");
-                RuntimeValue::String(
-                    items
-                        .iter()
-                        .map(number_format::message_item)
-                        .collect::<Vec<_>>()
-                        .join(separator),
-                )
+                let mut text = Text::default();
+                for (index, item) in items.iter().enumerate() {
+                    if index > 0 {
+                        text.push(separator)
+                            .map_err(|too_long| too_long.at(self.range))?;
+                    }
+                    text.push(&number_format::message_item(item))
+                        .map_err(|too_long| too_long.at(self.range))?;
+                }
+                RuntimeValue::String(text.finish())
             }
             "array.copy" => {
                 if self.past_parent {
@@ -638,7 +662,7 @@ impl Context<'_> {
                         self.range,
                     ));
                 }
-                new_array(state, items.to_vec())
+                new_array_within_limits(state, items.to_vec())
             }
             "array.slice" => self.slice(state, items.len())?,
             "array.sum" | "array.avg" => aggregate(self.name, items),
@@ -981,7 +1005,7 @@ mod tests {
         }
 
         fn array(&mut self, items: &[RuntimeValue]) -> RuntimeValue {
-            new_array(&mut self.state, items.to_vec())
+            new_array_within_limits(&mut self.state, items.to_vec())
         }
 
         fn items(&self, array: &RuntimeValue) -> Vec<RuntimeValue> {

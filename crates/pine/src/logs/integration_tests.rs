@@ -442,6 +442,19 @@ fn an_array_argument_is_written_out_in_brackets() {
     assert_eq!(messages(&events), ["[1, 2] [] [0.3333333333333333]", "[a]"]);
 }
 
+#[test]
+fn a_long_array_argument_is_cut_with_its_message() {
+    let events = history_of(
+        "log.info(\"{0}\", array.new<string>(100, str.repeat(\"a\", 40000)))",
+        1,
+    );
+    assert!(events[0].message.starts_with("[aaa"));
+    assert_eq!(
+        events[0].message.chars().count(),
+        crate::logs::MESSAGE_LIMIT
+    );
+}
+
 /// TradingView stops the script there; a run nobody reads the logs of stops too.
 #[test]
 fn a_number_style_on_an_array_stops_the_script() {

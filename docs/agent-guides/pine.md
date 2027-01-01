@@ -406,10 +406,16 @@ workers that fetch candles.
     or `choice`; `log.*()` formats a typed slot even when nobody reads the logs, so that holds in
     every run.
   - An array prints as `[a, b]`, every item with the same format, strings unquoted, `na` as `NaN`;
-    `str.tostring(matrix)` is one such line per row, and stops the script (`PINE4043`) past 40960
-    characters, TradingView's string limit (no other string is bounded here). `str.format()`, `log.*()` and `array.join()`
+    `str.tostring(matrix)` is one such line per row. `str.format()`, `log.*()` and `array.join()`
     write array items differently (`message_item`): floats as Java's `Double.toString` (`2.0`,
     `1.0E7`, `Infinity`, all digits).
+  - **String limit** (`runtime::string_limit`, `PINE4043`): 40,960 characters, from TradingView's
+    documentation, which does not name the unit ("encoded characters"); counted as `str.length`
+    counts, which can only let more pass. Every operator and builtin that makes a string asks there:
+    one that can multiply its input (`str.repeat`, `str.replace_all`, joins) before it builds or
+    through `string_limit::Text`, the others with `string_limit::checked` on the result. A `log.*()`
+    message is cut instead and stops nothing. An array given to either is written only where a slot
+    names it, item by item, as far as the text may go.
   - Ints keep every digit here. TradingView's are doubles (`2^53 + 1` writes as `…992`), and its
     `format.mintick` of `1e307` saturates to a wrong number; ours keeps the value.
   - Open: TradingView formats `{0,date,…}` / `{0,time,…}` and picks a text for `{0,choice,…}` (ours
@@ -487,6 +493,15 @@ workers that fetch candles.
   and a subtraction. `once [x]` is never a block. A block wins over a function called `once`
   (`once(c)` with a block under it). `once c` with no block is still "Expected an indented block".
   Every other keyword the lexer has is refused as a name by TradingView too, except `na`.
+- **Size limits** (`runtime::size_limits`, `PINE4048`): 100,000 elements for an array and for a matrix's
+  rows × columns, 50,000 pairs for a map, from TradingView's documentation, as is the wording (it has
+  none for maps); what TradingView does at the limit is not measured. A call asks before it
+  allocates. Arrays grow only through `Table<Array>::insert_at` (a slice's write counts the array under
+  it) and maps through `Map::store`; a new builtin that sizes a collection by an argument or by
+  outside data uses `array::new_array`, `size_limits::array` or the matrix's `check_size`, while
+  `new_array_within_limits` is for what another collection holds. A matrix side of 0 counts as 1, so a matrix
+  without cells has at most 100,000 rows or columns (ours: functions walk them). Only one collection
+  is bounded, not how many a script keeps.
 - Map `for [key, value] in m` uses the map's insertion order and reads each value when its
   iteration starts. Replacing a value does not change the order; adding or removing a key during
   direct iteration raises `PINE4039`, including changes through aliases. This follows the documented
