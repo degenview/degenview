@@ -3,6 +3,8 @@
 //! every change to the ledger goes through the host.
 
 mod bar;
+#[cfg(test)]
+mod flow_tests;
 mod import;
 mod unpriced_memo;
 

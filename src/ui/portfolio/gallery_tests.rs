@@ -17,10 +17,16 @@ use degenview_market_core::DataSource;
 use eframe::egui::{self, vec2};
 use std::collections::HashMap;
 
-const NOW: i64 = 1_790_000_000_000;
-const DAY: i64 = 86_400_000;
+pub(super) const NOW: i64 = 1_790_000_000_000;
+pub(super) const DAY: i64 = 86_400_000;
 
-fn holding(ticker: &str, name: &str, value: f64, cost: f64, allocation: f64) -> PortfolioHolding {
+pub(super) fn holding(
+    ticker: &str,
+    name: &str,
+    value: f64,
+    cost: f64,
+    allocation: f64,
+) -> PortfolioHolding {
     PortfolioHolding {
         asset: PortfolioAsset {
             key: format!("coinmarketcap:{ticker}"),
@@ -43,7 +49,7 @@ fn holding(ticker: &str, name: &str, value: f64, cost: f64, allocation: f64) -> 
     }
 }
 
-fn holdings() -> Vec<PortfolioHolding> {
+pub(super) fn holdings() -> Vec<PortfolioHolding> {
     vec![
         holding("BTC", "Bitcoin", 8_120.5, 5_900.0, 0.52),
         holding("ETH", "Ethereum", 3_410.0, 3_050.0, 0.22),
@@ -54,7 +60,7 @@ fn holdings() -> Vec<PortfolioHolding> {
     ]
 }
 
-fn history() -> Vec<PortfolioSnapshot> {
+pub(super) fn history() -> Vec<PortfolioSnapshot> {
     (0..120)
         .map(|day| {
             let wave = (day as f64 * 0.21).sin() * 520.0 + (day as f64 * 0.07).cos() * 380.0;
@@ -456,7 +462,7 @@ fn portfolio_gallery_holdings() {
     }
 }
 
-fn ledger() -> Vec<crate::model::portfolio::PortfolioTransaction> {
+pub(super) fn ledger() -> Vec<crate::model::portfolio::PortfolioTransaction> {
     use crate::model::portfolio::{
         PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
     };

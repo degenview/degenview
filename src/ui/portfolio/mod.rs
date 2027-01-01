@@ -5,6 +5,8 @@ pub mod asset_picker;
 pub mod blocks;
 pub mod cards;
 pub mod charts;
+#[cfg(test)]
+mod click_tests;
 pub mod cmc_import;
 pub mod empty;
 #[cfg(test)]
@@ -15,6 +17,8 @@ pub mod holdings;
 pub mod import_preview;
 pub mod overview;
 pub mod sheets;
+#[cfg(test)]
+mod state_gallery_tests;
 pub mod statistics;
 pub mod tab;
 pub mod table;

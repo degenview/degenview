@@ -327,3 +327,80 @@ fn portfolio_cards_gallery() {
         });
     }
 }
+
+/// Every kind in one state per picture: what a card says when there is nothing to draw yet, and
+/// each part of it under the pointer, at a roomy and a narrow size.
+#[test]
+#[ignore = "writes PNGs for a person to look at"]
+fn portfolio_cards_gallery_states() {
+    let month = PortfolioHistoryRange::OneMonth;
+    let kinds = [
+        ("value-chart", CardKind::ValueChart),
+        ("value", CardKind::Value),
+        ("allocation", CardKind::Allocation),
+        ("top-performers", CardKind::TopPerformers),
+    ];
+    let mut no_portfolios = data(0, true, month);
+    no_portfolios.has_portfolios = false;
+    let mut failed = data(0, true, month);
+    failed.error = Some("The exchange rates could not be loaded.".to_owned());
+    let mut building = data(6, true, month);
+    building.history.clear();
+    building.loading_history = true;
+    building.performance.ranked.clear();
+    building.loading_performance = true;
+    let mut no_prices = data(6, true, month);
+    no_prices.history.clear();
+    no_prices.performance.ranked.clear();
+    let mut private = data(10, true, month);
+    private.formatter.privacy = true;
+    let states = [
+        ("no-access", None),
+        ("no-portfolios", Some(no_portfolios)),
+        ("failed", Some(failed)),
+        ("building", Some(building)),
+        ("no-prices", Some(no_prices)),
+    ];
+    let place = |size: Vec2| Rect::from_min_size(Pos2::new(16.0, 16.0), size);
+    let one = |name: &str, kind, range, size: Vec2, data: Option<CardData>, hover| {
+        render(&Sheet {
+            name,
+            size: size + Vec2::splat(32.0),
+            cards: vec![(kind, range, place(size), data, hover)],
+        });
+    };
+    let roomy = vec2(560.0, 340.0);
+    let narrow = vec2(270.0, 260.0);
+    for (kind_name, kind) in kinds {
+        for (state, data) in &states {
+            let name = format!("card-{kind_name}-{state}");
+            one(&name, kind, month, roomy, data.clone(), None);
+        }
+        for (size_name, size) in [("roomy", roomy), ("narrow", narrow)] {
+            for (spot, at) in [
+                ("first", vec2(0.28, 0.45)),
+                ("middle", vec2(0.5, 0.6)),
+                ("last", vec2(0.85, 0.75)),
+            ] {
+                for (shown, data) in [
+                    ("open", data(10, false, month)),
+                    ("private", private.clone()),
+                ] {
+                    let name = format!("card-{kind_name}-{size_name}-{spot}-{shown}");
+                    one(&name, kind, month, size, Some(data), Some(size * at));
+                }
+            }
+        }
+    }
+    for (index, range) in PortfolioHistoryRange::ALL.into_iter().enumerate() {
+        for (kind_name, kind) in [kinds[0], kinds[3]] {
+            let mut data = data(6, true, range);
+            // The value crosses what was put in, so the line changes colour.
+            for point in &mut data.history {
+                point.net_contributions = 12_600.0;
+            }
+            let name = format!("card-{kind_name}-range{index}");
+            one(&name, kind, range, roomy, Some(data), None);
+        }
+    }
+}
