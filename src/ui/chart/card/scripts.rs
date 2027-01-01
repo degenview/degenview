@@ -497,8 +497,9 @@ pub(super) fn pane_format(pine: &VisualOutput) -> ValueFormat {
 
 /// Where a script pane has labels, and the step they are read at: `gap` points apart, as on the price
 /// axis. A pane is short, so where that leaves fewer than two they may stand closer, down to half of
-/// it, which is a line of their text: any closer and they would run into one another. A pane too
-/// short for two keeps one: the middle one of the first finer step that has any on the screen.
+/// it, which is a line of their text: any closer and they would run into one another. Where even
+/// that leaves fewer than two, for want of height or because the round values miss the range, the
+/// pane keeps one: the middle one of the first finer step that has any on the screen.
 pub(super) fn pane_marks((low, high): (f64, f64), height: f32, gap: f32) -> (Vec<PriceMark>, f64) {
     let y = |value: f64| (f64::from(height) * (high - value) / (high - low)) as f32;
     let at_least = |min_gap: f32| {

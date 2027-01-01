@@ -687,7 +687,11 @@ fn a_short_panes_labels_never_run_into_one_another() {
                     .windows(2)
                     .map(|pair| ((pair[1].value - pair[0].value).abs() / point) as f32)
                     .fold(f32::INFINITY, f32::min);
-                assert!(nearest >= size, "{size} {height} {low}..{high}: {nearest}");
+                // Half the axis' own distance, which is a line of text, give or take a rounding.
+                assert!(
+                    nearest >= gap / 2.0 - 1e-3,
+                    "{size} {height} {low}..{high}: {nearest}"
+                );
                 let steps = marks[0].value / step;
                 assert!((steps - steps.round()).abs() < 1e-6, "{marks:?} by {step}");
                 match marks.len() {

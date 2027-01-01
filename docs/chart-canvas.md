@@ -111,7 +111,10 @@ those colours writes.
     TradingView's fade when labels change.
   - *A script pane's axis* follows the same rules (`scripts::pane_marks`), but a pane is short: where
     they leave fewer than two labels, the labels may stand 1.25 font sizes apart, a line of text and
-    never less. A pane too short for two at that distance has one, written to the places of its step.
+    never less. Where that still leaves fewer than two, because the pane is too short or the round
+    steps miss a second, it has one.
+  - A label alone on its axis, a pane's or the price axis', is written to the places of its step
+    (`axis::price::step`), as it would be beside a neighbour.
 - **Pane separators.** The line above each script pane: on/off, colour, thickness, style. Shown
   only when the chart has a pane; with none, the row says so. The line is also the handle that
   resizes the pane below it (see Panes).
