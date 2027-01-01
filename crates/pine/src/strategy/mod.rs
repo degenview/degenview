@@ -3,6 +3,7 @@
 
 pub mod broker;
 pub mod builtins;
+pub mod magnifier;
 pub mod monte_carlo;
 mod performance;
 pub mod risk;
@@ -252,6 +253,29 @@ pub(crate) fn total(amounts: impl Iterator<Item = f64>) -> f64 {
 }
 
 impl StrategyReport {
+    /// The report with its ratios and its risk figures measured again, for one whose trades and
+    /// equity were charged a cost the broker does not know of (a perpetual's funding). `bars` are
+    /// the equity's: the `time` of each, as the script reads it, and when it ends (exclusive).
+    pub fn remeasured(mut self, bars: impl IntoIterator<Item = (i64, i64)>) -> Self {
+        let mut daily = risk::DailyEquity::starting_at(self.settings.initial_capital);
+        let mut last_bar = 0;
+        for ((time, end), &equity) in bars.into_iter().zip(&self.equity) {
+            daily.include(time, end, equity);
+            last_bar = time;
+        }
+        let entry_commission = total(self.open_trades.iter().map(|trade| trade.entry_commission));
+        let ratios = performance::return_ratios(
+            &self.settings,
+            &self.trades,
+            &self.open_trades,
+            self.open_profit + entry_commission,
+            last_bar,
+        );
+        self.sharpe_ratio = ratios.sharpe;
+        self.risk = daily.figures(ratios.sortino);
+        self
+    }
+
     /// What the closed trades made. The script's `strategy.netprofit` and `strategy.grossloss`
     /// count the entry commission of an open position too.
     pub fn net_profit(&self) -> f64 {

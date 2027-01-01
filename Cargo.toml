@@ -230,6 +230,7 @@ tar.workspace = true
 
 # `Win32_Media_Audio`: `PlaySoundW` for `service::sound`.
 # `Win32_UI_WindowsAndMessaging`: the wheel's lines setting (`service::system::mouse`).
+# `Win32_System_Threading`: backtest workers below normal priority (`service::system::thread`).
 # Secret storage on Windows: Credential Manager (`service::keychain::windows_credentials`) and DPAPI for the MCP
 # TLS key file (`mcp::transport::tls_protect`). Already in the tree (eframe, mio, tokio); generated bindings,
 # no dependencies of its own.

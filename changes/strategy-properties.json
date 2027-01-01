@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "A strategy's settings have a Properties tab: change its initial capital, order size (% of equity, cash or contracts), commission, slippage and pyramiding, and turn on the bar magnifier, without touching the script. The gear in the Strategy report opens it.",
+      "de": "Die Einstellungen einer Strategie haben einen Reiter „Eigenschaften“: Startkapital, Ordergröße (% des Eigenkapitals, Betrag oder Kontrakte), Kommission, Slippage und Pyramiding ändern und den Bar-Magnifier einschalten, ohne das Skript anzufassen. Das Zahnrad im Strategiebericht öffnet ihn.",
+      "es": "La configuración de una estrategia tiene una pestaña «Propiedades»: cambia su capital inicial, el tamaño de orden (% del patrimonio, efectivo o contratos), la comisión, el deslizamiento y el piramidado, y activa la lupa de barras, sin tocar el script. El engranaje del Informe de la estrategia la abre.",
+      "hi": "स्ट्रैटेजी की सेटिंग्स में अब प्रॉपर्टीज़ टैब है: स्क्रिप्ट को छुए बिना शुरुआती पूँजी, ऑर्डर का आकार (इक्विटी का %, नकद या कॉन्ट्रैक्ट), कमीशन, स्लिपेज और पिरामिडिंग बदलें और बार मैग्निफ़ायर चालू करें। स्ट्रैटेजी रिपोर्ट का गियर इसे खोलता है।",
+      "pl": "Ustawienia strategii mają kartę „Właściwości”: zmień kapitał początkowy, wielkość zlecenia (% kapitału, gotówka lub kontrakty), prowizję, poślizg i piramidowanie oraz włącz lupę świec, bez zmieniania skryptu. Otwiera ją koło zębate w Raporcie strategii.",
+      "ru": "В настройках стратегии появилась вкладка «Свойства»: меняйте начальный капитал, размер ордера (% от капитала, сумма или контракты), комиссию, проскальзывание и пирамидинг и включайте бар-магнифайер, не трогая скрипт. Её открывает шестерёнка в отчёте по стратегии.",
+      "zh": "策略设置新增“属性”标签页：无需改动脚本即可更改初始资金、订单大小（权益百分比、现金或合约数）、手续费、滑点和金字塔加仓，并开启K线放大镜。策略报告中的齿轮按钮可直接打开它。",
+      "zh-Hant": "策略設定新增「屬性」分頁：不必修改腳本即可變更初始資金、委託單大小（權益百分比、現金或合約數）、手續費、滑價與金字塔加碼，並開啟 K 線放大鏡。策略報告中的齒輪按鈕可直接開啟。"
+    }
+  }
+]

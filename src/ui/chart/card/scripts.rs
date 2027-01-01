@@ -3,10 +3,12 @@
 
 use super::indicator_hit::{self, Targets};
 use super::*;
+use crate::host::pine::chart::magnifier::{self, Unavailable};
 use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::value_format::ValueFormat;
 use crate::model::pine::command::ScriptCommand;
+use crate::model::pine::strategy_properties::StrategyProperties;
 use degenview_pine::outputs::{MarkerLocation, YLocation};
 
 impl ChartCard {
@@ -117,6 +119,9 @@ impl ChartCard {
                 if let Some(order) = change.order {
                     self.set_pine_visual_order(*id, order);
                 }
+                if let Some(properties) = &change.properties {
+                    self.set_pine_instance_properties(*id, properties.clone());
+                }
             }
         }
         self.instances != before
@@ -177,6 +182,26 @@ impl ChartCard {
         self.pine.style_rows(id)
     }
 
+    /// Sets a strategy's properties; the next frame runs it again with them.
+    pub fn set_pine_instance_properties(&mut self, id: u64, properties: StrategyProperties) {
+        if let Some(instance) = self.instances.iter_mut().find(|i| i.id == id) {
+            instance.properties = properties;
+        }
+    }
+
+    /// What a strategy's bar magnifier can be on this chart of `source`'s `symbol` on
+    /// `timeframe`: the shorter timeframes that refine its bars, longest first, or why there are
+    /// none.
+    pub fn magnifier_choices(
+        &self,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+    ) -> Result<Vec<Timeframe>, Unavailable> {
+        let price_based = self.construction_of(self.plotted_type(source)).is_some();
+        magnifier::choices(source, symbol, Some(timeframe), price_based)
+    }
+
     /// Sets an instance's input overrides; its next run uses them.
     pub fn set_pine_instance_inputs(&mut self, id: u64, inputs: &HashMap<String, InputValue>) {
         if let Some(instance) = self.instances.iter_mut().find(|i| i.id == id) {
@@ -215,8 +240,8 @@ impl ChartCard {
     }
 
     /// [`Self::pine_status`] of `instance` as it is applied now, on the chart of `symbol` from
-    /// `candles` on `timeframe`: `None` where the last run is of something else, as on a chart no
-    /// frame has drawn since it changed.
+    /// `candles` on `timeframe`: `None` until a run of exactly that has answered, as on a chart
+    /// no frame has drawn since it changed.
     pub fn current_pine_status(
         &self,
         instance: &PineInstance,
@@ -227,6 +252,20 @@ impl ChartCard {
     ) -> Option<InstanceStatus<'_>> {
         let series = self.pine_series(symbol, source, Some(timeframe), candles);
         self.pine.status_of(instance, &series)
+    }
+
+    /// What a view of instance `id` may keep up, marked as old, while the run that replaces it is
+    /// too quick to be shown as busy: see [`crate::host::pine::ChartRuns::outgoing`].
+    pub fn outgoing_pine_status(
+        &self,
+        id: u64,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+        candles: &[Kline],
+    ) -> Option<InstanceStatus<'_>> {
+        let series = self.pine_series(symbol, source, Some(timeframe), candles);
+        self.pine.outgoing(id, &series, Instant::now())
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
@@ -332,10 +371,12 @@ impl ChartCard {
         ctx: &egui::Context,
         series: Series,
         bars: &[Kline],
+        market: (DataSource, &str),
     ) -> Vec<frame::Placed> {
         let chart = ChartFrame {
             bars,
             series,
+            market: Some(market),
             theme: self.script_theme(),
             visible_range: self.visible_open_range(bars),
             replaying: self.replay_end.is_some(),

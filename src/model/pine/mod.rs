@@ -8,3 +8,4 @@ pub mod logs_view;
 pub mod script;
 pub mod script_name;
 pub mod setup;
+pub mod strategy_properties;

@@ -225,6 +225,35 @@ fn the_sharpe_ratio_leaves_out_an_open_trades_entry_commission() {
     assert!((sharpe - expected).abs() < 1e-9, "{sharpe} {expected}");
 }
 
+#[test]
+fn a_report_measured_again_says_what_the_broker_said() {
+    // Forty days: trades that lose their fees, and one left open.
+    const DAY: i64 = 86_400_000;
+    let report = run_every(
+        DAY,
+        &format!("pyramiding=5{FEE}"),
+        "if bar_index % 10 == 0\n    strategy.entry(\"L\", strategy.long, qty=4)\n\
+         if bar_index % 10 == 5 and bar_index < 35\n    strategy.close(\"L\")",
+        &[[300.0; 4]; 40],
+    )
+    .working
+    .broker
+    .report();
+    assert!(report.sharpe_ratio.is_some() && report.risk.annual_volatility.is_some());
+    let bars = || (0..40).map(|day| (day * DAY, (day + 1) * DAY));
+    assert_eq!(report.clone().remeasured(bars()), report);
+
+    // A cost on a trade and on the equity after it reaches both kinds of figure.
+    let mut charged = report.clone();
+    charged.trades[0].profit -= 1_000.0;
+    charged.equity[6..]
+        .iter_mut()
+        .for_each(|equity| *equity -= 1_000.0);
+    let charged = charged.remeasured(bars());
+    assert_ne!(charged.sharpe_ratio, report.sharpe_ratio);
+    assert!(charged.risk.annual_return < report.risk.annual_return);
+}
+
 /// The position after `body` on flat bars, with one entry allowed on a side.
 fn capped(body: &str) -> f64 {
     position(&run_with("pyramiding=1", body, &FLAT))

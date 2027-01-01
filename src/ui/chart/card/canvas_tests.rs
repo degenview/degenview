@@ -3784,3 +3784,46 @@ fn a_point_placed_on_a_trade_or_alert_line_is_the_drawings() {
         assert!(harness.card.paper.actions.is_empty(), "{target}");
     }
 }
+
+/// A jump made while a maximized pane hides the price chart places the range again only once
+/// the chart is back, around the bar gone to: over no height it would measure nonsense.
+#[test]
+fn a_refit_waits_for_the_price_chart_to_be_on_screen() {
+    let mut harness = with_panes(ChartCanvas::default());
+    let ids = harness.card.pane_ids.clone();
+    harness.pane_button(ids[0], PaneAction::ToggleMaximize);
+    harness.card.place_prices_for_test(1.0, 2.0);
+    let candles = harness.candles.clone();
+    let candle = candles[candles.len() / 2].clone();
+    harness.card.scroll_to_time(candle.open_time, &candles);
+    harness.draw();
+    assert_eq!(
+        harness.card.viewport.vertical.manual, None,
+        "nothing to measure a range in yet"
+    );
+
+    harness.pane_button(ids[0], PaneAction::ToggleMaximize);
+    harness.draw();
+    let fitted = harness.card.viewport.vertical.manual.expect("still placed");
+    assert!(fitted.minimum <= candle.low && fitted.maximum >= candle.high);
+}
+
+/// A view reset (the menu, a new market or timeframe) drops a jump's range that is still waiting
+/// for the price chart: the reset view fits its own prices.
+#[test]
+fn a_view_reset_drops_the_range_a_jump_is_waiting_to_place() {
+    let mut harness = with_panes(ChartCanvas::default());
+    let ids = harness.card.pane_ids.clone();
+    harness.pane_button(ids[0], PaneAction::ToggleMaximize);
+    harness.card.place_prices_for_test(1.0, 2.0);
+    let candles = harness.candles.clone();
+    harness
+        .card
+        .scroll_to_time(candles[candles.len() / 2].open_time, &candles);
+    harness.draw();
+
+    harness.card.reset_view();
+    harness.pane_button(ids[0], PaneAction::ToggleMaximize);
+    harness.draw();
+    assert!(harness.card.prices_fit_screen());
+}

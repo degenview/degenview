@@ -44,6 +44,8 @@ pub(crate) enum Cmd {
     ToggleDrawer,
     /// Something chosen in the Logs tab.
     Logs(crate::ui::pine::logs_view::LogsAction),
+    /// A trade's entry or exit chosen in the Report tab: its bar's time, for the preview chart.
+    ShowTrade(i64),
     /// A debugger command from the toolbar or the keyboard.
     Debug(degenview_pine::debug::DebugCommand),
     /// Something the debug panel asked for.
@@ -190,6 +192,7 @@ impl PineStudio {
             }
             Cmd::ToggleDrawer => self.prefs.drawer_open = !self.prefs.drawer_open,
             Cmd::Logs(action) => self.apply_logs_action(action),
+            Cmd::ShowTrade(time_ms) => self.scroll_preview_to(time_ms),
             Cmd::Debug(command) => self.debug_command(command, ctx),
             Cmd::DebugPanel(action) => self.debug_action(action, ctx),
             Cmd::Gutter(event) => self.debug_gutter(event),

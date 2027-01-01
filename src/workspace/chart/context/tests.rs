@@ -2341,3 +2341,51 @@ fn the_plus_menu_draws_a_selected_horizontal_line_as_one_undo_step() {
     rig.workspace.undo(&rig.ctx);
     assert!(rig.drawing_ids(chart).is_empty());
 }
+
+/// The legend row's menu of a strategy offers its report and an indicator's does not; choosing it
+/// opens the panel under the charts on that strategy.
+#[test]
+fn a_strategys_legend_menu_opens_its_report() {
+    use crate::workspace::test_support::ScriptRig;
+    let mut rig = ScriptRig::new();
+    let strategy = rig.add_script(
+        "Cross",
+        "//@version=6\nstrategy(\"Cross\", overlay = true)\nif close > open\n    strategy.entry(\"L\", strategy.long)\n",
+    );
+    let line = rig.add_script(
+        "Line",
+        "//@version=6\nindicator(\"Line\", overlay = true)\nplot(close)\n",
+    );
+    let chart = rig.chart;
+    let offered = |rig: &mut ScriptRig, instance| {
+        let mut request = Rig::request(None, None);
+        request.target = Target::Indicator {
+            key: IndicatorKey::Script(instance),
+        };
+        rig.workspace.open_context_menu(chart, request);
+        let open = rig.workspace.context.menu.as_ref().expect("menu opened");
+        let facts = rig
+            .workspace
+            .context_facts(&rig.ctx, &open.context, &open.templates)
+            .expect("facts");
+        let offers = chart::context::menu(&open.context, &facts)
+            .iter()
+            .any(|entry| {
+                matches!(entry, chart::context::Entry::Item(item)
+                    if item.command == Some(Command::StrategyReport(instance)))
+            });
+        (open.context.clone(), offers)
+    };
+    assert!(!offered(&mut rig, line).1, "an indicator has no report");
+    let (context, offers) = offered(&mut rig, strategy);
+    assert!(offers);
+    let ctx = rig.ctx.clone();
+    rig.workspace.run_context_command(
+        &ctx,
+        &mut rig.paper,
+        context,
+        Command::StrategyReport(strategy),
+    );
+    let target = rig.workspace.context.report.expect("the panel");
+    assert_eq!((target.chart, target.instance), (chart, strategy));
+}

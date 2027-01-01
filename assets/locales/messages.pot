@@ -47,6 +47,10 @@ msgstr ""
 msgid "% of account"
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "% of equity"
+msgstr ""
+
 #: src/ui/paper/account_sheet.rs
 msgid "% of value"
 msgstr ""
@@ -595,6 +599,12 @@ msgstr ""
 msgid "A library function: it is stepped over, not into."
 msgstr ""
 
+#: src/ui/chart/settings/events.rs
+msgid ""
+"A lightning bolt on the newest bar when a story about the market is less than "
+"a day old."
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "A line between the gutter and the code. Fully transparent draws none."
 msgstr ""
@@ -636,6 +646,14 @@ msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value. The script charges {amount} instead."
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -737,13 +755,13 @@ msgid ""
 "current look. Charts that already use it keep theirs."
 msgstr ""
 
-#: src/ui/drawing/properties/templates.rs
+#: src/ui/drawing/template_save.rs
 msgid ""
 "A template with that name already exists. Replacing it gives it this drawing's"
 " style and text. Drawings that already use it keep theirs."
 msgstr ""
 
-#: src/ui/drawing/properties/templates.rs
+#: src/ui/drawing/template_save.rs
 msgid ""
 "A template with that name already exists. Replacing it gives it this drawing's"
 " style. Drawings that already use it keep theirs."
@@ -1687,6 +1705,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "All outcomes"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -2793,6 +2815,14 @@ msgstr ""
 msgid "Back to the default style"
 msgstr ""
 
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Back to the script's value, {value}"
+msgstr ""
+
 #: src/ui/settings/theme_parts.rs
 msgid "Back to the themes"
 msgstr ""
@@ -2873,6 +2903,10 @@ msgstr ""
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/settings/status_line.rs
 msgid "Bar change values"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Bar magnifier"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
@@ -4419,6 +4453,10 @@ msgstr ""
 msgid "Choose a start"
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Choose a strategy…"
+msgstr ""
+
 #: src/host/portfolio/import_flow.rs
 msgid "Choose a transactions CSV to import"
 msgstr ""
@@ -4832,6 +4870,11 @@ msgstr ""
 msgid "Close market flow"
 msgstr ""
 
+#: src/ui/news/panel/mod.rs
+#: src/ui/news/story.rs
+msgid "Close news"
+msgstr ""
+
 #: src/ui/chart/object_tree/mod.rs
 msgid "Close object tree"
 msgstr ""
@@ -4859,6 +4902,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Close session statistics"
+msgstr ""
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Close strategy report"
 msgstr ""
 
 #: src/ui/chart/table_view.rs
@@ -5412,6 +5459,10 @@ msgstr ""
 msgid "Continue to the right edge of the chart."
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "Contracts"
+msgstr ""
+
 #: src/model/mcp/mod.rs
 msgid "Control chart replay"
 msgstr ""
@@ -5589,6 +5640,7 @@ msgstr ""
 #: src/model/chart/snapshot/mod.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/content.rs
+#: src/ui/news/story.rs
 msgid "Copy link"
 msgstr ""
 
@@ -9190,6 +9242,10 @@ msgstr ""
 msgid "Fill in this computer's address on the local network"
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "Fill orders on bar close"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Fill sound"
 msgstr ""
@@ -9219,6 +9275,10 @@ msgstr ""
 
 #: src/ui/broker/panel.rs
 msgid "Fills"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Fills orders inside each bar along the shorter candles it is made of."
 msgstr ""
 
 #: src/ui/paper/tables.rs
@@ -10169,6 +10229,10 @@ msgstr ""
 msgid "Hide Market Flow"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr ""
+
 #: src/native_bridge.rs
 msgid "Hide Others"
 msgstr ""
@@ -10219,6 +10283,10 @@ msgstr ""
 
 #: src/ui/chart/legend/mod.rs
 msgid "Hide indicators legend"
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
@@ -10531,6 +10599,10 @@ msgstr ""
 
 #: src/ui/webhook/settings.rs
 msgid "How it works"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "How large each order is, unless the script says otherwise for an order."
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -11670,12 +11742,21 @@ msgstr ""
 msgid "Latest message"
 msgstr ""
 
+#: src/ui/chart/card/events.rs
+#: src/ui/chart/settings/events.rs
+msgid "Latest news"
+msgstr ""
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Latest observations"
 msgstr ""
 
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Latest results"
+msgstr ""
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -12332,6 +12413,7 @@ msgid "Load earnings dates and company filings from the SEC."
 msgstr ""
 
 #: src/ui/broker/panel.rs
+#: src/ui/news/panel/mod.rs
 msgid "Load more"
 msgstr ""
 
@@ -12380,12 +12462,20 @@ msgstr ""
 msgid "Loading models…"
 msgstr ""
 
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr ""
+
 #: src/ui/chart/card/body.rs
 msgid "Loading older candles for the replay…"
 msgstr ""
 
 #: src/ui/chart/go_to_sheet/mod.rs
 msgid "Loading older history…"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
 msgstr ""
 
 #: src/ui/portfolio/overview/hero.rs
@@ -12734,6 +12824,10 @@ msgstr ""
 msgid "Mark events along the bottom of the chart. Prices are not changed."
 msgstr ""
 
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 msgid "Marker"
 msgstr ""
@@ -12946,6 +13040,10 @@ msgstr ""
 msgid "Medium importance"
 msgstr ""
 
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr ""
+
 #: src/model/app_theme/color.rs
 msgid "Menus"
 msgstr ""
@@ -13106,6 +13204,10 @@ msgstr ""
 
 #: src/model/portfolio/csv.rs
 msgid "Missing columns: {columns}."
+msgstr ""
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -13370,6 +13472,7 @@ msgid "My templates"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/drawing/template_save.rs
 msgid "My {tool}"
 msgstr ""
 
@@ -13697,6 +13800,14 @@ msgstr ""
 msgid "Newest first: click for oldest first"
 msgstr ""
 
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr ""
+
 #: src/pine_studio/editor/diff_view.rs
 msgid "Next Change"
 msgstr ""
@@ -13728,6 +13839,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Next page (Page Down)"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Next story"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -14090,6 +14205,14 @@ msgstr ""
 msgid "No new data for longer than expected"
 msgstr ""
 
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr ""
+
 #: src/ui/portfolio/asset_detail.rs
 msgid "No open position — the transactions below net to zero."
 msgstr ""
@@ -14196,6 +14319,7 @@ msgstr ""
 msgid "No saved scripts yet. Open Pine Studio to write one."
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "No saved templates yet"
 msgstr ""
@@ -14227,6 +14351,18 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "No series of this name is set up on this computer"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "No shorter timeframe divides this chart's bars evenly."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -14452,6 +14588,10 @@ msgstr ""
 
 #: src/ui/tradingview/words.rs
 msgid "Not on Yahoo Finance; try Alpaca"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Not on a chart whose bars are built from price, such as Renko."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -15470,6 +15610,10 @@ msgid ""
 "available funds: {available}."
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "Order size"
+msgstr ""
+
 #: src/ui/trade/order_sheet/form.rs
 msgid "Order value"
 msgstr ""
@@ -15481,6 +15625,12 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Orders are available as soon as it is connected."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid ""
+"Orders fill at the close of the bar that placed them, not at the next bar's "
+"open."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -16607,6 +16757,10 @@ msgstr ""
 msgid "Previous page (Page Up)"
 msgstr ""
 
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr ""
+
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/broker/panel.rs
@@ -16885,6 +17039,10 @@ msgstr ""
 msgid "Profit or loss of the open positions at the mark price"
 msgstr ""
 
+#: src/ui/pine/settings_popover.rs
+msgid "Properties"
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Proposed change"
 msgstr ""
@@ -16896,6 +17054,10 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/ui/settings/ai.rs
 msgid "Provider"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -16972,6 +17134,10 @@ msgid ""
 "Puts the chart type and its settings, the colors and the whole canvas back to "
 "the defaults. Indicators, scripts, drawings and alerts stay. The price axis' "
 "decimals stay too."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Pyramiding"
 msgstr ""
 
 #: src/ui/portfolio/asset_detail.rs
@@ -17126,6 +17292,10 @@ msgstr ""
 msgid "Read a data source again"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr ""
+
 #: src/model/mcp/mod.rs
 msgid "Read chart candles"
 msgstr ""
@@ -17153,10 +17323,6 @@ msgstr ""
 
 #: src/pine_studio/ai/tools.rs
 msgid "Read lines {start}–{end}"
-msgstr ""
-
-#: src/ui/settings/data_sources/mod.rs
-msgid "Read all"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -17218,12 +17384,28 @@ msgstr ""
 msgid "Read strategy backtest reports."
 msgstr ""
 
+#: src/ui/pine/settings_popover.rs
+msgid "Reset Properties"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Run strategy backtests on market history in the background."
+msgstr ""
+
 #: src/model/mcp/mod.rs
 msgid "Read strategy reports"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Run strategy backtests"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Read the file"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
 msgstr ""
 
 #: src/model/mcp/mod.rs
@@ -17959,7 +18141,7 @@ msgstr ""
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/content/sheet.rs
 #: src/ui/drawing/layer/menu.rs
-#: src/ui/drawing/properties/templates.rs
+#: src/ui/drawing/template_save.rs
 msgid "Replace"
 msgstr ""
 
@@ -17995,8 +18177,8 @@ msgid "Replace {market}"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
-#: src/ui/drawing/properties/templates.rs
 #: src/ui/drawing/properties/tests.rs
+#: src/ui/drawing/template_save.rs
 msgid "Replace “{name}”?"
 msgstr ""
 
@@ -18200,6 +18382,7 @@ msgstr ""
 msgid "Reset to default"
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "Reset to the default style"
 msgstr ""
@@ -18712,6 +18895,10 @@ msgstr ""
 msgid "Running on {name}. Placing an order here takes it over."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Running the strategy…"
+msgstr ""
+
 #: src/pine_studio/profiler/ui.rs
 msgid "Runs the script once on the preview chart's bars and times every line."
 msgstr ""
@@ -18769,6 +18956,7 @@ msgstr ""
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
 #: src/ui/drawing/properties/tests.rs
+#: src/ui/drawing/template_save.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
@@ -18798,9 +18986,11 @@ msgid "Save a script over its saved version"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/drawing/template_save.rs
 msgid "Save as Template"
 msgstr ""
 
+#: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
 msgid "Save as template…"
 msgstr ""
@@ -19305,6 +19495,10 @@ msgstr ""
 msgid "See all economic events"
 msgstr ""
 
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr ""
+
 #: src/ui/fundamentals/event_popover.rs
 msgid "See all {symbol} earnings"
 msgstr ""
@@ -19707,6 +19901,7 @@ msgstr ""
 #: src/app/window.rs
 #: src/ui/chart/card/overlay_card.rs
 #: src/ui/chart/legend/mod.rs
+#: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/window/tab_bar/mod.rs
 msgid "Settings"
@@ -19834,6 +20029,7 @@ msgstr ""
 #: src/ui/chart/settings/overlay_popover.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/levels.rs
+#: src/ui/pine/strategy_report_view/mod.rs
 #: src/ui/settings/brokers.rs
 #: src/ui/webhook/editor.rs
 msgid "Show"
@@ -19868,6 +20064,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Show Market Flow"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -19947,8 +20147,16 @@ msgstr ""
 msgid "Show earnings"
 msgstr ""
 
+#: src/pine_studio/drawer/trades.rs
+msgid "Show entry of trade {number} on chart"
+msgstr ""
+
 #: src/ui/workspace/empty_state/tiles.rs
 msgid "Show every favorite in the watchlist"
+msgstr ""
+
+#: src/pine_studio/drawer/trades.rs
+msgid "Show exit of trade {number} on chart"
 msgstr ""
 
 #: src/platform.rs
@@ -21033,7 +21241,13 @@ msgstr ""
 msgid "Strategy order fills are unavailable as alert conditions."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Strategy properties"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
 #: src/ui/pine/report.rs
+#: src/ui/pine/strategy_report_view/mod.rs
 msgid "Strategy report"
 msgstr ""
 
@@ -21187,6 +21401,7 @@ msgstr ""
 #: src/model/watchlist/mod.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/symbol_picker/results.rs
+#: src/ui/news/panel/mod.rs
 #: src/ui/paper/tables.rs
 #: src/ui/settings/data_sources/detail.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -21439,10 +21654,12 @@ msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/drawing/template_save.rs
 msgid "Template name"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/drawing/layer/menu.rs
 msgid "Templates"
 msgstr ""
 
@@ -22499,6 +22716,10 @@ msgstr ""
 msgid "The model list stopped unexpectedly."
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "The money the strategy starts with."
+msgstr ""
+
 #: src/platform.rs
 msgid "The most a credential with remote access can do, even on this Mac."
 msgstr ""
@@ -22510,6 +22731,11 @@ msgstr ""
 #: src/ui/settings/mcp/permissions_sheet.rs
 #: src/ui/settings/mcp/security.rs
 msgid "The most any credential can do. Each one can only narrow this."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid ""
+"The most entries the strategy may hold in one direction at once, 1 or more."
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -23051,6 +23277,10 @@ msgid ""
 "stays quick."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "The strategy stopped with an error: {error}"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "The strip with the line numbers."
 msgstr ""
@@ -23175,6 +23405,10 @@ msgstr ""
 
 #: src/model/session_stats/mod.rs
 msgid "There are no bars to count yet."
+msgstr ""
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "There are no candles to run the strategy on."
 msgstr ""
 
 #: src/workspace/chart/context/mod.rs
@@ -23501,6 +23735,10 @@ msgstr ""
 msgid "This market can't be held in a portfolio."
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "This market has no candles at a shorter timeframe."
+msgstr ""
+
 #: src/model/labels.rs
 #: src/ui/chart/settings/indicators.rs
 msgid "This market has no volume at this timeframe"
@@ -23613,6 +23851,14 @@ msgstr ""
 msgid "This script has no inputs yet."
 msgstr ""
 
+#: src/ui/pine/settings_popover.rs
+msgid "This script has no inputs."
+msgstr ""
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This script is no longer a strategy."
+msgstr ""
+
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to Doji."
 msgstr ""
@@ -23690,6 +23936,14 @@ msgstr ""
 msgid "This source was removed."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is hidden: show it to see its report."
+msgstr ""
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is no longer on the chart."
+msgstr ""
+
 #: src/model/paper/mod.rs
 msgid "This symbol is not supported by Paper Trading."
 msgstr ""
@@ -23756,6 +24010,10 @@ msgstr ""
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Ticker symbol (e.g. BTC or PEPE)"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "Ticks each market and stop order fills against the strategy."
 msgstr ""
 
 #: src/model/forecast/style.rs
@@ -25428,6 +25686,7 @@ msgstr ""
 msgid "Watching the market."
 msgstr ""
 
+#: src/ui/news/panel/mod.rs
 #: src/ui/settings/appearance.rs
 #: src/workspace/watchlist.rs
 msgid "Watchlist"
@@ -26644,6 +26903,14 @@ msgstr ""
 msgid "needs a key"
 msgstr ""
 
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier on this chart"
+msgstr ""
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier: {timeframe} does not divide this chart's bars"
+msgstr ""
+
 #: src/ui/chart/card/overlay_card.rs
 msgid "no data in view"
 msgstr ""
@@ -27530,6 +27797,12 @@ msgid_plural "{count} min delayed"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/kit/time_text.rs
 msgid "{count} min. ago"
 msgid_plural "{count} min. ago"
@@ -28010,6 +28283,10 @@ msgstr ""
 msgid "{current} of {count}"
 msgstr ""
 
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr ""
+
 #: src/ui/chart/cmc_gauge.rs
 msgid "{date} · {value} {zone}"
 msgstr ""
@@ -28374,6 +28651,10 @@ msgstr ""
 
 #: src/ui/settings/pine_studio/font_picker/mod.rs
 msgid "{name} (default)"
+msgstr ""
+
+#: src/workspace/pine/report/mod.rs
+msgid "{name} (hidden)"
 msgstr ""
 
 #: src/ui/drawing/layer/forecast_shapes.rs
@@ -28992,6 +29273,10 @@ msgstr ""
 msgid "{symbol} · {industry}"
 msgstr ""
 
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr ""
+
 #: src/ui/market_flow/book/mod.rs
 msgid ""
 "{symbol}, {venue}. Sizes are in the base coin. No trades yet. Stack is size "
@@ -29052,6 +29337,42 @@ msgstr ""
 msgid "{ticker}: {value} ({share} of portfolio)"
 msgstr ""
 
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier"
+msgstr ""
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier not loaded"
+msgstr ""
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (capped)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (capped)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/pine_studio/drawer/mod.rs
+msgid ""
+"{timeframe} bar magnifier on the newest {count} bar (older candles failed to "
+"load)"
+msgid_plural ""
+"{timeframe} bar magnifier on the newest {count} bars (older candles failed to "
+"load)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on {count} bar"
+msgid_plural "{timeframe} bar magnifier on {count} bars"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/pine/properties_view.rs
+msgid ""
+"{timeframe} does not divide this chart's bars: the strategy runs without the "
+"magnifier."
+msgstr ""
+
 #: src/workspace/replay.rs
 msgid ""
 "{timeframe} history starts after the replay position, so the replay moved to "
@@ -29069,6 +29390,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "{time} per execution"
+msgstr ""
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
 msgstr ""
 
 #: src/ui/market_flow/book/tape.rs
@@ -29137,8 +29462,28 @@ msgstr[1] ""
 msgid "{total} in all"
 msgstr ""
 
+#: src/ui/pine/properties_view.rs
+msgid "{value} contracts"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} in cash"
+msgstr ""
+
 #: src/host/snapshot/mod.rs
 msgid "{value} is not a choice for {title}."
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per contract"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per order"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgid "{value}% of equity"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -30008,6 +30353,11 @@ msgctxt "net over the last minute, column head"
 msgid "1m"
 msgstr ""
 
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr ""
+
 #: src/pine_studio/profiler/ui.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/style.rs
@@ -30128,6 +30478,11 @@ msgstr ""
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"
+msgstr ""
+
+#: src/ui/pine/properties_view.rs
+msgctxt "order size"
+msgid "Cash"
 msgstr ""
 
 #: src/trading/paper/backend.rs
@@ -30577,127 +30932,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/chart/card/events.rs
-msgid "Hide news on chart"
-msgstr ""
-
-#: src/ui/chart/card/events.rs
-msgid "Latest news"
-msgstr ""
-
-#: src/ui/chart/settings/events.rs
-msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
-msgstr ""
-
-#: src/ui/workspace/toolbar.rs
-msgid "Hide News"
-msgstr ""
-
-#: src/ui/workspace/toolbar.rs
-msgid "Show News"
-msgstr ""
-
-#: src/ui/news/mod.rs
-msgid "{time} · {publisher}"
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "No news for the markets of this watchlist."
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "No news for this market."
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "{symbol} • News"
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "News"
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "Close news"
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "Providers"
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "All providers"
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "Loading older stories…"
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "Loading news…"
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "News could not be loaded."
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "No stories yet."
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgid "No stories from the chosen providers."
-msgstr ""
-
-#: src/ui/news/panel/mod.rs
-msgctxt "news scope"
-msgid "All"
-msgstr ""
-
-#: src/ui/news/popover.rs
-msgid "Latest updates"
-msgstr ""
-
-#: src/ui/news/popover.rs
-msgid "See all news"
-msgstr ""
-
-#: src/ui/news/story.rs
-msgid "Next story"
-msgstr ""
-
-#: src/ui/news/story.rs
-msgid "Previous story"
-msgstr ""
-
-#: src/ui/news/story.rs
-msgid "Back to the news"
-msgstr ""
-
-#: src/ui/news/story.rs
-msgid "{date} · {length}"
-msgstr ""
-
-#: src/ui/news/story.rs
-msgid "Read the full story at {publisher}"
-msgstr ""
-
-#: src/ui/news/story.rs
-msgid "{count} min read"
-msgid_plural "{count} min read"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/drawing/layer/menu.rs
-msgid "Mixed"
-msgstr ""
-
-#: src/ui/chart/settings/events.rs
-msgid "Medium-importance releases"
-msgstr ""
-
-#: src/ui/chart/settings/events.rs
-msgid "Marked in amber; the important ones are red."
 msgstr ""

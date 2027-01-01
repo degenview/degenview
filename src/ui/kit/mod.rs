@@ -73,7 +73,7 @@ pub use button::{
 };
 pub use card::{
     CARD_RADIUS, card_frame, divider, folding_toggle_card, paint_card_badge, paint_well,
-    panel_divider, toggle_card,
+    panel_divider, panel_header, toggle_card,
 };
 pub use confirm::{Alert, Confirm, ConfirmOutcome, Notice, alert, confirm, notice, notice_with};
 pub use field::{

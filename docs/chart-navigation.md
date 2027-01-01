@@ -365,6 +365,18 @@ linked charts follow through the usual time-range sync. The Pine logs pane's "Sc
 it with the bar the message was written on (`LogEvent::bar_time_ms`), over the replay-cut candles
 while a replay runs.
 
+The price scale does what it does after a [Go to](#go-to) jump (`ChartCard::fit_prices_to_jump`):
+a range placed or stretched by hand is refitted to the bars gone to and stays placed, so "Auto"
+stays off; an automatic one follows them by itself. While a maximized pane hides the price chart
+the range is placed once the chart is back. The bar spacing is kept.
+
+A strategy report's list of trades (the Strategy report panel and Pine Studio's Report tab) calls
+it too: each trade has a target beside its entry and its exit price, and the chart the report is of
+goes to that bar. This is TradingView's "Show on chart", measured on 2026-12-18: the trade's row
+itself does nothing, the clicked order's bar is centred even when it was already in view and even
+if that leaves room past the newest bar, the bar spacing is kept, the price range is refitted once,
+and a date tooltip shows on the bar for a few seconds.
+
 A bar older than the candles held is not paged for: loading older history makes the script run
 from scratch, which would clear the very messages being browsed. The chart goes to its oldest bar
 and says so; scrolling back from there loads history as usual.
