@@ -1,16 +1,19 @@
-//! The sidebar's menus: their widths, the section and row menus, and the watchlist membership
-//! submenu.
+//! The sidebar's menus: their widths and rows, and the menus of a section and of a market. Each
+//! returns what was picked in it.
 
-use super::header::flag_row;
-use super::{PromptKind, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState};
+use super::command::Command;
+use super::{PromptKind, WatchlistAction, WatchlistSidebarInput};
 
 use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::{
-    EntryId, Watchlist, WatchlistColumn, WatchlistFlag, WatchlistInstrument, WatchlistSortKey,
+    Watchlist, WatchlistColumn, WatchlistFlag, WatchlistInstrument, WatchlistSection,
+    WatchlistSortKey,
 };
 use crate::ui::icons::Icon;
-use crate::ui::kit;
-use eframe::egui;
+use crate::ui::kit::{self, MenuRow};
+use crate::ui::watchlist::style;
+use degenview_market_core::{DataSource, InstrumentId};
+use eframe::egui::{self, Color32, Rect};
 
 /// The header "…" menu and the row menus, and their submenus. Measured against their rows by
 /// `menu_widths_fit_their_rows`, which fails if either drifts too narrow or wide. (The list menu
@@ -101,249 +104,274 @@ fn fitted(ui: &egui::Ui, labels: &[&str], floor: f32) -> f32 {
     floor.max(kit::menu_width_for_rows(ui, &rows, 0.0))
 }
 
+/// A plain row. A click on it closes the menu and returns true.
+pub(super) fn item(ui: &mut egui::Ui, icon: Icon, label: &str) -> bool {
+    let row = MenuRow {
+        icon: Some(icon),
+        ..MenuRow::new(label)
+    };
+    pick(ui, row)
+}
+
+/// A row that ends the visit: a click on it closes the menu and returns true.
+pub(super) fn pick(ui: &mut egui::Ui, row: MenuRow) -> bool {
+    let enabled = row.enabled;
+    let clicked = kit::menu_row(ui, row).clicked() && enabled;
+    if clicked {
+        ui.close();
+    }
+    clicked
+}
+
+/// A row with a check while `on`.
+pub(super) fn check(label: &str, on: bool) -> MenuRow<'_> {
+    MenuRow {
+        checked: on,
+        ..MenuRow::new(label)
+    }
+}
+
+/// A row that opens a menu of its own; returns what was picked in that.
+pub(super) fn submenu(
+    ui: &mut egui::Ui,
+    icon: Icon,
+    label: &str,
+    width: f32,
+    content: impl FnOnce(&mut egui::Ui) -> Option<Command>,
+) -> Option<Command> {
+    let row = MenuRow {
+        icon: Some(icon),
+        ..MenuRow::new(label)
+    };
+    let mut picked = None;
+    kit::menu_submenu(ui, row, width, |ui| picked = content(ui));
+    picked
+}
+
+/// The flags, with their swatches in the icons' place, and under them the row `none`, which is
+/// live while one is `current`. Returns the flag picked, or `Some(None)` for that last row.
+pub(super) fn flag_rows(
+    ui: &mut egui::Ui,
+    current: Option<WatchlistFlag>,
+    none: &str,
+) -> Option<Option<WatchlistFlag>> {
+    let mut picked = None;
+    for flag in WatchlistFlag::ALL {
+        let row = MenuRow {
+            glyph: Some(&|painter: &egui::Painter, rect: Rect, _: Color32| {
+                style::paint_swatch(painter, rect, flag);
+            }),
+            current: current == Some(flag),
+            ..MenuRow::new(flag.title())
+        };
+        if pick(ui, row) {
+            picked = Some(Some(flag));
+        }
+    }
+    kit::menu_separator(ui);
+    let row = MenuRow {
+        icon: Some(Icon::Xmark),
+        enabled: current.is_some(),
+        ..MenuRow::new(none)
+    };
+    if pick(ui, row) {
+        picked = Some(None);
+    }
+    picked
+}
+
+fn destructive(label: &str) -> MenuRow<'_> {
+    MenuRow {
+        icon: Some(Icon::Trash),
+        destructive: true,
+        ..MenuRow::new(label)
+    }
+}
+
 pub(super) fn section_menu(
     ui: &mut egui::Ui,
-    state: &mut WatchlistSidebarState,
     list: &Watchlist,
-    section: EntryId,
-    title: &str,
-    collapsed: bool,
-    actions: &mut Vec<WatchlistAction>,
-) {
+    section: &WatchlistSection,
+) -> Option<Command> {
     kit::menu_scope(ui, submenu_width_now(ui) - MENU_FRAME);
-    let (icon, label) = if collapsed {
+    let mut picked = None;
+    let (icon, label) = if section.is_collapsed {
         (Icon::ChevronDown, tr!("Expand Section"))
     } else {
         (Icon::ChevronUp, tr!("Collapse Section"))
     };
-    if kit::menu_item(ui, icon, label, true, false) {
-        actions.push(WatchlistAction::SetSectionCollapsed {
-            list: list.id,
-            section,
-            collapsed: !collapsed,
-        });
-        ui.close();
+    if item(ui, icon, label) {
+        picked = Some(fold(list, section));
     }
-    if kit::menu_item(ui, Icon::Pencil, tr!("Rename Section…"), true, false) {
-        state.open_prompt(
-            PromptKind::RenameSection {
+    if item(ui, Icon::Pencil, tr!("Rename Section…")) {
+        picked = Some(Command::Prompt {
+            kind: PromptKind::RenameSection {
                 list: list.id,
-                section,
+                section: section.id,
             },
-            title.to_owned(),
-        );
-        ui.close();
+            text: section.title.clone(),
+        });
     }
-    if kit::menu_item(ui, Icon::Plus, tr!("Add Section…"), true, false) {
-        state.open_prompt(PromptKind::NewSection(list.id), String::new());
-        ui.close();
+    if item(ui, Icon::Plus, tr!("Add Section…")) {
+        picked = Some(Command::name(PromptKind::NewSection(list.id)));
     }
     kit::menu_separator(ui);
-    if kit::menu_item(ui, Icon::Trash, tr!("Delete Section"), true, true) {
-        actions.push(WatchlistAction::DeleteSection {
+    if pick(ui, destructive(tr!("Delete Section"))) {
+        let deleted = WatchlistAction::DeleteSection {
             list: list.id,
-            section,
-        });
-        ui.close();
+            section: section.id,
+        };
+        picked = Some(deleted.into());
     }
+    picked
+}
+
+/// Folds an open section and opens a folded one.
+pub(super) fn fold(list: &Watchlist, section: &WatchlistSection) -> Command {
+    Command::Ask(WatchlistAction::SetSectionCollapsed {
+        list: list.id,
+        section: section.id,
+        collapsed: !section.is_collapsed,
+    })
 }
 
 /// The actions for one market, used by its context menu.
 pub(super) fn instrument_menu(
     ui: &mut egui::Ui,
-    state: &mut WatchlistSidebarState,
     input: &WatchlistSidebarInput,
     list: &Watchlist,
-    item: &WatchlistInstrument,
-    actions: &mut Vec<WatchlistAction>,
-) {
-    let menu = menu_width_now(ui);
-    let submenu = submenu_width_now(ui);
-    kit::menu_scope(ui, menu - MENU_FRAME);
-    if kit::menu_item(
-        ui,
-        Icon::ChartLine,
-        tr!("Open in Focused Chart"),
-        true,
-        false,
-    ) {
-        actions.push(WatchlistAction::Open(item.clone()));
-        ui.close();
-    }
-    if kit::menu_item(ui, Icon::Plus, tr!("Add as New Chart"), true, false) {
-        actions.push(WatchlistAction::AddChart(item.clone()));
-        ui.close();
-    }
-    if kit::menu_item(
-        ui,
-        Icon::ArrowUpRightSquare,
-        tr!("Open in New Tab"),
-        true,
-        false,
-    ) {
-        actions.push(WatchlistAction::OpenInNewTab(item.clone()));
-        ui.close();
-    }
+    market: &WatchlistInstrument,
+) -> Option<Command> {
+    let width = menu_width_now(ui);
+    let narrow = submenu_width_now(ui);
+    kit::menu_scope(ui, width - MENU_FRAME);
+    let mut picked = open_rows(ui, market);
     kit::menu_separator(ui);
-
-    membership_menu(ui, input.lists, item, input.load_failed, actions, |item| {
-        state.prompt_new_list_with(item);
-    });
-
+    picked = picked.or(membership_rows(ui, input, market, narrow));
     if list.sections().next().is_some() {
-        let owner = list.owning_section(item.id).map(|section| section.id);
-        let row = kit::MenuRow {
-            icon: Some(Icon::Layers),
-            ..kit::MenuRow::new(tr!("Move to Section"))
-        };
-        kit::menu_submenu(ui, row, submenu, |ui| {
-            let none = kit::menu_row(
-                ui,
-                kit::MenuRow {
-                    checked: owner.is_none(),
-                    ..kit::MenuRow::new(tr!("No Section"))
-                },
-            );
-            if none.clicked() {
-                actions.push(WatchlistAction::MoveToSection {
-                    list: list.id,
-                    entry: item.id,
-                    section: None,
-                });
-                ui.close();
-            }
-            for section in list.sections() {
-                let target = kit::menu_row(
-                    ui,
-                    kit::MenuRow {
-                        checked: owner == Some(section.id),
-                        ..kit::MenuRow::new(&section.title)
-                    },
-                );
-                if target.clicked() {
-                    actions.push(WatchlistAction::MoveToSection {
-                        list: list.id,
-                        entry: item.id,
-                        section: Some(section.id),
-                    });
-                    ui.close();
-                }
-            }
-        });
+        picked = picked.or(submenu(
+            ui,
+            Icon::Layers,
+            tr!("Move to Section"),
+            narrow,
+            |ui| sections(ui, list, market),
+        ));
     }
-
-    let current = input.flags.get(&item.instrument.key()).copied();
-    let row = kit::MenuRow {
-        icon: Some(Icon::Tag),
-        ..kit::MenuRow::new(tr!("Set Flag"))
-    };
-    kit::menu_submenu(ui, row, submenu, |ui| {
-        for flag in WatchlistFlag::ALL {
-            if flag_row(ui, flag, current == Some(flag)).clicked() {
-                actions.push(WatchlistAction::SetFlag {
-                    instrument: item.instrument.clone(),
-                    flag: (current != Some(flag)).then_some(flag),
-                });
-                ui.close();
-            }
-        }
-        kit::menu_separator(ui);
-        if kit::menu_item(ui, Icon::Xmark, tr!("Clear Flag"), current.is_some(), false) {
-            actions.push(WatchlistAction::SetFlag {
-                instrument: item.instrument.clone(),
-                flag: None,
-            });
-            ui.close();
-        }
-    });
-
-    if !item.instrument.source.is_prediction_market()
-        && item.instrument.source != degenview_market_core::DataSource::CoinMarketCap
-        && kit::menu_item(ui, Icon::Bell, tr!("Create Price Alert…"), true, false)
+    picked = picked.or(submenu(ui, Icon::Tag, tr!("Set Flag"), narrow, |ui| {
+        let current = input.flags.get(&market.instrument.key()).copied();
+        let flag = flag_rows(ui, current, tr!("Clear Flag"))?;
+        // Picking the flag it has takes it off.
+        let flag = flag.filter(|flag| current != Some(*flag));
+        let instrument = market.instrument.clone();
+        Some(WatchlistAction::SetFlag { instrument, flag }.into())
+    }));
+    let source = market.instrument.source;
+    if !source.is_prediction_market()
+        && source != DataSource::CoinMarketCap
+        && item(ui, Icon::Bell, tr!("Create Price Alert…"))
     {
-        actions.push(WatchlistAction::CreateAlert(item.clone()));
-        ui.close();
-    }
-
-    kit::menu_separator(ui);
-    if kit::menu_item(ui, Icon::CopyDoc, tr!("Copy Symbol"), true, false) {
-        actions.push(WatchlistAction::CopyText(item.instrument.symbol.clone()));
-        ui.close();
-    }
-    if kit::menu_item(
-        ui,
-        Icon::Clipboard,
-        tr!("Copy Qualified Symbol"),
-        true,
-        false,
-    ) {
-        actions.push(WatchlistAction::CopyText(format!(
-            "{}:{}",
-            item.instrument.source.watchlist_slug(),
-            item.instrument.symbol
-        )));
-        ui.close();
+        picked = Some(WatchlistAction::CreateAlert(market.clone()).into());
     }
     kit::menu_separator(ui);
-    if kit::menu_item(ui, Icon::Trash, tr!("Remove from Watchlist"), true, true) {
-        actions.push(WatchlistAction::RemoveEntry {
+    picked = picked.or(copy_rows(ui, market));
+    kit::menu_separator(ui);
+    if pick(ui, destructive(tr!("Remove from Watchlist"))) {
+        let removed = WatchlistAction::RemoveEntry {
             list: list.id,
-            entry: item.id,
-        });
-        ui.close();
+            entry: market.id,
+        };
+        picked = Some(removed.into());
     }
+    picked
+}
+
+fn open_rows(ui: &mut egui::Ui, market: &WatchlistInstrument) -> Option<Command> {
+    let mut picked = None;
+    if item(ui, Icon::ChartLine, tr!("Open in Focused Chart")) {
+        picked = Some(WatchlistAction::Open(market.clone()));
+    }
+    if item(ui, Icon::Plus, tr!("Add as New Chart")) {
+        picked = Some(WatchlistAction::AddChart(market.clone()));
+    }
+    if item(ui, Icon::ArrowUpRightSquare, tr!("Open in New Tab")) {
+        picked = Some(WatchlistAction::OpenInNewTab(market.clone()));
+    }
+    picked.map(Command::Ask)
+}
+
+fn copy_rows(ui: &mut egui::Ui, market: &WatchlistInstrument) -> Option<Command> {
+    let InstrumentId { source, symbol } = &market.instrument;
+    let mut picked = None;
+    if item(ui, Icon::CopyDoc, tr!("Copy Symbol")) {
+        picked = Some(symbol.clone());
+    }
+    if item(ui, Icon::Clipboard, tr!("Copy Qualified Symbol")) {
+        picked = Some(format!("{}:{symbol}", source.watchlist_slug()));
+    }
+    picked.map(|text| WatchlistAction::CopyText(text).into())
+}
+
+/// The list's sections, with a check on the one `market` is in.
+fn sections(ui: &mut egui::Ui, list: &Watchlist, market: &WatchlistInstrument) -> Option<Command> {
+    let owner = list.owning_section(market.id).map(|section| section.id);
+    let mut picked = None;
+    if pick(ui, check(tr!("No Section"), owner.is_none())) {
+        picked = Some(None);
+    }
+    for section in list.sections() {
+        if pick(ui, check(&section.title, owner == Some(section.id))) {
+            picked = Some(Some(section.id));
+        }
+    }
+    picked.map(|section| {
+        Command::Ask(WatchlistAction::MoveToSection {
+            list: list.id,
+            entry: market.id,
+            section,
+        })
+    })
 }
 
 /// "Add to Watchlist": every list with a check where the market already is, then New
-/// Watchlist…. Shared by the sidebar, chart cards and search results so membership
-/// reads the same everywhere. `on_new_list` is called for "New Watchlist…"; the caller
-/// decides where the name prompt lives. Ticking a list leaves the menu open, so a market can
-/// join several in one visit.
-pub fn membership_menu(
+/// Watchlist…. Ticking a list leaves the menu open, so a market can join several in one visit.
+fn membership_rows(
     ui: &mut egui::Ui,
-    lists: &[Watchlist],
-    item: &WatchlistInstrument,
-    disabled: bool,
-    actions: &mut Vec<WatchlistAction>,
-    on_new_list: impl FnOnce(WatchlistInstrument),
-) {
-    let row = kit::MenuRow {
+    input: &WatchlistSidebarInput,
+    market: &WatchlistInstrument,
+    width: f32,
+) -> Option<Command> {
+    let row = MenuRow {
         icon: Some(Icon::Star),
-        enabled: !disabled,
-        ..kit::MenuRow::new(tr!("Add to Watchlist"))
+        enabled: !input.load_failed,
+        ..MenuRow::new(tr!("Add to Watchlist"))
     };
-    let submenu = submenu_width_now(ui);
-    let response = kit::menu_submenu(ui, row, submenu, |ui| {
-        for list in lists {
-            let member = list.contains(&item.instrument);
-            let toggle = kit::menu_row(
-                ui,
-                kit::MenuRow {
-                    checked: member,
-                    ..kit::MenuRow::new(&list.name)
-                },
-            );
-            if toggle.clicked() {
-                actions.push(if member {
+    let mut picked = None;
+    let response = kit::menu_submenu(ui, row, width, |ui| {
+        for list in input.lists {
+            let member = list.contains(&market.instrument);
+            if kit::menu_row(ui, check(&list.name, member)).clicked() {
+                let list = list.id;
+                picked = Some(Command::Ask(if member {
                     WatchlistAction::RemoveFromList {
-                        list: list.id,
-                        instrument: item.instrument.clone(),
+                        list,
+                        instrument: market.instrument.clone(),
                     }
                 } else {
                     WatchlistAction::AddToList {
-                        list: list.id,
-                        item: item.clone(),
+                        list,
+                        item: market.clone(),
                     }
-                });
+                }));
             }
         }
         kit::menu_separator(ui);
-        if kit::menu_item(ui, Icon::Plus, tr!("New Watchlist…"), true, false) {
-            on_new_list(item.clone());
-            ui.close();
+        if item(ui, Icon::Plus, tr!("New Watchlist…")) {
+            let kind = PromptKind::NewListWith(Box::new(market.clone()));
+            picked = Some(Command::name(kind));
         }
     });
-    if disabled {
+    if input.load_failed {
         response.on_hover_text(tr!("Watchlists are unavailable"));
     }
+    picked
 }

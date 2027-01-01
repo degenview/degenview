@@ -1,3 +1,4 @@
+use super::command::Command;
 use super::content::insertion_index;
 use super::header::list_selector;
 use super::menus::{MENU_WIDTH, SUBMENU_WIDTH};
@@ -326,7 +327,8 @@ fn prompts_describe_themselves() {
 #[test]
 fn new_list_prompt_can_carry_a_market() {
     let mut state = WatchlistSidebarState::default();
-    state.prompt_new_list_with(item("SOLUSDT"));
+    let kind = PromptKind::NewListWith(Box::new(item("SOLUSDT")));
+    state.carry_out(Some(Command::name(kind)), &mut Vec::new());
     assert!(matches!(state.prompt, Some(PromptKind::NewListWith(_))));
     assert_eq!(
         state.prompt.as_ref().unwrap().message(),
@@ -381,7 +383,8 @@ impl SelectorRig {
         let state = &mut self.state;
         let mut output = self.ctx.run_ui(raw, |ui| {
             let list = state.shown_list(input.lists);
-            list_selector(ui, state, &input, list, Self::RECT);
+            let picked = list_selector(ui, &input, list, Self::RECT);
+            state.carry_out(picked, &mut Vec::new());
         });
         output.textures_delta.clear();
     }

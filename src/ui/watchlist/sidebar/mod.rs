@@ -30,12 +30,14 @@ use heatmap::heatmap;
 use modals::modals;
 use std::collections::HashMap;
 
+mod command;
 mod content;
 mod detail;
 mod header;
 mod heatmap;
 mod menus;
 mod modals;
+mod options;
 
 /// What the workspace should do on the sidebar's behalf.
 #[derive(Clone, Debug, PartialEq)]
@@ -369,13 +371,6 @@ impl WatchlistSidebarState {
 
     pub fn select_list(&mut self, id: EntryId) {
         self.selected_list = Some(id);
-    }
-
-    /// Opens the "name your watchlist" prompt seeded with a market, for a membership
-    /// menu's "New Watchlist…" elsewhere in the app.
-    pub fn prompt_new_list_with(&mut self, item: WatchlistInstrument) {
-        self.prompt_text.clear();
-        self.prompt = Some(PromptKind::NewListWith(Box::new(item)));
     }
 
     fn open_prompt(&mut self, kind: PromptKind, text: String) {

@@ -1,7 +1,8 @@
 //! The sidebar as a heatmap: the list's markets as tiles coloured by the day's move, under the
 //! same section headings and in the same order as the rows.
 
-use super::content::{instrument_menus, row_keys, section_menus};
+use super::command::Command;
+use super::content::{context_menu, row_keys, section_commands};
 use super::{WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState};
 
 use crate::model::watchlist::EntryId;
@@ -57,7 +58,8 @@ pub(super) fn heatmap(
                         let tiles = std::mem::take(&mut tiles);
                         grid(ui, state, input, list, &about, &tiles, actions);
                         let response = rows::section_row(ui, section, *count, index == 0, false);
-                        section_menus(ui, state, list, section, &response, actions);
+                        let picked = section_commands(ui, list, section, &response);
+                        state.carry_out(picked, actions);
                     }
                     // Nothing is dragged into a section here, so an empty one is its heading.
                     Row::EmptySection { .. } => {}
@@ -204,11 +206,11 @@ fn grid(
         );
         let rect = Rect::from_min_size(at, Vec2::new(tile_width, tile_height));
         let response = tile(ui, state, input, item, face, rect);
-        if response.clicked() {
-            state.select_entry(item.id);
-            actions.push(WatchlistAction::Open((*item).clone()));
-        }
-        instrument_menus(ui, state, input, list, item, &response, actions);
+        let opened = response.clicked();
+        let picked = opened
+            .then(|| Command::OpenRow((*item).clone()))
+            .or(context_menu(ui, input, list, item, &response));
+        state.carry_out(picked, actions);
     }
 }
 
