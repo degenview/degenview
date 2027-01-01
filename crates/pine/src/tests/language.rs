@@ -8971,3 +8971,32 @@ fn editable_false_leaves_every_output_out_of_the_style_settings() {
     );
     assert!(style_rows(&session.output()).is_empty());
 }
+
+#[test]
+fn math_and_str_calls_bind_named_arguments_by_name() {
+    // #2082: named arguments in another order than the parameters.
+    let session = run(
+        "power = math.pow(exponent = 2, base = 3)\n\
+         positional = math.pow(3, 2)\n\
+         replaced = str.replace(replacement = \"o\", source = \"banana\", target = \"a\")\n\
+         repeated = str.repeat(repeat = 3, source = \"ab\", separator = \"-\")\n\
+         largest = math.max(4.0, 9.0, 2.0)\n\
+         formatted = str.format(arg0 = \"x\", formatString = \"[{0}]\")",
+        2,
+    );
+    assert_eq!(value(&session, "power"), RuntimeValue::Float(9.0));
+    assert_eq!(value(&session, "positional"), RuntimeValue::Float(9.0));
+    assert_eq!(
+        value(&session, "replaced"),
+        RuntimeValue::String("bonana".to_owned())
+    );
+    assert_eq!(
+        value(&session, "repeated"),
+        RuntimeValue::String("ab-ab-ab".to_owned())
+    );
+    assert_eq!(value(&session, "largest"), RuntimeValue::Float(9.0));
+    assert_eq!(
+        value(&session, "formatted"),
+        RuntimeValue::String("[x]".to_owned())
+    );
+}
