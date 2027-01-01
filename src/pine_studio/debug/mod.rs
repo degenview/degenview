@@ -76,6 +76,8 @@ pub struct Notice {
 /// One line of the debug console.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConsoleLine {
+    /// Tells it from the lines before it and the ones a full console has dropped.
+    id: u64,
     pub input: String,
     pub result: Option<Watched>,
 }
@@ -252,8 +254,13 @@ impl PanelUi {
 enum Pending {
     Variables,
     Watches,
-    Expand { reference: ValueRef },
-    Console { index: usize },
+    Expand {
+        reference: ValueRef,
+    },
+    /// The console's line with this id.
+    Console {
+        line: u64,
+    },
 }
 
 /// Rows loaded under one expandable value.
@@ -274,7 +281,6 @@ pub struct Shown {
     pub loaded: HashMap<ValueRef, Loaded>,
     /// Rows that are open, by path.
     pub open: HashSet<String>,
-    requested: HashSet<ValueRef>,
 }
 
 pub struct DebugPanel {
@@ -307,6 +313,7 @@ pub struct DebugPanel {
     /// Which bars `bar_times` was made from, so it is made again only when they change.
     pub bars_key: Option<(usize, i64, i64)>,
     pub console: Vec<ConsoleLine>,
+    next_console_id: u64,
     /// Rows of the variables tree that stay open across stops.
     open_rows: HashSet<String>,
     pending: HashMap<u64, Pending>,
@@ -395,6 +402,7 @@ impl DebugPanel {
             bar_calendar: None,
             bars_key: None,
             console: Vec::new(),
+            next_console_id: 0,
             open_rows: HashSet::new(),
             pending: HashMap::new(),
             reveal_stop: false,
@@ -626,13 +634,17 @@ impl DebugPanel {
                 | DebugCommand::StepBar
         );
         if accepted && resuming {
-            self.pending.clear();
-            if let Some(shown) = self.shown.as_mut() {
-                // The panels keep showing the last stop, dimmed, until the next one arrives.
-                shown.requested.clear();
-            }
+            // The panels keep showing the last stop, dimmed, until the next one arrives.
+            self.forget_inspections();
         }
         accepted
+    }
+
+    /// Drops the questions about a stop or a frame that is no longer looked at, so that an answer
+    /// still on its way is not taken for one to a later question. What the console asked stands.
+    fn forget_inspections(&mut self) {
+        self.pending
+            .retain(|_, pending| matches!(pending, Pending::Console { .. }));
     }
 
     /// Reads what the session has said. Returns whether anything changed.
@@ -654,7 +666,7 @@ impl DebugPanel {
             DebugEvent::Paused(snapshot) => {
                 self.reveal_stop = true;
                 self.hits.clone_from(&snapshot.hits);
-                self.pending.clear();
+                self.forget_inspections();
                 if let Some(notice) = &snapshot.stop.notice {
                     self.notice = Some(Notice {
                         text: notice.clone(),
@@ -671,7 +683,6 @@ impl DebugPanel {
                     snapshot,
                     loaded: HashMap::new(),
                     open: self.open_rows.clone(),
-                    requested: HashSet::new(),
                 });
             }
             DebugEvent::Variables {
@@ -707,12 +718,11 @@ impl DebugPanel {
                         }
                         Err(error) => entry.error = Some(error.to_string()),
                     }
-                    shown.requested.remove(&reference);
                 }
             }
             DebugEvent::Evaluated { token, result } => {
-                if let Some(Pending::Console { index }) = self.pending.remove(&token)
-                    && let Some(line) = self.console.get_mut(index)
+                if let Some(Pending::Console { line }) = self.pending.remove(&token)
+                    && let Some(line) = self.console.iter_mut().find(|l| l.id == line)
                 {
                     line.result = Some(result);
                 }
@@ -993,7 +1003,7 @@ impl DebugPanel {
         }
         shown.frame = frame;
         shown.loaded.clear();
-        shown.requested.clear();
+        self.forget_inspections();
         let Some(session) = self.session.as_mut() else {
             return;
         };
@@ -1006,10 +1016,13 @@ impl DebugPanel {
     }
 
     fn request_rows(&mut self, reference: &ValueRef, start: usize) {
-        let (Some(shown), Some(session)) = (self.shown.as_mut(), self.session.as_mut()) else {
+        let (Some(shown), Some(session)) = (self.shown.as_ref(), self.session.as_mut()) else {
             return;
         };
-        if shown.requested.contains(reference) {
+        let asked = self.pending.values().any(
+            |pending| matches!(pending, Pending::Expand { reference: asked } if asked == reference),
+        );
+        if asked {
             return;
         }
         if start == 0 && shown.loaded.contains_key(reference) {
@@ -1018,7 +1031,6 @@ impl DebugPanel {
         if let Some(token) =
             session.request_expand(reference.clone(), start, degenview_pine::debug::PAGE_LIMIT)
         {
-            shown.requested.insert(reference.clone());
             self.pending.insert(
                 token,
                 Pending::Expand {
@@ -1029,33 +1041,29 @@ impl DebugPanel {
     }
 
     fn evaluate(&mut self, text: String) {
-        let text = text.trim().to_owned();
-        if text.is_empty() {
+        let input = text.trim().to_owned();
+        if input.is_empty() {
             return;
         }
-        let index = self.console.len();
-        self.console.push(ConsoleLine {
-            input: text.clone(),
-            result: None,
-        });
-        if self.console.len() > 200 {
-            self.console.remove(0);
-        }
-        let index = index.min(self.console.len() - 1);
+        let id = self.next_console_id;
+        self.next_console_id += 1;
         let frame = self.shown.as_ref().map(|shown| shown.frame);
         let requested = match (frame, self.session.as_mut()) {
-            (Some(frame), Some(session)) => session.request_evaluate(frame, text),
+            (Some(frame), Some(session)) => session.request_evaluate(frame, input.clone()),
             _ => None,
         };
-        match requested {
+        let result = match requested {
             Some(token) => {
-                self.pending.insert(token, Pending::Console { index });
+                self.pending.insert(token, Pending::Console { line: id });
+                None
             }
-            None => {
-                self.console[index].result = Some(Watched::Error(
-                    tr!("Stop the script at a breakpoint to evaluate expressions.").to_owned(),
-                ));
-            }
+            None => Some(Watched::Error(
+                tr!("Stop the script at a breakpoint to evaluate expressions.").to_owned(),
+            )),
+        };
+        self.console.push(ConsoleLine { id, input, result });
+        if self.console.len() > 200 {
+            self.console.remove(0);
         }
     }
 

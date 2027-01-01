@@ -697,3 +697,56 @@ fn a_condition_replaced_by_one_as_long_is_checked_again() {
     desk.edit(1, BreakpointEdit::Condition("close >1".into()));
     assert_eq!(desk.verified(), [true]);
 }
+
+#[test]
+fn a_row_asked_for_before_and_after_another_frame_was_looked_at_loads_once() {
+    let mut desk = Desk::new();
+    desk.write(
+        &SOURCE
+            .replace("calculate(x) =>", "calculate(float[] x) =>")
+            .replace("x * 2", "array.size(x) * 2")
+            .replace("calculate(close)", "calculate(array.from(1, 2, 3))"),
+    );
+    desk.toggle(5);
+    desk.start(StartMode::Run);
+    desk.paused();
+    let inner = shown(&desk.panel).unwrap().frame;
+    let caller = desk.panel.stack().last().unwrap().index;
+    let reference = desk.open("x");
+    desk.act(PanelAction::SelectFrame(caller));
+    desk.act(PanelAction::SelectFrame(inner));
+    desk.act(PanelAction::LoadMore {
+        reference: reference.clone(),
+    });
+    // Evaluated last, answered last: everything asked before it has been read.
+    desk.act(PanelAction::Evaluate("1".into()));
+    desk.until("the answer", |panel| console(panel)[0].1.is_some());
+    assert_eq!(
+        shown(&desk.panel).unwrap().loaded[&reference].items.len(),
+        3
+    );
+}
+
+#[test]
+fn an_answer_goes_to_the_line_that_asked() {
+    let mut desk = Desk::new();
+    desk.toggle(9);
+    desk.start(StartMode::Run);
+    desk.paused();
+    // Past the limit with every answer on its way: the lines move up under them.
+    for index in 0..210 {
+        desk.act(PanelAction::Evaluate(format!("{index}")));
+    }
+    desk.until("the answers", |panel| {
+        console(panel).last().unwrap().1.is_some()
+    });
+    let lines = console(&desk.panel);
+    assert_eq!(lines.len(), 200);
+    for (input, result) in &lines {
+        assert_eq!(answered(result), Some(input.as_str()));
+    }
+    // Resumed before the answer was read: it is still that line's.
+    desk.act(PanelAction::Evaluate("close".into()));
+    desk.step(DebugCommand::Continue);
+    assert_eq!(answered(&console(&desk.panel)[199].1), Some("101"));
+}
