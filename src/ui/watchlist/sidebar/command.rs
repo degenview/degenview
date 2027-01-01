@@ -6,6 +6,8 @@ use super::{WatchlistAction, WatchlistSidebarState};
 use crate::model::watchlist::{EntryId, WatchlistFlag, WatchlistInstrument};
 
 /// The menus only read the sidebar: each returns the one thing that was picked in it, if any.
+/// Their sections are joined with `Option::or`, never `or_else`: every section has to draw, also
+/// after one that was picked from.
 pub(super) enum Command {
     /// Something the workspace does.
     Ask(WatchlistAction),
@@ -30,12 +32,6 @@ impl Command {
     /// Ask for a name, starting from `text`.
     pub(super) fn name_from(kind: PromptKind, text: String) -> Self {
         Self::Name(Prompt { kind, text })
-    }
-}
-
-impl From<WatchlistAction> for Command {
-    fn from(action: WatchlistAction) -> Self {
-        Self::Ask(action)
     }
 }
 

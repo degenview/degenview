@@ -121,7 +121,7 @@ pub(super) fn title(item: &WatchlistInstrument, display: WatchlistSymbolDisplay)
 /// something the name does not (a stock's ticker beside its company name) it
 /// comes first: "AAPL · Alpaca (IEX)". When the row already leads with the ticker,
 /// only the provider is shown.
-pub fn subtitle(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> String {
+pub(super) fn subtitle(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> String {
     // A portfolio card's label is the portfolio it covers; there is no provider to name.
     if item.card.is_some() {
         return item.label.clone();

@@ -222,7 +222,7 @@ pub(super) fn section_menu(
             list: list.id,
             section: section.id,
         };
-        picked = Some(deleted.into());
+        picked = Some(Command::Ask(deleted));
     }
     picked
 }
@@ -264,14 +264,14 @@ pub(super) fn instrument_menu(
         // Picking the flag it has takes it off.
         let flag = flag.filter(|flag| current != Some(*flag));
         let instrument = market.instrument.clone();
-        Some(WatchlistAction::SetFlag { instrument, flag }.into())
+        Some(Command::Ask(WatchlistAction::SetFlag { instrument, flag }))
     }));
     let source = market.instrument.source;
     if !source.is_prediction_market()
         && source != DataSource::CoinMarketCap
         && item(ui, Icon::Bell, tr!("Create Price Alert…"))
     {
-        picked = Some(WatchlistAction::CreateAlert(market.clone()).into());
+        picked = Some(Command::Ask(WatchlistAction::CreateAlert(market.clone())));
     }
     kit::menu_separator(ui);
     picked = picked.or(copy_rows(ui, market));
@@ -281,7 +281,7 @@ pub(super) fn instrument_menu(
             list: list.id,
             entry: market.id,
         };
-        picked = Some(removed.into());
+        picked = Some(Command::Ask(removed));
     }
     picked
 }
@@ -309,7 +309,7 @@ fn copy_rows(ui: &mut egui::Ui, market: &WatchlistInstrument) -> Option<Command>
     if item(ui, Icon::Clipboard, tr!("Copy Qualified Symbol")) {
         picked = Some(format!("{}:{symbol}", source.watchlist_slug()));
     }
-    picked.map(|text| WatchlistAction::CopyText(text).into())
+    picked.map(|text| Command::Ask(WatchlistAction::CopyText(text)))
 }
 
 /// The list's sections, with a check on the one `market` is in.

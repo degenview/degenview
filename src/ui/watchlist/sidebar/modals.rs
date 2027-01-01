@@ -307,7 +307,7 @@ fn import_editor(ui: &mut egui::Ui, text: &mut String) {
 
 /// The sheet that reads symbols from text, and then says what it read. Returns whether it is done
 /// with.
-pub(super) fn import_window(
+fn import_window(
     ctx: &egui::Context,
     import: &mut ImportSheet,
     input: &WatchlistSidebarInput,

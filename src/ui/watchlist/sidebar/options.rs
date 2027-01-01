@@ -123,11 +123,10 @@ fn sort_rows(ui: &mut egui::Ui, list: &Watchlist) -> Option<Command> {
         });
     }
     picked.map(|sort| {
-        WatchlistAction::SetSort {
+        Command::Ask(WatchlistAction::SetSort {
             list: list.id,
             sort,
-        }
-        .into()
+        })
     })
 }
 
@@ -171,7 +170,10 @@ fn symbol_display_rows(ui: &mut egui::Ui, list: &Watchlist) -> Option<Command> {
         let current = list.display.symbol_display == display;
         if pick(ui, check(display.title(), current)) {
             let list = list.id;
-            picked = Some(WatchlistAction::SetSymbolDisplay { list, display }.into());
+            picked = Some(Command::Ask(WatchlistAction::SetSymbolDisplay {
+                list,
+                display,
+            }));
         }
     }
     picked
@@ -184,11 +186,11 @@ fn exchange_rows(ui: &mut egui::Ui, list: &Watchlist) -> Option<Command> {
         picked = Some(Command::Import);
     }
     if menus::item(ui, Icon::ShareUp, tr!("Export to File…")) {
-        picked = Some(WatchlistAction::Export { list: list.id }.into());
+        picked = Some(Command::Ask(WatchlistAction::Export { list: list.id }));
     }
     if menus::item(ui, Icon::CopyDoc, tr!("Copy as Text")) {
         let text = crate::model::watchlist::text::export(list);
-        picked = Some(WatchlistAction::CopyText(text).into());
+        picked = Some(Command::Ask(WatchlistAction::CopyText(text)));
     }
     picked
 }

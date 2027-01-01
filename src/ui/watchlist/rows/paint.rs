@@ -100,7 +100,7 @@ pub(super) struct RowPainter<'a> {
     ui: &'a egui::Ui,
     painter: egui::Painter,
     layout: RowLayout,
-    /// How strong everything but the ground and the flag is drawn.
+    /// How strong the logo, the text and the session's marks are drawn; the rest is always full.
     alpha: f32,
 }
 

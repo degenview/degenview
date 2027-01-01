@@ -218,7 +218,7 @@ fn more_button(
     );
     let more =
         crate::ui::accessibility::label(more, tr!("Actions for {name}", name = item.shown_name()));
-    let open = kit::menu_popup(&more).is_open();
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&more));
     if row.hovered() || more.hovered() || open {
         // Opaque, so the row's own trailing text does not show through.
         ui.painter().rect_filled(more_rect, 6.0, theme::chrome());
