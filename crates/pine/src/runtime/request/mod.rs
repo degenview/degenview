@@ -1700,7 +1700,7 @@ impl Session {
         let low = candles.partition_point(|candle| ends(candle) <= context.time);
         // Every intrabar is taken in as it comes: the request's own options do not apply to one.
         let each = SecurityRequest {
-            symbol: String::new(),
+            symbol: request.symbol.clone(),
             interval,
             expression: request.expression.clone(),
             lookahead_on: false,

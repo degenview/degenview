@@ -198,3 +198,54 @@ fn a_finer_request_on_a_live_bar_reads_the_first_intrabar_with_lookahead_on_and_
     let first = read(", lookahead = barmerge.lookahead_on");
     assert_eq!(first[0][4], Some((4 * hour) as f64));
 }
+
+/// Both calls read another symbol's intrabars: what the expression logs names that symbol, not the
+/// chart's.
+#[test]
+fn a_log_line_from_another_symbols_intrabars_names_that_symbol() {
+    let minute = |open_time: i64, close: f64| Kline {
+        close_time: open_time + 59_999,
+        ..bar(open_time, close)
+    };
+    for call in [
+        "request.security(\"ETHUSDT\", \"15S\", noted())",
+        "array.sum(request.security_lower_tf(\"ETHUSDT\", \"15S\", noted()))",
+    ] {
+        let mut provider = TestProvider::default();
+        provider.candles.insert(
+            SecurityKey {
+                symbol: "ETHUSDT".to_owned(),
+                interval: 15.0,
+                depth: SeriesDepth::Chart,
+            },
+            vec![bar(60_000, 5.0), bar(75_000, 6.0)],
+        );
+        let program = compiler::compile(
+            &format!(
+                "//@version=6\nindicator(\"T\")\nnoted() =>\n    log.info(\"here\")\n    close\nplot({call})"
+            ),
+            Limits::default(),
+            &NoLibraries,
+        );
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            Some(Box::new(provider)),
+            None,
+        );
+        session.logs.enable();
+        session
+            .load_history(&[minute(0, 10.0), minute(60_000, 11.0)], None, None)
+            .expect("runs");
+        let events = session.logs.take().events;
+        assert_eq!(events.len(), 2, "{call}");
+        for event in events {
+            let request = event.request.expect("written by the request");
+            assert_eq!(request.symbol, "ETHUSDT", "{call}");
+            assert_eq!(request.interval_seconds, 15.0, "{call}");
+        }
+    }
+}
