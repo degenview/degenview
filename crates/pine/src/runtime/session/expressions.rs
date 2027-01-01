@@ -174,7 +174,7 @@ impl Session {
             if let Some(value) = self.cumulative_variable(written, context) {
                 return Ok(value);
             }
-            if let Some(value) = self.all_drawings(written) {
+            if let Some(value) = self.all_drawings(written, range)? {
                 return Ok(value);
             }
         }
@@ -232,7 +232,11 @@ impl Session {
 
     /// `line.all`, `label.all`, `box.all`, `table.all`, `linefill.all`, `polyline.all`: an array of the
     /// handles of every drawing of that kind the script has alive, oldest first.
-    fn all_drawings(&mut self, name: &str) -> Option<RuntimeValue> {
+    fn all_drawings(
+        &mut self,
+        name: &str,
+        range: SourceRange,
+    ) -> Result<Option<RuntimeValue>, Diagnostic> {
         fn handles<T>(kind: RefKind, objects: &FastMap<usize, T>) -> Vec<RuntimeValue> {
             let mut ids: Vec<usize> = objects.keys().copied().collect();
             ids.sort_unstable();
@@ -247,25 +251,34 @@ impl Session {
             "table.all" => handles(RefKind::Table, &self.working.tables),
             "linefill.all" => handles(RefKind::Linefill, &self.working.linefills),
             "polyline.all" => handles(RefKind::Polyline, &self.working.polylines),
-            _ => return None,
+            _ => return Ok(None),
         };
-        Some(array::new_array(&mut self.working, items))
+        array::new_array(&mut self.working, items, range).map(Some)
     }
 
     /// The drawing list `name` as it was `back` bars ago; None when `name` is no drawing list or
     /// has no history that far back. Like `line.all`, every read is a new array, so a write to it
     /// leaves what that bar ended with.
-    fn past_drawing_list(&mut self, name: &str, back: usize) -> Option<RuntimeValue> {
+    fn past_drawing_list(
+        &mut self,
+        name: &str,
+        back: usize,
+        range: SourceRange,
+    ) -> Result<Option<RuntimeValue>, Diagnostic> {
         if !registry::DRAWING_COLLECTIONS.contains(&name) {
-            return None;
+            return Ok(None);
         }
-        let history = self.working.histories.get(name)?;
-        let RuntimeValue::Ref(RefKind::Array, id) = history[history.len().checked_sub(back)?]
-        else {
-            return None;
+        let past = self.working.histories.get(name).and_then(|history| {
+            let RuntimeValue::Ref(RefKind::Array, id) = history[history.len().checked_sub(back)?]
+            else {
+                return None;
+            };
+            Some(self.working.arrays.items(id)?.to_vec())
+        });
+        let Some(items) = past else {
+            return Ok(None);
         };
-        let items = self.working.arrays.items(id)?.to_vec();
-        Some(array::new_array(&mut self.working, items))
+        array::new_array(&mut self.working, items, range).map(Some)
     }
 
     /// `object.field.field`: the parser folds a dotted chain on a plain name into one identifier, so
@@ -577,7 +590,7 @@ impl Session {
             }
         };
         let i = i as usize;
-        if let Some(list) = self.past_drawing_list(&key, i) {
+        if let Some(list) = self.past_drawing_list(&key, i, range)? {
             return Ok(list);
         }
         let past = match self.working.histories.get(&key) {

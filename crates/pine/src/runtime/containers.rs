@@ -1,10 +1,11 @@
 //! Runtime-owned containers: `Object` (a script-defined `type`), `Map` and `Matrix`, ported from
 //! `PineObject.swift`, `PineMap.swift` and `PineMatrix.swift`.
 
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 
 use super::fast_hash::FastMap;
+use super::size_limits::{self, TooLarge};
 use super::value::{RefKind, RuntimeValue};
 use crate::syntax::token::ValueType;
 
@@ -69,12 +70,13 @@ pub struct Map {
     key_revision: u64,
 }
 
-/// What a typed map refused of a write: the key or the value, with the type declared for it. An
-/// untyped map only refuses a key that cannot be one.
+/// What a map refused of a write: the key or the value, with the type declared for it, or a pair
+/// more than it may hold. An untyped map takes every value and any key that can be one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Rejected {
     Key(Option<ValueType>),
     Value(ValueType),
+    Full(TooLarge),
 }
 
 impl Map {
@@ -149,14 +151,14 @@ impl Map {
         Ok((key, value))
     }
 
-    /// Stores `value` under `key` if the map's types allow both, returning what the key held before.
+    /// Stores `value` under `key` if the map's types and size allow it, returning what the key held before.
     pub fn insert(
         &mut self,
         key: &RuntimeValue,
         value: RuntimeValue,
     ) -> Result<Option<RuntimeValue>, Rejected> {
         let (key, value) = self.admit(key, value)?;
-        Ok(self.store(value, key))
+        self.store(value, key)
     }
 
     /// Stores every pair of `other`. Each is checked before one is stored, so a refused pair leaves
@@ -167,8 +169,16 @@ impl Map {
             .into_iter()
             .map(|(key, value)| self.admit(&key, value))
             .collect::<Result<Vec<_>, _>>()?;
+        if self.count() + admitted.len() > size_limits::MAX_PAIRS {
+            let added: HashSet<&MapKey> = admitted
+                .iter()
+                .map(|(key, _)| key)
+                .filter(|key| !self.contains(key))
+                .collect();
+            size_limits::map(self.count() + added.len()).map_err(Rejected::Full)?;
+        }
         for (key, value) in admitted {
-            self.store(value, key);
+            self.store(value, key)?;
         }
         Ok(())
     }
@@ -213,16 +223,21 @@ impl Map {
         self.storage.get(key)
     }
 
-    fn store(&mut self, value: RuntimeValue, key: MapKey) -> Option<RuntimeValue> {
-        match self.storage.entry(key) {
+    fn store(
+        &mut self,
+        value: RuntimeValue,
+        key: MapKey,
+    ) -> Result<Option<RuntimeValue>, Rejected> {
+        Ok(match self.storage.entry(key) {
             Entry::Occupied(mut slot) => Some(slot.insert(value)),
             Entry::Vacant(slot) => {
+                size_limits::map(self.order.len() + 1).map_err(Rejected::Full)?;
                 self.order.push(slot.key().clone());
                 self.key_revision += 1;
                 slot.insert(value);
                 None
             }
-        }
+        })
     }
 
     pub fn remove(&mut self, key: &MapKey) -> Option<RuntimeValue> {

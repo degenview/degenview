@@ -31,6 +31,8 @@ pub(crate) mod security;
 #[cfg(test)]
 mod show_last;
 #[cfg(test)]
+mod size_limits;
+#[cfg(test)]
 pub(crate) mod stock_session;
 #[cfg(test)]
 mod string_limit;

@@ -2,7 +2,7 @@
 //! takes, also as methods (`zones.get(k)`). Pure over the run's `RuntimeState`; the session binds
 //! the arguments named by `parameters(name)` and calls `call`.
 
-use super::array::{Bound, new_array};
+use super::array::{Bound, new_array_within_limits};
 use crate::runtime::containers::{Map, MapKey, Rejected};
 use crate::runtime::rewind::Lent;
 use crate::runtime::state::RuntimeState;
@@ -87,7 +87,7 @@ fn key_of(
         })
 }
 
-/// The error for a write a map's declared types refuse.
+/// The error for a write a map refuses.
 fn refused(name: &str, rejected: Rejected, range: SourceRange) -> Diagnostic {
     match rejected {
         Rejected::Key(None) => runtime_error(
@@ -105,6 +105,7 @@ fn refused(name: &str, rejected: Rejected, range: SourceRange) -> Diagnostic {
             format!("{name}: the value must be {}.", kind.name()),
             range,
         ),
+        Rejected::Full(full) => full.at(range),
     }
 }
 
@@ -225,8 +226,8 @@ fn apply(
             map.clear();
             RuntimeValue::Void
         }
-        "keys" => new_array(state, map.keys()),
-        "values" => new_array(state, map.values()),
+        "keys" => new_array_within_limits(state, map.keys()),
+        "values" => new_array_within_limits(state, map.values()),
         "copy" => new_map(state, Map::clone(map)),
         "put_all" => {
             let Some(RuntimeValue::Ref(RefKind::Map, other_id)) = operands.third else {
