@@ -1,6 +1,7 @@
 //! Which symbols the provider is asked for, and what a script is told when it has nothing.
 
 use super::*;
+use crate::runtime::request::errors::unserved_symbol_message;
 
 #[test]
 fn an_unserved_symbol_says_how_to_name_it() {

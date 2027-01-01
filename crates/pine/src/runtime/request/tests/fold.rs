@@ -1,6 +1,7 @@
 //! The pure rules for folding candles and finding them.
 
 use super::*;
+use crate::runtime::request::fold::{fold_one, last_index, newest_first_index};
 
 fn candle_opening(open_time: i64) -> Kline {
     bar(open_time, 1.0)

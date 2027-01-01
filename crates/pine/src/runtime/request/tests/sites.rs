@@ -1,6 +1,9 @@
 //! One call site reading many series, and the arguments it has to keep the same.
 
 use super::*;
+use crate::runtime::request::arguments::calc_bars_count;
+use crate::runtime::support::MAX_SERIES_CANDLES;
+use crate::runtime::value::RuntimeValue;
 
 #[test]
 fn calc_bars_count_is_read_once_and_bounded() {
