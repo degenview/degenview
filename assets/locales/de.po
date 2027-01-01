@@ -19704,10 +19704,6 @@ msgstr "gerade eben"
 msgid "known {when}"
 msgstr "bekannt {when}"
 
-#: src/pine_studio/debug/panel/mod.rs
-msgid "last stop"
-msgstr "letzter Halt"
-
 #: src/host/mcp/confirmation.rs
 msgid "limit"
 msgstr "Limit"

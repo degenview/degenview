@@ -21034,10 +21034,6 @@ msgstr "только что"
 msgid "known {when}"
 msgstr "известно {when}"
 
-#: src/pine_studio/debug/panel/mod.rs
-msgid "last stop"
-msgstr "последний стоп"
-
 #: src/host/mcp/confirmation.rs
 msgid "limit"
 msgstr "лимит"

@@ -23549,10 +23549,6 @@ msgstr "właśnie teraz"
 msgid "known {when}"
 msgstr "znane {when}"
 
-#: src/pine_studio/debug/panel/mod.rs
-msgid "last stop"
-msgstr "ostatni stop"
-
 #: src/host/mcp/confirmation.rs
 msgid "limit"
 msgstr "zlecenie z limitem"

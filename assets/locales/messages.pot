@@ -26596,10 +26596,6 @@ msgstr ""
 msgid "known {when}"
 msgstr ""
 
-#: src/pine_studio/debug/panel/mod.rs
-msgid "last stop"
-msgstr ""
-
 #: src/host/mcp/confirmation.rs
 msgid "limit"
 msgstr ""

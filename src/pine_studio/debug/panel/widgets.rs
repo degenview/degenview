@@ -98,6 +98,34 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, enabled: bool, tooltip: &str) -> boo
     false
 }
 
+/// What a row's own buttons do with it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RowButton {
+    Edit,
+    Remove,
+}
+
+/// The buttons that appear at the right of the row under the pointer, in `rect`. Returns the one
+/// clicked.
+pub fn row_buttons(ui: &mut Ui, rect: Rect, edit_tip: &str, remove_tip: &str) -> Option<RowButton> {
+    let mut buttons = ui.new_child(
+        UiBuilder::new()
+            .max_rect(rect)
+            .layout(Layout::right_to_left(Align::Center)),
+    );
+    buttons.spacing_mut().item_spacing.x = 0.0;
+    let mut clicked = None;
+    for (icon, tip, button) in [
+        (Icon::Xmark, remove_tip, RowButton::Remove),
+        (Icon::Pencil, edit_tip, RowButton::Edit),
+    ] {
+        if icons::button(&mut buttons, icon, 20.0, theme::text_secondary(), tip).clicked() {
+            clicked = Some(button);
+        }
+    }
+    clicked
+}
+
 /// The filter of the watchlist, for a list in the panel: a magnifier, a bare field with hint text,
 /// and a clear button once there is text. No well and no border.
 pub fn flat_filter(ui: &mut Ui, id: Id, value: &mut String, hint: &str, width: f32) {

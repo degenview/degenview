@@ -37,13 +37,13 @@ impl PineStudio {
         self.debug.picking_bar = self.preview.is_picking_bar();
         let bars = self.preview.bar_key();
         let calendar = Some(self.preview.bar_calendar());
-        if self.debug.bars_key != bars || self.debug.bar_calendar != calendar {
+        if !self.debug.bars.are(bars, calendar) {
             self.debug
                 .set_bars(self.preview.bar_open_times(), calendar, bars);
         }
         if let Some(picked) = self.preview.take_picked_bar() {
             self.debug
-                .apply(PanelAction::BreakOnBar(super::panel::bar_time_text(picked)));
+                .apply(PanelAction::BreakOnBar(super::bars::bar_time_text(picked)));
         }
         if let Some(wait) = self.debug.wants_frames() {
             ctx.request_repaint_after(wait);
@@ -183,7 +183,7 @@ impl PineStudio {
     }
 
     pub(in crate::pine_studio) fn debug_gutter(&mut self, event: GutterEvent) {
-        if self.debug.map().is_none() {
+        if !self.debug.has_map() {
             self.refresh_debug_map();
         }
         if self.debug.gutter(event) {

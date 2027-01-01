@@ -10,8 +10,9 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::marks::MarkKind;
 use crate::pine_studio::editor::diff::{DiffHunk, DiffSnapshot};
-use degenview_pine::debug::BreakpointSpec;
+use degenview_pine::debug::{BreakpointSpec, HitRule};
 
 pub const KEY: &str = "scriptDebug.state";
 
@@ -22,6 +23,27 @@ pub struct StoredBreakpoint {
     pub spec: BreakpointSpec,
     /// Its line was deleted by an edit; it waits to be removed or set again.
     pub unresolved: bool,
+}
+
+impl StoredBreakpoint {
+    /// How the gutter and the panel draw it.
+    pub fn kind(&self) -> MarkKind {
+        if self.spec.log_message.is_some() {
+            MarkKind::Logpoint
+        } else if self.spec.condition.is_some() || self.spec.hit != HitRule::Always {
+            MarkKind::Conditional
+        } else {
+            MarkKind::Line
+        }
+    }
+}
+
+/// A change to a breakpoint made in its editor.
+#[derive(Clone, Debug, PartialEq)]
+pub enum BreakpointEdit {
+    Condition(String),
+    Hit(HitRule),
+    LogMessage(Option<String>),
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -50,10 +72,34 @@ impl ScriptDebugState {
             .find(|stored| !stored.unresolved && stored.spec.line == line)
     }
 
-    pub fn breakpoint_mut(&mut self, id: u64) -> Option<&mut StoredBreakpoint> {
+    fn spec_mut(&mut self, id: u64) -> Option<&mut BreakpointSpec> {
         self.breakpoints
             .iter_mut()
-            .find(|stored| stored.spec.id == id)
+            .map(|stored| &mut stored.spec)
+            .find(|spec| spec.id == id)
+    }
+
+    pub fn set_enabled(&mut self, id: u64, enabled: bool) {
+        if let Some(spec) = self.spec_mut(id) {
+            spec.enabled = enabled;
+        }
+    }
+
+    /// Changes what a breakpoint asks for before it stops. A blank condition and an empty message
+    /// are none.
+    pub fn edit(&mut self, id: u64, edit: BreakpointEdit) {
+        let Some(spec) = self.spec_mut(id) else {
+            return;
+        };
+        match edit {
+            BreakpointEdit::Condition(text) => {
+                spec.condition = Some(text).filter(|text| !text.trim().is_empty());
+            }
+            BreakpointEdit::Hit(rule) => spec.hit = rule,
+            BreakpointEdit::LogMessage(message) => {
+                spec.log_message = message.filter(|message| !message.is_empty());
+            }
+        }
     }
 
     fn mint(&mut self) -> u64 {
@@ -202,7 +248,6 @@ impl DebugStates {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use degenview_pine::debug::HitRule;
 
     fn with_breakpoints(lines: &[usize]) -> ScriptDebugState {
         let mut state = ScriptDebugState::default();
