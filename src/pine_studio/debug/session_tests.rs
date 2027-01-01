@@ -20,6 +20,9 @@ use degenview_pine::debug::{
 };
 use degenview_pine::syntax::token::Limits;
 
+/// The first and last bar the chart is said to show.
+const VISIBLE: (i64, i64) = (1_700_000_000_000, 1_700_036_000_000);
+
 /// Line 3 is `calculate`; its body is lines 4-6, `levels` is 8, `value = …` 9, the push 10.
 pub(super) const SOURCE: &str = "//@version=6
 indicator(\"Debug demo\")
@@ -83,7 +86,7 @@ impl Desk {
             bars,
             symbol: SymbolInfo::default(),
             inputs: Default::default(),
-            visible_range: None,
+            visible_range: Some(VISIBLE),
             theme: ChartTheme::DARK,
             timeframe: Some(Timeframe::HOUR_1),
             label: "TEST · 1h".to_owned(),
@@ -714,6 +717,19 @@ fn an_editor_left_open_is_not_another_scripts() {
     desk.panel.script_changed("two");
     assert_eq!(desk.ids(), [1]);
     assert!(desk.panel.ui.editor.is_none() && desk.panel.ui.editing_watch.is_none());
+}
+
+#[test]
+fn a_script_reads_the_range_the_chart_shows() {
+    let mut desk = Desk::new();
+    desk.write(
+        "//@version=6\nindicator(\"T\")\nleft = chart.left_visible_bar_time\nright = chart.right_visible_bar_time\nplot(right - left)\n",
+    );
+    desk.toggle(5);
+    desk.start(StartMode::Run);
+    desk.paused();
+    let range = ["left", "right"].map(|name| desk.variable(name).value);
+    assert_eq!(range, [VISIBLE.0, VISIBLE.1].map(|time| time.to_string()));
 }
 
 #[test]

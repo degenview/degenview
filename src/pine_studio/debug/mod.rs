@@ -77,6 +77,7 @@ impl DebugFeed {
         config.inputs = self.inputs;
         config.theme = Some(self.theme);
         config.timeframe = self.timeframe;
+        config.visible_range = self.visible_range;
         config.libraries = libraries;
         config.security_data = Some(Box::new(
             crate::host::pine::KlineSecurityDataProvider::default(),
