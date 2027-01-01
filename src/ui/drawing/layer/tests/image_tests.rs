@@ -356,6 +356,21 @@ fn replace_and_copy_are_asked_of_the_workspace_not_done_here() {
     assert!(frame.commands.is_empty());
 }
 
+#[test]
+fn a_locked_picture_is_copied_but_not_replaced() {
+    let (mut rig, id) = placed_image();
+    rig.drawings[0].set_locked(true);
+    let proj = projection(&rig.data, &rig.scale);
+    let mut frame = DrawingFrame::new(&rig.drawings, Tool::Cursor, None, 50);
+    for op in [ImageOp::Replace, ImageOp::Copy] {
+        rig.layer
+            .run(Action::Image(op), &[id], None, &mut frame, &proj);
+    }
+    assert_eq!(frame.replace_request, None);
+    assert_eq!(frame.copy_image, Some("a".repeat(64)));
+    assert!(frame.commands.is_empty());
+}
+
 // MARK: Painting
 
 fn frozen(rig: &Rig, asset: &str) {

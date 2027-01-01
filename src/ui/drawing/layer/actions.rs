@@ -109,7 +109,13 @@ impl DrawingLayer {
             }
             Action::Link(request) => request_link(single, request, frame),
             Action::Image(op) => {
-                replace(unlocked.and_then(|d| image_edit(d, op, frame)), frame);
+                // Copying changes nothing, so a locked picture can be copied too.
+                let picture = if op == ImageOp::Copy {
+                    single
+                } else {
+                    unlocked
+                };
+                replace(picture.and_then(|d| image_edit(d, op, frame)), frame);
             }
             Action::Table(op) => {
                 replace(unlocked.and_then(|d| self.table_edit(d, op, proj)), frame);
