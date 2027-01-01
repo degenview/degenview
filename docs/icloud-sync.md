@@ -74,6 +74,11 @@ SettingsPage ← SyncView ← SyncHost (app thread: apply, actions)   ──mpsc
   A custom zone saves a batch whole, so one failing record fails the rest with
   `batchRequestFailed`: those are sent again, with nothing shown. A change blocked as too large is
   tried once more by each new app version.
+  What it remembers between events is in `core/state/`, one type per concern: `Session` (engine,
+  account, network, pause), `Fetching`, `Incoming` (batches not applied yet and the checkpoint that
+  waits for them), `Sending`, `CatchUp`, `CloudZone`, `Marker` and `Errors`. Their fields are private
+  and they hold no store or transport; the other files of `core/` do the writes and the sends. The order
+  of those is part of the rules below, so a change to one is a change of behaviour.
 * **Apply** (`src/sync/engine/apply/`, one file per record kind) writes one fetched batch in one transaction. Each remote row is
   checked against this version's own model first; a table holding a row this version cannot read
   is never rewritten; what cannot be applied is kept in `sync_inbox`, never dropped.
@@ -504,7 +509,7 @@ the deletion and is only listed the new records, so on its own it would see ordi
 catch-up from scratch (60 days away, or an expired checkpoint) would remove what the new data lacks.
 The data therefore carries an identity: one record, `setting.sync.dataset` (`DATASET_RECORD`), whose
 payload is `{"id": ...}`. A Mac that is joined and has no `sync_state.dataset_id` uploads one after a
-fetch has completed (`dataset_change`, staged under the reserved `DATASET_SEQ`, create-only, so two
+fetch has completed (`dataset_change`, staged under the numbers reserved by `state::Marker`, create-only, so two
 Macs that make one at once end with the first: the other gets a conflict and adopts that id). A Mac
 that finds a marker adopts its id when it has none; when it knew another id it pauses with the
 "iCloud data was deleted" question (`pause_for_deleted_data`) and removes nothing, and what the rest of that

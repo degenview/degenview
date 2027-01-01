@@ -1,13 +1,12 @@
 //! Uploading: staging the outbox entries that are due, and taking them back when a send never ran.
 
-use super::{Account, Inflight, SyncCore};
+use super::SyncCore;
+use super::state::InFlight;
 use crate::store::sync::{Load, OutboxOp, OutboxRow, OutboxState};
-use crate::sync::engine::outbox::{Disposition, backoff_ms, classify};
-use crate::sync::record::policy::EntityKind;
+use crate::sync::engine::outbox::{Disposition, classify};
 use crate::sync::record::{RecordName, SCHEMA_VERSION, SyncRecord, to_wire};
 use crate::sync::transport::{ErrorKind, StagedChange, StagedOp, SyncTransport, TransportCommand};
 use degenview_market_core::lock::lock;
-use std::collections::HashSet;
 
 const READ_QUEUE: &str = "read the changes waiting to upload";
 /// Entries handed to the engine per stage command.
@@ -22,15 +21,11 @@ impl<T: SyncTransport> SyncCore<T> {
             return;
         }
         let now = self.now();
-        if now < self.send_hold_until_ms {
+        if self.sending.on_hold(now) {
             return;
         }
         let device = self.state().map(|s| s.device_id).unwrap_or_default();
-        let busy: HashSet<(EntityKind, String)> = self
-            .inflight
-            .values()
-            .map(|entry| (entry.kind, entry.sync_id.clone()))
-            .collect();
+        let busy = self.sending.items();
         let due = lock(&self.store).outbox_due(now);
         let due = match due {
             Ok(due) => {
@@ -48,28 +43,28 @@ impl<T: SyncTransport> SyncCore<T> {
         // queued has been applied, with no other still unanswered: an edit made elsewhere is
         // seen first and wins. Nor while a fetch from the start is still owed: it may bring
         // some of them back.
-        let may_delete = self.fetch_mark.is_none()
-            && self.unapplied.is_empty()
+        let may_delete = !self.fetching.unanswered()
+            && self.incoming.all_applied()
             && lock(&self.store).refetch_owed() == 0;
         let mut wants_fetch = false;
         let mut staged = Vec::new();
         for row in due {
-            if self.inflight.contains_key(&row.seq)
-                || busy.contains(&(row.kind, row.sync_id.clone()))
-            {
+            if self.sending.is_sending(row.seq) || busy.contains(&(row.kind, row.sync_id.clone())) {
                 continue;
             }
-            if row.op == OutboxOp::Delete && !(may_delete && row.seq <= self.applied_through) {
-                wants_fetch |= row.seq > self.fetched_through;
+            if row.op == OutboxOp::Delete
+                && !(may_delete && self.fetching.has_applied_since(row.seq))
+            {
+                wants_fetch |= !self.fetching.has_fetched_since(row.seq);
                 continue;
             }
             if staged.len() >= STAGE_BATCH {
                 break;
             }
             if let Some((change, hash, payload)) = self.build(&row, &device) {
-                self.inflight.insert(
+                self.sending.stage(
                     row.seq,
-                    Inflight {
+                    InFlight {
                         kind: row.kind,
                         sync_id: row.sync_id.clone(),
                         hash,
@@ -85,17 +80,17 @@ impl<T: SyncTransport> SyncCore<T> {
         if !staged.is_empty() {
             // The account the data is bound to travels with it, so the bridge can refuse to stage
             // for whichever account happens to be signed in by the time the command arrives.
-            let Account::Available(account_hash) = &self.account else {
+            let Some(account_hash) = self.session.account_hash() else {
                 return;
             };
             self.transport.send(TransportCommand::Stage {
-                account_hash: account_hash.clone(),
+                account_hash: account_hash.to_string(),
                 changes: staged,
             });
             self.transport.send(TransportCommand::Send);
         }
         // A fetch already unanswered will ask again when it ends.
-        if wants_fetch && self.fetch_mark.is_none() {
+        if wants_fetch && !self.fetching.unanswered() {
             self.start_fetch(true);
         }
     }
@@ -182,10 +177,8 @@ impl<T: SyncTransport> SyncCore<T> {
     /// still answers for what it was sending, and an answer says only which queue entry it is
     /// for, so each entry gets a new place: a late answer must not be taken for the next send's.
     pub(super) fn forget_inflight(&mut self) {
-        self.dataset_inflight = false;
-        let mut seqs: Vec<i64> = self.inflight.keys().copied().collect();
-        self.inflight.clear();
-        seqs.sort_unstable();
+        self.marker.forget();
+        let seqs = self.sending.forget();
         let renumbered = lock(&self.store).renumber_outbox(&seqs);
         if let Err(error) = renumbered {
             self.note_store_error("queue changes to send again", &error);
@@ -198,14 +191,12 @@ impl<T: SyncTransport> SyncCore<T> {
     /// "in flight" until the next launch.)
     pub(super) fn on_send_failed(&mut self, kind: ErrorKind, message: String) {
         if matches!(classify(kind, 0, 0, None), Disposition::EnsureZone) {
-            self.last_error = Some((kind, message));
+            self.errors.tell(kind, message);
             self.on_zone_missing_for_send();
         } else {
             self.on_error(kind, message);
         }
         self.forget_inflight();
-        let delay = backoff_ms(self.send_failures, 0, None);
-        self.send_failures = self.send_failures.saturating_add(1);
-        self.send_hold_until_ms = self.now() + delay;
+        self.sending.send_failed(self.now());
     }
 }

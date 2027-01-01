@@ -1,7 +1,7 @@
 //! Catching up from scratch: everything is fetched again, and what iCloud no longer lists by the end
 //! was deleted while this Mac was away.
 
-use super::{Effect, RemoteBatch, SyncCore};
+use super::SyncCore;
 use crate::sync::engine::apply;
 use crate::sync::record::RecordName;
 use crate::sync::transport::{ErrorKind, SyncTransport, TransportCommand};
@@ -20,7 +20,7 @@ impl<T: SyncTransport> SyncCore<T> {
         if let Err(error) = owed {
             self.note_store_error("remember to catch up", &error);
         }
-        self.stale_seen = Some(HashSet::new());
+        self.catch_up.start_listing();
     }
 
     /// Drops the checkpoint and fetches everything again.
@@ -29,9 +29,8 @@ impl<T: SyncTransport> SyncCore<T> {
         if let Err(error) = saved {
             self.note_store_error("forget the old sync position", &error);
         }
-        self.pending_state = None;
-        self.initial_fetch_done = false;
-        self.fetch_completed = false;
+        self.incoming.drop_checkpoint();
+        self.fetching.start_over();
         self.forget_fetches();
         // The new engine holds nothing staged by the old one.
         self.forget_inflight();
@@ -39,9 +38,9 @@ impl<T: SyncTransport> SyncCore<T> {
             self.begin_catch_up();
         }
         // Whatever is owed, this covers it.
-        self.refetch_serving = lock(&self.store).refetch_owed();
+        self.catch_up.serve(lock(&self.store).refetch_owed());
         if let Some(state) = self.state() {
-            self.engines_starting += 1;
+            self.session.engine_asked_for();
             self.transport.send(TransportCommand::Start {
                 zone: state.zone_name,
                 engine_state: None,
@@ -53,10 +52,12 @@ impl<T: SyncTransport> SyncCore<T> {
     /// Records this Mac dropped have to be handed over again, which only a catch-up from the start
     /// does. Not while a fetch is unanswered: its end would be taken for the catch-up's.
     pub(super) fn refetch_if_asked(&mut self) {
-        if self.fetch_mark.is_none()
-            && self.unapplied.is_empty()
+        if !self.fetching.unanswered()
+            && self.incoming.all_applied()
             && self.can_sync()
-            && lock(&self.store).refetch_owed() > self.refetch_serving
+            && self
+                .catch_up
+                .falls_short_of(lock(&self.store).refetch_owed())
         {
             self.restart_from_scratch();
         }
@@ -66,17 +67,14 @@ impl<T: SyncTransport> SyncCore<T> {
     /// said by an engine being replaced: the new one's fetch from the start is asked after
     /// whatever the old one did, and may rightly no longer list it.
     pub(super) fn note_in_cloud(&mut self, name: &str) {
-        if self.engines_starting > 0 {
-            return;
-        }
-        if let Some(seen) = self.stale_seen.as_mut() {
-            seen.insert(name.to_string());
+        if !self.session.hears_replaced_engine() {
+            self.catch_up.list(name);
         }
     }
 
     /// The end of a catch-up from scratch: what iCloud no longer lists was deleted.
     pub(super) fn remove_unlisted(&mut self) {
-        let Some(seen) = self.stale_seen.take() else {
+        let Some(seen) = self.catch_up.take_listed() else {
             return;
         };
         let known = lock(&self.store).synced_entities().unwrap_or_default();
@@ -86,27 +84,19 @@ impl<T: SyncTransport> SyncCore<T> {
             .filter(|name| !seen.contains(&name.render()))
             .collect();
         if missing.len() > STALE_DELETE_LIMIT && missing.len() * 4 > known.len() {
-            self.last_error = Some((
+            self.errors.tell(
                 ErrorKind::Unknown,
                 format!(
                     "iCloud no longer has {} items that are still on this Mac. They were kept.",
                     missing.len()
                 ),
-            ));
+            );
             return;
         }
         self.drop_unlisted_copies(&seen);
-        if missing.is_empty() {
-            return;
+        if !missing.is_empty() {
+            self.hand_over(Vec::new(), missing);
         }
-        let id = self.next_batch;
-        self.next_batch += 1;
-        self.unapplied.insert(id, missing.clone());
-        self.effects.push(Effect::RemoteChanges(RemoteBatch {
-            id,
-            records: Vec::new(),
-            deletions: missing,
-        }));
     }
 
     /// A record waiting for its layout or portfolio is for one iCloud holds. Deleted while this
@@ -129,12 +119,15 @@ impl<T: SyncTransport> SyncCore<T> {
     /// The fetch from the start this engine is making has ended and all of it is applied, so
     /// what it was owed for is back.
     pub(super) fn finish_refetch(&mut self) {
-        if self.refetch_serving == 0 || !self.fetch_completed {
+        let Some(served) = self.catch_up.serving() else {
+            return;
+        };
+        if !self.fetching.completed() {
             return;
         }
-        let finished = lock(&self.store).finish_refetch(self.refetch_serving);
+        let finished = lock(&self.store).finish_refetch(served);
         match finished {
-            Ok(()) => self.refetch_serving = 0,
+            Ok(()) => self.catch_up.served(),
             Err(error) => self.note_store_error("finish fetching again", &error),
         }
     }

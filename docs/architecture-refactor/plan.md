@@ -11,7 +11,7 @@ What holds up:
 
 - Layers are documented and directory-per-domain naming is enforced by `src/layout_tests.rs`.
 - `model/` and `pine/` draw nothing; `pine/` needs only `model::Kline` and a few chart types.
-- `sync/engine/core.rs` is a generic `SyncCore<T: SyncTransport>` that emits effects.
+- `sync/engine/core/` is a generic `SyncCore<T: SyncTransport>` that emits effects.
 - Production code has few `unwrap`s, `unsafe` only at FFI boundaries with SAFETY comments, a shared
   worker pool (`service::work_queue`), and an MCP permission check that fails closed.
 

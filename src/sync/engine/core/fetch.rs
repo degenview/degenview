@@ -2,10 +2,7 @@
 //! host, and saving the engine's checkpoint once all of it is applied.
 
 use super::dataset::DATASET_RECORD;
-use super::{
-    Account, CHECKPOINT_HELD, Effect, PauseReason, RemoteBatch, RemoteRecord, SyncCore,
-    dataset_id_of,
-};
+use super::{PauseReason, RemoteRecord, SyncCore, dataset_id_of};
 use crate::model::encoding::sha256_hex;
 use crate::store::sync::{CloudVersion, InboxRecord};
 use crate::sync::engine::apply;
@@ -14,8 +11,6 @@ use crate::sync::record::{RecordName, SyncRecord};
 use crate::sync::transport::{ErrorKind, RawRecord, SyncTransport, TransportCommand};
 use degenview_market_core::lock::lock;
 
-/// A fetch that has not reported back after this long is asked for again.
-const FETCH_STUCK_MS: i64 = 60_000;
 const KEEP_FETCHED: &str = "keep what iCloud sent";
 const SAVE_POSITION: &str = "save the sync position";
 
@@ -26,30 +21,18 @@ impl<T: SyncTransport> SyncCore<T> {
 
     pub(super) fn start_fetch(&mut self, quiet: bool) {
         let now = self.now();
-        // Someone is waiting on this one: a fetch already running is no longer a quiet one.
-        self.quiet_fetch = self.quiet_fetch && quiet;
-        let stuck = self.fetch_in_flight && now - self.fetch_started_ms > FETCH_STUCK_MS;
-        if self.can_sync() && (!self.fetch_in_flight || stuck) {
-            // An earlier fetch that never answered keeps its older, safer mark.
-            let id = self.next_fetch;
-            self.next_fetch += 1;
-            let mark = lock(&self.store).outbox_high_water().unwrap_or(0);
-            self.fetch_mark.get_or_insert((id, mark));
-            self.fetch_in_flight = true;
-            self.quiet_fetch = quiet;
-            self.fetch_started_ms = now;
+        self.fetching.want(quiet);
+        if self.can_sync() && self.fetching.may_ask(now) {
+            let queue = lock(&self.store).outbox_high_water().unwrap_or(0);
+            let id = self.fetching.ask(quiet, now, queue);
             self.transport.send(TransportCommand::Fetch { id });
         }
     }
 
     /// No answer to anything asked of the engine before now counts.
     pub(super) fn forget_fetches(&mut self) {
-        self.first_counted_fetch = self.next_fetch;
-        self.fetch_in_flight = false;
-        self.fetch_mark = None;
-        self.fetched_through = 0;
-        self.applied_through = 0;
-        self.zone_check = None;
+        self.fetching.forget();
+        self.zone.forget_check();
     }
 
     pub(super) fn on_fetched(&mut self, raw: Vec<RawRecord>, deletions: Vec<String>) {
@@ -68,7 +51,7 @@ impl<T: SyncTransport> SyncCore<T> {
         }
         // Not another data's items: this Mac is to be asked first, and a fetch from the start
         // follows its answer. What the rest of that fetch brings is dropped with this batch.
-        if self.pause == Some(PauseReason::RemoteDataDeleted) {
+        if self.session.pause() == Some(PauseReason::RemoteDataDeleted) {
             return;
         }
         for record in &raw {
@@ -137,14 +120,7 @@ impl<T: SyncTransport> SyncCore<T> {
             }
             return;
         }
-        let id = self.next_batch;
-        self.next_batch += 1;
-        self.unapplied.insert(id, deletions.clone());
-        self.effects.push(Effect::RemoteChanges(RemoteBatch {
-            id,
-            records,
-            deletions,
-        }));
+        self.hand_over(records, deletions);
     }
 
     /// Whether a newer version than the one saved at `server_modified_ms` is here already.
@@ -244,11 +220,11 @@ impl<T: SyncTransport> SyncCore<T> {
         store.adopt_revision(record.name.kind, &record.name.id, record.revision)
     }
 
-    /// Fetched data could not be set aside durably. The checkpoint must not move past it, so a
-    /// batch id that is never acknowledged keeps `flush_state` closed until the session restarts
-    /// and iCloud sends it again.
+    /// Fetched data could not be set aside durably. The checkpoint must not move past it, so it
+    /// counts as never applied, which keeps `flush_state` closed until the session restarts and
+    /// iCloud sends it again.
     fn hold_checkpoint(&mut self, error: &impl std::fmt::Display) {
-        self.unapplied.insert(CHECKPOINT_HELD, Vec::new());
+        self.incoming.lose();
         self.note_store_error(KEEP_FETCHED, error);
     }
 
@@ -256,55 +232,36 @@ impl<T: SyncTransport> SyncCore<T> {
     /// Mac was away; remove it here too, unless it was edited since (then the edit wins and it is
     /// uploaded again), or unless so much is missing that something is probably wrong.
     pub(super) fn on_fetch_complete(&mut self, id: u64) {
-        // The end of a fetch asked of a replaced engine or for another account says nothing
-        // about what this one has listed.
-        if id < self.first_counted_fetch {
+        if !self.fetching.finished(id) {
             return;
         }
-        // Only this ends a fetch: results and state updates arrive while it is still running.
-        self.fetch_in_flight = false;
-        self.fetch_completed = true;
-        self.forget_fetch_failures();
-        // A late answer to a fetch asked before the marked one vouches for nothing queued since.
-        if let Some((first, mark)) = self.fetch_mark
-            && id >= first
-        {
-            self.fetched_through = mark;
-            self.fetch_mark = None;
-        }
+        self.errors.forget_fetch_failures();
         self.settle_zone_check(id);
         self.flush_state();
         self.refetch_if_asked();
     }
 
     pub(super) fn on_fetch_failed(&mut self, id: u64, kind: ErrorKind, message: String) {
-        if id < self.first_counted_fetch {
+        if !self.fetching.failed(id) {
             return;
         }
-        self.fetch_in_flight = false;
-        self.fetch_failures = self.fetch_failures.saturating_add(1);
         // Kept whatever is done about it: a recovery that does not work must not stay unseen.
-        self.fetch_error = Some((kind, message));
+        self.errors.fetch_failed(kind, message);
         self.recover_from(kind);
-    }
-
-    pub(super) fn forget_fetch_failures(&mut self) {
-        self.fetch_error = None;
-        self.fetch_failures = 0;
     }
 
     pub(super) fn on_state(&mut self, bytes: Vec<u8>) {
         // The replaced engine's checkpoint would undo starting from scratch.
-        if self.engines_starting > 0 {
+        if self.session.hears_replaced_engine() {
             return;
         }
-        self.pending_state = Some(bytes);
+        self.incoming.keep_checkpoint(bytes);
         self.flush_state();
     }
 
     /// The host applied a remote batch locally.
     pub fn remote_applied(&mut self, batch_id: u64) {
-        self.unapplied.remove(&batch_id);
+        self.incoming.applied(batch_id);
         let released = lock(&self.store).release_merged_edits();
         if let Err(error) = released {
             self.note_store_error("release merged changes for upload", &error);
@@ -316,41 +273,32 @@ impl<T: SyncTransport> SyncCore<T> {
 
     /// Saves the engine checkpoint, but only once everything it covers has been applied.
     fn flush_state(&mut self) {
-        if !self.unapplied.is_empty() {
+        if !self.incoming.all_applied() {
             return;
         }
         // A catch-up compares what iCloud holds with what this Mac holds, so not before all that
         // was fetched is applied. What it removes has to be applied before it counts as done.
-        if self.fetch_completed {
+        if self.fetching.completed() {
             self.remove_unlisted();
-            if !self.unapplied.is_empty() {
+            if !self.incoming.all_applied() {
                 return;
             }
         }
-        // Caught up: a fetch finished and everything it brought has been applied, whether or not
-        // the engine had a new checkpoint to report.
-        if self.fetch_completed {
-            self.initial_fetch_done = true;
-        }
-        self.applied_through = self.fetched_through;
+        self.fetching.all_applied();
         self.finish_refetch();
-        let Some(bytes) = self.pending_state.take() else {
+        let Some(bytes) = self.incoming.take_checkpoint() else {
             return;
         };
-        let account = match &self.account {
-            Account::Available(hash) => Some(hash.clone()),
-            _ => None,
-        };
-        let saved =
-            lock(&self.store).save_engine_state(Some(&bytes), account.as_deref(), self.now());
+        let account = self.session.account_hash();
+        let saved = lock(&self.store).save_engine_state(Some(&bytes), account, self.now());
         match saved {
             Ok(()) => self.clear_store_error(SAVE_POSITION),
             Err(error) => {
                 // Not saved: keep it, and try again with the next acknowledgement or fetch.
-                self.pending_state = Some(bytes);
+                self.incoming.keep_checkpoint(bytes);
                 self.note_store_error(SAVE_POSITION, &error);
             }
         }
-        self.initial_fetch_done = true;
+        self.fetching.reached_checkpoint();
     }
 }

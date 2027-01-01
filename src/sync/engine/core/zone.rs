@@ -1,7 +1,8 @@
 //! The zone in iCloud that holds the data: this Mac deleting it, another Mac having deleted it, and
 //! an upload finding none.
 
-use super::{CloudDelete, PauseReason, SyncCore};
+use super::state::ZoneCheck;
+use super::{PauseReason, SyncCore};
 use crate::sync::transport::{ErrorKind, SyncTransport, TransportCommand, ZoneEvent};
 use degenview_market_core::lock::lock;
 
@@ -12,11 +13,10 @@ impl<T: SyncTransport> SyncCore<T> {
     pub fn delete_cloud_data(&mut self) {
         // Only ever the account this database is bound to: never whichever one happens to be
         // signed in.
-        if !self.started || !self.bound_account() {
+        if !self.session.is_started() || !self.bound_account() {
             return;
         }
-        self.cloud_delete = CloudDelete::Requested;
-        self.cloud_delete_error = None;
+        self.zone.request_deletion();
         self.transport.send(TransportCommand::DeleteZone);
     }
 
@@ -24,9 +24,9 @@ impl<T: SyncTransport> SyncCore<T> {
     /// user answers. A catch-up in progress has nothing left to compare with, and would take
     /// the empty zone for everything having been deleted one by one.
     pub(super) fn pause_for_deleted_data(&mut self) {
-        self.pause = Some(PauseReason::RemoteDataDeleted);
-        self.stale_seen = None;
-        self.zone_check = None;
+        self.session.pause_for(PauseReason::RemoteDataDeleted);
+        self.catch_up.abandon();
+        self.zone.forget_check();
         let kept = lock(&self.store).set_cloud_data_deleted();
         if let Err(error) = kept {
             self.note_store_error("remember that iCloud's data was deleted", &error);
@@ -36,8 +36,8 @@ impl<T: SyncTransport> SyncCore<T> {
     pub(super) fn on_zone(&mut self, event: ZoneEvent) {
         match event {
             // Our own requested deletion surfacing as a zone change is not another Mac's doing.
-            ZoneEvent::Deleted | ZoneEvent::Purged if self.cloud_delete != CloudDelete::Idle => {
-                self.cloud_delete = CloudDelete::Confirmed;
+            ZoneEvent::Deleted | ZoneEvent::Purged if self.zone.deletion_asked() => {
+                self.zone.deletion_confirmed();
             }
             // A Mac that has not joined yet has nothing in iCloud to lose, and the zone's old
             // deletion is reported to every fresh fetch until the zone exists again. Pausing on it
@@ -55,7 +55,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 let unnamed = store.set_dataset_id(None);
                 let reconciled = store.reconcile_stored();
                 drop(store);
-                self.dataset_candidate = None;
+                self.marker.drop_candidate();
                 for error in [forgot.err(), unnamed.err(), reconciled.err()]
                     .into_iter()
                     .flatten()
@@ -71,8 +71,8 @@ impl<T: SyncTransport> SyncCore<T> {
     /// it may bring the reason, a deletion or a reset of encrypted data, that this Mac has not
     /// heard yet.
     pub(super) fn on_zone_missing_for_send(&mut self) {
-        if self.state().is_some_and(|s| s.initial_sync_done) && self.pause.is_none() {
-            self.zone_check.get_or_insert(self.next_fetch);
+        if self.state().is_some_and(|s| s.initial_sync_done) && self.session.pause().is_none() {
+            self.zone.check_after(self.fetching.next_id());
             self.start_fetch(true);
         } else {
             self.on_zone_missing();
@@ -81,12 +81,10 @@ impl<T: SyncTransport> SyncCore<T> {
 
     /// Judges the missing zone once a fetch asked after the refusal has ended.
     pub(super) fn settle_zone_check(&mut self, fetch: u64) {
-        let Some(from) = self.zone_check else { return };
-        if fetch >= from {
-            self.zone_check = None;
-            self.on_zone_missing();
-        } else {
-            self.start_fetch(true);
+        match self.zone.fetch_ended(fetch) {
+            ZoneCheck::NotNeeded => {}
+            ZoneCheck::Due => self.on_zone_missing(),
+            ZoneCheck::TooEarly => self.start_fetch(true),
         }
     }
 
@@ -96,12 +94,7 @@ impl<T: SyncTransport> SyncCore<T> {
     /// never made, or its encrypted data was reset, and it is made.
     pub(super) fn on_zone_missing(&mut self) {
         // Missing because this Mac is deleting it.
-        if self.pause.is_some()
-            || matches!(
-                self.cloud_delete,
-                CloudDelete::Requested | CloudDelete::Confirmed
-            )
-        {
+        if self.session.pause().is_some() || self.zone.deleting() || self.zone.deleted() {
             return;
         }
         // Not joined yet: whatever this database remembers, there is nothing to ask about.

@@ -13,25 +13,24 @@ mod catch_up;
 mod dataset;
 mod fetch;
 mod sent;
+mod state;
 mod status;
 mod upload;
 mod zone;
 
 pub(in crate::sync) use dataset::dataset_id_of;
 
-use self::dataset::DATASET_SEQ;
+use self::state::{CatchUp, CloudZone, Errors, Fetching, Incoming, Marker, Sending, Session};
 use self::zone::delete_failure_text;
 use super::outbox::{Disposition, classify};
 use crate::store::SharedStore;
 use crate::store::sync::SyncState;
-use crate::sync::record::policy::EntityKind;
 use crate::sync::record::{RecordName, SyncRecord};
 use crate::sync::transport::{
     AccountChange, AccountStatus, ErrorKind, SyncTransport, TransportCommand, TransportEvent,
 };
 use degenview_market_core::lock::lock;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
 
 /// A Mac that has not fetched for this long starts from scratch: its checkpoint is not trusted.
 const STALE_AFTER_MS: i64 = 60 * 24 * 60 * 60 * 1_000;
@@ -40,9 +39,6 @@ const STALE_AFTER_MS: i64 = 60 * 24 * 60 * 60 * 1_000;
 pub const BLOCKED_RETRIED_BY: &str = "sync.blocked_retried_by";
 
 const SCAN_LOCAL: &str = "look for changes made on this Mac";
-
-/// A batch id that is never acknowledged; see `SyncCore::hold_checkpoint`.
-const CHECKPOINT_HELD: u64 = u64::MAX;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PauseReason {
@@ -117,100 +113,23 @@ pub struct Status {
     pub cloud_delete_error: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Account {
-    Unknown,
-    Unavailable,
-    Available(String),
-}
-
-#[derive(Debug, Clone)]
-struct Inflight {
-    kind: EntityKind,
-    sync_id: String,
-    hash: Option<String>,
-    /// What was sent, to become the common ancestor of the next three-way merge once accepted.
-    payload: Option<Vec<u8>>,
-}
-
+/// Routes what the host and the transport say between the concerns in [`state`], and does on the
+/// store and the transport what follows.
 pub struct SyncCore<T: SyncTransport> {
     store: SharedStore,
     transport: T,
     clock: Box<dyn Fn() -> i64 + Send>,
-    started: bool,
-    account: Account,
-    network_up: bool,
-    inflight: HashMap<i64, Inflight>,
-    fetch_in_flight: bool,
-    /// Engines asked for and not yet ready. While any is, what arrives is from a replaced one;
-    /// each answers once, so two replacements in a row take two answers.
-    engines_starting: u32,
-    /// The id the next fetch is asked under, and the oldest one whose answer still counts.
-    next_fetch: u64,
-    first_counted_fetch: u64,
-    /// When the fetch in flight was asked for, so one that never reports back cannot block every
-    /// later fetch.
-    fetch_started_ms: i64,
-    /// The fetch in flight is a background poll: the status does not flicker to \"Syncing…\" for it.
-    quiet_fetch: bool,
-    /// A fetch ran to the end since the checkpoint was last dropped.
-    fetch_completed: bool,
-    /// The oldest fetch not yet answered: its id, and the queue position when it was asked for.
-    /// Neither it nor a later one can tell this Mac anything about what was queued after that.
-    fetch_mark: Option<(u64, i64)>,
-    /// `fetch_mark` of the last fetch that ran to the end, and of the last one whose changes are
-    /// all applied. Deletes queued up to the latter may be sent.
-    fetched_through: i64,
-    applied_through: i64,
-    /// How many requests for a fetch from the start (see `Store::refetch_owed`) the running
-    /// engine is fetching for; zero when it is not.
-    refetch_serving: u64,
-    initial_fetch_done: bool,
-    last_error: Option<(ErrorKind, String)>,
-    /// Which operation `last_error` is about, when it is a database error.
-    store_error_what: Option<&'static str>,
-    /// Sends in a row the engine could not carry out at all, and when the next may start.
-    send_failures: i64,
-    send_hold_until_ms: i64,
-    /// Uploads in a row that failed for no reason the engine recognises. A few are noise; a run of
-    /// them is something the user should be told about.
-    failure_streak: u32,
-    /// Why the latest fetch failed, and how many have failed in a row. A fetch that succeeds
-    /// forgets both; an upload that succeeds says nothing about them.
-    fetch_error: Option<(ErrorKind, String)>,
-    fetch_failures: u32,
-    pause: Option<PauseReason>,
-    /// Batches handed to the host and not yet applied, each with the records it removes.
-    unapplied: HashMap<u64, Vec<RecordName>>,
-    pending_state: Option<Vec<u8>>,
-    next_batch: u64,
+    scripts: Option<crate::sync::record::scripts::ScriptCache>,
+    session: Session,
+    fetching: Fetching,
+    incoming: Incoming,
+    sending: Sending,
+    catch_up: CatchUp,
+    zone: CloudZone,
+    marker: Marker,
+    errors: Errors,
     reconcile_needed: bool,
     effects: Vec<Effect>,
-    scripts: Option<crate::sync::record::scripts::ScriptCache>,
-    /// A requested deletion of all data in iCloud: asked for, then confirmed.
-    cloud_delete: CloudDelete,
-    /// While catching up from scratch (an expired checkpoint, or a Mac that has been away for
-    /// months): the names iCloud is known to hold, listed by a fetch or saved by this Mac. iCloud does not replay deletions to a device that
-    /// old, so whatever it no longer lists was deleted while this Mac was away.
-    stale_seen: Option<HashSet<String>>,
-    /// An upload found no zone: judged when the first fetch asked from then on has ended.
-    zone_check: Option<u64>,
-    /// The id this Mac wants to put in iCloud, while it has not been accepted.
-    dataset_candidate: Option<String>,
-    dataset_inflight: bool,
-    /// The number the attempt in flight, or the last one, went out under.
-    dataset_seq: i64,
-    dataset_retry_ms: i64,
-    /// Why the last requested deletion failed.
-    cloud_delete_error: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CloudDelete {
-    Idle,
-    Requested,
-    Confirmed,
-    Failed,
 }
 
 impl<T: SyncTransport> SyncCore<T> {
@@ -219,44 +138,17 @@ impl<T: SyncTransport> SyncCore<T> {
             store,
             transport,
             clock,
-            started: false,
-            account: Account::Unknown,
-            network_up: true,
-            inflight: HashMap::new(),
-            fetch_in_flight: false,
-            engines_starting: 0,
-            next_fetch: 1,
-            first_counted_fetch: 1,
-            fetch_started_ms: 0,
-            quiet_fetch: false,
-            fetch_completed: false,
-            fetch_mark: None,
-            fetched_through: 0,
-            applied_through: 0,
-            refetch_serving: 0,
-            initial_fetch_done: false,
-            last_error: None,
-            store_error_what: None,
-            send_failures: 0,
-            send_hold_until_ms: 0,
-            failure_streak: 0,
-            fetch_error: None,
-            fetch_failures: 0,
-            pause: None,
-            unapplied: HashMap::new(),
-            pending_state: None,
-            next_batch: 1,
+            scripts: None,
+            session: Session::default(),
+            fetching: Fetching::default(),
+            incoming: Incoming::default(),
+            sending: Sending::default(),
+            catch_up: CatchUp::default(),
+            zone: CloudZone::default(),
+            marker: Marker::default(),
+            errors: Errors::default(),
             reconcile_needed: false,
             effects: Vec::new(),
-            scripts: None,
-            cloud_delete: CloudDelete::Idle,
-            stale_seen: None,
-            zone_check: None,
-            dataset_candidate: None,
-            dataset_inflight: false,
-            dataset_seq: DATASET_SEQ,
-            dataset_retry_ms: 0,
-            cloud_delete_error: None,
         }
     }
 
@@ -283,14 +175,14 @@ impl<T: SyncTransport> SyncCore<T> {
     /// Starts the engine if sync is on. Safe to call repeatedly.
     pub fn start(&mut self) {
         let Some(state) = self.state() else { return };
-        if !state.enabled || self.started {
+        if !state.enabled || self.session.is_started() {
             return;
         }
-        self.started = true;
         // A pause is this session's: only an unanswered question about deleted data outlasts it.
-        self.pause = lock(&self.store)
+        let unanswered = lock(&self.store)
             .cloud_data_deleted()
             .then_some(PauseReason::RemoteDataDeleted);
+        self.session.start(unanswered);
         let dated = lock(&self.store)
             .date_cloud_versions(|system_fields| self.transport.server_modified(system_fields));
         if let Err(error) = dated {
@@ -327,15 +219,15 @@ impl<T: SyncTransport> SyncCore<T> {
         if again && state.initial_sync_done {
             self.begin_catch_up();
         }
-        self.refetch_serving = lock(&self.store).refetch_owed();
-        self.fetch_completed = false;
+        self.catch_up.serve(lock(&self.store).refetch_owed());
+        self.fetching.engine_starts();
         let engine_state = match (&state.engine_state, &state.engine_state_account_hash) {
             (Some(bytes), Some(owner)) if state.account_hash.as_ref() == Some(owner) && !again => {
                 Some(bytes.clone())
             }
             _ => None,
         };
-        self.engines_starting += 1;
+        self.session.engine_asked_for();
         self.transport.send(TransportCommand::Start {
             zone: state.zone_name,
             engine_state,
@@ -362,20 +254,18 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 
     pub fn stop(&mut self) {
-        if self.started {
+        if self.session.is_started() {
             self.transport.send(TransportCommand::Stop);
         }
-        self.started = false;
-        self.cloud_delete = CloudDelete::Idle;
-        self.cloud_delete_error = None;
-        self.account = Account::Unknown;
+        self.session.stop();
+        self.zone.forget_deletion();
         self.forget_inflight();
         self.forget_fetches();
     }
 
     /// Resumes after the user resolved a pause.
     pub fn clear_pause(&mut self) {
-        self.pause = None;
+        self.session.resume();
         self.reconcile_needed = true;
     }
 
@@ -420,33 +310,27 @@ impl<T: SyncTransport> SyncCore<T> {
     /// A database write or read this session needed failed. Say so (the status line shows it),
     /// and carry on: the caller decides whether the work is retried or the checkpoint is held.
     fn note_store_error(&mut self, what: &'static str, error: &impl std::fmt::Display) {
-        self.last_error = Some((ErrorKind::Storage, format!("Could not {what}: {error}")));
-        self.store_error_what = Some(what);
+        self.errors.store_failed(what, error);
     }
 
     /// The operation that failed as `what` worked again. Only its own message goes: another
     /// operation's failure, or an unrelated upload error, is still true.
     fn clear_store_error(&mut self, what: &'static str) {
-        if self.store_error_what == Some(what)
-            && matches!(self.last_error, Some((ErrorKind::Storage, _)))
-        {
-            self.last_error = None;
-            self.store_error_what = None;
-        }
+        self.errors.store_works(what);
     }
 
     // MARK: Gates
 
     fn bound_account(&self) -> bool {
-        let Account::Available(hash) = &self.account else {
+        let Some(hash) = self.session.account_hash() else {
             return false;
         };
         self.state()
-            .is_some_and(|state| state.account_hash.as_deref() == Some(hash.as_str()))
+            .is_some_and(|state| state.account_hash.as_deref() == Some(hash))
     }
 
     fn can_sync(&self) -> bool {
-        self.started && self.pause.is_none() && self.network_up && self.bound_account()
+        self.session.is_open() && self.bound_account()
     }
 
     fn can_upload(&self) -> bool {
@@ -460,9 +344,7 @@ impl<T: SyncTransport> SyncCore<T> {
 
     pub fn handle(&mut self, event: TransportEvent) -> Vec<Effect> {
         match event {
-            TransportEvent::Ready => {
-                self.engines_starting = self.engines_starting.saturating_sub(1)
-            }
+            TransportEvent::Ready => self.session.engine_ready(),
             TransportEvent::Account(status) => self.on_account(status),
             TransportEvent::AccountChange(change) => self.on_account_change(change),
             TransportEvent::Fetched { records, deletions } => self.on_fetched(records, deletions),
@@ -475,17 +357,14 @@ impl<T: SyncTransport> SyncCore<T> {
             TransportEvent::Zone(event) => self.on_zone(event),
             TransportEvent::FetchComplete { id } => self.on_fetch_complete(id),
             TransportEvent::ZoneDeleted => {
-                if self.cloud_delete == CloudDelete::Requested {
-                    self.cloud_delete = CloudDelete::Confirmed;
+                if self.zone.deleting() {
+                    self.zone.deletion_confirmed();
                 }
             }
             TransportEvent::Network { available } => {
-                self.network_up = available;
+                self.session.set_network(available);
                 if available {
-                    self.last_error = self
-                        .last_error
-                        .take()
-                        .filter(|(kind, _)| *kind != ErrorKind::Network);
+                    self.errors.network_is_back();
                     self.request_fetch();
                 }
             }
@@ -505,7 +384,7 @@ impl<T: SyncTransport> SyncCore<T> {
             AccountStatus::NoAccount
             | AccountStatus::Restricted
             | AccountStatus::CouldNotDetermine
-            | AccountStatus::TemporarilyUnavailable => self.account = Account::Unavailable,
+            | AccountStatus::TemporarilyUnavailable => self.session.no_account(),
         }
     }
 
@@ -513,9 +392,9 @@ impl<T: SyncTransport> SyncCore<T> {
         // The engine forgets what it had staged on any account change; the outbox is the record.
         self.forget_inflight();
         self.forget_fetches();
-        self.forget_fetch_failures();
+        self.errors.forget_fetch_failures();
         match change {
-            AccountChange::SignOut => self.account = Account::Unavailable,
+            AccountChange::SignOut => self.session.no_account(),
             AccountChange::SignIn { user_hash } | AccountChange::Switch { user_hash } => {
                 self.on_available(user_hash)
             }
@@ -523,7 +402,7 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 
     fn on_available(&mut self, user_hash: String) {
-        self.account = Account::Available(user_hash.clone());
+        self.session.signed_in(user_hash.clone());
         match self.state().and_then(|s| s.account_hash) {
             None => self.effects.push(Effect::NeedsBinding { user_hash }),
             Some(bound) if bound == user_hash => {
@@ -535,7 +414,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 self.request_fetch();
             }
             Some(_) => {
-                self.pause = Some(PauseReason::AccountChanged);
+                self.session.pause_for(PauseReason::AccountChanged);
                 self.effects.push(Effect::AccountMismatch { user_hash });
             }
         }
@@ -543,28 +422,21 @@ impl<T: SyncTransport> SyncCore<T> {
 
     fn on_error(&mut self, kind: ErrorKind, message: String) {
         // A deletion that hits an error did not happen; say so instead of waiting forever.
-        if self.cloud_delete == CloudDelete::Requested {
-            self.cloud_delete = CloudDelete::Failed;
-            self.cloud_delete_error = Some(delete_failure_text(kind, &message));
+        if self.zone.deleting() {
+            self.zone
+                .deletion_failed(delete_failure_text(kind, &message));
         }
         if !self.recover_from(kind) {
-            // The engine's own "failed to send changes" follows the record's real reason; keep
-            // the reason.
-            let has_reason = kind == ErrorKind::Unknown
-                && self.failure_streak > 0
-                && matches!(self.last_error, Some((ErrorKind::Unknown, _)));
-            if !has_reason {
-                self.last_error = Some((kind, message));
-            }
+            self.errors.engine_failed(kind, message);
         }
     }
 
     /// Does what an error of this kind calls for. False when there is nothing to do but tell.
     fn recover_from(&mut self, kind: ErrorKind) -> bool {
         match classify(kind, 0, 0, None) {
-            Disposition::WaitForAccount => self.account = Account::Unavailable,
+            Disposition::WaitForAccount => self.session.no_account(),
             Disposition::StaleToken => self.restart_from_scratch(),
-            Disposition::EnsureZone if self.pause.is_none() => self.on_zone_missing(),
+            Disposition::EnsureZone if self.session.pause().is_none() => self.on_zone_missing(),
             _ => return false,
         }
         true
@@ -572,13 +444,12 @@ impl<T: SyncTransport> SyncCore<T> {
 
     /// Has the host apply an empty batch, which looks at what waits in the inbox again.
     fn apply_waiting_records(&mut self) {
-        let id = self.next_batch;
-        self.next_batch += 1;
-        self.unapplied.insert(id, Vec::new());
-        self.effects.push(Effect::RemoteChanges(RemoteBatch {
-            id,
-            records: Vec::new(),
-            deletions: Vec::new(),
-        }));
+        self.hand_over(Vec::new(), Vec::new());
+    }
+
+    /// Has the host apply these.
+    fn hand_over(&mut self, records: Vec<RemoteRecord>, deletions: Vec<RecordName>) {
+        let batch = self.incoming.hand_over(records, deletions);
+        self.effects.push(Effect::RemoteChanges(batch));
     }
 }

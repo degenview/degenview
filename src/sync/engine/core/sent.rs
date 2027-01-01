@@ -1,7 +1,7 @@
 //! What iCloud answered to an upload: accepted, refused, or changed there since.
 
-use super::dataset::DATASET_SEQ;
-use super::{Account, Effect, Inflight, RemoteBatch, RemoteRecord, SyncCore};
+use super::state::{InFlight, Marker};
+use super::{RemoteRecord, SyncCore};
 use crate::model::encoding::sha256_hex;
 use crate::store::Store;
 use crate::store::sync::{CloudVersion, InboxRecord, OutboxOp, OutboxRow};
@@ -28,21 +28,21 @@ impl<T: SyncTransport> SyncCore<T> {
     ) {
         let now = self.now();
         if !saved.is_empty() || !deleted.is_empty() {
-            self.send_failures = 0;
+            self.sending.send_worked();
             // The zone took it, so an earlier refusal for want of one is out of date. Judged
             // later, it would take what has been confirmed since for items the zone lost.
-            self.zone_check = None;
+            self.zone.forget_check();
         }
         let mut copied = false;
         for done in saved {
-            if done.outbox_seq >= DATASET_SEQ {
-                if self.dataset_inflight && done.outbox_seq == self.dataset_seq {
+            if Marker::owns(done.outbox_seq) {
+                if self.marker.answered(done.outbox_seq) {
                     self.on_dataset_saved();
                 }
                 continue;
             }
             self.note_in_cloud(&done.name);
-            let entry = self.inflight.remove(&done.outbox_seq);
+            let entry = self.sending.answered(done.outbox_seq);
             let Some(name) = RecordName::parse(&done.name) else {
                 continue;
             };
@@ -106,7 +106,7 @@ impl<T: SyncTransport> SyncCore<T> {
             self.apply_waiting_records();
         }
         for done in deleted {
-            self.inflight.remove(&done.outbox_seq);
+            self.sending.answered(done.outbox_seq);
             let Some(name) = RecordName::parse(&done.name) else {
                 continue;
             };
@@ -133,11 +133,7 @@ impl<T: SyncTransport> SyncCore<T> {
     /// is the newer word. Applying takes an item with nothing agreed on for an edited one, which
     /// stays and is uploaded again.
     fn outlives_removal(&self, store: &Store, name: &RecordName) -> rusqlite::Result<()> {
-        if !self
-            .unapplied
-            .values()
-            .any(|removed| removed.contains(name))
-        {
+        if !self.incoming.removes(name) {
             return Ok(());
         }
         store.forget_synced(name.kind, &name.id)
@@ -145,23 +141,20 @@ impl<T: SyncTransport> SyncCore<T> {
 
     /// An accepted upload clears the old error, unless saving the result failed.
     fn finish_upload_bookkeeping(&mut self, failed: Vec<rusqlite::Error>) {
-        self.failure_streak = 0;
-        match failed.first() {
-            Some(error) => self.note_store_error("record an upload", error),
-            // An upload went through; a database problem noted elsewhere is still true.
-            None if matches!(self.last_error, Some((ErrorKind::Storage, _))) => {}
-            None => self.last_error = None,
+        self.errors.upload_landed();
+        if let Some(error) = failed.first() {
+            self.note_store_error("record an upload", error);
         }
     }
 
     fn on_failure(&mut self, failure: SendFailure, now: i64) {
-        if failure.outbox_seq >= DATASET_SEQ {
-            if self.dataset_inflight && failure.outbox_seq == self.dataset_seq {
+        if Marker::owns(failure.outbox_seq) {
+            if self.marker.answered(failure.outbox_seq) {
                 self.on_dataset_refused(failure, now);
             }
             return;
         }
-        let entry = self.inflight.remove(&failure.outbox_seq);
+        let entry = self.sending.answered(failure.outbox_seq);
         let row = lock(&self.store)
             .outbox()
             .ok()
@@ -194,7 +187,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 let _ = store.retry_now(row.seq);
             }
             Disposition::Block => self.block(row.seq, &failure.message),
-            Disposition::WaitForAccount => self.account = Account::Unavailable,
+            Disposition::WaitForAccount => self.session.no_account(),
             Disposition::StaleToken => self.restart_from_scratch(),
             Disposition::Conflict => self.on_conflict(&row, entry, failure),
         }
@@ -204,17 +197,13 @@ impl<T: SyncTransport> SyncCore<T> {
         // Best effort: when this write fails the entry keeps its old state and is staged again on
         // the next pass, so nothing is lost; the failure itself is already what is shown.
         let _ = lock(&self.store).fail_outbox(seq, at_ms, &failure.message);
-        self.last_error = Some((failure.kind, failure.message.clone()));
-        self.failure_streak = if failure.kind == ErrorKind::Unknown {
-            self.failure_streak + 1
-        } else {
-            0
-        };
+        self.errors
+            .upload_failed(failure.kind, failure.message.clone());
     }
 
     /// The cloud changed this record since we last saw it. Stage 5 resolves last-writer-wins;
     /// per-entity merges replace `resolve` later.
-    fn on_conflict(&mut self, row: &OutboxRow, entry: Option<Inflight>, failure: SendFailure) {
+    fn on_conflict(&mut self, row: &OutboxRow, entry: Option<InFlight>, failure: SendFailure) {
         let now = self.now();
         let Some(server) = failure.server_record.clone() else {
             self.retry_later(row.seq, now + 1_000, &failure);
@@ -315,18 +304,12 @@ impl<T: SyncTransport> SyncCore<T> {
         }
         drop(store);
         if let Verdict::Accept(value) = validate(&record) {
-            let id = self.next_batch;
-            self.next_batch += 1;
-            self.unapplied.insert(id, Vec::new());
-            self.effects.push(Effect::RemoteChanges(RemoteBatch {
-                id,
-                records: vec![RemoteRecord {
-                    record,
-                    value,
-                    system_fields: fields,
-                }],
-                deletions: Vec::new(),
-            }));
+            let remote = RemoteRecord {
+                record,
+                value,
+                system_fields: fields,
+            };
+            self.hand_over(vec![remote], Vec::new());
         }
     }
 }
