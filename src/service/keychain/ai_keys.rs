@@ -4,14 +4,11 @@
 //! with no Keychain a save reports the failure, but the key is still kept for the session so the
 //! assistant works until the app quits.
 
-use crate::service::keychain::backend::Scope;
-use crate::service::keychain::backend::SecretStoreError;
-use crate::service::keychain::backend::{KeyBackend, default_backend};
-use crate::service::keychain::cached_secret::CachedSecret;
+use crate::service::keychain::backend::{KeyBackend, Scope, SecretStoreError, default_backend};
+use crate::service::keychain::cached_item::{CachedItems, Refusals, Refused};
+use crate::service::keychain::environment::{Env, non_blank, process_env};
 use crate::service::llm::ProviderKind;
-use degenview_market_core::lock::lock;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 
 const SERVICE: &str = "es.nico.degenview.ai";
 const SCOPE: Scope = Scope {
@@ -23,18 +20,22 @@ fn account(kind: ProviderKind) -> String {
     format!("{}-key-v1", kind.key())
 }
 
+/// A key that could not be saved still works until the app quits, and the error says so; one that
+/// could not be removed is not used again in this run.
+const REFUSALS: Refusals = Refusals {
+    save: Refused::CountsForSession,
+    removal: Refused::CountsForSession,
+};
+
 pub struct AiKeyStore {
-    backend: Box<dyn KeyBackend>,
-    /// One item per provider. The map is locked only to find or add an item; the calls to the
-    /// storage happen on the item, after the map is let go.
-    keys: Mutex<HashMap<ProviderKind, Arc<CachedSecret>>>,
+    /// One item per provider.
+    keys: CachedItems<String>,
 }
 
 impl AiKeyStore {
     pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
         Self {
-            backend,
-            keys: Mutex::new(HashMap::new()),
+            keys: CachedItems::new(Arc::from(backend), SCOPE, REFUSALS),
         }
     }
 
@@ -43,22 +44,14 @@ impl AiKeyStore {
         STORE.get_or_init(|| Self::with_backend(default_backend()))
     }
 
-    fn secret(&self, kind: ProviderKind) -> Arc<CachedSecret> {
-        let mut keys = lock(&self.keys);
-        Arc::clone(
-            keys.entry(kind)
-                .or_insert_with(|| Arc::new(CachedSecret::new(SCOPE, account(kind)))),
-        )
-    }
-
     /// The saved key. The first read may prompt for Keychain access.
     pub fn key(&self, kind: ProviderKind) -> Option<String> {
-        self.secret(kind).read(&*self.backend)
+        self.keys.item(account(kind)).secret()
     }
 
     /// Whether a key is saved, without reading it (so without a prompt).
     pub fn is_configured(&self, kind: ProviderKind) -> bool {
-        self.secret(kind).is_saved(&*self.backend)
+        self.keys.item(account(kind)).is_saved()
     }
 
     /// Saves the trimmed key; an empty one removes it. If the Keychain refuses (or there is none),
@@ -69,35 +62,27 @@ impl AiKeyStore {
             self.remove(kind);
             return Ok(());
         }
-        self.secret(kind).save(&*self.backend, value)
+        self.keys.item(account(kind)).save(value.to_owned())
     }
 
     pub fn remove(&self, kind: ProviderKind) {
         // Best effort: nothing on the AI keys page can show a failed removal yet. (Broker keys do.)
-        let _ = self.secret(kind).remove(&*self.backend);
+        let _ = self.keys.item(account(kind)).remove();
     }
 }
 
 /// The key to send for `kind`: the saved one, else the environment's.
-pub fn key_with(
-    store: &AiKeyStore,
-    kind: ProviderKind,
-    env: &dyn Fn(&str) -> Option<String>,
-) -> Option<String> {
-    let clean = |text: Option<String>| {
-        text.map(|text| text.trim().to_owned())
-            .filter(|text| !text.is_empty())
-    };
+pub fn key_with(store: &AiKeyStore, kind: ProviderKind, env: &Env<'_>) -> Option<String> {
     if store.is_configured(kind)
-        && let Some(key) = clean(store.key(kind))
+        && let Some(key) = non_blank(store.key(kind))
     {
         return Some(key);
     }
-    clean(env(kind.env_var()))
+    non_blank(env(kind.env_var()))
 }
 
 pub fn key(kind: ProviderKind) -> Option<String> {
-    key_with(AiKeyStore::shared(), kind, &|name| std::env::var(name).ok())
+    key_with(AiKeyStore::shared(), kind, &process_env)
 }
 
 #[cfg(test)]

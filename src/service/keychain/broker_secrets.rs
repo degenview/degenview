@@ -13,14 +13,14 @@
 //!
 //! Implements the broker crate's `SecretStore`, so the crate never decides where a secret lives.
 
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 
 use degenview_brokers::{BrokerId, Credentials, SecretStore, SecretStoreError};
 
-use crate::service::keychain::backend::Scope;
-use crate::service::keychain::backend::{KeyBackend, default_backend};
-use degenview_market_core::lock::lock;
+use crate::service::keychain::backend::{
+    KeyBackend, Scope, SecretStoreError as BackendError, default_backend,
+};
+use crate::service::keychain::cached_item::{CachedItem, CachedItems, Refusals, Refused, Secret};
 
 const SERVICE: &str = "es.nico.degenview.broker";
 const SCOPE: Scope = Scope {
@@ -32,23 +32,37 @@ fn account(broker: BrokerId, profile: &str) -> String {
     format!("{}-{profile}-v1", broker.as_str())
 }
 
-#[derive(Default)]
-struct Cache {
-    /// What was read or saved this session; `None` is a confirmed absence.
-    credentials: HashMap<String, Option<Credentials>>,
-    exists: HashMap<String, bool>,
+/// Credentials the secret store would not take still trade until the app quits, and the error says
+/// they were not saved for good. Ones it would not let go of are still stored and come back at the
+/// next start, so they must not be reported as gone: nothing is forgotten.
+const REFUSALS: Refusals = Refusals {
+    save: Refused::CountsForSession,
+    removal: Refused::ChangesNothing,
+};
+
+impl Secret for Credentials {
+    fn is_present(&self) -> bool {
+        !self.is_empty()
+    }
+
+    fn to_item(&self) -> Result<String, BackendError> {
+        Ok(self.to_json())
+    }
+
+    fn from_item(text: &str) -> Option<Self> {
+        Self::from_json(text)
+    }
 }
 
 pub struct BrokerSecrets {
-    backend: Box<dyn KeyBackend>,
-    cache: Mutex<Cache>,
+    /// One item per broker and profile.
+    credentials: CachedItems<Credentials>,
 }
 
 impl BrokerSecrets {
     pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
         Self {
-            backend,
-            cache: Mutex::new(Cache::default()),
+            credentials: CachedItems::new(Arc::from(backend), SCOPE, REFUSALS),
         }
     }
 
@@ -57,9 +71,14 @@ impl BrokerSecrets {
         STORE.get_or_init(|| Self::with_backend(default_backend()))
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Cache> {
-        lock(&self.cache)
+    fn item(&self, broker: BrokerId, profile: &str) -> Arc<CachedItem<Credentials>> {
+        self.credentials.item(account(broker, profile))
     }
+}
+
+/// The refusal as the broker crate reports it.
+fn refusal(error: BackendError) -> SecretStoreError {
+    SecretStoreError(error.0)
 }
 
 impl SecretStore for BrokerSecrets {
@@ -68,72 +87,28 @@ impl SecretStore for BrokerSecrets {
         broker: BrokerId,
         profile: &str,
     ) -> Result<Option<Credentials>, SecretStoreError> {
-        let key = account(broker, profile);
-        let mut cache = self.lock();
-        if let Some(known) = cache.credentials.get(&key) {
-            return Ok(known.clone());
-        }
-        let read = self
-            .backend
-            .read(SCOPE, &key)
-            .and_then(|text| Credentials::from_json(&text))
-            .filter(|credentials| !credentials.is_empty());
-        cache.credentials.insert(key, read.clone());
-        Ok(read)
+        Ok(self.item(broker, profile).secret())
     }
 
-    /// Saves the credentials. If the secret store refuses (or there is none), they are still kept
-    /// for this session and the error says they were not saved for good.
+    /// Saves the credentials; blank ones remove what is saved.
     fn save(
         &self,
         broker: BrokerId,
         profile: &str,
         credentials: &Credentials,
     ) -> Result<(), SecretStoreError> {
-        if credentials.is_empty() {
-            return self.delete(broker, profile);
-        }
-        let key = account(broker, profile);
-        let written = self
-            .backend
-            .write(SCOPE, &key, &credentials.to_json())
-            .map_err(|error| SecretStoreError(error.0));
-        let mut cache = self.lock();
-        cache
-            .credentials
-            .insert(key.clone(), Some(credentials.clone()));
-        cache.exists.remove(&key);
-        drop(cache);
-        written
+        self.item(broker, profile)
+            .save(credentials.clone())
+            .map_err(refusal)
     }
 
     fn delete(&self, broker: BrokerId, profile: &str) -> Result<(), SecretStoreError> {
-        let key = account(broker, profile);
-        // Forgotten in memory only once the Keychain has let go of it: a secret that could not be
-        // removed is still stored, comes back at the next start, and must not be reported as gone.
-        self.backend
-            .delete(SCOPE, &key)
-            .map_err(|error| SecretStoreError(error.0))?;
-        let mut cache = self.lock();
-        cache.credentials.insert(key.clone(), None);
-        cache.exists.remove(&key);
-        drop(cache);
-        Ok(())
+        self.item(broker, profile).remove().map_err(refusal)
     }
 
     /// Whether credentials are saved, without reading them (so without a prompt).
     fn is_configured(&self, broker: BrokerId, profile: &str) -> bool {
-        let key = account(broker, profile);
-        let mut cache = self.lock();
-        if let Some(known) = cache.credentials.get(&key) {
-            return known.is_some();
-        }
-        if let Some(exists) = cache.exists.get(&key) {
-            return *exists;
-        }
-        let found = self.backend.exists(SCOPE, &key);
-        cache.exists.insert(key, found);
-        found
+        self.item(broker, profile).is_saved()
     }
 }
 
@@ -185,8 +160,6 @@ mod tests {
         assert!(!store.is_configured(ID, "other"));
         assert!(!store.is_configured(BrokerId::new("other"), "default"));
     }
-
-    use crate::service::keychain::backend::SecretStoreError as BackendError;
 
     /// A backend whose removals the system refuses.
     struct Stubborn(MemoryBackend);

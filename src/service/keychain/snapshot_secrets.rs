@@ -11,12 +11,12 @@
 //! secure storage) it lives in memory for the session; a field's environment variable stands in
 //! when nothing is saved.
 
-use crate::service::keychain::backend::Scope;
-use crate::service::keychain::backend::SecretStoreError;
-use crate::service::keychain::backend::{KeyBackend, default_backend};
+use crate::service::keychain::backend::{KeyBackend, Scope, SecretStoreError, default_backend};
+use crate::service::keychain::cached_item::{CachedItem, CachedItems, Refusals, Refused, Secret};
+use crate::service::keychain::environment::{non_blank, process_env};
 use crate::service::snapshot::providers::{FieldSpec, SecretPresence, Secrets, SnapshotProvider};
 use degenview_market_core::lock::lock;
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, OnceLock};
 
 const SERVICE: &str = "es.nico.degenview.snapshots";
@@ -43,29 +43,47 @@ impl SecretState {
     }
 }
 
-#[derive(Default)]
-struct Slot {
-    loaded: bool,
-    value: Option<String>,
-    exists: Option<bool>,
-    /// A thread is asking the storage whether it is saved.
-    checking: bool,
+/// A secret the storage would not take is not used: the card says it was not saved and keeps what
+/// was typed. Removing one cannot report a refusal, so it is no longer used in this run.
+const REFUSALS: Refusals = Refusals {
+    save: Refused::ChangesNothing,
+    removal: Refused::CountsForSession,
+};
+
+/// A secret without the blanks around it, whoever wrote the item.
+#[derive(Clone, Default, PartialEq)]
+struct Trimmed(String);
+
+impl Secret for Trimmed {
+    fn is_present(&self) -> bool {
+        !self.0.is_empty()
+    }
+
+    fn to_item(&self) -> Result<String, SecretStoreError> {
+        Ok(self.0.clone())
+    }
+
+    fn from_item(text: &str) -> Option<Self> {
+        Some(Self(text.trim().to_owned()))
+    }
 }
 
-type Slots = Arc<Mutex<HashMap<String, Slot>>>;
-type Env = dyn Fn(&str) -> Option<String> + Send + Sync;
 type OnReady = Arc<dyn Fn() + Send + Sync>;
 
 pub struct SnapshotSecrets {
-    backend: Arc<dyn KeyBackend>,
-    env: Box<Env>,
-    slots: Slots,
+    /// One item per provider and field.
+    secrets: CachedItems<Trimmed>,
+    env: Box<OwnedEnv>,
     /// Whether "is it saved" is asked on a thread of its own. The app's store does; a test's may
     /// answer on the spot.
     asynchronous: bool,
+    /// The accounts a thread is asking the storage about.
+    checking: Arc<Mutex<HashSet<String>>>,
     /// What to call when an answer arrives, so a window that showed "checking" is drawn again.
     on_ready: Arc<Mutex<Option<OnReady>>>,
 }
+
+type OwnedEnv = dyn Fn(&str) -> Option<String> + Send + Sync;
 
 /// The account a field's secret is saved under.
 fn account(provider: &str, field: &FieldSpec) -> String {
@@ -74,45 +92,30 @@ fn account(provider: &str, field: &FieldSpec) -> String {
         .map_or_else(|| format!("{provider}.{}-v1", field.key), str::to_owned)
 }
 
-fn clean(text: Option<String>) -> Option<String> {
-    text.map(|text| text.trim().to_owned())
-        .filter(|text| !text.is_empty())
-}
-
-/// Records what the storage said about `account`, unless something more certain arrived first.
-fn settle(slots: &Slots, account: String, found: bool) {
-    let mut slots = lock(slots);
-    let slot = slots.entry(account).or_default();
-    slot.checking = false;
-    if !slot.loaded {
-        slot.exists = Some(found);
-    }
-}
-
 impl SnapshotSecrets {
     /// The real thing: the storage is asked off the window's thread.
     pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
-        Self::build(backend, Box::new(|name| std::env::var(name).ok()), true)
+        Self::build(backend, Box::new(process_env), true)
     }
 
     /// For a test: the storage and the environment it sees, answering on the spot.
     #[cfg(test)]
-    pub fn with(backend: Box<dyn KeyBackend>, env: Box<Env>) -> Self {
+    pub fn with(backend: Box<dyn KeyBackend>, env: Box<OwnedEnv>) -> Self {
         Self::build(backend, env, false)
     }
 
     /// For a test of the thread: like [`Self::with`], but asked the way the app asks.
     #[cfg(test)]
-    pub fn asynchronous(backend: Box<dyn KeyBackend>, env: Box<Env>) -> Self {
+    pub fn asynchronous(backend: Box<dyn KeyBackend>, env: Box<OwnedEnv>) -> Self {
         Self::build(backend, env, true)
     }
 
-    fn build(backend: Box<dyn KeyBackend>, env: Box<Env>, asynchronous: bool) -> Self {
+    fn build(backend: Box<dyn KeyBackend>, env: Box<OwnedEnv>, asynchronous: bool) -> Self {
         Self {
-            backend: Arc::from(backend),
+            secrets: CachedItems::new(Arc::from(backend), SCOPE, REFUSALS),
             env,
-            slots: Slots::default(),
             asynchronous,
+            checking: Arc::default(),
             on_ready: Arc::default(),
         }
     }
@@ -130,81 +133,42 @@ impl SnapshotSecrets {
         *lock(&self.on_ready) = Some(ready);
     }
 
-    fn slots(&self) -> std::sync::MutexGuard<'_, HashMap<String, Slot>> {
-        lock(&self.slots)
+    fn item(&self, provider: &str, field: &FieldSpec) -> Arc<CachedItem<Trimmed>> {
+        self.secrets.item(account(provider, field))
     }
 
     fn environment(&self, field: &FieldSpec) -> Option<String> {
-        clean(field.env.and_then(|name| (self.env)(name)))
+        non_blank(field.env.and_then(|name| (self.env)(name)))
     }
 
-    /// The saved secret, else the environment's. The first read may prompt for access: the lock on
-    /// the cache is never held while it does, because the window asks the cache every frame and
-    /// must not wait for the user to answer a prompt for an upload. Call it on a worker.
+    /// The saved secret, else the environment's. The first read may prompt for access, which no
+    /// window asking whether the secret is saved waits for. Call it on a worker.
     pub fn value(&self, provider: &str, field: &FieldSpec) -> Option<String> {
-        let account = account(provider, field);
-        let cached = self
-            .slots()
-            .get(&account)
-            .filter(|slot| slot.loaded)
-            .map(|slot| slot.value.clone());
-        let saved = match cached {
-            Some(value) => value,
-            None => {
-                let read = clean(self.backend.read(SCOPE, &account));
-                let mut slots = self.slots();
-                let slot = slots.entry(account).or_default();
-                if slot.loaded {
-                    // Another thread (or a save) got there first: what it left stands.
-                    slot.value.clone()
-                } else {
-                    slot.loaded = true;
-                    slot.value = read.clone();
-                    read
-                }
-            }
-        };
-        saved.or_else(|| self.environment(field))
+        self.item(provider, field)
+            .secret()
+            .map(|secret| secret.0)
+            .or_else(|| self.environment(field))
     }
 
     /// Whether a secret is saved, without reading it (so without a prompt), if that is known. The
-    /// first time it is not: the storage is asked on a thread of its own, never with the cache
-    /// locked, and the answer is there on a later frame.
+    /// first time it is not: the storage is asked on a thread of its own, and the answer is there
+    /// on a later frame.
     fn is_saved(&self, provider: &str, field: &FieldSpec) -> Option<bool> {
-        let account = account(provider, field);
-        {
-            let mut slots = self.slots();
-            let slot = slots.entry(account.clone()).or_default();
-            if slot.loaded {
-                return Some(slot.value.is_some());
-            }
-            if let Some(exists) = slot.exists {
-                return Some(exists);
-            }
-            if slot.checking {
-                return None;
-            }
-            slot.checking = self.asynchronous;
+        let item = self.item(provider, field);
+        if let Some(known) = item.known_saved() {
+            return Some(known);
         }
         if !self.asynchronous {
-            let found = self.backend.exists(SCOPE, &account);
-            settle(&self.slots, account.clone(), found);
-            return self.slots().get(&account).and_then(|slot| {
-                if slot.loaded {
-                    Some(slot.value.is_some())
-                } else {
-                    slot.exists
-                }
-            });
+            return Some(item.is_saved());
         }
-        let (backend, slots, on_ready) = (
-            Arc::clone(&self.backend),
-            Arc::clone(&self.slots),
-            Arc::clone(&self.on_ready),
-        );
+        let account = account(provider, field);
+        if !lock(&self.checking).insert(account.clone()) {
+            return None;
+        }
+        let (checking, on_ready) = (Arc::clone(&self.checking), Arc::clone(&self.on_ready));
         std::thread::spawn(move || {
-            let found = backend.exists(SCOPE, &account);
-            settle(&slots, account, found);
+            item.is_saved();
+            lock(&checking).remove(&account);
             let ready = lock(&on_ready).clone();
             if let Some(ready) = ready {
                 ready();
@@ -263,31 +227,12 @@ impl SnapshotSecrets {
             self.remove(provider, field);
             return Ok(());
         }
-        let account = account(provider, field);
-        self.backend.write(SCOPE, &account, value)?;
-        self.slots().insert(
-            account,
-            Slot {
-                loaded: true,
-                value: Some(value.to_owned()),
-                ..Slot::default()
-            },
-        );
-        Ok(())
+        self.item(provider, field).save(Trimmed(value.to_owned()))
     }
 
     pub fn remove(&self, provider: &str, field: &FieldSpec) {
         // Best effort: the secret is also forgotten here, and a new one replaces it on the next share.
-        let account = account(provider, field);
-        let _ = self.backend.delete(SCOPE, &account);
-        self.slots().insert(
-            account,
-            Slot {
-                loaded: true,
-                value: None,
-                ..Slot::default()
-            },
-        );
+        let _ = self.item(provider, field).remove();
     }
 }
 

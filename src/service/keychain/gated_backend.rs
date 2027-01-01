@@ -1,9 +1,7 @@
 //! A key backend for tests that can be held inside a call, to show that nothing else waits for
 //! it: a Keychain write or an unlock prompt takes as long as the user does.
 
-use crate::service::keychain::backend::Scope;
-use crate::service::keychain::backend::SecretStoreError;
-use crate::service::keychain::backend::{KeyBackend, MemoryBackend};
+use crate::service::keychain::backend::{KeyBackend, MemoryBackend, Scope, SecretStoreError};
 use crate::service::work_queue::JOB_DEADLINE;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};

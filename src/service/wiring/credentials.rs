@@ -93,18 +93,18 @@ impl Credentials for KeychainCredentials<'_> {
     }
 
     fn cmc(&self) -> Option<String> {
-        api_keys::cmc_api_key_with(self.keys.cmc, &self.env)
+        self.keys.cmc.saved_or_env(&self.env)
     }
 
     fn bitpanda(&self) -> Option<String> {
-        api_keys::bitpanda_api_key_with(self.keys.bitpanda, &self.env)
+        self.keys.bitpanda.saved_or_env(&self.env)
     }
 
     fn twelvedata(&self) -> Option<String> {
-        api_keys::twelvedata_api_key_with(self.keys.twelvedata, &self.env)
+        self.keys.twelvedata.saved_or_env(&self.env)
     }
 
     fn tiingo(&self) -> Option<String> {
-        api_keys::tiingo_api_key_with(self.keys.tiingo, &self.env)
+        self.keys.tiingo.saved_or_env(&self.env)
     }
 }

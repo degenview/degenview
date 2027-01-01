@@ -4,11 +4,11 @@
 //! its secret again.
 //!
 //! The items are in the group the app shares with its alert helper, which reads the sources that
-//! feed alerts while the app is closed. Under `DEGENVIEW_NO_KEYCHAIN` they live in memory.
+//! feed alerts while the app is closed. Each call asks the storage, and nothing is remembered: the
+//! app may have saved or removed a secret since the helper last looked. Under
+//! `DEGENVIEW_NO_KEYCHAIN` they live in memory.
 
-use crate::service::keychain::backend::Scope;
-use crate::service::keychain::backend::SecretStoreError;
-use crate::service::keychain::backend::{KeyBackend, default_backend};
+use crate::service::keychain::backend::{KeyBackend, Scope, SecretStoreError, default_backend};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 

@@ -3,11 +3,9 @@
 //! proxy password is never prompted. Under `DEGENVIEW_NO_KEYCHAIN` it lives in memory for the
 //! session.
 
-use crate::service::keychain::backend::Scope;
-use crate::service::keychain::backend::SecretStoreError;
-use crate::service::keychain::backend::{KeyBackend, default_backend};
-use crate::service::keychain::cached_secret::CachedSecret;
-use std::sync::OnceLock;
+use crate::service::keychain::backend::{KeyBackend, Scope, SecretStoreError, default_backend};
+use crate::service::keychain::cached_item::{CachedItem, Place, Refusals, Refused};
+use std::sync::{Arc, OnceLock};
 
 const SCOPE: Scope = Scope {
     service: "es.nico.degenview.network",
@@ -15,16 +13,25 @@ const SCOPE: Scope = Scope {
 };
 const ACCOUNT: &str = "proxy-password-v1";
 
+/// A password that could not be saved still works until the app quits, and the error says so; one
+/// that could not be removed is not used again in this run.
+const REFUSALS: Refusals = Refusals {
+    save: Refused::CountsForSession,
+    removal: Refused::CountsForSession,
+};
+
 pub struct ProxyPasswordStore {
-    backend: Box<dyn KeyBackend>,
-    secret: CachedSecret,
+    password: CachedItem<String>,
 }
 
 impl ProxyPasswordStore {
     pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
+        Self::over(Arc::from(backend))
+    }
+
+    fn over(backend: Arc<dyn KeyBackend>) -> Self {
         Self {
-            backend,
-            secret: CachedSecret::new(SCOPE, ACCOUNT),
+            password: CachedItem::new(backend, Place::new(SCOPE, ACCOUNT), REFUSALS),
         }
     }
 
@@ -35,33 +42,30 @@ impl ProxyPasswordStore {
 
     /// The saved password. The first read may prompt for Keychain access.
     pub fn read(&self) -> Option<String> {
-        self.secret.read(&*self.backend)
+        self.password.secret()
     }
 
     /// The saved password, asked of the storage again: another process (the app, for the alert
     /// helper) may have changed it since this one read it.
     pub fn read_fresh(&self) -> Option<String> {
-        self.secret.read_fresh(&*self.backend)
+        self.password.secret_fresh()
     }
 
     /// Saves the password as typed (spaces are part of a password); an empty one removes it. If
     /// the storage refuses, the password is still kept for this session and the error says it
     /// was not saved for good.
     pub fn save(&self, password: &str) -> Result<(), SecretStoreError> {
-        if password.is_empty() {
-            return self.remove();
-        }
-        self.secret.save(&*self.backend, password)
+        self.password.save(password.to_owned())
     }
 
     pub fn remove(&self) -> Result<(), SecretStoreError> {
-        self.secret.remove(&*self.backend)
+        self.password.remove()
     }
 
     /// Whether one is saved, without reading it (so without a prompt); a page may ask every
     /// frame.
     pub fn is_saved(&self) -> bool {
-        self.secret.is_saved(&*self.backend)
+        self.password.is_saved()
     }
 }
 
@@ -78,9 +82,10 @@ mod tests {
 
     #[test]
     fn a_fresh_read_sees_what_another_process_wrote() {
-        let store = store();
+        let backend: Arc<dyn KeyBackend> = Arc::new(MemoryBackend::default());
+        let store = ProxyPasswordStore::over(Arc::clone(&backend));
         assert_eq!(store.read(), None, "now cached as absent");
-        store.backend.write(SCOPE, ACCOUNT, "from the app").unwrap();
+        backend.write(SCOPE, ACCOUNT, "from the app").unwrap();
         assert_eq!(store.read(), None, "the cache still says absent");
         assert_eq!(store.read_fresh().as_deref(), Some("from the app"));
         assert_eq!(store.read().as_deref(), Some("from the app"));

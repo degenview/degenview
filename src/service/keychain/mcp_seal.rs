@@ -1,15 +1,14 @@
 //! The key that seals the MCP trust state (`mcp::transport::seal`), kept in the Keychain so that editing
 //! the SQLite file is not enough to add a credential. It is created on first use from the OS
-//! random source and never leaves this process.
+//! random source and never leaves this process. Every load asks the Keychain: what an earlier one
+//! found says nothing of whether the key is there now.
 //!
 //! Under `DEGENVIEW_NO_KEYCHAIN` (and in tests) the host does not seal at all, because a key that
 //! lived in memory would be new on every launch and lock the user out of their own credentials.
 //! On Linux without a Secret Service the key cannot be created, and the host runs unsealed.
 
 use crate::model::encoding::{hex, hex_decode_array};
-use crate::service::keychain::backend::Scope;
-use crate::service::keychain::backend::SecretStoreError;
-use crate::service::keychain::backend::{KeyBackend, KeychainBackend};
+use crate::service::keychain::backend::{KeyBackend, KeychainBackend, Scope, SecretStoreError};
 
 const SCOPE: Scope = Scope {
     service: "es.nico.degenview.mcp",

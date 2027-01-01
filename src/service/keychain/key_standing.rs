@@ -1,8 +1,7 @@
 //! What the app knows about a saved API key without asking the Keychain, readable from a frame.
 //!
 //! A key store answers "is a key saved?" from the Keychain item's attributes, which is a system
-//! call that can block, behind a lock that a save or a prompting read holds across its own call. A
-//! frame can do neither. So each store keeps its answer, and how many times the key changed, in one
+//! call that can block. A frame cannot wait for one. So each store keeps its answer, and how many times the key changed, in one
 //! atomic that the store updates whenever it learns something, and the frame reads that: no lock, no
 //! Keychain. Until the store has looked, the answer is unknown; looking is for a worker (see
 //! [`api_keys::sample_key`](super::api_keys::sample_key)).
