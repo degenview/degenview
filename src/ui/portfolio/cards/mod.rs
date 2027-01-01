@@ -304,7 +304,7 @@ fn describe(card: &PortfolioCard, data: &CardData) -> String {
             )
         }
         CardKind::Allocation => {
-            let slices = crate::ui::portfolio::charts::slices(&data.holdings);
+            let slices = crate::ui::portfolio::charts::allocation::slices(&data.holdings);
             let parts: Vec<String> = slices
                 .iter()
                 .take(5)

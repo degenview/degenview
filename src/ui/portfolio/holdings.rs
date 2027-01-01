@@ -443,7 +443,7 @@ fn summary_band(ui: &mut egui::Ui, input: &HoldingsInput) {
     let slices = if input.is_loading {
         Vec::new()
     } else {
-        charts::slices(input.holdings)
+        charts::allocation::slices(input.holdings)
     };
     let divider = left_end + 28.0;
     let area = Rect::from_min_max(pos2(divider + 28.0, inner.top()), inner.right_bottom());
@@ -568,7 +568,7 @@ fn table_view(
             .iter()
             .map(|row| row.holding.allocation)
             .fold(0.0, f64::max),
-        colors: charts::slices(input.holdings)
+        colors: charts::allocation::slices(input.holdings)
             .into_iter()
             .map(|slice| (slice.id, slice.color))
             .collect(),

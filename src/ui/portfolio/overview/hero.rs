@@ -157,7 +157,7 @@ pub(super) fn hero(
         sparkline(
             ui,
             room,
-            &charts::prepared_points(
+            &charts::history::prepared_points(
                 input.history,
                 input.total_value,
                 state.range,
@@ -171,7 +171,7 @@ pub(super) fn hero(
 /// The value over the range as a line with a fade under it; green when it ends above where it
 /// began, red when below.
 fn sparkline(ui: &Ui, rect: Rect, points: &[PortfolioSnapshot]) {
-    let Some((minimum, maximum)) = charts::value_bounds(points) else {
+    let Some((minimum, maximum)) = charts::history::value_bounds(points) else {
         return;
     };
     if points.len() < 2 {

@@ -10,9 +10,10 @@ use crate::ui::kit::{
     self,
     time_text::{clock_time, date_text},
 };
-use crate::ui::portfolio::charts::{
-    axis_label_indices, date_label, empty_message, hover_index, is_profit, prepared_points,
-    profit_runs, value_bounds,
+use crate::ui::portfolio::charts::empty_message;
+use crate::ui::portfolio::charts::history::{
+    axis_label_indices, date_label, hover_index, is_profit, prepared_points, profit_runs,
+    value_bounds,
 };
 use crate::ui::theme;
 use eframe::egui::{Align2, Color32, Id, Pos2, Rect, Stroke, Ui, Vec2};
