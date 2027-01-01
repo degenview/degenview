@@ -15,7 +15,7 @@ use degenview_market_core::market::bucket::Grid;
 /// ([`Session::exchange_series`]), so a fact of a series belongs here and nowhere else on the
 /// session.
 ///
-/// None of it is rolled back with an unconfirmed tick: only confirmed bars are in it.
+/// None of it is rolled back with an unconfirmed tick.
 #[derive(Default)]
 pub(crate) struct RunningSeries {
     /// The length of the series' bars in Pine's seconds (a month is 30 days): what
@@ -25,7 +25,8 @@ pub(crate) struct RunningSeries {
     /// The confirmed bars of the series, kept only for a script that requests
     /// (`RequestPlan::keeps_bars`): a call site that did not run on a bar still has to see it
     /// (`replay_skipped_bars`). The chart's own bars, or the candles the request has completed.
-    /// Dropped when the run starts over.
+    /// Only confirmed bars are in it, so a tick has nothing to roll back. Dropped when the run starts
+    /// over.
     pub(crate) bars: Log<LoggedBar>,
     /// Every candle of the series, known before the run reached them: the chart's bars as
     /// `load_history` was given them, the live one that follows included as it stood then, or the
@@ -37,11 +38,11 @@ pub(crate) struct RunningSeries {
     /// `Session::reset`, not by a replay that starts over.
     pub(crate) known: Option<Arc<Vec<Kline>>>,
     /// What only a requested series has; None on the chart's own.
-    pub(crate) requested: Option<Requested>,
+    pub(super) requested: Option<Requested>,
 }
 
 /// What a requested series knows of itself and of the code that asked for it.
-pub(crate) struct Requested {
+pub(super) struct Requested {
     /// How many `request.*` expressions the running code is inside of, this one included.
     pub(super) depth: usize,
     /// Where the series' market cuts its periods.
@@ -50,7 +51,7 @@ pub(crate) struct Requested {
     /// (`timeframe.main_period`).
     pub(super) chart_bar_seconds: f64,
     /// The variables of the code that made the request, which the expression may read.
-    pub(crate) globals: FastMap<String, RuntimeValue>,
+    pub(super) globals: FastMap<String, RuntimeValue>,
 }
 
 impl RunningSeries {

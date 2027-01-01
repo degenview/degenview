@@ -11,13 +11,17 @@ use crate::runtime::support::{SecurityKey, SeriesDepth};
 use crate::runtime::types::{BarFlags, RuntimeContext};
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::ast::{Argument, Expression, Statement};
-use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
+use crate::syntax::token::{Diagnostic, SourceRange};
 use crate::time;
 use degenview_market_core::Kline;
 
-use super::arguments::{SecurityRequest, calc_bars_count};
+use super::arguments::{SecurityRequest, SeriesAsked};
 use super::chart_bar::ChartBar;
+use super::errors::refusal;
+use super::evaluate::Evaluation;
+use super::sites::Answer;
 use super::source::AskedOn;
+use super::state::RequestOptions;
 
 impl Session {
     /// `request.security_lower_tf(symbol, timeframe, expression, ...)`.
@@ -28,7 +32,7 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.check_nesting("request.security_lower_tf", range)?;
+        const NAME: &str = "request.security_lower_tf";
         const PARAMETERS: [&str; 7] = [
             "symbol",
             "timeframe",
@@ -38,168 +42,120 @@ impl Session {
             "ignore_invalid_timeframe",
             "calc_bars_count",
         ];
-        let (values, expression) = self.security_arguments(arguments, &PARAMETERS, context)?;
-        let Some(expression) = expression else {
-            return Err(Diagnostic::error(
-                "PINE4024",
-                DiagnosticCategory::Runtime,
-                "request.security_lower_tf needs a symbol, a timeframe and an expression.",
-                range,
-            ));
+        self.check_nesting(NAME, range)?;
+        let (passed, expression) =
+            self.request_arguments(NAME, arguments, &PARAMETERS, context, range)?;
+        // Every intrabar is given as it is: there are no gaps to leave and nothing ahead to read.
+        let options = RequestOptions {
+            gaps_on: false,
+            lookahead_on: false,
+            ..self.hold_options(NAME, site, &passed, context, range)?
         };
-        self.hold_options("request.security_lower_tf", site, &values, context, range)?;
-        if let Some(RuntimeValue::String(text)) = values.get("symbol") {
-            let foreign = !(text.is_empty() || *text == self.symbol.ticker_id);
-            if foreign
-                && !self.requests.source.is_connected()
-                && values.get("ignore_invalid_symbol") != Some(&RuntimeValue::Bool(true))
-            {
-                return Err(self.unserved_symbol(text, range));
-            }
-        }
-        let seconds = values
-            .get("timeframe")
-            .and_then(RuntimeValue::text_value)
-            .and_then(time::seconds_of_timeframe);
-        let recent_bars = calc_bars_count(&values);
-        let symbol = match values.get("symbol") {
-            Some(RuntimeValue::String(text)) if !text.is_empty() => text.clone(),
-            _ => self.symbol.ticker_id.clone(),
-        };
-        let usable = seconds.is_some_and(|seconds| seconds <= self.series.bar_seconds);
-        if !usable
-            && self.series.bar_seconds > 0.0
-            && values.get("ignore_invalid_timeframe") != Some(&RuntimeValue::Bool(true))
+        let named = passed.text("symbol");
+        if let Some(name) = named
+            && !(name.is_empty() || name == self.symbol.ticker_id)
+            && !self.requests.source.is_connected()
+            && !passed.is_true("ignore_invalid_symbol")
         {
-            return Err(Diagnostic::error(
+            return Err(self.unserved_symbol(name, range));
+        }
+        let symbol = named
+            .filter(|name| !name.is_empty())
+            .unwrap_or(&self.symbol.ticker_id)
+            .to_owned();
+        let interval = passed
+            .text("timeframe")
+            .and_then(time::seconds_of_timeframe);
+        let chart_interval = self.series.bar_seconds;
+        if interval.is_none_or(|interval| interval > chart_interval)
+            && chart_interval > 0.0
+            && !passed.is_true("ignore_invalid_timeframe")
+        {
+            return Err(refusal(
                 "PINE4021",
-                DiagnosticCategory::Runtime,
                 "request.security_lower_tf needs a timeframe no longer than the chart's.",
                 range,
             ));
         }
-        if let Some(seconds) = seconds
-            && seconds < self.series.bar_seconds
-            && let Some(candles) = self.lower_timeframe_candles(
-                values.get("symbol"),
-                seconds,
-                recent_bars,
-                &context.flags,
-            )
-        {
-            let (grid, data_delay_ms) = match values.get("symbol") {
-                Some(RuntimeValue::String(text)) => (
-                    self.requests.source.grid(&self.symbol, text),
-                    self.requests.source.delay_ms(&self.symbol, text),
-                ),
-                _ => (self.symbol.grid, self.symbol.data_delay_ms),
-            };
-            let request = SecurityRequest {
-                symbol,
-                interval: seconds,
-                expression,
-                scope: context.scope.clone(),
-                lookahead_on: false,
-                gaps_on: false,
-                recent_bars,
-                foreign: None,
-                asked_end: None,
+        let scope = context.scope.clone();
+        let requesting = |interval, grid, data_delay_ms| SecurityRequest {
+            series: SeriesAsked {
+                symbol: symbol.clone(),
+                interval,
                 grid,
                 data_delay_ms,
+            },
+            expression,
+            scope,
+            options,
+            provided: None,
+        };
+        if let Some(interval) = interval
+            && interval < chart_interval
+            && let Some(candles) =
+                self.finer_candles(&symbol, interval, options.recent_bars, &context.flags)
+        {
+            let source = &self.requests.source;
+            let (grid, delay_ms) = match named {
+                Some(name) => (
+                    source.grid(&self.symbol, name),
+                    source.delay_ms(&self.symbol, name),
+                ),
+                None => (self.symbol.grid, self.symbol.data_delay_ms),
             };
-            return self.serve_intrabars(&candles, &request, site, context);
+            let request = requesting(interval, grid, delay_ms);
+            return self.serve_intrabars(&request, &candles, site, context);
         }
+        let columns = self.tuple_arity(expression, context);
         // The chart's own timeframe: its bars are the candles the count is of.
-        if self.outside_calc_window(recent_bars) {
-            let columns = self.tuple_arity(&expression, context);
-            return Ok(empty_shaped(columns, self));
+        if self.outside_calc_window(options.recent_bars) || interval != Some(chart_interval) {
+            return Ok(self.arrays(columns, Vec::new()));
         }
         // The chart's own timeframe: each chart bar is its own single intrabar.
-        let mut intrabars: Option<RuntimeValue> = None;
-        if let Some(seconds) = seconds
-            && seconds == self.series.bar_seconds
-        {
-            intrabars = Some(self.serve_security(
-                &SecurityRequest {
-                    symbol,
-                    interval: seconds,
-                    expression: expression.clone(),
-                    scope: context.scope.clone(),
-                    lookahead_on: false,
-                    gaps_on: false,
-                    recent_bars,
-                    foreign: None,
-                    asked_end: None,
-                    grid: self.symbol.grid,
-                    data_delay_ms: self.symbol.data_delay_ms,
-                },
-                site,
-                context,
-            )?);
-        }
-        let columns = match &intrabars {
-            Some(RuntimeValue::Tuple(values)) => Some(values.len()),
-            _ => self.tuple_arity(&expression, context),
-        };
-        if let Some(columns) = columns {
-            let Some(RuntimeValue::Tuple(values)) = intrabars else {
-                return Ok(RuntimeValue::Tuple(
-                    (0..columns).map(|_| self.make_array(Vec::new())).collect(),
-                ));
-            };
-            return Ok(RuntimeValue::Tuple(
-                values
-                    .into_iter()
-                    .map(|value| self.make_array(vec![value]))
-                    .collect(),
-            ));
-        }
-        Ok(self.make_array(intrabars.map_or(Vec::new(), |value| vec![value])))
+        let request = requesting(chart_interval, self.symbol.grid, self.symbol.data_delay_ms);
+        let value = self.serve_folded(&request, site, context)?;
+        Ok(match &value {
+            RuntimeValue::Tuple(parts) => self.arrays(Some(parts.len()), vec![value]),
+            // A tuple that has no value yet has no intrabar.
+            _ if columns.is_some() => self.arrays(columns, Vec::new()),
+            _ => self.arrays(None, vec![value]),
+        })
     }
 
-    /// `request.security` to a timeframe finer than the chart's: the expression runs on the chart
-    /// bar's intrabars and the value of the last one stands for the bar, or of the first with
-    /// `lookahead_on`, as in Pine (TradingView probe S1: an AAPL 1D chart reads a `"60"` request's
-    /// 15:30 candle, and its 9:30 one with `lookahead_on`).
-    pub(super) fn serve_finer_security(
+    /// `request.security` to a timeframe finer than the chart's, whichever symbol it is of: the
+    /// expression runs on the chart bar's intrabars and the value of the last one stands for the bar,
+    /// or of the first with `lookahead_on`, as in Pine (TradingView probe S1: an AAPL 1D chart reads
+    /// a `"60"` request's 15:30 candle, and its 9:30 one with `lookahead_on`; probe S5: ETHUSDT
+    /// `"5"` on a live BTCUSDT 1h bar reads its 13:15 candle, and 13:00 with `lookahead_on`).
+    pub(super) fn serve_finer(
         &mut self,
-        request: &SecurityRequest,
+        request: &SecurityRequest<'_>,
         site: usize,
         range: SourceRange,
-        context: &mut RuntimeContext,
+        context: &RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let Some(candles) = self.lower_timeframe_candles(
-            None,
-            request.interval,
-            request.recent_bars,
-            &context.flags,
-        ) else {
-            return Err(Diagnostic::error(
-                "PINE4021",
-                DiagnosticCategory::Runtime,
-                "request.security to a finer timeframe needs that timeframe's candles for this symbol, and none are available.",
-                range,
-            ));
+        let candles = match &request.provided {
+            Some(provided) => provided.candles.clone(),
+            None => {
+                let symbol = self.symbol.ticker_id.clone();
+                let counted = request.options.recent_bars;
+                self.finer_candles(&symbol, request.series.interval, counted, &context.flags)
+                    .ok_or_else(|| {
+                        refusal(
+                            "PINE4021",
+                            "request.security to a finer timeframe needs that timeframe's candles for this symbol, and none are available.",
+                            range,
+                        )
+                    })?
+            }
         };
-        self.serve_finer_series(request, &candles, site, context)
-    }
-
-    /// The expression on the intrabars `candles` (of any symbol) hold for the chart bar: the value of
-    /// the last stands for the bar, or of the first with `lookahead_on`.
-    pub(super) fn serve_finer_series(
-        &mut self,
-        request: &SecurityRequest,
-        candles: &[Kline],
-        site: usize,
-        context: &mut RuntimeContext,
-    ) -> Result<RuntimeValue, Diagnostic> {
-        let intrabars = self.serve_intrabars(candles, request, site, context)?;
-        Ok(self.pick_intrabar(intrabars, request.lookahead_on))
+        let intrabars = self.serve_intrabars(request, &candles, site, context)?;
+        Ok(self.pick_intrabar(intrabars, request.options.lookahead_on))
     }
 
     /// The first or the last element of the array (or of each array of a tuple) `serve_intrabars`
     /// returned.
-    pub(super) fn pick_intrabar(&self, intrabars: RuntimeValue, first: bool) -> RuntimeValue {
+    fn pick_intrabar(&self, intrabars: RuntimeValue, first: bool) -> RuntimeValue {
         match intrabars {
             RuntimeValue::Tuple(items) => RuntimeValue::Tuple(
                 items
@@ -218,22 +174,18 @@ impl Session {
         }
     }
 
-    /// The provider's intrabar candles of the chart's own symbol at `seconds` (`realtime`: the
-    /// request is on a realtime bar, see [`Session::series`]).
-    pub(super) fn lower_timeframe_candles(
+    /// The provider's candles of `symbol` at `interval` seconds, finer than the chart's. None when
+    /// it has none.
+    fn finer_candles(
         &mut self,
-        symbol_value: Option<&RuntimeValue>,
-        seconds: f64,
+        symbol: &str,
+        interval: f64,
         recent_bars: usize,
         flags: &BarFlags,
     ) -> Option<Arc<Vec<Kline>>> {
-        let symbol = match symbol_value {
-            Some(RuntimeValue::String(text)) if !text.is_empty() => text.clone(),
-            _ => self.symbol.ticker_id.clone(),
-        };
         let key = SecurityKey {
-            symbol,
-            interval: seconds,
+            symbol: symbol.to_owned(),
+            interval,
             depth: SeriesDepth::of(recent_bars),
         };
         // Asked of the provider once per run, not once per chart bar.
@@ -241,135 +193,89 @@ impl Session {
             .filter(|candles| !candles.is_empty())
     }
 
-    /// The expression on every intrabar that opens inside the chart bar. `calc_bars_count`
-    /// (`recent_bars`, in intrabars) limits it to the newest intrabars that open before the chart's
-    /// last bar ends, the one still forming included; a chart bar with none of them gets no
+    /// The expression on every intrabar that opens inside the chart bar, as an array.
+    /// `calc_bars_count` (in intrabars) limits it to the newest intrabars that open before the
+    /// chart's last bar ends, the one still forming included; a chart bar with none of them gets no
     /// intrabars, and the expression never runs on the older ones.
-    pub(super) fn serve_intrabars(
+    fn serve_intrabars(
         &mut self,
+        request: &SecurityRequest<'_>,
         candles: &[Kline],
-        request: &SecurityRequest,
         site: usize,
-        context: &mut RuntimeContext,
+        context: &RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.through_site(site, request, context, |session, state, context| {
-            session.evaluate_intrabars(candles, request, state, context)
+        self.through_site(site, request, context, |session, state| {
+            session.evaluate_intrabars(request, candles, state, context)
         })
     }
 
-    pub(super) fn evaluate_intrabars(
+    fn evaluate_intrabars(
         &mut self,
+        request: &SecurityRequest<'_>,
         candles: &[Kline],
-        request: &SecurityRequest,
         state: &mut SecuritySite,
-        context: &mut RuntimeContext,
-    ) -> Result<RuntimeValue, Diagnostic> {
-        let bar = context.bar.clone();
-        // A candle belongs to the chart bar its last instant falls in, the bar running from where it
-        // opens to where it closes (`bar_end`): a stock's daily bar opens with its session, inside
-        // the UTC day its 4h candles are cut on, so the candles that merely open inside it are not
-        // all its own (TradingView probes R2 and R5).
-        let chart = self.chart_bar(&bar, &context.flags);
-        let window_end = self.bar_end(&bar);
-        let (interval, grid) = (request.interval, request.grid);
-        let ends = |candle: &Kline| time::bucket::end(grid, candle.open_time, interval);
-        let low = candles.partition_point(|candle| ends(candle) <= context.time);
-        // Every intrabar is taken in as it comes: the request's own options do not apply to one.
-        let each = SecurityRequest {
-            symbol: request.symbol.clone(),
-            interval,
-            expression: request.expression.clone(),
-            scope: request.scope.clone(),
-            lookahead_on: false,
-            gaps_on: false,
-            recent_bars: 0,
-            foreign: None,
-            asked_end: None,
-            grid,
-            data_delay_ms: request.data_delay_ms,
-        };
-        let series_end = self.history_end_for(request.data_delay_ms);
-        let chart = chart.reading(candles, interval, grid, series_end);
-        let mut results = Vec::new();
+        context: &RuntimeContext,
+    ) -> Result<Answer, Diagnostic> {
+        let (series, bar) = (&request.series, &context.bar);
+        let chart = self.chart_bar(bar, &context.flags).reading(
+            candles,
+            series,
+            self.history_end_for(series.data_delay_ms),
+        );
         let counted = (!self.series.is_requested())
-            .then(|| self.first_counted(candles, &bar, request.recent_bars))
-            .flatten();
-        self.replay_skipped_intrabars(state, candles, &each, counted.unwrap_or(0), bar.open_time)?;
-        let mut index = counted.map_or(low, |first| low.max(first));
-        while index < candles.len() && ends(&candles[index]) <= window_end {
+            .then(|| self.first_counted(candles, bar, request.options.recent_bars))
+            .flatten()
+            .unwrap_or(0);
+        self.replay_skipped_intrabars(state, request, candles, counted, bar.open_time)?;
+        let mut results = Vec::new();
+        // Every intrabar is taken in as it comes: gaps and lookahead choose among the results
+        // (`serve_finer`), not how one is evaluated.
+        for candle in intrabars_of(series, candles, counted, context.time, self.bar_end(bar)) {
             // A candle still forming (the live chart bar's newest intrabar) is a tick: it does not
             // move the site's state on and it is not confirmed (TradingView probe S4: `9`, not `43`).
             // Once the chart bar is confirmed every candle of it is final, the ones that closed
             // since the history was loaded too.
-            let closed = context.flags.is_confirmed || chart.has_closed(&candles[index], interval);
-            let result =
-                self.evaluate_higher_timeframe(state, &candles[index], &each, chart, closed, None)?;
+            let closed = context.flags.is_confirmed || chart.has_closed(candle, series);
+            let evaluation = Evaluation::new(chart, closed);
+            let result = self.evaluate_candle(state, candle, request, evaluation)?;
             results.push(result.hand_out(&mut self.working));
-            index += 1;
         }
         // One array per column when the expression yields a tuple: a literal `[a, b]`, a function that
         // returns one, or whatever the intrabars turned out to produce.
         let columns =
-            self.tuple_arity(&request.expression, context)
+            self.tuple_arity(request.expression, context)
                 .or_else(|| match results.first() {
                     Some(RuntimeValue::Tuple(parts)) => Some(parts.len()),
                     _ => None,
                 });
-        let value = if let Some(columns) = columns {
-            RuntimeValue::Tuple(
-                (0..columns)
-                    .map(|column| {
-                        self.make_array(
-                            results
-                                .iter()
-                                .map(|result| match result {
-                                    RuntimeValue::Tuple(parts) if column < parts.len() => {
-                                        parts[column].clone()
-                                    }
-                                    _ => RuntimeValue::Na,
-                                })
-                                .collect(),
-                        )
-                    })
-                    .collect(),
-            )
-        } else {
-            self.make_array(results)
-        };
-        state.processed_bar = Some(bar.open_time);
-        state.bar_result = SiteValue::capture(value.clone(), &self.working);
-        Ok(value)
+        let handed = self.arrays(columns, results);
+        let kept = SiteValue::capture(handed.clone(), &self.working);
+        Ok(Answer { handed, kept })
     }
 
     /// The intrabars of the bars the call was not reached on, taken into the site's history as
     /// `replay_skipped_bars` does for a higher timeframe: TradingView evaluates the expression on
     /// every one. `counted` is the first candle `calc_bars_count` leaves.
-    pub(super) fn replay_skipped_intrabars(
+    fn replay_skipped_intrabars(
         &mut self,
         state: &mut SecuritySite,
+        request: &SecurityRequest<'_>,
         candles: &[Kline],
-        each: &SecurityRequest,
         counted: usize,
         before: i64,
     ) -> Result<(), Diagnostic> {
-        let (interval, grid) = (each.interval, each.grid);
-        let ends = |candle: &Kline| time::bucket::end(grid, candle.open_time, interval);
-        let series_end = self.history_end_for(each.data_delay_ms);
+        let series = &request.series;
+        let series_end = self.history_end_for(series.data_delay_ms);
         for index in self.skipped_bars(state, before) {
             let LoggedBar { bar, seconds } = self.series.bars[index].clone();
-            let opens = self.bar_opens(bar.open_time);
-            let low = candles.partition_point(|candle| ends(candle) <= opens);
-            let window_end = self.bar_end(&bar);
+            let (opens, ends) = (self.bar_opens(bar.open_time), self.bar_end(&bar));
             let chart = ChartBar::replayed(self.symbol.grid, &bar, seconds, self.history_end())
-                .reading(candles, interval, grid, series_end);
+                .reading(candles, series, series_end);
             let skipped_after = self.series.bars.len() - 1 - index;
-            for candle in candles
-                .iter()
-                .skip(low.max(counted))
-                .take_while(|candle| ends(candle) <= window_end)
-            {
-                let globals = Some(self.variables_as_of(skipped_after));
-                self.evaluate_higher_timeframe(state, candle, each, chart, true, globals)?;
+            for candle in intrabars_of(series, candles, counted, opens, ends) {
+                let variables = Some(self.variables_as_of(skipped_after));
+                let evaluation = Evaluation::complete(chart).with_variables(variables);
+                self.evaluate_candle(state, candle, request, evaluation)?;
             }
         }
         Ok(())
@@ -377,11 +283,7 @@ impl Session {
 
     /// How many values `expression` yields when it is a tuple: a literal `[a, b]`, or a call of a
     /// script function whose last statement is one. None for a single value or when unknown.
-    pub(super) fn tuple_arity(
-        &self,
-        expression: &Expression,
-        context: &RuntimeContext,
-    ) -> Option<usize> {
+    fn tuple_arity(&self, expression: &Expression, context: &RuntimeContext) -> Option<usize> {
         match expression {
             Expression::Tuple(items, _) => Some(items.len()),
             Expression::Call { name, range, .. } => {
@@ -395,21 +297,37 @@ impl Session {
         }
     }
 
-    /// A fresh array holding `items`.
-    pub(super) fn make_array(&mut self, items: Vec<RuntimeValue>) -> RuntimeValue {
-        array::new_array(&mut self.working, items)
+    /// `results`, one per intrabar, as the array the script gets: for a tuple of `columns` values, a
+    /// tuple of one array each, with `na` where a result has no such value.
+    fn arrays(&mut self, columns: Option<usize>, results: Vec<RuntimeValue>) -> RuntimeValue {
+        let Some(columns) = columns else {
+            return array::new_array(&mut self.working, results);
+        };
+        let column = |index: usize| {
+            let values = results.iter().map(|result| match result {
+                RuntimeValue::Tuple(parts) => parts.get(index).cloned().unwrap_or(RuntimeValue::Na),
+                _ => RuntimeValue::Na,
+            });
+            array::new_array(&mut self.working, values.collect())
+        };
+        RuntimeValue::Tuple((0..columns).map(column).collect())
     }
 }
 
-/// A tuple of `columns` empty arrays (or one empty array) for the expression shape when a timeframe
-/// cannot be served.
-pub(super) fn empty_shaped(columns: Option<usize>, session: &mut Session) -> RuntimeValue {
-    match columns {
-        Some(columns) => RuntimeValue::Tuple(
-            (0..columns)
-                .map(|_| array::new_array(&mut session.working, Vec::new()))
-                .collect(),
-        ),
-        None => array::new_array(&mut session.working, Vec::new()),
-    }
+/// The candles of `series` that belong to a chart bar running from `opens` to `ends`, from the
+/// `counted` one on. A candle belongs to the chart bar its last instant falls in: a stock's daily bar
+/// opens with its session, inside the UTC day its 4h candles are cut on, so the candles that merely
+/// open inside it are not all its own (TradingView probes R2 and R5).
+fn intrabars_of<'a>(
+    series: &SeriesAsked,
+    candles: &'a [Kline],
+    counted: usize,
+    opens: i64,
+    ends: i64,
+) -> impl Iterator<Item = &'a Kline> {
+    let first = candles.partition_point(|candle| series.bucket_end(candle.open_time) <= opens);
+    candles
+        .iter()
+        .skip(first.max(counted))
+        .take_while(move |candle| series.bucket_end(candle.open_time) <= ends)
 }

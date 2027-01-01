@@ -2,6 +2,7 @@
 
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::session::Session;
+use crate::runtime::site_value::SiteValue;
 use crate::runtime::state::{SecuritySite, SiteId};
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::RuntimeValue;
@@ -9,12 +10,20 @@ use crate::syntax::token::Diagnostic;
 
 use super::arguments::SecurityRequest;
 
+/// What a request answers a chart bar with.
+pub(super) struct Answer {
+    /// What the script gets: its own copy of a collection or object.
+    pub(super) handed: RuntimeValue,
+    /// What the site keeps of it for a second call on the bar.
+    pub(super) kept: SiteValue,
+}
+
 impl Session {
     /// The state `site` keeps for what `request` asks for.
-    pub(super) fn site_id(
+    fn site_id(
         &mut self,
         site: usize,
-        request: &SecurityRequest,
+        request: &SecurityRequest<'_>,
         context: &RuntimeContext,
     ) -> SiteId {
         SiteId {
@@ -22,23 +31,19 @@ impl Session {
             context: self
                 .requests
                 .asked
-                .series_index(&request.symbol, request.interval),
+                .series_index(&request.series.symbol, request.series.interval),
         }
     }
 
-    /// Runs `evaluate` on what the call site `site` remembers of `request`'s series, taken out of the chart's state
-    /// meanwhile and put back however it ends: a rewind keeps only the sites it finds. A second
-    /// call on one chart bar gets the first one's answer.
+    /// Answers the request with what `evaluate` makes of the state the call site `site` keeps for it,
+    /// which is out of the chart's state meanwhile and goes back however it ends: a rewind keeps only
+    /// the sites it finds. A second call on one chart bar gets the first one's answer.
     pub(super) fn through_site(
         &mut self,
         site: usize,
-        request: &SecurityRequest,
-        context: &mut RuntimeContext,
-        evaluate: impl FnOnce(
-            &mut Self,
-            &mut SecuritySite,
-            &mut RuntimeContext,
-        ) -> Result<RuntimeValue, Diagnostic>,
+        request: &SecurityRequest<'_>,
+        context: &RuntimeContext,
+        evaluate: impl FnOnce(&mut Self, &mut SecuritySite) -> Result<Answer, Diagnostic>,
     ) -> Result<RuntimeValue, Diagnostic> {
         let key = self.site_id(site, request, context);
         let mut state = self.working.securities.remove(&key).unwrap_or_default();
@@ -46,14 +51,27 @@ impl Session {
         let value = if state.processed_bar == Some(context.bar.open_time) {
             Ok(state.bar_result.hand_out(&mut self.working))
         } else {
-            evaluate(self, &mut state, context)
+            evaluate(self, &mut state).map(|answer| {
+                state.processed_bar = Some(context.bar.open_time);
+                state.bar_result = answer.kept;
+                answer.handed
+            })
         };
         self.requests.path.pop();
         self.working.securities.insert(key, state);
         value
     }
 
-    /// Where among the series' logged bars those before `before` lie that `state`'s call was not reached on.
+    /// `value`, of a site's state, as the chart bar's answer.
+    pub(super) fn answer(&mut self, value: SiteValue) -> Answer {
+        Answer {
+            handed: value.hand_out(&mut self.working),
+            kept: value,
+        }
+    }
+
+    /// The confirmed bars of the running series before `before` that `state`'s call was not reached on,
+    /// by index.
     pub(super) fn skipped_bars(&self, state: &SecuritySite, before: i64) -> std::ops::Range<usize> {
         let start = state.processed_bar.map_or(0, |seen| {
             self.series
@@ -91,24 +109,5 @@ impl Session {
                 (name.clone(), value)
             })
             .collect()
-    }
-
-    /// Whether the chart bar carries the higher-timeframe value under `gaps_on` (every other bar is
-    /// `na`): the one that closes the candle, which on the live bar is the developing candle's value;
-    /// with `lookahead_on` the one that opens it (TradingView probe S6b, BTCUSDT 1h and a 120 request:
-    /// `-60 / na / -60` and `na / 0 / na` over the last three bars, own symbol and another alike).
-    /// `fresh` is a candle completed on the bar, including one the chart skipped the last bar of.
-    pub(super) fn owns_value(
-        &self,
-        request: &SecurityRequest,
-        fresh: bool,
-        opens: bool,
-        closes_bucket: bool,
-    ) -> bool {
-        if request.lookahead_on {
-            opens
-        } else {
-            fresh || closes_bucket
-        }
     }
 }

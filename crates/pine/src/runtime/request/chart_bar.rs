@@ -6,6 +6,8 @@ use crate::time;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
 
+use super::arguments::SeriesAsked;
+
 /// The chart bar a request is evaluated for, which decides the request's `barstate.*`: the series
 /// the expression runs on is the same run, so a candle is realtime when the chart bar is and the
 /// candle does not end before the chart bar opens (an older candle caught up on a live bar is
@@ -33,9 +35,6 @@ pub(super) struct ChartBar {
     new: bool,
     /// Whether the chart bar closes with this execution, so nothing done on it is rolled back.
     pub(super) confirmed: bool,
-    /// Where the market of the series being read cuts its buckets: the chart's own, or another
-    /// symbol's.
-    series_grid: Grid,
     /// The candles of the series, when the provider holds them (a finer or a foreign request): its
     /// last candle, and the last that closed by the history's end, are not where the chart's own
     /// buckets would put them (a stock has no candle between the close and the next open).
@@ -45,7 +44,7 @@ pub(super) struct ChartBar {
 /// The candles of a requested series that `barstate.islast` and `barstate.islastconfirmedhistory`
 /// name, by open time.
 #[derive(Clone, Copy)]
-pub(super) struct SeriesEdges {
+struct SeriesEdges {
     last: i64,
     last_confirmed: Option<i64>,
 }
@@ -61,7 +60,6 @@ impl ChartBar {
         realtime: false,
         new: true,
         confirmed: true,
-        series_grid: Grid::Utc,
         candles: None,
     };
 
@@ -91,47 +89,39 @@ impl ChartBar {
             realtime: flags.is_realtime,
             new: flags.is_new,
             confirmed: flags.is_confirmed,
-            series_grid: grid,
             candles: None,
         }
     }
 
-    /// This chart bar reading the series `candles` of `interval` seconds, cut on `series_grid`.
-    /// `series_end` is where that series' history ends ([`Session::history_end_for`]).
+    /// This chart bar reading `candles` of `series`, as the provider holds them. `series_end` is
+    /// where that series' history ends ([`Session::history_end_for`]).
     pub(super) fn reading(
         mut self,
         candles: &[Kline],
-        interval: f64,
-        series_grid: Grid,
+        series: &SeriesAsked,
         series_end: Option<i64>,
     ) -> Self {
         if self.loaded_end.is_some() {
             self.history_end = series_end;
             self.loaded_end = series_end;
         }
-        let edges = candles.last().map(|last| SeriesEdges {
+        self.candles = candles.last().map(|last| SeriesEdges {
             last: last.open_time,
             last_confirmed: self.history_end.and_then(|end| {
-                let closed = candles.partition_point(|candle| {
-                    time::bucket::end(series_grid, candle.open_time, interval) <= end
-                });
+                let closed =
+                    candles.partition_point(|candle| series.bucket_end(candle.open_time) <= end);
                 closed.checked_sub(1).map(|index| candles[index].open_time)
             }),
         });
-        Self {
-            candles: edges,
-            series_grid,
-            ..self
-        }
+        self
     }
 
-    /// Whether `candle` of `interval` seconds is complete in the data this run was loaded with: it
-    /// ended by the history's end (always, when that is not known). The one still forming on a live
-    /// chart bar is not, so it is read as a tick and is not confirmed.
-    pub(super) fn has_closed(&self, candle: &Kline, interval: f64) -> bool {
-        self.loaded_end.is_none_or(|end| {
-            time::bucket::end(self.series_grid, candle.open_time, interval) <= end
-        })
+    /// Whether `candle` of `series` is complete in the data this run was loaded with: it ended by the
+    /// history's end (always, when that is not known). The one still forming on a live chart bar is
+    /// not, so it is read as a tick and is not confirmed.
+    pub(super) fn has_closed(&self, candle: &Kline, series: &SeriesAsked) -> bool {
+        self.loaded_end
+            .is_none_or(|end| series.bucket_end(candle.open_time) <= end)
     }
 
     /// A confirmed chart bar before the one now running, replayed for a site the call skipped.
@@ -146,18 +136,17 @@ impl ChartBar {
             end: Self::end_of(grid, bar, seconds),
             history_end,
             loaded_end: history_end,
-            series_grid: grid,
             ..Self::BEFORE_CHART
         }
     }
 
     /// Where the bar closes: the end of its bucket, which is not `open_time + seconds` for a length
     /// that does not divide the day (a 5h bar opened at 20:00 closes at midnight) or a calendar month.
-    pub(super) fn end_of(grid: Grid, bar: &Kline, seconds: f64) -> i64 {
+    fn end_of(grid: Grid, bar: &Kline, seconds: f64) -> i64 {
         time::bucket::bar_end(grid, bar.open_time, seconds)
     }
 
-    /// The bar states of `candle`, a candle of `interval` seconds, evaluated for this chart bar.
+    /// The bar states of `candle` of `series`, evaluated for this chart bar.
     ///
     /// The last confirmed history bar and the last bar belong to the requested series, not to the
     /// chart bar. The last confirmed history bar is the last candle that closed with the history,
@@ -181,11 +170,11 @@ impl ChartBar {
     pub(super) fn flags_of(
         &self,
         candle: &Kline,
-        interval: f64,
+        series: &SeriesAsked,
         commit: bool,
         is_first: bool,
     ) -> BarFlags {
-        let candle_end = time::bucket::end(self.series_grid, candle.open_time, interval);
+        let candle_end = series.bucket_end(candle.open_time);
         let (is_last, is_last_confirmed_history) = match self.candles {
             Some(edges) => (
                 candle.open_time == edges.last,
@@ -195,8 +184,11 @@ impl ChartBar {
                 candle.open_time < self.last_end && self.last_end <= candle_end,
                 self.history_end.is_some_and(|end| {
                     candle_end <= end
-                        && time::bucket::following_end(self.series_grid, candle.open_time, interval)
-                            > end
+                        && time::bucket::following_end(
+                            series.grid,
+                            candle.open_time,
+                            series.interval,
+                        ) > end
                 }),
             ),
         };

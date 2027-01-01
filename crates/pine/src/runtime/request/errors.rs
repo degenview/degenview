@@ -5,11 +5,16 @@ use crate::runtime::support::SecurityKey;
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::time;
 
+/// An error that stops the script at the request.
+pub(super) fn refusal(code: &str, message: impl Into<String>, range: SourceRange) -> Diagnostic {
+    Diagnostic::error(code, DiagnosticCategory::Runtime, message, range)
+}
+
 impl Session {
+    /// The error of a symbol that has no data, or that no provider is there to ask for.
     pub(super) fn unserved_symbol(&self, name: &str, range: SourceRange) -> Diagnostic {
-        Diagnostic::error(
+        refusal(
             "PINE4022",
-            DiagnosticCategory::Runtime,
             if name.is_empty() || !self.requests.source.is_connected() {
                 "request.security only supports the chart's own symbol (syminfo.tickerid) here."
                     .to_owned()
@@ -24,9 +29,8 @@ impl Session {
     /// that the symbol has no data.
     pub(super) fn unserved_series(&self, key: &SecurityKey, range: SourceRange) -> Diagnostic {
         match self.requests.source.unserved_reason(key) {
-            Some(why) => Diagnostic::error(
+            Some(why) => refusal(
                 "PINE4022",
-                DiagnosticCategory::Runtime,
                 format!("No data was loaded for symbol '{}': {why}", key.symbol),
                 range,
             ),
@@ -40,9 +44,8 @@ impl Session {
             time::timeframe_from_seconds(seconds.round() as i64)
                 .unwrap_or_else(|| format!("{seconds}s"))
         };
-        Diagnostic::error(
+        refusal(
             "PINE4021",
-            DiagnosticCategory::Runtime,
             format!(
                 "request.security cannot build a {} candle from the chart's {} bars, which straddle its boundaries, and the data source has no {} candles for this symbol.",
                 label(interval),

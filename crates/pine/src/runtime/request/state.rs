@@ -128,6 +128,23 @@ pub(super) struct RequestOptions {
     pub(super) recent_bars: usize,
 }
 
+impl RequestOptions {
+    /// Whether the chart bar carries the requested value: every bar without `gaps_on`, whose other
+    /// bars are `na`. That is the bar that closes the candle, which on the live bar is the developing
+    /// candle's value; with `lookahead_on` the one that opens it (TradingView probe S6b, BTCUSDT 1h
+    /// and a 120 request: `-60 / na / -60` and `na / 0 / na` over the last three bars, own symbol
+    /// and another alike). `fresh` is a candle completed on the bar, including one the chart skipped
+    /// the last bar of.
+    pub(super) fn carries_value(&self, fresh: bool, opens: bool, closes: bool) -> bool {
+        !self.gaps_on
+            || if self.lookahead_on {
+                opens
+            } else {
+                fresh || closes
+            }
+    }
+}
+
 impl AskedFor {
     /// The index of `symbol` at `interval` seconds among the series asked for.
     pub(super) fn series_index(&mut self, symbol: &str, interval: f64) -> usize {

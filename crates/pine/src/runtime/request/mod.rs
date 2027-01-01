@@ -27,8 +27,9 @@ use crate::runtime::session::Session;
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::RuntimeValue;
 use crate::syntax::ast::Argument;
-use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
+use crate::syntax::token::{Diagnostic, SourceRange};
 
+use self::errors::refusal;
 pub(crate) use self::history::LoadedHistory;
 pub(crate) use self::series::RunningSeries;
 pub(crate) use self::source::AskedOn;
@@ -51,29 +52,21 @@ impl Session {
             // An invalid symbol/timeframe the script asked to ignore: na, shaped like the expression.
             return Ok(RuntimeValue::Na);
         };
-        if let Some(candles) = request.foreign.clone() {
-            // A finer series is read through the chart bar's intrabars, whichever symbol it is of:
-            // the last one stands for the bar, the first with `lookahead_on` (TradingView probe S5:
-            // ETHUSDT `"5"` on a live BTCUSDT 1h bar reads its 13:15 candle, and 13:00 with
-            // `lookahead_on`, as the chart's own symbol does).
-            if request.interval < self.series.bar_seconds {
-                return self.serve_finer_series(&request, &candles, site, context);
-            }
-            return self.serve_foreign(&request, &candles, site, context);
+        if request.series.interval < self.series.bar_seconds {
+            return self.serve_finer(&request, site, range, context);
         }
-        if request.interval < self.series.bar_seconds {
-            return self.serve_finer_security(&request, site, range, context);
+        match &request.provided {
+            Some(provided) => self.serve_provided(&request, provided, site, context),
+            None => self.serve_folded(&request, site, context),
         }
-        self.serve_security(&request, site, context)
     }
 
     /// A request inside another request's expression (`dynamic_requests`) runs against the outer
     /// series; the depth is bounded so a function that requests itself cannot run away.
     fn check_nesting(&self, name: &str, range: SourceRange) -> Result<(), Diagnostic> {
         if self.series.depth() >= SECURITY_NESTING_LIMIT {
-            return Err(Diagnostic::error(
+            return Err(refusal(
                 "PINE4023",
-                DiagnosticCategory::Runtime,
                 format!("{name} is nested more than {SECURITY_NESTING_LIMIT} requests deep."),
                 range,
             ));

@@ -1,10 +1,9 @@
 //! `calc_bars_count`: the newest candles a request is limited to.
 
 use crate::runtime::session::Session;
-use crate::time;
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Grid;
 
+use super::arguments::SeriesAsked;
 use super::fold::newest_first_index;
 
 impl Session {
@@ -22,11 +21,11 @@ impl Session {
         })
     }
 
-    /// Where the newest `count` buckets of `interval` seconds begin among the chart's bars, found by
+    /// Where the newest `count` candles of `series` begin among the chart's bars, found by
     /// counting the buckets the bars fall in, newest first: the loop is bounded by the chart, not by
     /// the script's `calc_bars_count`. No window (`i64::MIN`) inside another request, whose
     /// candles' bar times are not kept.
-    pub(super) fn window_start(&self, grid: Grid, interval: f64, count: usize) -> i64 {
+    pub(super) fn window_start(&self, series: &SeriesAsked, count: usize) -> i64 {
         if self.series.is_requested() {
             return i64::MIN;
         }
@@ -34,7 +33,7 @@ impl Session {
         let mut buckets = 0;
         let mut newest = None;
         for open_time in self.requests.bar_opens.iter().rev() {
-            let bucket = time::bucket::start(grid, *open_time, interval);
+            let bucket = series.bucket_start(*open_time);
             if newest == Some(bucket) {
                 continue;
             }

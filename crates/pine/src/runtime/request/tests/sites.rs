@@ -1,20 +1,18 @@
 //! One call site reading many series, and the arguments it has to keep the same.
 
 use super::*;
-use crate::runtime::request::arguments::calc_bars_count;
+use crate::runtime::request::arguments::Passed;
 use crate::runtime::support::MAX_SERIES_CANDLES;
 use crate::runtime::value::RuntimeValue;
 
 #[test]
 fn calc_bars_count_is_read_once_and_bounded() {
-    let count = |value: RuntimeValue| {
-        calc_bars_count(&HashMap::from([("calc_bars_count".to_owned(), value)]))
-    };
+    let count = |value: RuntimeValue| Passed(vec![("calc_bars_count", value)]).bars_count();
     assert_eq!(count(RuntimeValue::Int(5)), 5);
     assert_eq!(count(RuntimeValue::Int(-3)), 0);
     assert_eq!(count(RuntimeValue::Int(i64::MAX)), MAX_SERIES_CANDLES);
     assert_eq!(count(RuntimeValue::Na), 0);
-    assert_eq!(calc_bars_count(&HashMap::new()), 0);
+    assert_eq!(Passed(Vec::new()).bars_count(), 0);
 }
 
 /// Three symbols of one-minute candles closing at 100.., 200.. and 300..
