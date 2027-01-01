@@ -20,8 +20,11 @@
 // `forwarded_env` is only called on Windows (Linux inherits its environment); tests use it everywhere.
 #[cfg_attr(not(windows), allow(unused_imports))]
 use super::forwarded_env;
-use super::{Progress, STAGING_NAME, Stage, is_writable, keep_only_copy, swap_paths, verify};
+use super::{
+    InstallError, Progress, STAGING_NAME, Stage, is_writable, keep_only_copy, swap_paths, verify,
+};
 use crate::i18n::tr;
+use crate::service::update::archive::ArchiveError;
 use crate::service::update::check::{Release, ReleaseAsset};
 use crate::service::update::{archive, download, tag_signature};
 use std::ffi::OsString;
@@ -54,14 +57,14 @@ impl Prepared {
 }
 
 /// The running executable, when it can be replaced in place.
-pub fn install_target() -> Result<PathBuf, String> {
+pub fn install_target() -> Result<PathBuf, InstallError> {
     // The app cannot replace itself in the sandbox, and does not know where it was installed from.
     if crate::service::system::sandbox::is_flatpak() {
-        return Err(crate::service::system::sandbox::flatpak_update_note().to_owned());
+        return Err(InstallError::Flatpak);
     }
     let exe = std::env::current_exe()
         .and_then(|exe| exe.canonicalize())
-        .map_err(|error| error.to_string())?;
+        .map_err(InstallError::CurrentExe)?;
     // `canonicalize` gives a `\\?\C:\…` path on Windows, which never `starts_with` the plain
     // `C:\…` manifest dir: both are brought to the plain form before they are compared.
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -81,25 +84,32 @@ pub(super) fn plain(path: &Path) -> PathBuf {
 
 /// `exe` itself, unless it sits in a folder an update cannot write to or is a development build
 /// (`cargo run` under `source_root`), which must never replace itself with a release.
-fn target_for(exe: &Path, source_root: &Path) -> Result<PathBuf, String> {
+fn target_for(exe: &Path, source_root: &Path) -> Result<PathBuf, InstallError> {
     if exe.starts_with(source_root) {
-        return Err(tr!("A development build does not update itself.").to_owned());
+        return Err(InstallError::DevelopmentBuild);
     }
-    let parent = exe.parent().ok_or(tr!("The app has no parent folder."))?;
+    let parent = exe.parent().ok_or(InstallError::NoParentFolder)?;
     if !is_writable(parent) {
-        return Err(if cfg!(windows) {
-            tr!(
-                "{folder} is not writable. Move DegenView to a folder you own, such as Documents.",
-                folder = parent.display()
-            )
-        } else {
-            tr!(
-                "{folder} is not writable. Install DegenView in a folder you own, such as ~/.local/bin.",
-                folder = parent.display()
-            )
+        return Err(InstallError::BinaryFolderNotWritable {
+            folder: parent.to_path_buf(),
         });
     }
     Ok(exe.to_path_buf())
+}
+
+/// Names `folder` and a place this system's users do own.
+pub(super) fn folder_not_writable(folder: &Path) -> String {
+    if cfg!(windows) {
+        tr!(
+            "{folder} is not writable. Move DegenView to a folder you own, such as Documents.",
+            folder = folder.display()
+        )
+    } else {
+        tr!(
+            "{folder} is not writable. Install DegenView in a folder you own, such as ~/.local/bin.",
+            folder = folder.display()
+        )
+    }
 }
 
 /// Blocking: checks the release tag's signature, then downloads, verifies and unpacks the
@@ -109,24 +119,15 @@ pub fn prepare(
     exe: &Path,
     release: &Release,
     progress: &dyn Fn(Progress),
-) -> Result<Prepared, String> {
-    let asset = release
-        .asset
-        .as_ref()
-        .ok_or(tr!("This release has no download for this computer."))?;
+) -> Result<Prepared, InstallError> {
+    let asset = release.asset.as_ref().ok_or(InstallError::NoDownload)?;
     progress(Progress::new(Stage::Verifying));
-    tag_signature::verify_release_tag(&release.tag).map_err(|error| error.to_string())?;
-    let parent = exe.parent().ok_or(tr!("The app has no parent folder."))?;
+    tag_signature::verify_release_tag(&release.tag)?;
+    let parent = exe.parent().ok_or(InstallError::NoParentFolder)?;
     let staging = parent.join(STAGING_NAME);
     keep_only_copy(&staging, exe)?;
     let _ = std::fs::remove_dir_all(&staging);
-    std::fs::create_dir(&staging).map_err(|error| {
-        tr!(
-            "Could not create {name}: {error}",
-            name = STAGING_NAME,
-            error = error
-        )
-    })?;
+    std::fs::create_dir(&staging).map_err(|error| InstallError::CreateStaging { error })?;
     prepare_in(&staging, exe, asset, progress).inspect_err(|_| {
         let _ = std::fs::remove_dir_all(&staging);
     })
@@ -137,7 +138,7 @@ fn prepare_in(
     exe: &Path,
     asset: &ReleaseAsset,
     progress: &dyn Fn(Progress),
-) -> Result<Prepared, String> {
+) -> Result<Prepared, InstallError> {
     progress(Progress::new(Stage::Downloading));
     // One report per percent: the callback takes a lock and wakes the UI.
     let reported = std::cell::Cell::new(u64::MAX);
@@ -146,8 +147,7 @@ fn prepare_in(
         if reported.replace(percent) != percent {
             progress(Progress::downloading(received, asset.size));
         }
-    })
-    .map_err(|error| error.to_string())?;
+    })?;
     verify(&bytes, asset)?;
 
     progress(Progress::new(Stage::Unpacking));
@@ -164,7 +164,7 @@ fn prepare_in(
 /// this CPU: a zip holding `degenview.exe` on Windows, a tarball holding `degenview` elsewhere.
 /// Two definitions rather than a `cfg!` branch: each calls functions that only exist on its own OS.
 #[cfg(windows)]
-fn unpack(bytes: &[u8], dest_dir: &Path) -> Result<PathBuf, String> {
+fn unpack(bytes: &[u8], dest_dir: &Path) -> Result<PathBuf, ArchiveError> {
     archive::precheck(bytes)?;
     let exe = archive::extract_exe(bytes, dest_dir)?;
     archive::check_exe(&exe)?;
@@ -172,7 +172,7 @@ fn unpack(bytes: &[u8], dest_dir: &Path) -> Result<PathBuf, String> {
 }
 
 #[cfg(not(windows))]
-fn unpack(bytes: &[u8], dest_dir: &Path) -> Result<PathBuf, String> {
+fn unpack(bytes: &[u8], dest_dir: &Path) -> Result<PathBuf, ArchiveError> {
     let binary = archive::extract_tar_gz_binary(bytes, dest_dir)?;
     archive::check_elf(&binary)?;
     Ok(binary)
@@ -180,36 +180,27 @@ fn unpack(bytes: &[u8], dest_dir: &Path) -> Result<PathBuf, String> {
 
 /// Swaps the prepared exe in. Nothing is started: the app is still running and may yet decide not
 /// to quit (an unsaved-script question); `relaunch` runs once exit is certain.
-pub fn apply(prepared: &Prepared) -> Result<(), String> {
+pub fn apply(prepared: &Prepared) -> Result<(), InstallError> {
     swap(prepared)
 }
 
 /// Starts the new exe, which waits for this process to exit before it opens anything. Call it when
 /// exit is certain; the exe is already in place, so a failure only means nobody reopens the app.
-pub fn relaunch(prepared: &Prepared) -> Result<(), String> {
-    spawn_relaunch(&prepared.exe).map_err(|error| {
-        tr!(
-            "Updated, but could not restart: {error}. Reopen DegenView.",
-            error = error
-        )
-    })
+pub fn relaunch(prepared: &Prepared) -> Result<(), InstallError> {
+    spawn_relaunch(&prepared.exe).map_err(|error| InstallError::Relaunch { error })
 }
 
 /// Starts the running exe again, which waits for this process to exit before it opens anything, for a
 /// change that only applies at startup. Call it when exit is certain, as for `relaunch`.
-pub fn relaunch_running_app() -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
-    spawn_relaunch(&exe).map_err(|error| error.to_string())
+pub fn relaunch_running_app() -> std::io::Result<()> {
+    spawn_relaunch(&std::env::current_exe()?)
 }
 
-fn swap(prepared: &Prepared) -> Result<(), String> {
-    let name = prepared
-        .exe
-        .file_name()
-        .ok_or(tr!("The app has no file name."))?;
+fn swap(prepared: &Prepared) -> Result<(), InstallError> {
+    let name = prepared.exe.file_name().ok_or(InstallError::NoFileName)?;
     let old = prepared.staging.join("old").join(name);
     std::fs::create_dir_all(old.parent().expect("old has a parent"))
-        .map_err(|error| error.to_string())?;
+        .map_err(InstallError::CreateOldFolder)?;
     swap_paths(&prepared.exe, &prepared.new_exe, &old, &|from, to| {
         std::fs::rename(from, to)
     })
@@ -328,16 +319,11 @@ fn predecessor_pid(args: impl Iterator<Item = OsString>) -> Option<u32> {
     None
 }
 
-/// What the new process says when the one it replaces never exited.
-fn predecessor_running() -> &'static str {
-    tr!("The previous DegenView is still running. Close it, then open DegenView again.")
-}
-
 /// Run first thing at startup: when an update started this process, waits (at most
 /// `RELAUNCH_WAIT_MS`) for the one it replaces to exit, so the database is not opened twice. Fails
 /// when that process is still there: the caller must not go on to open the database.
 #[cfg(windows)]
-pub fn wait_for_predecessor() -> Result<(), String> {
+pub fn wait_for_predecessor() -> Result<(), InstallError> {
     match predecessor_pid(std::env::args_os()) {
         Some(pid) => wait_for_pid(pid, RELAUNCH_WAIT_MS),
         None => Ok(()),
@@ -345,7 +331,7 @@ pub fn wait_for_predecessor() -> Result<(), String> {
 }
 
 #[cfg(windows)]
-fn wait_for_pid(pid: u32, millis: u32) -> Result<(), String> {
+fn wait_for_pid(pid: u32, millis: u32) -> Result<(), InstallError> {
     use std::ffi::c_void;
 
     #[link(name = "kernel32")]
@@ -367,18 +353,15 @@ fn wait_for_pid(pid: u32, millis: u32) -> Result<(), String> {
     unsafe { CloseHandle(handle) };
     match result {
         WAIT_OBJECT_0 => Ok(()),
-        WAIT_TIMEOUT => Err(predecessor_running().to_owned()),
-        other => Err(tr!(
-            "Could not wait for the previous DegenView to exit (wait returned {code}).",
-            code = format!("{other:#x}")
-        )),
+        WAIT_TIMEOUT => Err(InstallError::PredecessorRunning),
+        code => Err(InstallError::PredecessorWait { code }),
     }
 }
 
 /// Run first thing at startup: when an update started this process, waits (at most
 /// `RELAUNCH_WAIT_MS`) for the one it replaces to exit, so the database is not opened twice.
 #[cfg(unix)]
-pub fn wait_for_predecessor() -> Result<(), String> {
+pub fn wait_for_predecessor() -> Result<(), InstallError> {
     match predecessor_pid(std::env::args_os()) {
         Some(pid)
             if !wait_until_exited(
@@ -386,7 +369,7 @@ pub fn wait_for_predecessor() -> Result<(), String> {
                 std::time::Duration::from_millis(RELAUNCH_WAIT_MS.into()),
             ) =>
         {
-            Err(predecessor_running().to_owned())
+            Err(InstallError::PredecessorRunning)
         }
         _ => Ok(()),
     }

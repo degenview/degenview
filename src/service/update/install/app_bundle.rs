@@ -2,9 +2,9 @@
 //!
 //! Shared types and checks live in the parent module.
 use super::{
-    Progress, STAGING_NAME, Stage, forwarded_env, is_writable, keep_only_copy, swap_paths, verify,
+    InstallError, Progress, STAGING_NAME, Stage, forwarded_env, is_writable, keep_only_copy,
+    swap_paths, verify,
 };
-use crate::i18n::tr;
 use crate::service::update::check::{Release, ReleaseAsset};
 use crate::service::update::{archive, code_signature, download, tag_signature};
 use std::ffi::OsString;
@@ -35,30 +35,28 @@ impl Prepared {
 }
 
 /// The `.app` bundle this process runs from, when it can be replaced in place.
-pub fn install_target() -> Result<PathBuf, String> {
+pub fn install_target() -> Result<PathBuf, InstallError> {
     if !cfg!(target_os = "macos") {
         // See `sandbox::flatpak_update_note`.
         return Err(if crate::service::system::sandbox::is_flatpak() {
-            crate::service::system::sandbox::flatpak_update_note()
+            InstallError::Flatpak
         } else {
-            tr!("Automatic updates are not available on this platform.")
-        }
-        .to_owned());
+            InstallError::UnsupportedPlatform
+        });
     }
     let exe = std::env::current_exe()
         .and_then(|exe| exe.canonicalize())
-        .map_err(|error| error.to_string())?;
-    let app = bundle_for_executable(&exe)
-        .ok_or_else(|| tr!("DegenView is not running from an app bundle.").to_owned())?;
+        .map_err(InstallError::CurrentExe)?;
+    let app = bundle_for_executable(&exe).ok_or(InstallError::NotInBundle)?;
     if app
         .components()
         .any(|part| part.as_os_str() == "AppTranslocation")
     {
-        return Err(tr!("Move DegenView to the Applications folder first.").to_owned());
+        return Err(InstallError::Translocated);
     }
-    let parent = app.parent().ok_or(tr!("The app has no parent folder."))?;
+    let parent = app.parent().ok_or(InstallError::NoParentFolder)?;
     if !is_writable(parent) {
-        return Err(not_writable_message(&app, parent));
+        return Err(not_writable(&app, parent));
     }
     // An update must be signed by the team that signed this app; without one there is nothing to
     // compare against.
@@ -68,12 +66,13 @@ pub fn install_target() -> Result<PathBuf, String> {
 
 /// Why an app in a read-only folder cannot update. The common case is running it straight from the
 /// disk image it was downloaded in, which the user fixes by dragging it to Applications.
-fn not_writable_message(app: &Path, parent: &Path) -> String {
+fn not_writable(app: &Path, parent: &Path) -> InstallError {
     if app.starts_with("/Volumes") {
-        return tr!("Drag DegenView from the disk image to the Applications folder first.")
-            .to_owned();
+        return InstallError::OnDiskImage;
     }
-    tr!("{folder} is not writable.", folder = parent.display())
+    InstallError::BundleFolderNotWritable {
+        folder: parent.to_path_buf(),
+    }
 }
 
 /// `/…/DegenView.app` for `/…/DegenView.app/Contents/MacOS/DegenView`.
@@ -94,25 +93,16 @@ pub fn prepare(
     app: &Path,
     release: &Release,
     progress: &dyn Fn(Progress),
-) -> Result<Prepared, String> {
-    let asset = release
-        .asset
-        .as_ref()
-        .ok_or(tr!("This release has no download for this computer."))?;
+) -> Result<Prepared, InstallError> {
+    let asset = release.asset.as_ref().ok_or(InstallError::NoDownload)?;
     progress(Progress::new(Stage::Verifying));
-    tag_signature::verify_release_tag(&release.tag).map_err(|error| error.to_string())?;
+    tag_signature::verify_release_tag(&release.tag)?;
     let team_id = code_signature::team_id(app)?;
-    let parent = app.parent().ok_or(tr!("The app has no parent folder."))?;
+    let parent = app.parent().ok_or(InstallError::NoParentFolder)?;
     let staging = parent.join(STAGING_NAME);
     keep_only_copy(&staging, app)?;
     let _ = std::fs::remove_dir_all(&staging);
-    std::fs::create_dir(&staging).map_err(|error| {
-        tr!(
-            "Could not create {name}: {error}",
-            name = STAGING_NAME,
-            error = error
-        )
-    })?;
+    std::fs::create_dir(&staging).map_err(|error| InstallError::CreateStaging { error })?;
     prepare_in(&staging, app, asset, &team_id, progress).inspect_err(|_| {
         let _ = std::fs::remove_dir_all(&staging);
     })
@@ -124,7 +114,7 @@ fn prepare_in(
     asset: &ReleaseAsset,
     team_id: &str,
     progress: &dyn Fn(Progress),
-) -> Result<Prepared, String> {
+) -> Result<Prepared, InstallError> {
     progress(Progress::new(Stage::Downloading));
     // One report per percent: the callback takes a lock and wakes the UI.
     let reported = std::cell::Cell::new(u64::MAX);
@@ -133,15 +123,13 @@ fn prepare_in(
         if reported.replace(percent) != percent {
             progress(Progress::downloading(received, asset.size));
         }
-    })
-    .map_err(|error| error.to_string())?;
+    })?;
     verify(&bytes, asset)?;
 
     progress(Progress::new(Stage::Unpacking));
     archive::precheck(&bytes)?;
     let zip = staging.join("update.zip");
-    std::fs::write(&zip, &bytes)
-        .map_err(|error| tr!("Could not save the download: {error}", error = error))?;
+    std::fs::write(&zip, &bytes).map_err(|error| InstallError::SaveDownload { error })?;
     drop(bytes);
     let extracted = staging.join("new");
     archive::extract(&zip, &extracted)?;
@@ -158,41 +146,35 @@ fn prepare_in(
 
 /// Swaps the prepared bundle in. Nothing is started: the app is still running and may yet decide
 /// not to quit (an unsaved-script question); `relaunch` runs once exit is certain.
-pub fn apply(prepared: &Prepared) -> Result<(), String> {
+pub fn apply(prepared: &Prepared) -> Result<(), InstallError> {
     swap(prepared)
 }
 
 /// Starts the helper that reopens the app once this process has exited. Call it when exit is
 /// certain: the helper starts the new app only after this process is gone, and does not start it at
 /// all if this process is still there when its wait runs out.
-pub fn relaunch(prepared: &Prepared) -> Result<(), String> {
-    spawn_relaunch(Relaunch::Bundle(&prepared.app)).map_err(|error| {
-        // Without the helper nobody would reopen the app; the new bundle is in place regardless.
-        tr!(
-            "Updated, but could not restart: {error}. Reopen DegenView.",
-            error = error
-        )
-    })
+pub fn relaunch(prepared: &Prepared) -> Result<(), InstallError> {
+    // Without the helper nobody would reopen the app; the new bundle is in place regardless.
+    spawn_relaunch(Relaunch::Bundle(&prepared.app))
+        .map_err(|error| InstallError::Relaunch { error })
 }
 
 /// Starts the helper that reopens the running app once this process has exited, for a change that
 /// only applies at startup. Call it when exit is certain, as for `relaunch`.
-pub fn relaunch_running_app() -> Result<(), String> {
-    let exe = std::env::current_exe()
-        .and_then(|exe| exe.canonicalize())
-        .map_err(|error| error.to_string())?;
+pub fn relaunch_running_app() -> std::io::Result<()> {
+    let exe = std::env::current_exe().and_then(|exe| exe.canonicalize())?;
     let bundle = bundle_for_executable(&exe);
     let target = match &bundle {
         Some(app) => Relaunch::Bundle(app),
         None => Relaunch::Executable(&exe),
     };
-    spawn_relaunch(target).map_err(|error| error.to_string())
+    spawn_relaunch(target)
 }
 
-fn swap(prepared: &Prepared) -> Result<(), String> {
+fn swap(prepared: &Prepared) -> Result<(), InstallError> {
     let old = prepared.staging.join("old").join(APP_NAME);
     std::fs::create_dir_all(old.parent().expect("old has a parent"))
-        .map_err(|error| error.to_string())?;
+        .map_err(InstallError::CreateOldFolder)?;
     swap_paths(&prepared.app, &prepared.new_app, &old, &|from, to| {
         std::fs::rename(from, to)
     })
@@ -353,11 +335,13 @@ mod tests {
     #[test]
     fn an_app_run_from_the_disk_image_is_told_to_move_to_applications() {
         let on_image = Path::new("/Volumes/DegenView/DegenView.app");
-        let message = not_writable_message(on_image, on_image.parent().unwrap());
-        assert!(message.contains("Applications"), "{message}");
+        assert_eq!(
+            not_writable(on_image, on_image.parent().unwrap()).to_string(),
+            "Drag DegenView from the disk image to the Applications folder first."
+        );
         let elsewhere = Path::new("/opt/apps/DegenView.app");
         assert_eq!(
-            not_writable_message(elsewhere, elsewhere.parent().unwrap()),
+            not_writable(elsewhere, elsewhere.parent().unwrap()).to_string(),
             "/opt/apps is not writable."
         );
     }

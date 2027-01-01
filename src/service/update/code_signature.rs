@@ -16,26 +16,50 @@ const SPCTL: &str = "/usr/sbin/spctl";
 const TIMEOUT: Duration = Duration::from_secs(120);
 const POLL: Duration = Duration::from_millis(50);
 
+/// Why an app's signature does not let an update go on, in the words the update banner shows.
+#[derive(Debug, thiserror::Error)]
+pub enum SignatureError {
+    /// `codesign` could not be asked about the running app.
+    #[error("{}", tr!("Could not read this app's signature: {error}", error = error))]
+    Unreadable {
+        #[source]
+        error: ToolError,
+    },
+    /// The running app names no Developer ID team an update could be compared against.
+    #[error("{}", tr!("This copy of DegenView is not signed with a Developer ID, so it cannot update itself."))]
+    NotDeveloperId,
+    #[error("{}", tr!("This app's Team ID is not valid."))]
+    InvalidTeamId,
+    #[error("{}", tr!("The download is not signed by the same developer as this app."))]
+    OtherDeveloper,
+    #[error("macOS would not accept the download (it is not notarized).")]
+    NotNotarized,
+    /// The download's signature could not be checked at all.
+    #[error(transparent)]
+    Check(#[from] ToolError),
+}
+
+/// Why `codesign` or `spctl` gave no verdict.
+#[derive(Debug, thiserror::Error)]
+pub enum ToolError {
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    #[error("{}", tr!("checking the signature took too long"))]
+    TimedOut,
+}
+
 /// The Team ID the bundle at `bundle` is signed under, which must be a Developer ID team.
-pub fn team_id(bundle: &Path) -> Result<String, String> {
+pub fn team_id(bundle: &Path) -> Result<String, SignatureError> {
     let output = run(Command::new(CODESIGN)
         .args(["-dv", "--verbose=4"])
         .arg(bundle))
-    .map_err(|error| {
-        tr!(
-            "Could not read this app's signature: {error}",
-            error = error
-        )
-    })?;
-    parse_team_id(&output.text).ok_or_else(|| {
-        tr!("This copy of DegenView is not signed with a Developer ID, so it cannot update itself.")
-            .to_owned()
-    })
+    .map_err(|error| SignatureError::Unreadable { error })?;
+    parse_team_id(&output.text).ok_or(SignatureError::NotDeveloperId)
 }
 
 /// Fails unless `bundle`, and the login item inside it, carry a valid, notarized Developer ID
 /// signature from the team `team_id`.
-pub fn verify_bundle(bundle: &Path, helper: &Path, team_id: &str) -> Result<(), String> {
+pub fn verify_bundle(bundle: &Path, helper: &Path, team_id: &str) -> Result<(), SignatureError> {
     let requirement = requirement(team_id)?;
     for path in [bundle, helper] {
         let output = run(Command::new(CODESIGN)
@@ -43,9 +67,7 @@ pub fn verify_bundle(bundle: &Path, helper: &Path, team_id: &str) -> Result<(), 
             .arg(format!("--test-requirement={requirement}"))
             .arg(path))?;
         if !output.success {
-            return Err(
-                tr!("The download is not signed by the same developer as this app.").to_owned(),
-            );
+            return Err(SignatureError::OtherDeveloper);
         }
     }
     // Gatekeeper's verdict also covers the notarization ticket.
@@ -53,16 +75,16 @@ pub fn verify_bundle(bundle: &Path, helper: &Path, team_id: &str) -> Result<(), 
         .args(["--assess", "--type", "execute"])
         .arg(bundle))?;
     if !output.success {
-        return Err("macOS would not accept the download (it is not notarized).".to_owned());
+        return Err(SignatureError::NotNotarized);
     }
     Ok(())
 }
 
 /// A Developer ID Application signature (Apple's anchor, the Developer ID CA intermediate and the
 /// Developer ID Application leaf) from `team_id`.
-fn requirement(team_id: &str) -> Result<String, String> {
+fn requirement(team_id: &str) -> Result<String, SignatureError> {
     if !is_team_id(team_id) {
-        return Err(tr!("This app's Team ID is not valid.").to_owned());
+        return Err(SignatureError::InvalidTeamId);
     }
     Ok(format!(
         "=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists \
@@ -96,32 +118,25 @@ struct Output {
 
 /// Runs `command` to completion, killing it after `TIMEOUT`. Output stays small enough that the
 /// pipes cannot fill while waiting.
-fn run(command: &mut Command) -> Result<Output, String> {
+fn run(command: &mut Command) -> Result<Output, ToolError> {
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| error.to_string())?;
+        .spawn()?;
     let started = Instant::now();
     loop {
-        if child
-            .try_wait()
-            .map_err(|error| error.to_string())?
-            .is_some()
-        {
+        if child.try_wait()?.is_some() {
             break;
         }
         if started.elapsed() > TIMEOUT {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(tr!("checking the signature took too long").to_owned());
+            return Err(ToolError::TimedOut);
         }
         std::thread::sleep(POLL);
     }
-    let output = child
-        .wait_with_output()
-        .map_err(|error| error.to_string())?;
+    let output = child.wait_with_output()?;
     let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
     text.push_str(&String::from_utf8_lossy(&output.stderr));
     Ok(Output {

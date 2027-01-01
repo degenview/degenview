@@ -16,9 +16,14 @@
 //! renames); an app in a folder the user cannot write to simply is not installable.
 
 use crate::i18n::tr;
+use crate::service::update::archive::ArchiveError;
 use crate::service::update::check::ReleaseAsset;
+#[cfg(not(any(windows, target_os = "linux")))]
+use crate::service::update::code_signature::SignatureError;
+use crate::service::update::download::DownloadError;
+use crate::service::update::tag_signature::TagError;
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 // The macOS strategy: replace the `.app` bundle. Compiled on the other Unixes too, where its
 // install target is refused, so the rest of the crate has one set of functions to call.
@@ -47,7 +52,7 @@ pub use installed_version::sync_installed_version;
 /// Nothing to wait for on macOS: its helper waits for the old process itself, and starts the new
 /// app only once it is gone.
 #[cfg(not(any(windows, target_os = "linux")))]
-pub fn wait_for_predecessor() -> Result<(), String> {
+pub fn wait_for_predecessor() -> Result<(), InstallError> {
     Ok(())
 }
 
@@ -58,6 +63,128 @@ pub fn sync_installed_version() {}
 /// The folder next to the app where an update is downloaded, unpacked and kept until the new
 /// version has started.
 const STAGING_NAME: &str = ".DegenView-update";
+
+/// Why this copy cannot update itself, or why preparing, installing or reopening an update failed,
+/// in the words the update banner shows.
+#[derive(Debug, thiserror::Error)]
+pub enum InstallError {
+    // This copy cannot be replaced in place.
+    #[error("{}", crate::service::system::sandbox::flatpak_update_note())]
+    Flatpak,
+    #[cfg(not(any(windows, target_os = "linux")))]
+    #[error("{}", tr!("Automatic updates are not available on this platform."))]
+    UnsupportedPlatform,
+    /// The running executable could not be found.
+    #[error(transparent)]
+    CurrentExe(std::io::Error),
+    #[cfg(not(any(windows, target_os = "linux")))]
+    #[error("{}", tr!("DegenView is not running from an app bundle."))]
+    NotInBundle,
+    /// macOS runs a quarantined app from a read-only copy until it is moved.
+    #[cfg(not(any(windows, target_os = "linux")))]
+    #[error("{}", tr!("Move DegenView to the Applications folder first."))]
+    Translocated,
+    #[cfg(not(any(windows, target_os = "linux")))]
+    #[error("{}", tr!("Drag DegenView from the disk image to the Applications folder first."))]
+    OnDiskImage,
+    #[cfg(not(any(windows, target_os = "linux")))]
+    #[error("{}", tr!("{folder} is not writable.", folder = folder.display()))]
+    BundleFolderNotWritable { folder: PathBuf },
+    #[cfg(any(windows, target_os = "linux", test))]
+    #[error("{}", portable_binary::folder_not_writable(folder))]
+    BinaryFolderNotWritable { folder: PathBuf },
+    #[cfg(any(windows, target_os = "linux", test))]
+    #[error("{}", tr!("A development build does not update itself."))]
+    DevelopmentBuild,
+    #[error("{}", tr!("The app has no parent folder."))]
+    NoParentFolder,
+    #[cfg(any(windows, target_os = "linux", test))]
+    #[error("{}", tr!("The app has no file name."))]
+    NoFileName,
+
+    // The release could not be fetched, or was refused.
+    #[error("{}", tr!("This release has no download for this computer."))]
+    NoDownload,
+    #[error(transparent)]
+    Tag(#[from] TagError),
+    #[error(transparent)]
+    Download(#[from] DownloadError),
+    #[error("{}", tr!("The download is incomplete."))]
+    Incomplete,
+    #[error("{}", tr!("The download does not match its published checksum."))]
+    ChecksumMismatch,
+    #[error(transparent)]
+    Archive(#[from] ArchiveError),
+    #[cfg(not(any(windows, target_os = "linux")))]
+    #[error(transparent)]
+    Signature(#[from] SignatureError),
+
+    // The files next to the app could not be written or moved.
+    /// The last attempt left the only copy of the app in the staging folder.
+    #[error("{}", tr!(
+        "DegenView is missing from {target} and the previous version is in {old}. Move it back, then try the update again.",
+        target = target.display(),
+        old = old.display()
+    ))]
+    OnlyCopyInStaging { target: PathBuf, old: PathBuf },
+    #[error("{}", tr!("Could not create {name}: {error}", name = STAGING_NAME, error = error))]
+    CreateStaging {
+        #[source]
+        error: std::io::Error,
+    },
+    #[cfg(not(any(windows, target_os = "linux")))]
+    #[error("{}", tr!("Could not save the download: {error}", error = error))]
+    SaveDownload {
+        #[source]
+        error: std::io::Error,
+    },
+    /// The folder that keeps the previous version could not be made.
+    #[error(transparent)]
+    CreateOldFolder(std::io::Error),
+    #[error("{}", tr!("Could not move the current app aside: {error}", error = error))]
+    MoveAside {
+        #[source]
+        error: std::io::Error,
+    },
+    /// The previous version is back where it was.
+    #[error("{}", tr!("Could not install the new app: {error}", error = error))]
+    PutInPlace {
+        #[source]
+        error: std::io::Error,
+    },
+    /// Nothing is at `current` any more.
+    #[error("{}", tr!(
+        "Could not install the new app: {error}. Putting the old one back failed too ({restore}). It is at {old}: move it to {current} to get it back.",
+        error = error,
+        restore = restore,
+        old = old.display(),
+        current = current.display()
+    ))]
+    PutBack {
+        #[source]
+        error: std::io::Error,
+        restore: std::io::Error,
+        old: PathBuf,
+        current: PathBuf,
+    },
+
+    // The new version is in place, but does not take over by itself.
+    #[error("{}", tr!("Updated, but could not restart: {error}. Reopen DegenView.", error = error))]
+    Relaunch {
+        #[source]
+        error: std::io::Error,
+    },
+    /// What the new process says when the one it replaces never exited.
+    #[cfg(any(windows, target_os = "linux", test))]
+    #[error("{}", tr!("The previous DegenView is still running. Close it, then open DegenView again."))]
+    PredecessorRunning,
+    #[cfg(windows)]
+    #[error("{}", tr!(
+        "Could not wait for the previous DegenView to exit (wait returned {code}).",
+        code = format!("{code:#x}")
+    ))]
+    PredecessorWait { code: u32 },
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Stage {
@@ -129,12 +256,12 @@ fn is_writable(dir: &Path) -> bool {
     true
 }
 
-fn verify(bytes: &[u8], asset: &ReleaseAsset) -> Result<(), String> {
+fn verify(bytes: &[u8], asset: &ReleaseAsset) -> Result<(), InstallError> {
     if bytes.len() as u64 != asset.size {
-        return Err(tr!("The download is incomplete.").to_owned());
+        return Err(InstallError::Incomplete);
     }
     if crate::model::encoding::sha256_hex(bytes) != asset.sha256 {
-        return Err(tr!("The download does not match its published checksum.").to_owned());
+        return Err(InstallError::ChecksumMismatch);
     }
     Ok(())
 }
@@ -149,39 +276,32 @@ fn swap_paths(
     new: &Path,
     old: &Path,
     rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
-) -> Result<(), String> {
-    rename(current, old).map_err(|error| {
-        tr!(
-            "Could not move the current app aside: {error}",
-            error = error
-        )
-    })?;
+) -> Result<(), InstallError> {
+    rename(current, old).map_err(|error| InstallError::MoveAside { error })?;
     let Err(error) = rename(new, current) else {
         return Ok(());
     };
     match rename(old, current) {
-        Ok(()) => Err(tr!("Could not install the new app: {error}", error = error)),
-        Err(restore) => Err(tr!(
-            "Could not install the new app: {error}. Putting the old one back failed too ({restore}). It is at {old}: move it to {current} to get it back.",
-            error = error,
-            restore = restore,
-            old = old.display(),
-            current = current.display()
-        )),
+        Ok(()) => Err(InstallError::PutInPlace { error }),
+        Err(restore) => Err(InstallError::PutBack {
+            error,
+            restore,
+            old: old.to_path_buf(),
+            current: current.to_path_buf(),
+        }),
     }
 }
 
 /// Refuses to clear `staging` when it holds the only copy of the app: a swap that failed and could
 /// not put the old one back leaves `staging/old` behind with nothing at `target`, and preparing the
 /// next attempt starts by deleting the staging folder.
-fn keep_only_copy(staging: &Path, target: &Path) -> Result<(), String> {
+fn keep_only_copy(staging: &Path, target: &Path) -> Result<(), InstallError> {
     let old = staging.join("old");
     if std::fs::symlink_metadata(target).is_err() && std::fs::symlink_metadata(&old).is_ok() {
-        return Err(tr!(
-            "DegenView is missing from {target} and the previous version is in {old}. Move it back, then try the update again.",
-            target = target.display(),
-            old = old.display()
-        ));
+        return Err(InstallError::OnlyCopyInStaging {
+            target: target.to_path_buf(),
+            old,
+        });
     }
     Ok(())
 }
@@ -210,7 +330,6 @@ fn forwarded_env(
 mod tests {
     use super::*;
     use std::fs;
-    use std::path::PathBuf;
 
     pub(super) fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
