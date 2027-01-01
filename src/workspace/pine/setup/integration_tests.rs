@@ -64,9 +64,8 @@ impl Window {
         let btc = InstrumentId::new(DataSource::Coinbase, "BTC-USD");
         let chart = workspace.add_chart_for(&btc, &screen.ctx).chart_id;
         // These candles are the market: what the new chart set out to fetch is never taken in.
-        workspace.charts[0].inbox = None;
+        workspace.charts[0].drop_request();
         workspace.charts[0].candles = candles();
-        workspace.charts[0].loading = false;
         let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
         let mut window = Self {
             screen,

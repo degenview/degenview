@@ -10,12 +10,12 @@ use crate::model::annotation::image_content::Content;
 use crate::model::annotation::link_card::{ContentPrefs, Link, LinkCard, LinkMeta};
 use crate::model::{DrawingCommand, Geometry, Tool};
 use crate::service::annotation::link_fetch::{self, FetchError};
-use crate::service::work_queue;
+use crate::service::notify::Notify;
+use crate::service::work_queue::{self, Pending};
 use crate::ui::LinkRequest;
 use crate::ui::drawing::content::sheet::{self, ConsentAction, LinkSheet, LinkSheetAction};
 use crate::workspace::ChartWorkspace;
 use eframe::egui;
-use std::sync::mpsc::{self, Receiver};
 
 /// The sheet that asks for a link: what is typed, and which card it is for.
 pub(in crate::workspace) struct Sheet {
@@ -30,19 +30,20 @@ pub(in crate::workspace) struct Ask {
     drawing_id: u64,
 }
 
-/// What a fetch found, with the card it was for.
-pub(in crate::workspace) struct Fetched {
-    pub chart_id: u64,
-    pub drawing_id: u64,
-    pub link: Link,
-    pub result: Result<LinkMeta, FetchError>,
+/// A fetch on its worker, with the card it is for and the link that card had.
+struct Fetching {
+    chart_id: u64,
+    drawing_id: u64,
+    link: Link,
+    answer: Pending<Result<LinkMeta, FetchError>>,
 }
 
 #[derive(Default)]
 pub(in crate::workspace) struct LinkFlow {
     pub(in crate::workspace) sheet: Option<Sheet>,
     pub(in crate::workspace) consent: Option<Ask>,
-    pub(in crate::workspace) inbox: Option<Receiver<Fetched>>,
+    /// The preview being fetched, if one is.
+    fetching: Option<Fetching>,
 }
 
 impl LinkFlow {
@@ -64,6 +65,29 @@ impl LinkFlow {
         {
             self.sheet = None;
         }
+    }
+
+    /// Puts a fetch for a card out that the test answers; dropping the sender is a worker that
+    /// ended.
+    #[cfg(test)]
+    pub(in crate::workspace) fn put_request_out(
+        &mut self,
+        chart_id: u64,
+        drawing_id: u64,
+        link: &str,
+    ) -> std::sync::mpsc::Sender<Result<LinkMeta, FetchError>> {
+        let (sender, answer) = Pending::by_hand();
+        self.fetching = Some(Fetching {
+            chart_id,
+            drawing_id,
+            link: Link::parse(link).expect("a link"),
+            answer,
+        });
+        sender
+    }
+
+    pub(in crate::workspace) fn is_fetching(&self) -> bool {
+        self.fetching.is_some()
     }
 
     pub(in crate::workspace) fn start(&mut self) {
@@ -251,7 +275,7 @@ impl ChartWorkspace {
 
     /// Asks the service for the preview of one card, on a worker. One at a time.
     fn start_fetch(&mut self, ctx: &egui::Context, chart_id: u64, drawing_id: u64) {
-        if self.content.links.inbox.is_some() {
+        if self.content.links.is_fetching() {
             self.say(tr!("A preview is already being fetched."), true);
             return;
         }
@@ -262,13 +286,11 @@ impl ChartWorkspace {
             return;
         };
         let link = card.link.clone();
-        let (sender, receiver) = mpsc::channel();
-        self.content.links.inbox = Some(receiver);
         self.say(tr!("Fetching the preview…"), false);
-        let ctx = ctx.clone();
         let store = self.store.clone();
-        work_queue::LINKS.submit(move || {
-            let result = link_fetch::fetch(&link, crate::clock::now_ms()).map(|preview| {
+        let asked = link.clone();
+        let answer = work_queue::LINKS.start(Some(Notify::from(ctx)), move || {
+            link_fetch::fetch(&asked, crate::clock::now_ms()).map(|preview| {
                 // The author's picture is kept like any other: stored once by its hash, named
                 // on the preview. If it cannot be stored the preview simply has none.
                 let avatar = preview.avatar.and_then(|picture| {
@@ -279,33 +301,26 @@ impl ChartWorkspace {
                     avatar,
                     ..preview.meta
                 }
-            });
-            let _ = sender.send(Fetched {
-                chart_id,
-                drawing_id,
-                link,
-                result,
-            });
-            ctx.request_repaint();
+            })
+        });
+        self.content.links.fetching = Some(Fetching {
+            chart_id,
+            drawing_id,
+            link,
+            answer,
         });
     }
 
     /// The answer of a fetch, written to the card it was for if that card still has that link.
     pub(in crate::workspace) fn take_fetched(&mut self) {
-        let Some(inbox) = &self.content.links.inbox else {
+        let Some(mut fetched) = self.content.links.fetching.take() else {
             return;
         };
-        let fetched = match inbox.try_recv() {
-            Ok(fetched) => fetched,
-            Err(mpsc::TryRecvError::Empty) => return,
-            Err(mpsc::TryRecvError::Disconnected) => {
-                self.content.links.inbox = None;
-                self.say(FetchError::Network.message(), true);
-                return;
-            }
+        let Some(result) = fetched.answer.poll_or(|| Err(FetchError::Network)) else {
+            self.content.links.fetching = Some(fetched);
+            return;
         };
-        self.content.links.inbox = None;
-        let mut meta = match fetched.result {
+        let mut meta = match result {
             Ok(meta) => meta,
             Err(error) => {
                 self.say(error.message(), true);

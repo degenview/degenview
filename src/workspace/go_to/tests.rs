@@ -17,8 +17,7 @@ fn rig() -> (ChartWorkspace, u64) {
         .chart_id;
     workspace.shared_timeframe = Timeframe::HOUR_1;
     let chart = &mut workspace.charts[0];
-    chart.inbox = None;
-    chart.loading = false;
+    chart.drop_request();
     chart.candles = (0..500)
         .map(|hour| candle(START + hour * HOUR, 100.0))
         .collect();

@@ -3,41 +3,40 @@
 //! A chart owns its overlays' *configuration* (`Chart::overlays`); this hub owns their *data*.
 //! One entry exists per market and timeframe (`InstrumentId::key()`; charts of a tab may be on
 //! different timeframes), however many overlays on however many charts name it, and it lives only while some overlay holds it: removing the last holder drops
-//! the entry, and a request still in flight finds its answer's receiver gone and is discarded.
+//! the entry and its requests with it, and an answer still on its way reaches nobody.
 //!
 //! There is no limit on how many markets are held. What is limited is how many requests run at
 //! once (`MAX_IN_FLIGHT`) and how often each refreshes (it slows as more are active), so a chart
 //! with a hundred overlays loads them in turn instead of starting a hundred requests together, and
 //! a Binance chart with many overlays does not spend its rate limit on refreshes. Hidden overlays
-//! are not fetched. Nothing here blocks: every request runs on the shared work queue and answers
-//! over a channel polled once per frame.
+//! are not fetched. Nothing here blocks: every request runs on the shared work queue and its answer
+//! is polled once per frame.
 //!
-//! The pieces are the chart's own: `service::fetch_klines_live` and `service::fetch_candles`, the same merge
-//! rules for a live bar, the same `OlderHistory` paging gate.
+//! The pieces are the chart's own: [`CandleLoad`] asks, pages back and joins what arrives, over
+//! `service::fetch_klines_live` and `service::fetch_candles`. Which market is asked when, and what
+//! an overlay says of a failure, is decided here.
 
 pub(in crate::workspace) mod actions;
 
+use super::chart::load::{CandleLoad, PageAnswer};
 use super::chart::{CANDLE_LIMIT, is_rationed, rationed_poll};
 use crate::i18n::tr;
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
-use crate::service::custom::changes::Version;
 use crate::service::notify::Notify;
 use crate::service::provider_message;
+use crate::service::work_queue::Job;
 use crate::service::{self, LiveCandles};
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market_core::market;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::feed::SETTLED_POLL;
-use degenview_market_core::market::history::OlderHistory;
-use degenview_market_core::market::live::{LiveFold, LiveMark};
+use degenview_market_core::market::live::LiveMark;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
 use eframe::egui;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Requests (first loads, refreshes and older pages together) that may run at once.
@@ -55,10 +54,10 @@ const SLOW_RETRY_AFTER: Duration = Duration::from_secs(45);
 /// How requests reach the providers. The workspace uses the real services; tests replace it.
 pub(super) trait OverlayBackend: Send + Sync + 'static {
     /// Runs `job` off the UI thread, on `source`'s lane of the work queue.
-    fn submit(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>);
+    fn submit(&self, source: DataSource, symbol: &str, job: Job);
 
     /// [`Self::submit`] for the candles before the ones held.
-    fn submit_older(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
+    fn submit_older(&self, source: DataSource, symbol: &str, job: Job) {
         self.submit(source, symbol, job);
     }
     /// The newest candles, with the base candles of the newest one's bucket when a live feed
@@ -81,11 +80,11 @@ pub(super) trait OverlayBackend: Send + Sync + 'static {
 struct ServiceBackend;
 
 impl OverlayBackend for ServiceBackend {
-    fn submit(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
+    fn submit(&self, source: DataSource, symbol: &str, job: Job) {
         service::work_queue::submit_for_market(source, symbol, job);
     }
 
-    fn submit_older(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
+    fn submit_older(&self, source: DataSource, symbol: &str, job: Job) {
         service::work_queue::submit_for_older(source, symbol, job);
     }
 
@@ -179,28 +178,8 @@ struct Series {
     candles: Arc<Vec<Kline>>,
     revision: u64,
     status: OverlayStatus,
-    /// Bumped by every request and reload; a queued job whose number is stale does nothing.
-    generation: Arc<AtomicU64>,
-    inbox: Option<Receiver<Result<LiveCandles, ProviderError>>>,
-    last_fetch: Option<Instant>,
+    load: CandleLoad<LiveCandles>,
     retry_at: Option<Instant>,
-    older: OlderHistory,
-    older_inbox: Option<Receiver<Result<Vec<Kline>, ProviderError>>>,
-    /// The newest bar the live feed delivered: a refresh begun before it keeps it.
-    live: Option<LiveMark>,
-    /// The version of the user's series the last request read (`service::custom::changes`).
-    data_version: Version,
-    /// How often the past had been rewritten in what the candles were read from.
-    candles_restated: u64,
-    /// The feed revisions of the candles held, of the latest fetch asked and of the page asked, as
-    /// for a chart's (`Chart::candles_feed`).
-    candles_feed: Option<u64>,
-    fetch_feed: u64,
-    older_feed: u64,
-    /// The last answer was that the source lists no such market: it is not streamed.
-    unlisted: bool,
-    /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
-    live_fold: LiveFold,
 }
 
 impl Series {
@@ -224,45 +203,33 @@ impl Series {
             candles: Arc::new(Vec::new()),
             revision: 0,
             status: OverlayStatus::Queued,
-            generation: Arc::new(AtomicU64::new(0)),
-            inbox: None,
-            last_fetch: None,
-            data_version: Version::default(),
-            candles_restated: 0,
-            candles_feed: None,
-            fetch_feed: 0,
-            older_feed: 0,
+            load: CandleLoad::default(),
             retry_at: None,
-            older: OlderHistory::default(),
-            older_inbox: None,
-            live: None,
-            live_fold: LiveFold::default(),
-            unlisted: false,
         }
     }
 
     /// Whether the user's series changed since it was last asked for.
     fn has_news(&self) -> bool {
-        let instrument = &self.instrument;
-        instrument.source.restates_history(&instrument.symbol)
-            && crate::service::custom::changes::version_of(instrument.source, &instrument.symbol)
-                .any
-                != self.data_version.any
+        let InstrumentId { source, symbol } = &self.instrument;
+        source.restates_history(symbol) && self.load.has_news((*source, symbol))
     }
 
     /// The candles held are of a feed no longer served: only a refresh may touch them.
     fn of_another_feed(&self) -> bool {
-        let instrument = &self.instrument;
-        self.candles_feed
-            .is_some_and(|held| held != instrument.source.feed_revision(&instrument.symbol))
+        self.load
+            .of_another_feed((self.instrument.source, &self.instrument.symbol))
+    }
+
+    /// The last answer was that the source lists no such market: it is not streamed.
+    fn is_unlisted(&self) -> bool {
+        self.load
+            .error
+            .as_ref()
+            .is_some_and(ProviderError::is_unknown_symbol)
     }
 
     fn shown(&self) -> bool {
         self.holders.values().any(|holder| holder.visible > 0)
-    }
-
-    fn busy(&self) -> bool {
-        self.inbox.is_some() || self.older_inbox.is_some()
     }
 
     /// The source cannot chart the timeframe: nothing is requested for it.
@@ -305,12 +272,6 @@ impl Series {
         self.candles = Arc::new(new);
         self.revision += 1;
         true
-    }
-
-    /// Forgets what was learnt of the history behind the candles, and any page on its way.
-    fn forget_history(&mut self) {
-        self.older_inbox = None;
-        self.older = OlderHistory::default();
     }
 }
 
@@ -373,7 +334,10 @@ impl OverlayHub {
     }
 
     pub(super) fn in_flight(&self) -> usize {
-        self.series.values().filter(|series| series.busy()).count()
+        self.series
+            .values()
+            .filter(|series| series.load.is_busy())
+            .count()
     }
 
     /// The data of `instrument` in the bars of `cut`, if any overlay holds it.
@@ -463,17 +427,15 @@ impl OverlayHub {
         }
     }
 
-    /// Drops the markets among `old` that no overlay holds any more. Bumping the generation turns
-    /// a job not yet started into a no-op; one that has started answers a receiver that is gone.
+    /// Drops the markets among `old` that no overlay holds any more, and their requests with them.
     fn prune(&mut self, old: Option<Holding>) {
         for key in old.iter().flat_map(Holding::keys) {
             if self
                 .series
                 .get(&key)
                 .is_some_and(|series| series.holders.is_empty())
-                && let Some(series) = self.series.remove(&key)
             {
-                series.generation.fetch_add(1, Ordering::AcqRel);
+                self.series.remove(&key);
             }
         }
     }
@@ -500,14 +462,14 @@ impl OverlayHub {
         // First loads, then older pages, then refreshes; within each, the longest waiting first.
         let mut due: Vec<(u8, Option<Instant>, SeriesKey)> = Vec::new();
         for (key, series) in &self.series {
-            if !series.shown() || series.busy() || series.blocked() {
+            if !series.shown() || series.load.is_busy() || series.blocked() {
                 continue;
             }
             let news = series.has_news();
             if series.retry_at.is_some_and(|at| now < at) && !news {
                 continue;
             }
-            let class = match series.last_fetch {
+            let class = match series.load.asked_at() {
                 None => 0,
                 Some(_) if news => 2,
                 Some(_) if wants_older(series, series.timeframe, now) => 1,
@@ -518,14 +480,14 @@ impl OverlayHub {
                             &series.instrument.symbol,
                             active,
                             series.settled(crate::clock::now_ms()),
-                            series.live.map(|mark| mark.age()),
+                            series.load.live.map(|mark| mark.age()),
                         ) =>
                 {
                     2
                 }
                 Some(_) => continue,
             };
-            due.push((class, series.last_fetch, key.clone()));
+            due.push((class, series.load.asked_at(), key.clone()));
         }
         due.sort();
         let backend = self.backend.clone();
@@ -571,14 +533,16 @@ impl OverlayHub {
             }
             let mut candles = (*series.candles).clone();
             let grid = series.grid();
-            let Some(open_time) =
-                series
-                    .live_fold
-                    .apply(grid, series.timeframe, base, &mut candles, kline.clone())
-            else {
+            let Some(open_time) = series.load.live_fold.apply(
+                grid,
+                series.timeframe,
+                base,
+                &mut candles,
+                kline.clone(),
+            ) else {
                 continue;
             };
-            series.live = Some(LiveMark::new(open_time, now));
+            series.load.live = Some(LiveMark::new(open_time, now));
             if series.set_candles(candles) {
                 self.version += 1;
             }
@@ -624,7 +588,7 @@ impl OverlayHub {
             .series
             .values()
             .filter(|series| {
-                series.instrument.listing() == listing && series.shown() && !series.unlisted
+                series.instrument.listing() == listing && series.shown() && !series.is_unlisted()
             })
             .map(|series| (series.timeframe, series.instrument.venue_symbol()))
             .collect();
@@ -707,7 +671,7 @@ fn wants_older(series: &Series, timeframe: Timeframe, now: Instant) -> bool {
     };
     !series.of_another_feed()
         && first.open_time > wanted.saturating_add(timeframe.nominal_ms())
-        && series.older.should_request(
+        && series.load.older.should_request(
             crate::service::pages_back(series.instrument.source, timeframe),
             true,
             series.candles.len(),
@@ -722,38 +686,22 @@ fn request_newest(
     ctx: &egui::Context,
     now: Instant,
 ) {
-    let (sender, receiver) = mpsc::channel();
-    let instrument = series.instrument.clone();
+    let InstrumentId { source, symbol } = &series.instrument;
     let market = series.venue_symbol();
     let count = market::history::refresh_count(
-        instrument.source,
-        &instrument.symbol,
+        *source,
+        symbol,
         series.candles.len(),
-        instrument.source.opening_candles(CANDLE_LIMIT),
+        source.opening_candles(CANDLE_LIMIT),
     );
-    series.fetch_feed = instrument.source.feed_revision(&instrument.symbol);
-    series.data_version =
-        crate::service::custom::changes::version_of(instrument.source, &instrument.symbol);
-    let generation = series.generation.fetch_add(1, Ordering::AcqRel) + 1;
-    let current: Weak<AtomicU64> = Arc::downgrade(&series.generation);
-    let (worker, repaint) = (backend.clone(), Notify::from(ctx));
-    backend.submit(
-        instrument.source,
-        &instrument.symbol,
-        Box::new(move || {
-            if !current
-                .upgrade()
-                .is_some_and(|state| state.load(Ordering::Acquire) == generation)
-            {
-                return;
-            }
-            let result = worker.klines(&market, timeframe, count);
-            let _ = sender.send(result);
-            repaint.notify();
-        }),
+    let worker = backend.clone();
+    series.load.ask(
+        (*source, symbol),
+        now,
+        Notify::from(ctx),
+        |job| backend.submit(*source, symbol, job),
+        move || worker.klines(&market, timeframe, count),
     );
-    series.inbox = Some(receiver);
-    series.last_fetch = Some(now);
 }
 
 fn request_older(
@@ -765,150 +713,78 @@ fn request_older(
     let Some(end) = market::history::page_end(&series.candles) else {
         return;
     };
-    series.older_feed = series
-        .instrument
-        .source
-        .feed_revision(&series.instrument.symbol);
-    let (sender, receiver) = mpsc::channel();
+    let InstrumentId { source, symbol } = &series.instrument;
     let market = series.venue_symbol();
-    let (worker, repaint) = (backend.clone(), Notify::from(ctx));
-    backend.submit_older(
-        series.instrument.source,
-        &series.instrument.symbol,
-        Box::new(move || {
-            let page = worker.page(&market, timeframe, end);
-            let _ = sender.send(page);
-            repaint.notify();
-        }),
+    let (worker, asked) = (backend.clone(), market.clone());
+    series.load.ask_page(
+        market,
+        timeframe,
+        Notify::from(ctx),
+        |job| backend.submit_older(*source, symbol, job),
+        move || worker.page(&asked, timeframe, end),
     );
-    series.older.started();
-    series.older_inbox = Some(receiver);
 }
 
 fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> bool {
-    let Some(receiver) = &series.inbox else {
+    let source = series.instrument.source;
+    let Some(answer) = series.load.take(source) else {
         return false;
     };
-    let result = match receiver.try_recv() {
-        Ok(result) => result,
-        Err(mpsc::TryRecvError::Empty) => return false,
-        Err(mpsc::TryRecvError::Disconnected) => {
-            Err(ProviderError::interrupted(series.instrument.source))
-        }
-    };
-    series.inbox = None;
-    match result {
+    let restates = source.restates_history(&series.instrument.symbol);
+    match answer {
         Ok(fresh) => {
-            let limit = market::history::refresh_count(
-                series.instrument.source,
-                &series.instrument.symbol,
-                fresh.candles.len(),
-                series.instrument.source.opening_candles(CANDLE_LIMIT),
-            );
-            let feed = series.fetch_feed;
-            let another_feed = series.candles_feed.replace(feed).is_some_and(|held| {
-                held != feed
-                    || feed
-                        != series
-                            .instrument
-                            .source
-                            .feed_revision(&series.instrument.symbol)
-            });
-            let live_open = series
-                .live
-                .zip(series.last_fetch)
-                .and_then(|(mark, begun)| mark.guard_for(begun))
-                .filter(|_| !another_feed);
             let grid = series.grid();
-            let merged = series.live_fold.merge_fetched(
+            // An overlay feeds no script, so a source that may rewrite replaces what is held.
+            let joined = series.load.join(
+                (source, &series.instrument.symbol),
                 grid,
                 timeframe,
-                fresh.candles,
-                fresh.bars,
-                if another_feed { &[] } else { &series.candles },
-                live_open,
-                limit as usize,
-            );
-            // An overlay feeds no script, so a source that may rewrite replaces what is held,
-            // as does another feed's answer.
-            let refreshed = market::history::refreshed(
-                series.instrument.source,
                 &series.candles,
-                merged,
-                another_feed
-                    || series
-                        .instrument
-                        .source
-                        .restates_history(&series.instrument.symbol),
+                (fresh.candles, fresh.bars),
+                restates,
             );
-            if refreshed.restarted || another_feed {
-                series.forget_history();
-            } else if series.data_version.restated != series.candles_restated {
-                series.older.rewritten();
+            if joined.rewritten {
+                series.load.older.rewritten();
             }
-            series.candles_restated = series.data_version.restated;
-            series.set_candles(refreshed.candles);
+            series.set_candles(joined.candles);
             series.status = OverlayStatus::Ready;
             series.retry_at = None;
-            series.unlisted = false;
         }
         // No candle of the source reaches this timeframe: asking again would change nothing, so
-        // the overlay waits for another timeframe (`reset`) instead of being retried.
+        // the overlay waits for another timeframe instead of being retried.
         Err(error) if error.is_unsupported_interval() => {
             series.status = OverlayStatus::Blocked(provider_message::message(&error).into());
             series.retry_at = None;
         }
         Err(error) => {
             // The user's data was cleared or replaced by nothing: what was drawn is gone.
-            if series
-                .instrument
-                .source
-                .restates_history(&series.instrument.symbol)
-                && error.kind == ErrorKind::NoData
-            {
+            if restates && error.kind == ErrorKind::NoData {
                 series.set_candles(Vec::new());
-                series.forget_history();
+                series.load.forget_history();
             }
-            series.unlisted = error.is_unknown_symbol();
             series.status = OverlayStatus::Error(provider_message::message(&error).into());
-            series.retry_at =
-                Some(now + retry_after(series.instrument.source, &series.instrument.symbol));
+            series.retry_at = Some(now + retry_after(source, &series.instrument.symbol));
         }
     }
     true
 }
 
 fn receive_older(series: &mut Series, now: Instant) -> bool {
-    let Some(receiver) = &series.older_inbox else {
-        return false;
-    };
-    let result = match receiver.try_recv() {
-        Ok(result) => result,
-        Err(mpsc::TryRecvError::Empty) => return false,
-        Err(mpsc::TryRecvError::Disconnected) => {
-            Err(ProviderError::interrupted(series.instrument.source))
-        }
-    };
-    series.older_inbox = None;
-    let feed = series
-        .instrument
-        .source
-        .feed_revision(&series.instrument.symbol);
-    if series.older_feed != feed {
-        series.older.abandoned();
-        return true;
-    }
-    match result {
-        Ok(page) => {
+    let (instrument, session, timeframe) = (&series.instrument, series.session, series.timeframe);
+    let shown = || (instrument.venue_symbol().in_session(session), timeframe);
+    match series.load.take_page(shown) {
+        PageAnswer::NotYet => return false,
+        PageAnswer::Outdated => {}
+        PageAnswer::Arrived(Ok(page)) => {
             let mut candles = (*series.candles).clone();
             let added = market::history::prepend(&mut candles, page);
-            series.older.arrived(added);
+            series.load.older.arrived(added);
             if added > 0 {
                 series.candles = Arc::new(candles);
                 series.revision += 1;
             }
         }
-        Err(_) => series.older.failed(now),
+        PageAnswer::Arrived(Err(_)) => series.load.older.failed(now),
     }
     true
 }

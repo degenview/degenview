@@ -10,7 +10,7 @@ const HOUR: i64 = 3_600_000;
 /// runs them, so a test can change the world between a request and its answer.
 #[derive(Default)]
 struct Fake {
-    jobs: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
+    jobs: Mutex<Vec<Job>>,
     calls: Mutex<Vec<String>>,
     answers: Mutex<HashMap<String, Result<Vec<Kline>, ProviderError>>>,
     pages: Mutex<HashMap<String, Vec<Kline>>>,
@@ -41,7 +41,7 @@ impl Fake {
 }
 
 impl OverlayBackend for Fake {
-    fn submit(&self, _: DataSource, _: &str, job: Box<dyn FnOnce() + Send>) {
+    fn submit(&self, _: DataSource, _: &str, job: Job) {
         self.jobs.lock().unwrap().push(job);
     }
 
@@ -845,7 +845,7 @@ fn hours(hub: &OverlayHub) -> Vec<i64> {
 fn a_page_asked_on_another_feed_is_not_put_before_the_candles() {
     let (mut hub, fake, now) = paging_hub();
     for series in hub.series.values_mut() {
-        series.older_feed = u64::MAX;
+        series.load.page_is_of_another_feed();
     }
     fake.run_jobs();
     hub.poll(&egui::Context::default(), now);
@@ -858,8 +858,8 @@ fn a_page_asked_on_another_feed_is_not_put_before_the_candles() {
 fn an_overlay_still_paging_is_refreshed_after_the_feed_moved() {
     let (mut hub, fake, now) = paging_hub();
     for series in hub.series.values_mut() {
-        series.older_feed = u64::MAX;
-        series.candles_feed = Some(u64::MAX);
+        series.load.page_is_of_another_feed();
+        series.load.hold_another_feed();
     }
     fake.run_jobs();
     hub.poll(&egui::Context::default(), now);
@@ -878,7 +878,7 @@ fn an_overlay_of_another_feed_keeps_nothing_of_the_one_held() {
     hub.poll(&egui::Context::default(), now);
     assert_eq!(hours(&hub).first(), Some(&2));
     for series in hub.series.values_mut() {
-        series.candles_feed = Some(u64::MAX);
+        series.load.hold_another_feed();
     }
     // No page is asked while the candles held are of a feed no longer served.
     hub.poll(&egui::Context::default(), now);
@@ -889,4 +889,91 @@ fn an_overlay_of_another_feed_keeps_nothing_of_the_one_held() {
     fake.run_jobs();
     hub.poll(&egui::Context::default(), later);
     assert_eq!(hours(&hub), [11]);
+}
+
+/// Another broker clock makes every bar read from MetaTrader wrong: none of them stays beside the
+/// new ones, as on a chart.
+#[test]
+fn an_overlay_whose_past_was_rewritten_keeps_none_of_it() {
+    let (mut hub, fake, now) = paging_hub();
+    fake.run_jobs();
+    hub.poll(&egui::Context::default(), now);
+    assert_eq!(hours(&hub).first(), Some(&2));
+    let later = now + refresh_after(DataSource::Binance, "ETHUSDT", 1, false, None);
+    fake.answer("ETHUSDT", Ok(vec![candle(11 * HOUR, 3.0)]));
+    hub.poll(&egui::Context::default(), later);
+    for series in hub.series.values_mut() {
+        let (any, restated) = (1, 1);
+        series
+            .load
+            .set_asked_version(crate::service::custom::changes::Version { any, restated });
+    }
+    fake.run_jobs();
+    hub.poll(&egui::Context::default(), later);
+    assert_eq!(hours(&hub), [11]);
+}
+
+/// The worker that had a compared market's request ends without an answer.
+#[test]
+fn a_lost_request_is_an_error_asked_again_after_the_back_off() {
+    let (mut hub, fake) = hub();
+    let now = Instant::now();
+    frame(&mut hub, 1, &overlays(&["ETHUSDT"]), now);
+    fake.jobs.lock().unwrap().clear();
+    hub.poll(&egui::Context::default(), now);
+    let feed = hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1).unwrap();
+    assert!(matches!(feed.status, OverlayStatus::Error(_)));
+    assert_eq!((hub.in_flight(), fake.pending()), (0, 0), "not at once");
+    hub.poll(&egui::Context::default(), now + RETRY_AFTER);
+    assert_eq!(fake.pending(), 1);
+}
+
+#[test]
+fn a_lost_page_leaves_the_candles_and_is_asked_again_later() {
+    let (mut hub, fake, now) = paging_hub();
+    assert_eq!(fake.pending(), 1);
+    fake.jobs.lock().unwrap().clear();
+    hub.poll(&egui::Context::default(), now);
+    let feed = hub.feed(&market("ETHUSDT"), Timeframe::HOUR_1).unwrap();
+    assert_eq!(feed.status, OverlayStatus::Ready);
+    assert_eq!((hours(&hub), fake.pending()), (vec![10, 11], 0));
+    hub.poll(
+        &egui::Context::default(),
+        now + market::history::RETRY_AFTER,
+    );
+    assert_eq!(fake.pending(), 1);
+}
+
+/// An answer wakes the window its request was made in and the main one. A job nobody waits for any
+/// more wakes none.
+#[test]
+fn an_answer_wakes_the_window_that_asked_and_a_dropped_request_wakes_none() {
+    use crate::host::testing::{asked, frame as window_frame, rest, second, two_windows};
+    let ctx = two_windows();
+    let (hub, fake) = hub();
+    let hub = std::cell::RefCell::new(hub);
+    let now = Instant::now();
+    let ask = |chart: u64, symbol: &str| {
+        window_frame(&ctx, second(), true, |ctx| {
+            let mut hub = hub.borrow_mut();
+            hub.sync_chart(
+                chart,
+                &overlays(&[symbol]),
+                Timeframe::HOUR_1,
+                Some(10 * HOUR),
+            );
+            hub.poll(ctx, now);
+        });
+        rest(&ctx, true);
+    };
+    ask(1, "ETHUSDT");
+    fake.run_jobs();
+    assert_eq!(asked(&ctx), [true, true]);
+
+    rest(&ctx, true);
+    ask(2, "SOLUSDT");
+    hub.borrow_mut().forget_chart(2);
+    assert_eq!(fake.pending(), 1);
+    fake.run_jobs();
+    assert_eq!(asked(&ctx), [false, false]);
 }

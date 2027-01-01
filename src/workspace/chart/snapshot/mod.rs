@@ -4,7 +4,7 @@
 //! and the result is tessellated, all on the UI thread within one frame, from the very data the
 //! chart on screen is drawn from. Everything slow (the save panel, rasterizing, the PNG, the
 //! upload) then runs on a worker (`service::snapshot::job`) holding no workspace lock, and the
-//! outcome comes back through a channel polled each frame. The clipboard and the browser are the
+//! outcome comes back through a `Pending` polled each frame. The clipboard and the browser are the
 //! window's to drive, so they run here, when the outcome arrives, and a message only says what
 //! has happened.
 
@@ -15,7 +15,7 @@ use crate::service::notify::Notify;
 use crate::service::snapshot::job::{self, Outcome, Retry, SystemBackend};
 use crate::service::snapshot::providers::Destination;
 use crate::service::snapshot::raster;
-use crate::service::work_queue;
+use crate::service::work_queue::{self, Pending};
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::snapshot_studio::capture::ChartParts;
@@ -32,12 +32,12 @@ mod studio;
 pub(in crate::workspace) mod select_tests;
 
 /// The PNG of a picture made for an agent, or why it could not be made.
-pub type PngReceiver = Receiver<Result<Vec<u8>, String>>;
+pub type PendingPng = Pending<Result<Vec<u8>, String>>;
 
 /// A snapshot being made on a worker.
 struct Running {
     action: SnapshotAction,
-    receiver: Receiver<Outcome>,
+    outcome: Pending<Outcome>,
     /// What the post says when the snapshot is shared on X.
     title: String,
     timeframe: String,
@@ -300,14 +300,14 @@ impl ChartWorkspace {
 
     /// Starts a picture of chart `chart_id` for an agent: the scene is frozen now, on the UI
     /// thread, and the rasterizing and PNG run on the snapshot worker. The PNG comes back through
-    /// the receiver; nothing is saved, copied or uploaded, and no notice is shown. It is drawn
+    /// the handle; nothing is saved, copied or uploaded, and no notice is shown. It is drawn
     /// as the Settings say (orders and positions only if the user included them) at `scale`.
     pub fn snapshot_png_for_mcp(
         &self,
         ctx: &Context,
         chart_id: u64,
         scale: snapshot::SnapshotScale,
-    ) -> Result<(PngReceiver, SnapshotDimensions), CaptureError> {
+    ) -> Result<(PendingPng, SnapshotDimensions), CaptureError> {
         if !self
             .chart_index(chart_id)
             .is_some_and(|index| self.charts[index].is_market())
@@ -319,17 +319,16 @@ impl ChartWorkspace {
             ..self.snapshot_prefs().options()
         };
         let (scene, dimensions) = self.capture_scene(ctx, chart_id, options)?;
-        let (sender, receiver) = mpsc::channel();
-        work_queue::SNAPSHOTS.submit(move || {
-            let png = raster::rasterize(&scene)
+        // Whoever asked polls for it; no window shows it.
+        let png = work_queue::SNAPSHOTS.start(None, move || {
+            raster::rasterize(&scene)
                 .map_err(|_| "Could not draw the image.".to_owned())
                 .and_then(|image| {
                     crate::service::snapshot::export::encode_png(&image)
                         .map_err(|error| error.message().to_owned())
-                });
-            let _ = sender.send(png);
+                })
         });
-        Ok((receiver, dimensions))
+        Ok((png, dimensions))
     }
 
     fn start_snapshot(
@@ -380,7 +379,7 @@ impl ChartWorkspace {
         );
     }
 
-    /// Hands a picture to the snapshot worker and keeps the receiver the result comes back on.
+    /// Hands a picture to the snapshot worker and keeps the handle the result comes back on.
     fn launch(&mut self, ctx: &Context, launch: Launch) {
         let Launch {
             action,
@@ -391,14 +390,11 @@ impl ChartWorkspace {
             destination,
             studio,
         } = launch;
-        let (sender, receiver) = mpsc::channel();
-        let (done, worker_destination) = (Notify::from(ctx), destination.clone());
+        let worker_destination = destination.clone();
         let stand_in = self.snapshot.backend.clone();
-        work_queue::SNAPSHOTS.submit(move || {
+        let outcome = work_queue::SNAPSHOTS.start(Some(Notify::from(ctx)), move || {
             let backend = stand_in.unwrap_or_else(|| system_backend(worker_destination));
-            let outcome = job::run(action, &scene, &name, &*backend);
-            let _ = sender.send(outcome);
-            done.notify();
+            job::run(action, &scene, &name, &*backend)
         });
         if destination.is_some() {
             // The last result ("Link copied") would sit over the progress notice, at the same place.
@@ -406,7 +402,7 @@ impl ChartWorkspace {
         }
         self.snapshot.running = Some(Running {
             action,
-            receiver,
+            outcome,
             title,
             timeframe,
             destination,
@@ -417,23 +413,17 @@ impl ChartWorkspace {
 
     /// Uploads a kept image again.
     fn retry_snapshot(&mut self, ctx: &Context, waiting: AwaitingRetry) {
-        let (sender, receiver) = mpsc::channel();
-        let (done, destination, retry) = (
-            Notify::from(ctx),
-            waiting.destination.clone(),
-            waiting.retry,
-        );
+        let (destination, retry) = (waiting.destination.clone(), waiting.retry);
         let action = retry.action;
         let stand_in = self.snapshot.backend.clone();
-        work_queue::SNAPSHOTS.submit(move || {
+        let outcome = work_queue::SNAPSHOTS.start(Some(Notify::from(ctx)), move || {
             let backend = stand_in.unwrap_or_else(|| system_backend(Some(destination)));
-            let _ = sender.send(job::retry(retry, &*backend));
-            done.notify();
+            job::retry(retry, &*backend)
         });
         self.context.notice = None;
         self.snapshot.running = Some(Running {
             action,
-            receiver,
+            outcome,
             title: waiting.title,
             timeframe: waiting.timeframe,
             destination: Some(waiting.destination),
@@ -444,20 +434,16 @@ impl ChartWorkspace {
 
     /// Carries out what a finished snapshot asks of the window.
     pub(in crate::workspace) fn poll_snapshot(&mut self, ctx: &Context) {
-        let Some(running) = &self.snapshot.running else {
+        let Some(running) = &mut self.snapshot.running else {
             return;
         };
-        let outcome = match running.receiver.try_recv() {
-            Ok(outcome) => outcome,
-            Err(mpsc::TryRecvError::Empty) => {
-                ctx.request_repaint_after(Duration::from_millis(100));
-                return;
-            }
-            Err(mpsc::TryRecvError::Disconnected) => {
-                self.snapshot.running = None;
-                self.say("The snapshot stopped before it finished.", true);
-                return;
-            }
+        let lost = || Outcome::Failed {
+            message: "The snapshot stopped before it finished.".to_owned(),
+            retry: None,
+        };
+        let Some(outcome) = running.outcome.poll_or(lost) else {
+            ctx.request_repaint_after(Duration::from_millis(100));
+            return;
         };
         let Some(running) = self.snapshot.running.take() else {
             return;
@@ -789,6 +775,23 @@ mod tests {
         assert_eq!(copied, Some([1280, 800]), "the chart at the default 2×");
         assert_eq!(rig.notice(), Some(("Image copied".into(), false)));
         assert!(!rig.workspace.snapshot_busy());
+    }
+
+    #[test]
+    fn a_snapshot_whose_worker_ended_says_so_and_the_next_one_can_start() {
+        let mut rig = rig();
+        // No destination is set up, so asking the stand-in for one panics.
+        rig.workspace
+            .begin_snapshot(&rig.ctx, rig.chart_id, SnapshotAction::Download);
+        rig.finish();
+        let stopped = "The snapshot stopped before it finished.";
+        assert_eq!(rig.notice(), Some((stopped.into(), true)));
+        assert!(rig.workspace.snapshot.retry.is_none());
+
+        rig.workspace
+            .begin_snapshot(&rig.ctx, rig.chart_id, SnapshotAction::CopyImage);
+        rig.finish();
+        assert_eq!(rig.notice(), Some(("Image copied".into(), false)));
     }
 
     #[test]
@@ -1365,7 +1368,7 @@ mod tests {
         assert_eq!(taken.remaining_ms, 3_510_000, "an hour less the 90 seconds");
 
         // The capture owns it: the chart's own data going stale afterwards changes nothing.
-        rig.workspace.charts[index].last_data_ms = Some(0);
+        rig.workspace.charts[index].held.last_data_ms = Some(0);
         assert_eq!(held.countdown, Some(taken));
         assert_eq!(
             parts(&rig).countdown,
@@ -1487,14 +1490,11 @@ mod tests {
         use crate::model::chart::snapshot::SnapshotScale;
         let rig = rig();
         let png_of = |scale| {
-            let (receiver, dimensions) = rig
+            let (png, dimensions) = rig
                 .workspace
                 .snapshot_png_for_mcp(&rig.ctx, rig.chart_id, scale)
                 .expect("the chart can be pictured");
-            let png = receiver
-                .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
-                .expect("the worker answers")
-                .expect("a picture");
+            let png = png.wait().expect("the worker answers").expect("a picture");
             (png, dimensions)
         };
         let (small, small_size) = png_of(SnapshotScale::X1);

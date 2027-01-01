@@ -1490,7 +1490,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   SIP and Yahoo futures, 1D and longer) never prices an order with its close. `sync_paper_quotes` takes the real-time snapshot from
   the watchlist quote book instead (demand owner `paper_quote_owner`), and withholds the price
   while that snapshot is not current.
-- Quote timestamp = candle arrival (`Chart::last_data_ms`), never read time. Prices older than
+- Quote timestamp = candle arrival (`Chart::held.last_data_ms`), never read time. Prices older than
   `watchlist_quote::maximum_age_secs` are withheld; Alpaca prices outside US hours carry
   `is_market_open = false`, so an old close cannot fill.
 - In replay the quote stays live; the ticket's reference follows the replay slice. Unresolved: should

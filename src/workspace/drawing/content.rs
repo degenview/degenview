@@ -14,13 +14,14 @@ use crate::model::Tool;
 use crate::model::annotation::image_content::{Content, ImageContent, MAX_NAME_CHARS};
 use crate::service::annotation::asset_host;
 use crate::service::annotation::ingest::{self, IngestError};
-use crate::service::{system::file_dialog, work_queue};
+use crate::service::notify::Notify;
+use crate::service::system::file_dialog;
+use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
 use crate::ui::drawing::content::sheet::{self, ImageSheet, ImageSheetAction};
 use crate::workspace::ChartWorkspace;
 use eframe::egui::{self, ColorImage};
 use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver};
 
 /// Where a picture comes from.
 pub(in crate::workspace) enum Source {
@@ -63,8 +64,8 @@ pub(in crate::workspace) struct ContentFlow {
     sheet: bool,
     /// The tool the last frame had, to notice a content tool being armed.
     pub(in crate::workspace) last_tool: Tool,
-    inbox: Option<Receiver<Outcome>>,
-    target: Option<Target>,
+    /// The picture being read, and what it is for.
+    reading: Option<(Target, Pending<Outcome>)>,
     /// Why the last picture was refused, for the sheet.
     error: Option<String>,
     /// The Post tool: its sheets and the preview fetch.
@@ -114,7 +115,7 @@ impl ContentFlow {
     }
 
     fn working(&self) -> bool {
-        self.inbox.is_some()
+        self.reading.is_some()
     }
 }
 
@@ -208,15 +209,11 @@ impl ChartWorkspace {
         if self.content.working() {
             return;
         }
-        let (sender, receiver) = mpsc::channel();
-        self.content.inbox = Some(receiver);
-        self.content.target = Some(target);
         self.content.error = None;
-        let (store, ctx) = (self.store.clone(), ctx.clone());
-        work_queue::ASSETS.submit(move || {
-            let _ = sender.send(work(source, &store));
-            ctx.request_repaint();
-        });
+        let store = self.store.clone();
+        let picture =
+            work_queue::ASSETS.start(Some(Notify::from(ctx)), move || work(source, &store));
+        self.content.reading = Some((target, picture));
     }
 
     /// Asks for a picture to replace the one drawing `drawing_id` of chart `chart_id` shows.
@@ -271,18 +268,15 @@ impl ChartWorkspace {
 
     /// The picture a worker finished, if one did.
     fn take_picture(&mut self, ctx: &egui::Context) {
-        let Some(inbox) = &self.content.inbox else {
+        let Some((target, picture)) = &mut self.content.reading else {
             return;
         };
-        let outcome = match inbox.try_recv() {
-            Ok(outcome) => outcome,
-            Err(mpsc::TryRecvError::Empty) => return,
-            Err(mpsc::TryRecvError::Disconnected) => {
-                Outcome::Failed(tr!("The picture could not be read.").to_owned())
-            }
+        let target = *target;
+        let lost = || Outcome::Failed(tr!("The picture could not be read.").to_owned());
+        let Some(outcome) = picture.poll_or(lost) else {
+            return;
         };
-        self.content.inbox = None;
-        let target = self.content.target.take();
+        self.content.reading = None;
         match outcome {
             Outcome::Cancelled => {}
             Outcome::Failed(message) => {
@@ -298,10 +292,10 @@ impl ChartWorkspace {
                 }
                 self.content.sheet = false;
                 match target {
-                    Some(Target::Replace {
+                    Target::Replace {
                         chart_id,
                         drawing_id,
-                    }) => {
+                    } => {
                         // A dialog open on the drawing takes the picture into its draft, so OK
                         // commits it with the rest and Cancel leaves the drawing as it was.
                         match self.tools.properties.as_mut() {
@@ -314,7 +308,7 @@ impl ChartWorkspace {
                             _ => self.content.replace_with = Some((chart_id, drawing_id, content)),
                         }
                     }
-                    Some(Target::Place { at_once }) => {
+                    Target::Place { at_once } => {
                         self.content.pending = Some(Content::Image(content));
                         self.content.place_now = at_once;
                         // The tool is armed so the picture follows the pointer if it is not
@@ -322,7 +316,6 @@ impl ChartWorkspace {
                         self.tools.active = Tool::Image;
                         self.content.last_tool = Tool::Image;
                     }
-                    None => {}
                 }
             }
         }
@@ -392,6 +385,42 @@ impl ChartWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::workspace::test_support::empty_workspace;
+
+    impl ContentFlow {
+        /// Puts a picture out for `target` that the test answers; dropping the sender is a worker
+        /// that ended.
+        fn put_request_out(&mut self, target: Target) -> std::sync::mpsc::Sender<Outcome> {
+            let (sender, picture) = Pending::by_hand();
+            self.reading = Some((target, picture));
+            sender
+        }
+    }
+
+    #[test]
+    fn a_picture_whose_worker_ended_is_refused_where_the_user_looks() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        let message = "The picture could not be read.";
+        let target = Target::Place { at_once: true };
+
+        // Dropped on the window: the chart says so.
+        let worker = workspace.content.put_request_out(target);
+        workspace.take_picture(&ctx);
+        assert!(workspace.content.working() && workspace.context.notice.is_none());
+        drop(worker);
+        workspace.take_picture(&ctx);
+        let notice = workspace.context.notice.take().expect("a notice");
+        assert!(notice.error && notice.text == message);
+        assert!(!workspace.content.working());
+
+        // Asked for in the sheet: the sheet does, and the next picture can be read.
+        workspace.content.sheet = true;
+        drop(workspace.content.put_request_out(target));
+        workspace.take_picture(&ctx);
+        assert_eq!(workspace.content.error.as_deref(), Some(message));
+        assert!(workspace.context.notice.is_none() && !workspace.content.working());
+    }
 
     #[test]
     fn a_file_name_becomes_a_picture_name_without_its_folder_or_extension() {

@@ -295,7 +295,7 @@ fn a_bar_older_than_the_candles_held_goes_to_the_oldest_and_says_so() {
         .iter()
         .find(|candidate| candidate.id == chart)
         .expect("chart");
-    assert!(chart.older_inbox.is_none());
+    assert!(!chart.awaits_page());
 }
 
 #[test]

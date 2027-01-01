@@ -290,7 +290,7 @@ impl ChartWorkspace {
         };
         if !chart.candles.is_empty() {
             self.link_state.probation = None;
-        } else if chart.error.is_some() && !chart.loading {
+        } else if chart.load.error.is_some() && !chart.is_loading() {
             let Some(Probation {
                 market,
                 previous,

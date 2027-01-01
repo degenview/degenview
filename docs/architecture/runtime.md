@@ -17,8 +17,9 @@ every six hours, then exposes availability, byte progress, failure, and restart 
 ## Concurrency
 
 - UI and state coordination run on the app thread. Only `mcp/` has an async runtime.
-- Blocking replaceable REST jobs use `service::work_queue` and `std::sync::mpsc`. Fetch generations
-  discard stale replies.
+- Blocking replaceable REST jobs use `service::work_queue`. A chart's and an overlay's candles go
+  through a `workspace::chart::load::CandleLoad`: a newer request drops the `Pending` of the one
+  before it, so a job that has not begun is skipped and a late answer reaches nobody.
 - One-answer jobs started from a frame (searches, test connections, file dialogs, uploads) return a
   `work_queue::Pending<T>` (`PendingAll` for several providers at once) that the frame polls. The job
   calls its `Notify` (a repaint) when it ends. Picker searches go through `start_search` (CoinGecko and

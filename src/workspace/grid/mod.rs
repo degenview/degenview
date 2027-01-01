@@ -511,7 +511,7 @@ impl ChartWorkspace {
                             &chart.symbol,
                             candles,
                             waited,
-                            chart.error.as_ref(),
+                            chart.load.error.as_ref(),
                             chart.scale_mode,
                             chart.source,
                             &chart.indicators,

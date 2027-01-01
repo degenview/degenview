@@ -48,7 +48,7 @@ impl ChartWorkspace {
                         instrument.key,
                         (&chart.symbol, chart.source),
                         close,
-                        chart.last_data_ms,
+                        chart.held.last_data_ms,
                         wall_clock,
                     )
                 })
@@ -458,7 +458,7 @@ mod tests {
         workspace.add_chart_for(&InstrumentId::new(DataSource::Alpaca, "AAPL"), &ctx);
         let chart = workspace.charts.last_mut().expect("chart");
         chart.candles = vec![candle(1_000, close)];
-        chart.last_data_ms = Some(crate::clock::now_ms());
+        chart.held.last_data_ms = Some(crate::clock::now_ms());
         workspace
     }
 
@@ -510,7 +510,7 @@ mod tests {
             let chart = workspace.charts.last_mut().expect("chart");
             // The chart's own close is not the price an order takes.
             chart.candles = vec![candle(1_000, 100.0)];
-            chart.last_data_ms = Some(crate::clock::now_ms());
+            chart.held.last_data_ms = Some(crate::clock::now_ms());
             let instrument = ChartWorkspace::paper_instrument(chart);
 
             let mut host = PaperHost::load(workspace.store.clone());

@@ -54,10 +54,15 @@ fn a_new_timeframe_is_not_told_what_the_old_one_answered() {
     let ctx = egui::Context::default();
     let (mut workspace, ..) = rig(&ctx);
     for chart in &mut workspace.charts {
-        chart.error = Some(ProviderError::refused(chart.source, "no such bars"));
+        chart.load.error = Some(ProviderError::refused(chart.source, "no such bars"));
     }
     workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
-    assert!(workspace.charts.iter().all(|chart| chart.error.is_none()));
+    assert!(
+        workspace
+            .charts
+            .iter()
+            .all(|chart| chart.load.error.is_none())
+    );
 }
 
 #[test]
@@ -344,8 +349,7 @@ fn answer(
     candles: Vec<degenview_market_core::Kline>,
 ) {
     let chart = &mut workspace.charts[index];
-    chart.inbox = None;
-    chart.loading = false;
+    chart.drop_request();
     chart.candles = candles;
 }
 

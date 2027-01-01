@@ -266,8 +266,9 @@ in bars, not pixels); a symbol or timeframe change resets it as before (`reset_v
 
 ## Older history
 
-`degenview_market_core::market::history` holds the pure rules; `workspace::Chart::{request_older, receive_older}` own the
-request. When the view is within two screens of the oldest candle held (`ChartCard::near_oldest_bar`),
+`degenview_market_core::market::history` holds the pure rules; `workspace::Chart::{request_older, receive_older}` decide
+when to ask and what an answer means, and `workspace::chart::load::CandleLoad` holds the request and
+refuses an outdated page. When the view is within two screens of the oldest candle held (`ChartCard::near_oldest_bar`),
 or right after the first fetch (`OlderHistory::untouched`, so the first page is already there when
 the user scrolls), or while a script on the chart is visible and the chart holds fewer than
 `history::SCRIPT_DEPTH` candles (5,000, what TradingView's Basic plan runs a script over; a script

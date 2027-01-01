@@ -25,9 +25,13 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
 - **Immediate-mode UI.** Pass state into views; never add observed view models. Render charts with `egui::Painter`, not a chart library.
 - **Background work.** Use threads and `std::sync::mpsc` outside `src/mcp/`. Share state with
   `Arc<Mutex<...>>` and keep locks short. Views poll a host or service's `service::work_queue::Pending`
-  each frame and leave thread and channel creation to those layers. Use `start`, `start_for(source, …)`
+  each frame and leave thread and channel creation to those layers; `workspace/` asks `work_queue` and
+  holds the `Pending` too (`layout_tests.rs` checks both). A chart's or overlay's candles are asked
+  through its `CandleLoad` (`workspace/chart/load.rs`), nowhere else. Use `start`, `start_for(source, …)`
   for a rate-limit lane, `start_search(source, …)` for picker searches, and `SNAPSHOTS.start` for
-  user-blocking jobs (dialogs and Keychain prompts). On completion the job calls its
+  user-blocking jobs (dialogs and Keychain prompts). Where something else picks the queue, `asked`
+  makes the job and its `Pending`; `asked_while_wanted` makes one that is skipped if its `Pending` is
+  dropped before it begins. On completion the job calls its
   `service::notify::Notify` (`Some(ctx.into())` from a view or host). `poll_or` handles a panic
   without an answer. A thread never calls `request_repaint` on a `Context` itself: that names no
   window, so Settings, Alerts or a second chart window shows the answer only at its next input. It

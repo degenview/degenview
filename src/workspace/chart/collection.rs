@@ -103,8 +103,8 @@ impl ChartWorkspace {
                 market_name: chart.market_name(),
                 is_line_chart: chart.source.is_line_chart(),
                 chart_type: chart.chart.effective_chart_type(chart.source),
-                loading: chart.loading,
-                error: chart.error.as_ref().map(provider_message::message),
+                loading: chart.is_loading(),
+                error: chart.load.error.as_ref().map(provider_message::message),
                 focused: focused == Some(chart.id),
                 indicators: chart.indicators,
                 pine_instances: chart
@@ -864,10 +864,7 @@ mod tests {
             .find(|chart| chart.id == first.chart_id)
             .unwrap();
         assert!(!card_chart.is_market());
-        assert!(
-            card_chart.inbox.is_none() && !card_chart.loading,
-            "a card never fetches"
-        );
+        assert!(!card_chart.is_loading(), "a card never fetches");
     }
 
     #[test]
@@ -904,7 +901,7 @@ mod tests {
         );
         let chart = &restored.charts[0];
         assert!(
-            !chart.is_market() && chart.inbox.is_none(),
+            !chart.is_market() && !chart.is_loading(),
             "a restored card does not fetch"
         );
         assert_eq!(chart.card.unwrap().range, PortfolioHistoryRange::OneYear);

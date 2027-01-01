@@ -210,7 +210,7 @@ fn escape_during_a_divider_drag_keeps_the_waiting_script() {
         crate::store::Store::open_in_memory().expect("store"),
     ));
     let paper = Arc::new(Mutex::new(PaperHost::load(store)));
-    workspace.charts[0].inbox = None;
+    workspace.charts[0].drop_request();
     workspace.charts[0].candles = (0..100)
         .map(|index| degenview_market_core::Kline {
             open_time: index * 3_600_000,
@@ -222,7 +222,6 @@ fn escape_during_a_divider_drag_keeps_the_waiting_script() {
             volume: 1.0,
         })
         .collect();
-    workspace.charts[0].loading = false;
     add(&mut workspace, chart, ASKS_MORE);
     let mut frame = |workspace: &mut ChartWorkspace, events: Vec<Event>| {
         screen
@@ -233,7 +232,7 @@ fn escape_during_a_divider_drag_keeps_the_waiting_script() {
             .cursor_icon
     };
     for _ in 0..4 {
-        workspace.charts[0].inbox = None;
+        workspace.charts[0].drop_request();
         frame(&mut workspace, Vec::new());
     }
     // The divider is where the pointer turns into its up-and-down arrows.

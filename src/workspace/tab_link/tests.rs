@@ -172,9 +172,8 @@ fn a_symbol_that_fails_to_load_is_put_back_and_the_tab_says_so() {
 
     // Its first fetch fails with nothing on the chart.
     let index = workspace.chart_index(chart).unwrap();
-    workspace.charts[index].inbox = None;
-    workspace.charts[index].loading = false;
-    workspace.charts[index].error = Some(ProviderError::refused(
+    workspace.charts[index].drop_request();
+    workspace.charts[index].load.error = Some(ProviderError::refused(
         degenview_market_core::DataSource::Binance,
         "Unknown symbol",
     ));
@@ -202,12 +201,11 @@ fn a_symbol_that_fails_slowly_on_a_tab_nothing_draws_is_put_back() {
     else {
         return;
     };
-    let (sender, receiver) = std::sync::mpsc::channel();
     let slow = ProviderError::new(DataSource::Binance, ErrorKind::RateLimited);
-    sender.send(Err(slow)).expect("send");
     let index = workspace.chart_index(chart).unwrap();
-    workspace.charts[index].inbox = Some(receiver);
-    workspace.charts[index].last_fetch = long_ago;
+    let sender = workspace.charts[index].put_request_out();
+    sender.send(Err(slow)).expect("send");
+    workspace.charts[index].set_asked_at(long_ago);
     workspace.take_answers(&ctx);
 
     assert_eq!(shown(&workspace, chart), "BTCUSDT");
@@ -231,11 +229,11 @@ fn a_symbol_that_loads_is_accepted_and_one_the_user_left_is_forgotten() {
 
     workspace.apply_link(2, &market("SOLUSDT"), &ctx);
     workspace.charts[index].symbol = "ADAUSDT".into(); // the user chose another meanwhile
-    workspace.charts[index].error = Some(ProviderError::refused(
+    workspace.charts[index].load.error = Some(ProviderError::refused(
         degenview_market_core::DataSource::Binance,
         "x",
     ));
-    workspace.charts[index].loading = false;
+    workspace.charts[index].drop_request();
     workspace.tick_link_probation(&ctx);
     assert_eq!(
         shown(&workspace, chart),
@@ -495,9 +493,8 @@ fn a_symbol_the_user_chose_over_a_pending_link_is_not_reverted_when_it_fails() {
     assert_eq!(workspace.charts[index].source, DataSource::Binance);
 
     // The user's choice fails to load.
-    workspace.charts[index].inbox = None;
-    workspace.charts[index].loading = false;
-    workspace.charts[index].error = Some(ProviderError::refused(
+    workspace.charts[index].drop_request();
+    workspace.charts[index].load.error = Some(ProviderError::refused(
         degenview_market_core::DataSource::Binance,
         "Unknown symbol",
     ));

@@ -4,6 +4,8 @@
 //! Work started from a frame (a search, a test connection, a file dialog) goes through
 //! [`WorkQueue::start`], [`start`] or [`start_for`] and is polled each frame through the
 //! [`Pending`] it returns; the job calls its [`Notify`] when it ends, so the answer is drawn at once.
+//! Where something else picks the queue, [`asked`] and [`asked_while_wanted`] make the job and its
+//! handle, and the caller submits the job.
 
 use crate::service::notify::Notify;
 use degenview_market::ports::http::Pace;
@@ -16,7 +18,8 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError, mpsc};
 
-type Job = Box<dyn FnOnce() + Send + 'static>;
+/// Work for one of the queues.
+pub type Job = Box<dyn FnOnce() + Send + 'static>;
 
 thread_local! {
     static SET_ASIDE: Cell<bool> = const { Cell::new(false) };
@@ -90,21 +93,48 @@ impl WorkQueue {
         notify: Option<Notify>,
         job: impl FnOnce() -> T + Send + 'static,
     ) -> Pending<T> {
-        let (sender, receiver) = mpsc::channel();
-        let finish = Finish {
-            sender: Some(sender),
-            notify,
-        };
-        self.submit(move || {
-            // Caught so a panicking job never takes a shared worker down with it; the panic hook
-            // has already reported it.
-            let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).ok();
-            finish.answer(answer);
-        });
-        Pending {
-            state: State::Running(receiver),
-        }
+        let (job, pending) = asked(notify, job);
+        self.submit(job);
+        pending
     }
+}
+
+/// `job` for a queue the caller submits it to, and the handle its answer arrives on; otherwise as
+/// [`WorkQueue::start`].
+pub fn asked<T: Send + 'static>(
+    notify: Option<Notify>,
+    job: impl FnOnce() -> T + Send + 'static,
+) -> (Job, Pending<T>) {
+    let (finish, pending) = awaited(notify);
+    (Box::new(move || finish.run(job)), pending)
+}
+
+/// [`asked`] for a job that is worth nothing once its handle is gone: if that is so by the time a
+/// worker takes it, it does not run and wakes nobody. One already running goes on, as any.
+pub fn asked_while_wanted<T: Send + 'static>(
+    notify: Option<Notify>,
+    job: impl FnOnce() -> T + Send + 'static,
+) -> (Job, Pending<T>) {
+    let (mut finish, pending) = awaited(notify);
+    let wanted = Arc::downgrade(&pending.wanted);
+    let run = move || {
+        if wanted.strong_count() == 0 {
+            drop(finish.notify.take());
+            return;
+        }
+        finish.run(job);
+    };
+    (Box::new(run), pending)
+}
+
+/// The two ends of one answer.
+fn awaited<T>(notify: Option<Notify>) -> (Finish<T>, Pending<T>) {
+    let (sender, receiver) = mpsc::channel();
+    let finish = Finish {
+        sender: Some(sender),
+        notify,
+    };
+    (finish, Pending::awaiting(receiver))
 }
 
 /// What a job on a [`LatestQueue`] has left once the rest would wait for an allowance.
@@ -242,7 +272,10 @@ struct Finish<T> {
 }
 
 impl<T> Finish<T> {
-    fn answer(self, answer: Option<T>) {
+    fn run(self, job: impl FnOnce() -> T) {
+        // Caught so a panicking job never takes a shared worker down with it; the panic hook has
+        // already reported it.
+        let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).ok();
         if let (Some(sender), Some(answer)) = (&self.sender, answer) {
             // The handle may be gone: nobody wants the answer any more.
             let _ = sender.send(answer);
@@ -264,9 +297,11 @@ impl<T> Drop for Finish<T> {
 /// A job that panicked or was dropped before it ran ends without an answer: [`Pending::poll`] then
 /// returns `None` and [`Pending::is_pending`] turns false, and [`Pending::poll_or`] answers in its
 /// place. Dropping the handle never blocks and does not stop the job: it runs to the end and its
-/// answer is thrown away.
+/// answer is thrown away (only one from [`asked_while_wanted`] that has not begun is skipped).
 pub struct Pending<T> {
     state: State<T>,
+    /// Gone with the handle, which is how a job still waiting learns that nobody wants it.
+    wanted: Arc<()>,
 }
 
 enum State<T> {
@@ -278,6 +313,13 @@ enum State<T> {
 }
 
 impl<T> Pending<T> {
+    fn awaiting(receiver: mpsc::Receiver<T>) -> Self {
+        Self {
+            state: State::Running(receiver),
+            wanted: Arc::new(()),
+        }
+    }
+
     /// The answer, the one time it is there; `None` while the job runs and after.
     pub fn poll(&mut self) -> Option<T> {
         let State::Running(receiver) = &self.state else {
@@ -417,9 +459,14 @@ pub(crate) fn wait_until(what: &str, mut step: impl FnMut() -> bool) {
 impl<T> Pending<T> {
     /// A handle answered by whatever a test sends on the other end of `receiver`.
     pub fn from_receiver(receiver: mpsc::Receiver<T>) -> Self {
-        Self {
-            state: State::Running(receiver),
-        }
+        Self::awaiting(receiver)
+    }
+
+    /// A request no worker has: the test sends its answer, or drops the sender as a worker does
+    /// that ends without one.
+    pub fn by_hand() -> (mpsc::Sender<T>, Self) {
+        let (sender, receiver) = mpsc::channel();
+        (sender, Self::awaiting(receiver))
     }
 
     /// Blocks until the answer comes, for a test with no frame loop: `None` when the job ended
@@ -966,6 +1013,34 @@ mod tests {
         did_run
             .recv_timeout(JOB_DEADLINE)
             .expect("the job ran to its end");
+    }
+
+    #[test]
+    fn a_job_nobody_waits_for_any_more_is_skipped_and_wakes_nobody() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let ask = || {
+            let (notify, repaints) = counter();
+            let ran = Arc::clone(&ran);
+            let (job, pending) =
+                asked_while_wanted(Some(notify), move || ran.fetch_add(1, Ordering::SeqCst));
+            (job, pending, repaints)
+        };
+        let (job, pending, repaints) = ask();
+        drop(pending);
+        job();
+        assert_eq!(ran.load(Ordering::SeqCst), 0);
+        assert_eq!(repaints.load(Ordering::SeqCst), 0);
+
+        let (job, mut pending, repaints) = ask();
+        job();
+        assert_eq!(pending.poll(), Some(0));
+        assert_eq!(repaints.load(Ordering::SeqCst), 1);
+
+        // A queue that never ran it: the handle learns that, and the view is woken to see it.
+        let (job, mut pending, repaints) = ask();
+        drop(job);
+        assert_eq!(pending.poll_or(|| 9), Some(9));
+        assert_eq!(repaints.load(Ordering::SeqCst), 1);
     }
 
     #[test]
