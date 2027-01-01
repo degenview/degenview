@@ -22,5 +22,6 @@ mod state_gallery_tests;
 pub mod statistics;
 pub mod tab;
 pub mod table;
+mod text_stack;
 pub mod transaction_editor;
 pub mod transactions;

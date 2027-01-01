@@ -1,10 +1,11 @@
 //! The Portfolio Value card: today's total as one big number, what it did in the last day, and
 //! a month of history faint behind it when the card is tall enough to carry it.
 
-use super::{area_under, chip, fitted, loading_pill, reveal, tone_color};
+use super::{chip, fitted, loading_pill, reveal, tone_color};
 use crate::i18n::{tr, tr_n};
 use crate::model::portfolio::card::CardData;
 use crate::ui::kit;
+use crate::ui::portfolio::charts::{fill_under, line_in};
 use crate::ui::theme;
 use eframe::egui::{Color32, Id, Pos2, Rect, Stroke, Ui, Vec2};
 
@@ -147,17 +148,7 @@ fn paint_sparkline(ui: &Ui, band: Rect, id: Id, data: &CardData) {
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), value| {
             (low.min(*value), high.max(*value))
         });
-    let spread = (maximum - minimum).max(f64::EPSILON);
-    let line: Vec<Pos2> = values
-        .iter()
-        .enumerate()
-        .map(|(index, value)| {
-            Pos2::new(
-                band.left() + band.width() * index as f32 / (values.len() - 1) as f32,
-                band.bottom() - band.height() * ((value - minimum) / spread) as f32,
-            )
-        })
-        .collect();
+    let line = line_in(band, values.iter().copied(), (minimum, maximum));
     let rising = values.last() >= values.first();
     ui.painter().text(
         Pos2::new(band.left() + 2.0, band.top() - 2.0),
@@ -176,7 +167,13 @@ fn paint_sparkline(ui: &Ui, band: Rect, id: Id, data: &CardData) {
         ),
     );
     let painter = ui.painter().with_clip_rect(clip);
-    area_under(&painter, &line, band.bottom(), color, 0.22);
+    fill_under(
+        &painter,
+        &line,
+        band.bottom(),
+        color.gamma_multiply(0.22),
+        color.gamma_multiply(0.0),
+    );
     let end = line[line.len() - 1];
     painter.add(eframe::egui::Shape::line(line, Stroke::new(1.75, color)));
     if progress >= 1.0 {

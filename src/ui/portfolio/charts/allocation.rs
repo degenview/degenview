@@ -7,8 +7,9 @@ use crate::model::portfolio::format::PortfolioValueFormatter;
 use crate::ui::accessibility;
 use crate::ui::kit;
 use crate::ui::portfolio::empty;
+use crate::ui::portfolio::text_stack::TextStack;
 use crate::ui::theme;
-use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, Stroke, Vec2};
+use eframe::egui::{self, Align, Color32, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use std::f32::consts::{PI, TAU};
 
 const DONUT_SIZE: f32 = 190.0;
@@ -118,28 +119,58 @@ pub fn show_allocation(
         );
         return;
     }
-    let mut next_hover = None;
-    let primary = theme::text_primary();
-    let secondary = theme::text_secondary();
-
-    // The donut and its legend sit together in the middle of the panel; a legend never grows
-    // wider than its longest row needs.
-    let legend_width = (area.width() - DONUT_SIZE - DONUT_GAP).clamp(120.0, LEGEND_MAX_WIDTH);
-    let group_left =
-        area.left() + (area.width() - DONUT_SIZE - DONUT_GAP - legend_width).max(0.0) / 2.0;
-    let donut = Rect::from_min_size(
-        Pos2::new(group_left, area.center().y - DONUT_SIZE / 2.0),
-        Vec2::splat(DONUT_SIZE),
-    );
+    let (donut, legend) = layout(area);
     let radius = DONUT_SIZE / 2.0 - 18.0;
     let painter = ui.painter_at(donut.expand(4.0));
+    paint_ring(&painter, donut.center(), radius, &slices, *hovered);
+    let on_ring = ui
+        .interact(
+            donut,
+            ui.scope_id().with("allocation-donut"),
+            Sense::hover(),
+        )
+        .hover_pos()
+        .and_then(|pointer| slice_at(&slices, pointer - donut.center(), radius, 18.0));
+    let centre = match hovered.and_then(|index| slices.get(index)) {
+        Some(slice) => slice_figures(ui, slice, formatter),
+        None => asset_count(ui, holdings.len()),
+    };
+    centre.paint(&painter, donut.center(), Align::Center);
+    let in_legend = show_legend(ui, legend, &slices, formatter, *hovered);
+    *hovered = in_legend.or(on_ring);
+}
+
+/// The donut and its legend sit together in the middle of the panel; a legend never grows wider
+/// than its longest row needs.
+fn layout(area: Rect) -> (Rect, Rect) {
+    let legend_width = (area.width() - DONUT_SIZE - DONUT_GAP).clamp(120.0, LEGEND_MAX_WIDTH);
+    let left = area.left() + (area.width() - DONUT_SIZE - DONUT_GAP - legend_width).max(0.0) / 2.0;
+    let donut = Rect::from_min_size(
+        Pos2::new(left, area.center().y - DONUT_SIZE / 2.0),
+        Vec2::splat(DONUT_SIZE),
+    );
+    let legend = Rect::from_min_max(
+        Pos2::new(donut.right() + DONUT_GAP, area.top()),
+        Pos2::new(donut.right() + DONUT_GAP + legend_width, area.bottom()),
+    );
+    (donut, legend)
+}
+
+/// The slices as arcs: the hovered one wider, the others dimmed.
+fn paint_ring(
+    painter: &egui::Painter,
+    centre: Pos2,
+    radius: f32,
+    slices: &[Slice],
+    hovered: Option<usize>,
+) {
+    let gap = if slices.len() > 1 { 0.026 } else { 0.0 };
     let mut start = -PI / 2.0;
     for (index, slice) in slices.iter().enumerate() {
         let end = start + slice.share as f32 * TAU;
-        let dimmed = hovered.is_some() && *hovered != Some(index);
-        let width = if *hovered == Some(index) { 28.0 } else { 24.0 };
-        let gap = if slices.len() > 1 { 0.026 } else { 0.0 };
-        let points = arc(donut.center(), radius, start, (end - gap).max(start));
+        let dimmed = hovered.is_some() && hovered != Some(index);
+        let width = if hovered == Some(index) { 28.0 } else { 24.0 };
+        let points = arc(centre, radius, start, (end - gap).max(start));
         if points.len() >= 2 {
             painter.add(Shape::line(
                 points,
@@ -151,94 +182,73 @@ pub fn show_allocation(
         }
         start = end;
     }
-    let donut_response = ui.interact(
-        donut,
-        ui.scope_id().with("allocation-donut"),
-        Sense::hover(),
-    );
-    if let Some(pointer) = donut_response.hover_pos() {
-        next_hover = slice_at(&slices, pointer - donut.center(), radius, 18.0);
-    }
+}
 
-    // Centre: the hovered slice, or the asset count.
-    let centre = donut.center();
-    match hovered.and_then(|index| slices.get(index)) {
-        Some(slice) => {
-            let label = kit::galley(ui, &slice.label, 11.0, kit::SEMIBOLD, primary, 100.0);
-            let share = kit::galley(
+/// The donut's middle while a slice is hovered: its name, share and value.
+fn slice_figures(ui: &egui::Ui, slice: &Slice, formatter: PortfolioValueFormatter) -> TextStack {
+    let primary = theme::text_primary();
+    let share = formatter.percent(slice.share, 1);
+    let value = slice.value.map_or("—".to_owned(), |v| formatter.money(v));
+    TextStack::new(
+        2.0,
+        [
+            kit::galley(ui, &slice.label, 11.0, kit::SEMIBOLD, primary, 100.0),
+            kit::galley(ui, &share, 15.0, kit::SEMIBOLD, primary, 110.0),
+            kit::galley(
                 ui,
-                &formatter.percent(slice.share, 1),
-                15.0,
-                kit::SEMIBOLD,
-                primary,
-                110.0,
-            );
-            let value = kit::galley(
-                ui,
-                &slice.value.map_or("—".to_owned(), |v| formatter.money(v)),
+                &value,
                 10.0,
                 kit::REGULAR,
-                secondary,
+                theme::text_secondary(),
                 110.0,
-            );
-            let total = label.size().y + share.size().y + value.size().y + 4.0;
-            let mut y = centre.y - total / 2.0;
-            for galley in [&label, &share, &value] {
-                painter.galley(
-                    Pos2::new(centre.x - galley.size().x / 2.0, y),
-                    galley.clone(),
-                    Color32::PLACEHOLDER,
-                );
-                y += galley.size().y + 2.0;
-            }
-        }
-        None => {
-            let count = kit::galley(
+            ),
+        ],
+    )
+}
+
+/// The donut's middle otherwise: how many assets there are.
+fn asset_count(ui: &egui::Ui, count: usize) -> TextStack {
+    let caption = if count == 1 {
+        tr!("Asset")
+    } else {
+        tr!("Assets")
+    };
+    TextStack::new(
+        2.0,
+        [
+            kit::galley(
                 ui,
-                &holdings.len().to_string(),
+                &count.to_string(),
                 22.0,
                 kit::SEMIBOLD,
-                primary,
+                theme::text_primary(),
                 110.0,
-            );
-            let caption = kit::galley(
+            ),
+            kit::galley(
                 ui,
-                if holdings.len() == 1 {
-                    tr!("Asset")
-                } else {
-                    tr!("Assets")
-                },
+                caption,
                 10.0,
                 kit::REGULAR,
-                secondary,
+                theme::text_secondary(),
                 110.0,
-            );
-            let total = count.size().y + 2.0 + caption.size().y;
-            let top = centre.y - total / 2.0;
-            painter.galley(
-                Pos2::new(centre.x - count.size().x / 2.0, top),
-                count.clone(),
-                Color32::PLACEHOLDER,
-            );
-            painter.galley(
-                Pos2::new(
-                    centre.x - caption.size().x / 2.0,
-                    top + count.size().y + 2.0,
-                ),
-                caption,
-                Color32::PLACEHOLDER,
-            );
-        }
-    }
+            ),
+        ],
+    )
+}
 
-    // Legend: one row per slice, centred as a block when it fits, scrolling when it does not.
-    let legend = Rect::from_min_max(
-        Pos2::new(donut.right() + DONUT_GAP, area.top()),
-        Pos2::new(donut.right() + DONUT_GAP + legend_width, area.bottom()),
-    );
+/// One row per slice, centred as a block when it fits, scrolling when it does not. Returns the
+/// slice whose row the pointer is over.
+fn show_legend(
+    ui: &mut egui::Ui,
+    area: Rect,
+    slices: &[Slice],
+    formatter: PortfolioValueFormatter,
+    hovered: Option<usize>,
+) -> Option<usize> {
     let block = slices.len() as f32 * (LEGEND_ROW + LEGEND_GAP) - LEGEND_GAP;
-    let offset = ((legend.height() - block) / 2.0).max(0.0);
-    let mut legend_ui = ui.new_child(egui::UiBuilder::new().max_rect(legend));
+    let offset = ((area.height() - block) / 2.0).max(0.0);
+    let mut next = None;
+    let mut legend_ui = ui.new_child(egui::UiBuilder::new().max_rect(area));
     egui::ScrollArea::vertical()
         .id_salt("allocation-legend")
         .auto_shrink([false, false])
@@ -247,68 +257,77 @@ pub fn show_allocation(
             ui.add_space(offset);
             ui.spacing_mut().item_spacing.y = LEGEND_GAP;
             for (index, slice) in slices.iter().enumerate() {
-                let (row, response) = ui.allocate_exact_size(
-                    Vec2::new(ui.available_width(), LEGEND_ROW),
-                    Sense::hover(),
-                );
-                if response.hovered() {
-                    next_hover = Some(index);
-                }
-                let active = *hovered == Some(index);
+                let active = hovered == Some(index);
                 let fade = if hovered.is_none() || active {
                     1.0
                 } else {
                     0.45
                 };
-                if active {
-                    ui.painter().rect_filled(row, 6.0, theme::ink(18));
+                if legend_row(ui, slice, formatter, active, fade).hovered() {
+                    next = Some(index);
                 }
-                ui.painter().circle_filled(
-                    Pos2::new(row.left() + 12.0, row.center().y),
-                    4.0,
-                    slice.color.gamma_multiply(fade),
-                );
-                let share = kit::galley(
-                    ui,
-                    &formatter.percent(slice.share, 1),
-                    kit::size::SUBHEADLINE,
-                    kit::REGULAR,
-                    secondary.gamma_multiply(fade),
-                    80.0,
-                );
-                let label = kit::galley(
-                    ui,
-                    &slice.label,
-                    kit::size::SUBHEADLINE,
-                    kit::MEDIUM,
-                    primary.gamma_multiply(fade),
-                    (row.width() - 24.0 - share.size().x - 16.0).max(20.0),
-                );
-                ui.painter().galley(
-                    Pos2::new(row.left() + 24.0, row.center().y - label.size().y / 2.0),
-                    label,
-                    Color32::PLACEHOLDER,
-                );
-                ui.painter().galley(
-                    Pos2::new(
-                        row.right() - 8.0 - share.size().x,
-                        row.center().y - share.size().y / 2.0,
-                    ),
-                    share,
-                    Color32::PLACEHOLDER,
-                );
-                accessibility::label_as(
-                    response,
-                    egui::Role::Label,
-                    tr!(
-                        "{name}, {share} of portfolio",
-                        name = slice.label,
-                        share = formatter.percent(slice.share, 1)
-                    ),
-                );
             }
         });
-    *hovered = next_hover;
+    next
+}
+
+/// A dot, the name and the share of one slice.
+fn legend_row(
+    ui: &mut egui::Ui,
+    slice: &Slice,
+    formatter: PortfolioValueFormatter,
+    active: bool,
+    fade: f32,
+) -> egui::Response {
+    let (row, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), LEGEND_ROW), Sense::hover());
+    if active {
+        ui.painter().rect_filled(row, 6.0, theme::ink(18));
+    }
+    ui.painter().circle_filled(
+        Pos2::new(row.left() + 12.0, row.center().y),
+        4.0,
+        slice.color.gamma_multiply(fade),
+    );
+    let share_text = formatter.percent(slice.share, 1);
+    let share = kit::galley(
+        ui,
+        &share_text,
+        kit::size::SUBHEADLINE,
+        kit::REGULAR,
+        theme::text_secondary().gamma_multiply(fade),
+        80.0,
+    );
+    let label = kit::galley(
+        ui,
+        &slice.label,
+        kit::size::SUBHEADLINE,
+        kit::MEDIUM,
+        theme::text_primary().gamma_multiply(fade),
+        (row.width() - 24.0 - share.size().x - 16.0).max(20.0),
+    );
+    ui.painter().galley(
+        Pos2::new(row.left() + 24.0, row.center().y - label.size().y / 2.0),
+        label,
+        Color32::PLACEHOLDER,
+    );
+    ui.painter().galley(
+        Pos2::new(
+            row.right() - 8.0 - share.size().x,
+            row.center().y - share.size().y / 2.0,
+        ),
+        share,
+        Color32::PLACEHOLDER,
+    );
+    accessibility::label_as(
+        response,
+        egui::Role::Label,
+        tr!(
+            "{name}, {share} of portfolio",
+            name = slice.label,
+            share = share_text
+        ),
+    )
 }
 
 #[cfg(test)]

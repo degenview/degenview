@@ -520,30 +520,6 @@ pub(crate) fn dashed_v(painter: &egui::Painter, x: f32, from: f32, to: f32, stro
     }
 }
 
-/// A filled mesh under a line, from `top` colour at the line to nearly clear at `bottom`.
-pub(crate) fn area_under(
-    painter: &egui::Painter,
-    line: &[Pos2],
-    bottom: f32,
-    color: Color32,
-    top_alpha: f32,
-) {
-    if line.len() < 2 {
-        return;
-    }
-    let mut mesh = egui::Mesh::default();
-    for point in line {
-        mesh.colored_vertex(*point, color.gamma_multiply(top_alpha));
-        mesh.colored_vertex(Pos2::new(point.x, bottom), color.gamma_multiply(0.0));
-    }
-    for step in 0..(line.len() - 1) {
-        let base = (step * 2) as u32;
-        mesh.add_triangle(base, base + 1, base + 2);
-        mesh.add_triangle(base + 1, base + 3, base + 2);
-    }
-    painter.add(Shape::mesh(mesh));
-}
-
 /// Text at `anchor` in the small grey of axis labels.
 pub(crate) fn axis_text(ui: &Ui, anchor: Pos2, align: Align2, text: &str) {
     ui.painter().text(

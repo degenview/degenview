@@ -13,7 +13,7 @@ use crate::ui::portfolio::blocks::{
 use crate::ui::portfolio::charts;
 use crate::ui::portfolio::table::tone_color;
 use crate::ui::theme;
-use eframe::egui::{self, Align2, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2, pos2, vec2};
+use eframe::egui::{Align2, Rect, Sense, Shape, Stroke, Ui, Vec2, pos2, vec2};
 
 pub(super) fn hero(
     ui: &mut Ui,
@@ -171,7 +171,7 @@ pub(super) fn hero(
 /// The value over the range as a line with a fade under it; green when it ends above where it
 /// began, red when below.
 fn sparkline(ui: &Ui, rect: Rect, points: &[PortfolioSnapshot]) {
-    let Some((minimum, maximum)) = charts::history::value_bounds(points) else {
+    let Some(bounds) = charts::history::value_bounds(points) else {
         return;
     };
     if points.len() < 2 {
@@ -182,28 +182,14 @@ fn sparkline(ui: &Ui, rect: Rect, points: &[PortfolioSnapshot]) {
     } else {
         theme::down()
     };
-    let spread = (maximum - minimum).max(f64::EPSILON);
-    let line: Vec<Pos2> = points
-        .iter()
-        .enumerate()
-        .map(|(index, point)| {
-            pos2(
-                rect.left() + rect.width() * index as f32 / (points.len() - 1) as f32,
-                rect.bottom() - rect.height() * ((point.value - minimum) / spread) as f32,
-            )
-        })
-        .collect();
-    let mut mesh = egui::Mesh::default();
-    for point in &line {
-        mesh.colored_vertex(*point, color.gamma_multiply(0.20));
-        mesh.colored_vertex(pos2(point.x, rect.bottom()), color.gamma_multiply(0.0));
-    }
-    for step in 0..line.len() as u32 - 1 {
-        let base = step * 2;
-        mesh.add_triangle(base, base + 1, base + 2);
-        mesh.add_triangle(base + 1, base + 3, base + 2);
-    }
-    ui.painter().add(Shape::mesh(mesh));
+    let line = charts::line_in(rect, points.iter().map(|point| point.value), bounds);
+    charts::fill_under(
+        ui.painter(),
+        &line,
+        rect.bottom(),
+        color.gamma_multiply(0.20),
+        color.gamma_multiply(0.0),
+    );
     let end = line[line.len() - 1];
     ui.painter().add(Shape::line(line, Stroke::new(2.0, color)));
     ui.painter().circle_filled(end, 3.5, color);

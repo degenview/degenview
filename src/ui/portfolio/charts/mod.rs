@@ -7,7 +7,7 @@ pub mod history;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
-use eframe::egui::{self, Color32, Pos2, Rect, Vec2};
+use eframe::egui::{self, Color32, Pos2, Rect, Shape, Vec2};
 
 /// A centred glyph, title and one-line explanation: the empty state of a chart.
 pub(crate) fn empty_message(ui: &egui::Ui, area: Rect, icon: Icon, title: &str, detail: &str) {
@@ -44,6 +44,53 @@ pub(crate) fn empty_message(ui: &egui::Ui, area: Rect, icon: Icon, title: &str, 
         );
         y += galley.size().y + 4.0;
     }
+}
+
+/// `values` as a line across `rect`, which reaches from `low` at its bottom to `high` at its top.
+/// A single value sits in the middle.
+pub(super) fn line_in(
+    rect: Rect,
+    values: impl ExactSizeIterator<Item = f64>,
+    (low, high): (f64, f64),
+) -> Vec<Pos2> {
+    let count = values.len();
+    let spread = (high - low).max(f64::EPSILON);
+    values
+        .enumerate()
+        .map(|(index, value)| {
+            let x = if count == 1 {
+                rect.center().x
+            } else {
+                rect.left() + rect.width() * index as f32 / (count - 1) as f32
+            };
+            let normalized = ((value - low) / spread) as f32;
+            Pos2::new(x, rect.bottom() - rect.height() * normalized)
+        })
+        .collect()
+}
+
+/// The area between `line` and `bottom`, fading from `at_line` to `at_bottom`.
+pub(super) fn fill_under(
+    painter: &egui::Painter,
+    line: &[Pos2],
+    bottom: f32,
+    at_line: Color32,
+    at_bottom: Color32,
+) {
+    if line.len() < 2 {
+        return;
+    }
+    let mut mesh = egui::Mesh::default();
+    for point in line {
+        mesh.colored_vertex(*point, at_line);
+        mesh.colored_vertex(Pos2::new(point.x, bottom), at_bottom);
+    }
+    for step in 0..(line.len() - 1) {
+        let base = (step * 2) as u32;
+        mesh.add_triangle(base, base + 1, base + 2);
+        mesh.add_triangle(base + 1, base + 3, base + 2);
+    }
+    painter.add(Shape::mesh(mesh));
 }
 
 /// Points along an arc, for a thick stroke. Angles in radians.

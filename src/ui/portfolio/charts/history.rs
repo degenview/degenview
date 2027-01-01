@@ -1,5 +1,6 @@
 //! The portfolio's value over time.
 
+use super::{fill_under, line_in};
 use crate::i18n::datetime;
 use crate::i18n::tr;
 use crate::model::portfolio::gaps::UnpricedAsset;
@@ -14,7 +15,7 @@ use crate::ui::portfolio::empty;
 use crate::ui::portfolio::history_notice;
 use crate::ui::theme;
 use degenview_market_core::calendar::civil_from_days;
-use eframe::egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, Sense, Shape, Stroke, Vec2};
+use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 
 const LEFT_MARGIN: f32 = 12.0;
 const RIGHT_MARGIN: f32 = 76.0;
@@ -162,22 +163,95 @@ pub struct HistoryInput<'a> {
     pub unpriced: &'a [UnpricedAsset],
 }
 
+/// The colour of the line at a point: above or below what was put in.
+pub fn profit_color(point: &PortfolioSnapshot) -> Color32 {
+    if is_profit(point) {
+        theme::up()
+    } else {
+        theme::down()
+    }
+}
+
+/// A history laid out in a rectangle: where each point is, for the line, the axis and the pointer.
+/// The page's chart and the grid's card draw the same plot, each with its own trimmings.
+pub struct HistoryPlot<'a> {
+    pub rect: Rect,
+    pub points: &'a [PortfolioSnapshot],
+    /// Where each of `points` is.
+    pub line: Vec<Pos2>,
+}
+
+impl<'a> HistoryPlot<'a> {
+    pub fn new(rect: Rect, points: &'a [PortfolioSnapshot], bounds: (f64, f64)) -> Self {
+        Self {
+            rect,
+            points,
+            line: line_in(rect, points.iter().map(|point| point.value), bounds),
+        }
+    }
+
+    /// The line, each stretch in the colour of its profit, over a fill that fades from
+    /// `fill.0` to `fill.1` of that colour.
+    pub fn paint_line(&self, painter: &egui::Painter, width: f32, fill: (f32, f32)) {
+        for (from, to, profit) in profit_runs(self.points) {
+            let color = if profit { theme::up() } else { theme::down() };
+            fill_under(
+                painter,
+                &self.line[from..=to],
+                self.rect.bottom(),
+                color.gamma_multiply(fill.0),
+                color.gamma_multiply(fill.1),
+            );
+        }
+        for (step, point) in self.line.windows(2).zip(&self.points[1..]) {
+            painter.line_segment([step[0], step[1]], Stroke::new(width, profit_color(point)));
+        }
+    }
+
+    /// The labels under the time axis: where along it, how each is anchored and what it says. A
+    /// coarse label that would repeat is said once.
+    pub fn axis_labels(
+        &self,
+        range: PortfolioHistoryRange,
+        utc_offset_secs: i64,
+    ) -> Vec<(f32, Align2, String)> {
+        let count = self.points.len();
+        let mut labels: Vec<(f32, Align2, String)> = Vec::new();
+        for index in axis_label_indices(count, self.rect.width()) {
+            let label = date_label(range, self.points[index].timestamp, utc_offset_secs);
+            if labels.last().is_some_and(|(_, _, last)| *last == label) {
+                continue;
+            }
+            let anchor = if index == 0 && count > 1 {
+                Align2::LEFT_TOP
+            } else {
+                Align2::CENTER_TOP
+            };
+            labels.push((self.line[index].x, anchor, label));
+        }
+        labels
+    }
+
+    /// The point nearest a pointer that is over the plot, or just above or below it.
+    pub fn hovered(&self, pointer: Option<Pos2>) -> Option<usize> {
+        let pointer = pointer.filter(|at| self.rect.expand2(Vec2::new(0.0, 8.0)).contains(*at))?;
+        hover_index(
+            self.points.len(),
+            pointer.x,
+            self.rect.left(),
+            self.rect.width(),
+        )
+    }
+}
+
 pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
     let (rect, response) =
         ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
-    let painter = ui.painter_at(rect);
-    let points = prepared_points(
-        input.snapshots,
-        input.current_value,
-        input.range,
-        input.now_ms,
-        input.is_loading,
-    );
-
     if input.is_loading {
         loading::message(ui, rect, input.loading_message);
         return;
     }
+    let painter = ui.painter_at(rect);
     if input.privacy {
         let label = kit::galley(
             ui,
@@ -194,42 +268,75 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
         );
         return;
     }
-    let Some((minimum, maximum)) = value_bounds(&points) else {
-        match history_notice::why_empty(input.unpriced) {
-            Some(reason) => empty::compact(
-                ui,
-                rect,
-                empty::Scene::History,
-                tr!("History Unavailable"),
-                &reason,
-            ),
-            None => empty::compact(
-                ui,
-                rect,
-                empty::Scene::History,
-                tr!("No History Yet"),
-                tr!("History builds from transaction dates and available market candles."),
-            ),
-        }
+    let points = prepared_points(
+        input.snapshots,
+        input.current_value,
+        input.range,
+        input.now_ms,
+        false,
+    );
+    let Some(bounds) = value_bounds(&points) else {
+        show_empty(ui, rect, input.unpriced);
         return;
     };
-
-    let plot = Rect::from_min_max(
-        Pos2::new(rect.left() + LEFT_MARGIN, rect.top() + TOP_MARGIN),
-        Pos2::new(rect.right() - RIGHT_MARGIN, rect.bottom() - BOTTOM_MARGIN),
+    let plot = HistoryPlot::new(
+        Rect::from_min_max(
+            Pos2::new(rect.left() + LEFT_MARGIN, rect.top() + TOP_MARGIN),
+            Pos2::new(rect.right() - RIGHT_MARGIN, rect.bottom() - BOTTOM_MARGIN),
+        ),
+        &points,
+        bounds,
     );
-    let spread = maximum - minimum;
-    let position = |index: usize| -> Pos2 {
-        let x = if points.len() == 1 {
-            plot.center().x
-        } else {
-            plot.left() + plot.width() * index as f32 / (points.len() - 1) as f32
-        };
-        let normalized = ((points[index].value - minimum) / spread) as f32;
-        Pos2::new(x, plot.bottom() - plot.height() * normalized)
-    };
+    let weak = ui.visuals().weak_text_color();
+    paint_grid(&painter, plot.rect, bounds, input.currency, weak);
+    plot.paint_line(&painter, 2.25, (0.22, 0.02));
+    // The live point.
+    let last = points.len() - 1;
+    painter.circle_filled(plot.line[last], 3.5, profit_color(&points[last]));
+    for (x, anchor, label) in plot.axis_labels(input.range, input.utc_offset_secs) {
+        painter.text(
+            Pos2::new(x, plot.rect.bottom() + 8.0),
+            anchor,
+            label,
+            FontId::proportional(10.0),
+            weak,
+        );
+    }
+    if let Some(index) = plot.hovered(response.hover_pos()) {
+        paint_crosshair(&painter, plot.rect, plot.line[index], &points[index]);
+        paint_tip(ui, &painter, &plot, index, input);
+    }
+}
 
-    // Grid and value labels.
+/// Why there is no line: assets without prices, or a portfolio too new to have a past.
+fn show_empty(ui: &mut egui::Ui, rect: Rect, unpriced: &[UnpricedAsset]) {
+    match history_notice::why_empty(unpriced) {
+        Some(reason) => empty::compact(
+            ui,
+            rect,
+            empty::Scene::History,
+            tr!("History Unavailable"),
+            &reason,
+        ),
+        None => empty::compact(
+            ui,
+            rect,
+            empty::Scene::History,
+            tr!("No History Yet"),
+            tr!("History builds from transaction dates and available market candles."),
+        ),
+    }
+}
+
+/// Five lines across the plot, each with its value in the right margin.
+fn paint_grid(
+    painter: &egui::Painter,
+    plot: Rect,
+    (minimum, maximum): (f64, f64),
+    currency: PortfolioCurrency,
+    color: Color32,
+) {
+    let spread = maximum - minimum;
     for tick in 0..=4 {
         let fraction = tick as f32 / 4.0;
         let y = plot.bottom() - plot.height() * fraction;
@@ -240,152 +347,85 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
         painter.text(
             Pos2::new(plot.right() + 6.0, y),
             Align2::LEFT_CENTER,
-            input
-                .currency
-                .format_compact(minimum + spread * f64::from(fraction), spread / 4.0),
+            currency.format_compact(minimum + spread * f64::from(fraction), spread / 4.0),
             FontId::proportional(10.0),
-            ui.visuals().weak_text_color(),
+            color,
         );
     }
+}
 
-    if points.len() > 1 {
-        for (from, to, profit) in profit_runs(&points) {
-            let colour = if profit { theme::up() } else { theme::down() };
-            let mut mesh = Mesh::default();
-            for index in from..=to {
-                let top = position(index);
-                mesh.colored_vertex(top, colour.gamma_multiply(0.22));
-                mesh.colored_vertex(Pos2::new(top.x, plot.bottom()), colour.gamma_multiply(0.02));
-            }
-            for step in 0..(to - from) {
-                let base = (step * 2) as u32;
-                mesh.add_triangle(base, base + 1, base + 2);
-                mesh.add_triangle(base + 1, base + 3, base + 2);
-            }
-            painter.add(Shape::mesh(mesh));
-        }
-        for (index, point) in points.iter().enumerate().skip(1) {
-            let colour = if is_profit(point) {
-                theme::up()
-            } else {
-                theme::down()
-            };
-            painter.line_segment(
-                [position(index - 1), position(index)],
-                Stroke::new(2.25, colour),
-            );
-        }
-    }
+/// A line each way through the hovered point, and a dot on it.
+fn paint_crosshair(painter: &egui::Painter, plot: Rect, spot: Pos2, point: &PortfolioSnapshot) {
+    let guide = Stroke::new(1.0, Color32::from_gray(150).gamma_multiply(0.6));
+    painter.line_segment(
+        [
+            Pos2::new(spot.x, plot.top()),
+            Pos2::new(spot.x, plot.bottom()),
+        ],
+        guide,
+    );
+    painter.line_segment(
+        [
+            Pos2::new(plot.left(), spot.y),
+            Pos2::new(plot.right(), spot.y),
+        ],
+        guide,
+    );
+    painter.circle(
+        spot,
+        4.5,
+        profit_color(point),
+        Stroke::new(1.5, theme::background()),
+    );
+}
 
-    // The live point.
-    let last = points.len() - 1;
-    let live_colour = if is_profit(&points[last]) {
-        theme::up()
+/// The hovered point's value and time, above the point or under it where there is no room.
+fn paint_tip(
+    ui: &egui::Ui,
+    painter: &egui::Painter,
+    plot: &HistoryPlot,
+    index: usize,
+    input: &HistoryInput,
+) {
+    let (spot, point) = (plot.line[index], &plot.points[index]);
+    let value = painter.layout_no_wrap(
+        input.currency.format(point.value),
+        FontId::proportional(13.0),
+        ui.visuals().strong_text_color(),
+    );
+    let when = painter.layout_no_wrap(
+        date_time_text(point.timestamp, input.utc_offset_secs),
+        FontId::proportional(11.0),
+        ui.visuals().weak_text_color(),
+    );
+    let size = Vec2::new(
+        value.size().x.max(when.size().x) + 20.0,
+        value.size().y + when.size().y + 14.0,
+    );
+    let x = kit::fit::keep_within(
+        spot.x,
+        plot.rect.left() + size.x / 2.0,
+        plot.rect.right() - size.x / 2.0,
+    );
+    let above = spot.y - size.y - 12.0;
+    let y = if above >= plot.rect.top() - 4.0 {
+        above
     } else {
-        theme::down()
+        spot.y + 12.0
     };
-    painter.circle_filled(position(last), 3.5, live_colour);
-
-    // Axis labels, a repeated coarse label said once.
-    let mut previous: Option<String> = None;
-    for index in axis_label_indices(points.len(), plot.width()) {
-        let label = date_label(input.range, points[index].timestamp, input.utc_offset_secs);
-        if previous.as_deref() == Some(label.as_str()) {
-            continue;
-        }
-        let anchor = if index == 0 && points.len() > 1 {
-            Align2::LEFT_TOP
-        } else {
-            Align2::CENTER_TOP
-        };
-        painter.text(
-            Pos2::new(position(index).x, plot.bottom() + 8.0),
-            anchor,
-            &label,
-            FontId::proportional(10.0),
-            ui.visuals().weak_text_color(),
-        );
-        previous = Some(label);
-    }
-
-    // Hover.
-    if let Some(pointer) = response
-        .hover_pos()
-        .filter(|p| plot.expand2(Vec2::new(0.0, 8.0)).contains(*p))
-        && let Some(index) = hover_index(points.len(), pointer.x, plot.left(), plot.width())
-    {
-        let spot = position(index);
-        let dash = Stroke::new(1.0, Color32::from_gray(150).gamma_multiply(0.6));
-        painter.line_segment(
-            [
-                Pos2::new(spot.x, plot.top()),
-                Pos2::new(spot.x, plot.bottom()),
-            ],
-            dash,
-        );
-        painter.line_segment(
-            [
-                Pos2::new(plot.left(), spot.y),
-                Pos2::new(plot.right(), spot.y),
-            ],
-            dash,
-        );
-        let tint = if is_profit(&points[index]) {
-            theme::up()
-        } else {
-            theme::down()
-        };
-        painter.circle(spot, 4.5, tint, Stroke::new(1.5, theme::background()));
-
-        let value = input.currency.format(points[index].value);
-        let when = date_time_text(points[index].timestamp, input.utc_offset_secs);
-        let value_galley = painter.layout_no_wrap(
-            value,
-            FontId::proportional(13.0),
-            ui.visuals().strong_text_color(),
-        );
-        let when_galley = painter.layout_no_wrap(
-            when,
-            FontId::proportional(11.0),
-            ui.visuals().weak_text_color(),
-        );
-        let size = Vec2::new(
-            value_galley.size().x.max(when_galley.size().x) + 20.0,
-            value_galley.size().y + when_galley.size().y + 14.0,
-        );
-        let x = crate::ui::kit::fit::keep_within(
-            spot.x,
-            plot.left() + size.x / 2.0,
-            plot.right() - size.x / 2.0,
-        );
-        let above = spot.y - size.y - 12.0;
-        let y = if above >= plot.top() - 4.0 {
-            above
-        } else {
-            spot.y + 12.0
-        };
-        let tip = Rect::from_min_size(Pos2::new(x - size.x / 2.0, y), size);
-        painter.rect_filled(tip, 8.0, theme::chrome().gamma_multiply(0.96));
-        painter.rect_stroke(
-            tip,
-            8.0,
-            Stroke::new(1.0, theme::border()),
-            egui::StrokeKind::Inside,
-        );
+    let tip = Rect::from_min_size(Pos2::new(x - size.x / 2.0, y), size);
+    painter.rect_filled(tip, 8.0, theme::chrome().gamma_multiply(0.96));
+    painter.rect_stroke(
+        tip,
+        8.0,
+        Stroke::new(1.0, theme::border()),
+        egui::StrokeKind::Inside,
+    );
+    let when_top = tip.top() + 8.0 + value.size().y;
+    for (galley, top) in [(value, tip.top() + 6.0), (when, when_top)] {
         painter.galley(
-            Pos2::new(
-                tip.center().x - value_galley.size().x / 2.0,
-                tip.top() + 6.0,
-            ),
-            value_galley.clone(),
-            Color32::PLACEHOLDER,
-        );
-        painter.galley(
-            Pos2::new(
-                tip.center().x - when_galley.size().x / 2.0,
-                tip.top() + 8.0 + value_galley.size().y,
-            ),
-            when_galley,
+            Pos2::new(tip.center().x - galley.size().x / 2.0, top),
+            galley,
             Color32::PLACEHOLDER,
         );
     }
