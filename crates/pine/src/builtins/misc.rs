@@ -6,6 +6,7 @@ use super::number_format;
 use super::strings;
 use crate::logs::LogLevel;
 use crate::runtime::session::Session;
+use crate::runtime::string_limit;
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::ast::Argument;
@@ -65,7 +66,7 @@ fn log_message(values: &[RuntimeValue], mintick: f64) -> Result<String, String> 
     if values.len() == 1 {
         Ok(template)
     } else {
-        strings::format_template(&template, &values[1..])
+        strings::format_message(&template, &values[1..])
     }
 }
 
@@ -112,10 +113,14 @@ impl Session {
                 RuntimeValue::Void
             }
             "ticker.new" | "ticker.standard" | "ticker.modify" | "ticker.inherit" => {
-                self.session_ticker(name, arguments, context)?
+                let ticker = self.session_ticker(name, arguments, context)?;
+                string_limit::checked(ticker).map_err(|too_long| too_long.at(range))?
             }
             "ticker.heikinashi" | "ticker.renko" | "ticker.kagi" | "ticker.linebreak"
-            | "ticker.pointfigure" => self.chart_type_ticker(name, arguments, context)?,
+            | "ticker.pointfigure" => {
+                let ticker = self.chart_type_ticker(name, arguments, context)?;
+                string_limit::checked(ticker).map_err(|too_long| too_long.at(range))?
+            }
             "request.currency_rate" => {
                 let values = self.eval_all(arguments, context)?;
                 match (values.first(), values.get(1)) {

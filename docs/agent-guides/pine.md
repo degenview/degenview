@@ -406,10 +406,15 @@ workers that fetch candles.
     or `choice`; `log.*()` formats a typed slot even when nobody reads the logs, so that holds in
     every run.
   - An array prints as `[a, b]`, every item with the same format, strings unquoted, `na` as `NaN`;
-    `str.tostring(matrix)` is one such line per row, and stops the script (`PINE4043`) past 40960
-    characters, TradingView's string limit (no other string is bounded here). `str.format()`, `log.*()` and `array.join()`
+    `str.tostring(matrix)` is one such line per row. `str.format()`, `log.*()` and `array.join()`
     write array items differently (`message_item`): floats as Java's `Double.toString` (`2.0`,
     `1.0E7`, `Infinity`, all digits).
+  - **String limit** (`runtime::string_limit`, `PINE4043`): 40,960 characters, from TradingView's
+    documentation, which does not name the unit ("encoded characters"); counted as `str.length`
+    counts, which can only let more pass. Every operator and builtin that makes a string asks there:
+    one that can multiply its input (`str.repeat`, `str.replace_all`, joins) before it builds or
+    through `string_limit::Text`, the others with `string_limit::checked` on the result. A `log.*()`
+    message is cut instead and stops nothing.
   - Ints keep every digit here. TradingView's are doubles (`2^53 + 1` writes as `…992`), and its
     `format.mintick` of `1e307` saturates to a wrong number; ours keeps the value.
   - Open: TradingView formats `{0,date,…}` / `{0,time,…}` and picks a text for `{0,choice,…}` (ours

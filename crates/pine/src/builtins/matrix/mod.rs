@@ -821,7 +821,8 @@ fn binary(
                     .iter()
                     .zip(other.all_elements())
                     .map(|(a, b)| operators::apply(op, a, b))
-                    .collect(),
+                    .collect::<Result<_, _>>()
+                    .map_err(|too_long| too_long.at(range))?,
             )
         }
         ("sum" | "diff" | "mult", Operand::Scalar(scalar)) => {
@@ -833,7 +834,8 @@ fn binary(
                     .all_elements()
                     .iter()
                     .map(|element| operators::apply(op, element, scalar))
-                    .collect(),
+                    .collect::<Result<_, _>>()
+                    .map_err(|too_long| too_long.at(range))?,
             )
         }
         ("mult", Operand::Matrix(other)) => {
@@ -929,9 +931,11 @@ fn dot<'a>(
     left: impl Iterator<Item = &'a RuntimeValue>,
     right: impl Iterator<Item = &'a RuntimeValue>,
 ) -> RuntimeValue {
+    // Only joined text can be refused, and a product is never text.
+    let apply = |op, a: &_, b: &_| operators::apply(op, a, b).unwrap_or(RuntimeValue::Na);
     left.zip(right)
-        .map(|(a, b)| operators::apply(BinaryOperator::Multiply, a, b))
-        .reduce(|sum, product| operators::apply(BinaryOperator::Add, &sum, &product))
+        .map(|(a, b)| apply(BinaryOperator::Multiply, a, b))
+        .reduce(|sum, product| apply(BinaryOperator::Add, &sum, &product))
         .unwrap_or(RuntimeValue::Int(0))
 }
 

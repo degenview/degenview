@@ -3,7 +3,10 @@
 //! Patterns support `format.mintick` / `format.percent` / `format.volume`.
 
 use super::decimal_pattern::{DecimalPattern, Rounding};
+use super::strings::format_error;
+use crate::runtime::string_limit::{Text, TooLong};
 use crate::runtime::value::RuntimeValue;
+use crate::syntax::token::{Diagnostic, SourceRange};
 
 /// Fraction digits used for `format.mintick` when the mintick is unusable.
 const FALLBACK_DECIMALS: usize = 2;
@@ -13,10 +16,38 @@ const MAX_MINTICK_DECIMALS: usize = 16;
 const DEFAULT_MAX_DIGITS: usize = 10;
 /// From here on TradingView switches to an exponent, as JavaScript does (`1E21`).
 const EXPONENT_FROM: f64 = 1e21;
-/// The most characters TradingView lets a string have.
-pub const MAX_STRING_LENGTH: usize = 40_960;
 /// A number in a message with no style: grouped, at most three fraction digits.
 const MESSAGE_PATTERN: &str = "#,##0.###";
+
+/// Why `str.tostring` or `str.format()` writes no text.
+#[derive(Debug, PartialEq)]
+pub enum Refused {
+    /// A pattern or template TradingView stops the script on, with its words.
+    Pattern(String),
+    TooLong(TooLong),
+}
+
+impl Refused {
+    /// The error that stops the script.
+    pub fn at(self, range: SourceRange) -> Diagnostic {
+        match self {
+            Self::Pattern(message) => format_error(message, range),
+            Self::TooLong(too_long) => too_long.at(range),
+        }
+    }
+}
+
+impl From<String> for Refused {
+    fn from(message: String) -> Self {
+        Self::Pattern(message)
+    }
+}
+
+impl From<TooLong> for Refused {
+    fn from(too_long: TooLong) -> Self {
+        Self::TooLong(too_long)
+    }
+}
 
 /// `str.tostring(value)`, with no format: what every text made of a value starts from.
 pub fn text(value: &RuntimeValue, mintick: f64) -> String {
@@ -191,37 +222,42 @@ pub fn format_items(
     items: &[RuntimeValue],
     pattern: Option<&str>,
     mintick: f64,
-) -> Result<String, String> {
-    let parts = items
-        .iter()
-        .map(|item| format(item, pattern, mintick))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(format!("[{}]", parts.join(", ")))
+) -> Result<String, Refused> {
+    let mut text = Text::default();
+    write_items(&mut text, items, pattern, mintick)?;
+    Ok(text.finish())
 }
 
-/// A `matrix<T>` as `str.tostring` writes it: one [`format_items`] line per row. `None` past
-/// [`MAX_STRING_LENGTH`]: a matrix with no columns holds nothing however many rows it has, so the
-/// text is bounded while it is built.
+fn write_items(
+    text: &mut Text,
+    items: &[RuntimeValue],
+    pattern: Option<&str>,
+    mintick: f64,
+) -> Result<(), Refused> {
+    text.push("[")?;
+    for (index, item) in items.iter().enumerate() {
+        if index > 0 {
+            text.push(", ")?;
+        }
+        text.push(&format(item, pattern, mintick)?)?;
+    }
+    Ok(text.push("]")?)
+}
+
+/// A `matrix<T>` as `str.tostring` writes it: one [`format_items`] line per row.
 pub fn format_rows<'a>(
     rows: impl Iterator<Item = &'a [RuntimeValue]>,
     pattern: Option<&str>,
     mintick: f64,
-) -> Result<Option<String>, String> {
-    let mut text = String::new();
-    let mut length = 0;
+) -> Result<String, Refused> {
+    let mut text = Text::default();
     for (index, row) in rows.enumerate() {
         if index > 0 {
-            text.push('\n');
-            length += 1;
+            text.push("\n")?;
         }
-        let line = format_items(row, pattern, mintick)?;
-        length += line.chars().count();
-        if length > MAX_STRING_LENGTH {
-            return Ok(None);
-        }
-        text.push_str(&line);
+        write_items(&mut text, row, pattern, mintick)?;
     }
-    Ok(Some(text))
+    Ok(text.finish())
 }
 
 /// An array as `str.format()` and `log.*()` write it, which is not how `str.tostring` does.
@@ -295,8 +331,8 @@ mod tests {
         rows: impl Iterator<Item = &'a [RuntimeValue]>,
         pattern: Option<&str>,
         mintick: f64,
-    ) -> Option<String> {
-        format_rows(rows, pattern, mintick).expect("a pattern TradingView takes")
+    ) -> Result<String, Refused> {
+        format_rows(rows, pattern, mintick)
     }
 
     fn items_text(items: &[RuntimeValue], pattern: Option<&str>, mintick: f64) -> String {
@@ -569,19 +605,20 @@ mod tests {
         let cells = [third.clone(), third.clone(), third.clone(), Na];
         assert_eq!(
             rows_text(cells.chunks(2), None, 0.01).as_deref(),
-            Some("[0.3333333333, 0.3333333333]\n[0.3333333333, NaN]")
+            Ok("[0.3333333333, 0.3333333333]\n[0.3333333333, NaN]")
         );
         let empty: [&[RuntimeValue]; 2] = [&[], &[]];
         let rows = |count| std::iter::repeat_n(&[] as &[RuntimeValue], count);
         assert_eq!(
             rows_text(empty.into_iter(), None, 0.01).as_deref(),
-            Some("[]\n[]")
+            Ok("[]\n[]")
         );
-        assert_eq!(rows_text(rows(0), None, 0.01).as_deref(), Some(""));
+        assert_eq!(rows_text(rows(0), None, 0.01).as_deref(), Ok(""));
         // 13653 empty rows are 40958 characters, one more row is over the limit.
-        assert!(rows_text(rows(13_653), None, 0.01).is_some());
-        assert_eq!(rows_text(rows(13_654), None, 0.01), None);
-        assert_eq!(rows_text(rows(usize::MAX), None, 0.01), None);
+        assert!(rows_text(rows(13_653), None, 0.01).is_ok());
+        let too_long = Err(Refused::TooLong(TooLong));
+        assert_eq!(rows_text(rows(13_654), None, 0.01), too_long);
+        assert_eq!(rows_text(rows(usize::MAX), None, 0.01), too_long);
     }
 
     #[test]

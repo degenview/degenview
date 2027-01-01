@@ -5,7 +5,9 @@ use std::collections::HashMap;
 
 use super::Session;
 use crate::builtins::array::Bound;
-use crate::builtins::{number_format, strings, ta};
+use crate::builtins::number_format::{self, Refused};
+use crate::builtins::ta;
+use crate::runtime::string_limit;
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::ast::Argument;
@@ -175,16 +177,17 @@ impl Session {
                 if let Some(zone) = given_zone(arguments, &bound, 2) {
                     resolve_zone(name, zone, range)?;
                 }
-                Ok(Some(
-                    match bound.get("time").and_then(RuntimeValue::int_value) {
-                        Some(ms) => RuntimeValue::String(crate::time::formatted(
-                            ms,
-                            text("format").as_deref(),
-                            text("timezone").as_deref(),
-                        )),
-                        None => RuntimeValue::Na,
-                    },
-                ))
+                let written = match bound.get("time").and_then(RuntimeValue::int_value) {
+                    Some(ms) => RuntimeValue::String(crate::time::formatted(
+                        ms,
+                        text("format").as_deref(),
+                        text("timezone").as_deref(),
+                    )),
+                    None => RuntimeValue::Na,
+                };
+                string_limit::checked(written)
+                    .map(Some)
+                    .map_err(|too_long| too_long.at(range))
             }
             "color.r" | "color.g" | "color.b" | "color.t" => {
                 let color = self.arg_value(arguments, 0, Some("color"), context)?;
@@ -406,11 +409,10 @@ impl Session {
                         self.working.arrays.items(*id).unwrap_or_default(),
                         pattern.as_deref(),
                         self.mintick,
-                    )
-                    .map_err(|message| strings::format_error(message, range))?,
+                    ),
                     RuntimeValue::Ref(RefKind::Matrix, id) => {
-                        let text = self.working.matrices.get(id).map_or_else(
-                            || Ok(Some(String::new())),
+                        self.working.matrices.get(id).map_or_else(
+                            || Ok(String::new()),
                             |m| {
                                 number_format::format_rows(
                                     (0..m.rows()).map(|row| {
@@ -420,14 +422,15 @@ impl Session {
                                     self.mintick,
                                 )
                             },
-                        );
-                        let text = text.map_err(|message| strings::format_error(message, range))?;
-                        text.ok_or_else(|| strings::too_long(range))?
+                        )
                     }
                     _ => number_format::format(&v, pattern.as_deref(), self.mintick)
-                        .map_err(|message| strings::format_error(message, range))?,
+                        .map_err(Refused::from),
                 };
-                Ok(Some(RuntimeValue::String(text)))
+                let text = RuntimeValue::String(text.map_err(|refused| refused.at(range))?);
+                string_limit::checked(text)
+                    .map(Some)
+                    .map_err(|too_long| too_long.at(range))
             }
             _ => Ok(None),
         }

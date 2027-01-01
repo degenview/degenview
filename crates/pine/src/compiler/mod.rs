@@ -630,7 +630,7 @@ pub(super) fn folded(
             let value = match op {
                 BinaryOperator::And => RuntimeValue::Bool(Session::truth(a)? && Session::truth(b)?),
                 BinaryOperator::Or => RuntimeValue::Bool(Session::truth(a)? || Session::truth(b)?),
-                _ => operators::apply(*op, &a, &b),
+                _ => operators::apply(*op, &a, &b).ok()?,
             };
             if value == RuntimeValue::Na {
                 None

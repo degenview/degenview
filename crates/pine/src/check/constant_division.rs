@@ -104,7 +104,7 @@ impl Flow {
                         .known
                         .get(name)
                         .zip(value)
-                        .map(|(old, value)| operators::apply(*op, old, &value))
+                        .and_then(|(old, value)| operators::apply(*op, old, &value).ok())
                         .filter(|result| *result != RuntimeValue::Na),
                 };
                 self.set(name, next);

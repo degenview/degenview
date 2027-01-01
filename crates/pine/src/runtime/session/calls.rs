@@ -670,6 +670,7 @@ impl Session {
             AssignmentOperator::Compound(_) => {
                 let old = self.read_field(name, RuntimeValue::Ref(RefKind::Object, id), range)?;
                 operators::apply_assignment(op, &old, &rhs)
+                    .map_err(|too_long| too_long.at(range))?
             }
         };
         if let Some(object) = self.working.instances.get_mut(&id) {

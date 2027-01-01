@@ -349,7 +349,8 @@ impl Session {
             .get(name)
             .cloned()
             .unwrap_or(RuntimeValue::Na);
-        let value = operators::apply_assignment(op, &old, &rhs);
+        let value = operators::apply_assignment(op, &old, &rhs)
+            .map_err(|too_long| too_long.at(expression.range()))?;
         self.set_variable(name, value.clone());
         self.assigned_slice(name, &value, context);
         if !self.loop_initialized.is_empty() {
@@ -804,7 +805,8 @@ impl Session {
             };
             let value = self.eval(condition, context)?;
             let matches = if let Some(target) = target {
-                operators::apply(BinaryOperator::Equal, target, &value) == RuntimeValue::Bool(true)
+                operators::apply(BinaryOperator::Equal, target, &value)
+                    == Ok(RuntimeValue::Bool(true))
             } else {
                 self.require_bool(value, "switch arm condition must be bool.", range)?
             };

@@ -33,6 +33,8 @@ mod show_last;
 #[cfg(test)]
 pub(crate) mod stock_session;
 #[cfg(test)]
+mod string_limit;
+#[cfg(test)]
 pub(crate) mod ta_reference;
 #[cfg(test)]
 mod ta_windows;

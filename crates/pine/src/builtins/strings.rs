@@ -5,8 +5,9 @@
 use std::borrow::Cow;
 
 use super::decimal_pattern::{DecimalPattern, Gathered};
-use super::number_format::{self, MAX_STRING_LENGTH};
+use super::number_format::{self, Refused};
 use super::regex_lite::Regex;
+use crate::runtime::string_limit::{self, Text, TooLong};
 use crate::runtime::value::RuntimeValue;
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 
@@ -47,7 +48,7 @@ pub fn call(
             RuntimeValue::Na
         });
     };
-    Ok(match name {
+    let value = match name {
         "str.length" => RuntimeValue::Int(subject.chars().count() as i64),
         "str.upper" => RuntimeValue::String(subject.to_uppercase()),
         "str.lower" => RuntimeValue::String(subject.to_lowercase()),
@@ -87,13 +88,9 @@ pub fn call(
                 RuntimeValue::Int(subject[..byte].chars().count() as i64)
             }),
         "str.replace_all" => match (text(1), text(2)) {
-            (Some(target), Some(replacement)) if !target.is_empty() => {
-                let matches = subject.matches(target).count();
-                let kept = subject.chars().count() - matches * target.chars().count();
-                let added = matches.saturating_mul(replacement.chars().count());
-                check_length(kept.saturating_add(added), range)?;
-                RuntimeValue::String(subject.replace(target, replacement))
-            }
+            (Some(target), Some(replacement)) if !target.is_empty() => RuntimeValue::String(
+                replace_all(subject, target, replacement).map_err(|too_long| too_long.at(range))?,
+            ),
             _ => RuntimeValue::String(subject.to_owned()),
         },
         "str.substring" => substring(subject, values, range)?,
@@ -108,7 +105,9 @@ pub fn call(
                 return Ok(RuntimeValue::Na);
             };
             let separator = text(2).unwrap_or("");
-            RuntimeValue::String(repeat(subject, count, separator, range)?)
+            RuntimeValue::String(
+                repeat(subject, count, separator).map_err(|too_long| too_long.at(range))?,
+            )
         }
         "str.tonumber" => subject
             .trim()
@@ -116,8 +115,7 @@ pub fn call(
             .ok()
             .map_or(RuntimeValue::Na, RuntimeValue::Float),
         "str.format" => RuntimeValue::String(
-            format_template(subject, &values[1..])
-                .map_err(|message| format_error(message, range))?,
+            format_template(subject, &values[1..]).map_err(|refused| refused.at(range))?,
         ),
         _ => {
             return Err(Diagnostic::error(
@@ -127,16 +125,25 @@ pub fn call(
                 range,
             ));
         }
-    })
+    };
+    string_limit::checked(value).map_err(|too_long| too_long.at(range))
+}
+
+/// `subject` with every `target` replaced, measured before it is built.
+fn replace_all(subject: &str, target: &str, replacement: &str) -> Result<String, TooLong> {
+    // The matches cannot be more than fit, which settles nearly every call without counting them.
+    let most = (subject.len() / target.len()).saturating_mul(replacement.len());
+    if subject.len().saturating_add(most) > string_limit::MAX_LENGTH {
+        let matches = subject.matches(target).count();
+        let kept = subject.chars().count() - matches * target.chars().count();
+        let added = matches.saturating_mul(replacement.chars().count());
+        string_limit::length(kept.saturating_add(added))?;
+    }
+    Ok(subject.replace(target, replacement))
 }
 
 /// `count` copies of `subject` with `separator` between them, measured before it is built.
-fn repeat(
-    subject: &str,
-    count: i64,
-    separator: &str,
-    range: SourceRange,
-) -> Result<String, Diagnostic> {
+fn repeat(subject: &str, count: i64, separator: &str) -> Result<String, TooLong> {
     let count = usize::try_from(count).unwrap_or(usize::MAX);
     let length = count
         .saturating_mul(subject.chars().count())
@@ -145,7 +152,7 @@ fn repeat(
                 .saturating_sub(1)
                 .saturating_mul(separator.chars().count()),
         );
-    check_length(length, range)?;
+    string_limit::length(length)?;
     // Nothing to write, however high the count.
     if length == 0 {
         return Ok(String::new());
@@ -153,24 +160,6 @@ fn repeat(
     let mut text = subject.to_owned();
     text.push_str(&format!("{separator}{subject}").repeat(count - 1));
     Ok(text)
-}
-
-/// Stops the script before it builds a string of `length` characters past TradingView's limit.
-fn check_length(length: usize, range: SourceRange) -> Result<(), Diagnostic> {
-    if length > MAX_STRING_LENGTH {
-        return Err(too_long(range));
-    }
-    Ok(())
-}
-
-/// The diagnostic of a string past [`MAX_STRING_LENGTH`].
-pub fn too_long(range: SourceRange) -> Diagnostic {
-    Diagnostic::error(
-        "PINE4043",
-        DiagnosticCategory::Runtime,
-        format!("String is too long, max allowed length is {MAX_STRING_LENGTH}."),
-        range,
-    )
 }
 
 fn substring(
@@ -342,18 +331,41 @@ impl<'a> Template<'a> {
 /// `str.format("{0} of {1,number,#.##}", a, b)`: `{n}` inserts the n-th argument and
 /// `{n,number,style}` formats it with a style (`integer`, `percent`, `currency`) or a number
 /// pattern. `Err` is why TradingView stops the script.
-pub fn format_template(template: &str, values: &[RuntimeValue]) -> Result<String, String> {
-    let mut output = String::with_capacity(template.len() + 16);
-    let template = Template::read(template)?;
-    for (text, slot) in &template.slots {
-        output.push_str(text);
-        output.push_str(&fill_slot(values, slot)?);
-    }
-    output.push_str(&template.tail);
-    Ok(output)
+pub fn format_template(template: &str, values: &[RuntimeValue]) -> Result<String, Refused> {
+    let mut text = Text::default();
+    fill::<Refused>(template, values, |part| Ok(text.push(part)?))?;
+    Ok(text.finish())
 }
 
-/// What [`format_template`] would refuse, without writing the text. Only a slot that names a type
+/// [`format_template`] for a `log.*()` message, which is not a string a script keeps: a long one is
+/// cut (`logs::MESSAGE_LIMIT`) instead of stopping the script, so what comes after the part that is
+/// shown is not kept either.
+pub fn format_message(template: &str, values: &[RuntimeValue]) -> Result<String, String> {
+    let mut message = String::new();
+    fill::<String>(template, values, |part| {
+        if message.len() <= string_limit::MAX_LENGTH {
+            message.push_str(part);
+        }
+        Ok(())
+    })?;
+    Ok(message)
+}
+
+/// Gives `write` a filled template piece by piece.
+fn fill<E: From<String>>(
+    template: &str,
+    values: &[RuntimeValue],
+    mut write: impl FnMut(&str) -> Result<(), E>,
+) -> Result<(), E> {
+    let template = Template::read(template)?;
+    for (text, slot) in &template.slots {
+        write(text)?;
+        write(&fill_slot(values, slot)?)?;
+    }
+    write(&template.tail)
+}
+
+/// What [`format_message`] would refuse, without writing the text. Only a slot that names a type
 /// can be refused for its value, so a plain one costs nothing more.
 pub fn check_template(template: &str, values: &[RuntimeValue]) -> Result<(), String> {
     for (_, slot) in Template::read(template)?.slots {
@@ -634,10 +646,24 @@ mod tests {
         ] {
             assert_eq!(
                 format_template(template, &[Int(1)]),
-                Err(message.to_owned()),
+                Err(Refused::Pattern(message.to_owned())),
                 "{template}"
             );
         }
+    }
+
+    #[test]
+    fn a_long_log_message_is_cut_and_its_whole_template_is_read() {
+        let long = [s(&"a".repeat(40_960))];
+        let message = format_message(&format!("x{}", "{0}".repeat(1_000)), &long);
+        let message = message.expect("a long message does not stop the script");
+        assert!(message.starts_with("xaaa"));
+        assert!(message.len() < 3 * 40_960, "{}", message.len());
+        let template = format!("{}{{0,number}}", "{0}".repeat(3));
+        assert_eq!(
+            format_message(&template, &long),
+            Err("Cannot format given Object as a Number".to_owned())
+        );
     }
 
     /// A run that keeps no logs only checks the template, so both must read it alike.
@@ -653,7 +679,7 @@ mod tests {
             let values = [s("x")];
             assert_eq!(
                 check_template(template, &values),
-                format_template(template, &values).map(|_| ()),
+                format_message(template, &values).map(|_| ()),
                 "{template}"
             );
         }
@@ -663,10 +689,12 @@ mod tests {
     fn format_refuses_what_tradingview_stops_on() {
         for value in [s("x"), RuntimeValue::Bool(true)] {
             let error = format_template("{0,number,#}", &[value]).unwrap_err();
-            assert_eq!(error, "Cannot format given Object as a Number");
+            let message = "Cannot format given Object as a Number".to_owned();
+            assert_eq!(error, Refused::Pattern(message));
         }
         let error = format_template("{0,integer}", &[Int(1)]).unwrap_err();
-        assert_eq!(error, "unknown format type: integer");
+        let message = "unknown format type: integer".to_owned();
+        assert_eq!(error, Refused::Pattern(message));
         let error = call(
             "str.format",
             &[s("{0,number}"), s("[1.0]")],

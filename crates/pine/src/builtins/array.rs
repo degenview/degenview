@@ -9,6 +9,7 @@ use super::number_format;
 use crate::runtime::arrays::{Array, MAX_SLICE_DEPTH, OutOfBounds, Removal, Window};
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::state::RuntimeState;
+use crate::runtime::string_limit::Text;
 use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 
@@ -622,13 +623,16 @@ impl Context<'_> {
                     .get("separator")
                     .and_then(RuntimeValue::text_value)
                     .unwrap_or(",");
-                RuntimeValue::String(
-                    items
-                        .iter()
-                        .map(number_format::message_item)
-                        .collect::<Vec<_>>()
-                        .join(separator),
-                )
+                let mut text = Text::default();
+                for (index, item) in items.iter().enumerate() {
+                    if index > 0 {
+                        text.push(separator)
+                            .map_err(|too_long| too_long.at(self.range))?;
+                    }
+                    text.push(&number_format::message_item(item))
+                        .map_err(|too_long| too_long.at(self.range))?;
+                }
+                RuntimeValue::String(text.finish())
             }
             "array.copy" => {
                 if self.past_parent {

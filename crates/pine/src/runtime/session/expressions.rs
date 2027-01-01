@@ -482,7 +482,8 @@ impl Session {
         match op {
             BinaryOperator::And => self.eval_logical(true, lhs, right, range, context),
             BinaryOperator::Or => self.eval_logical(false, lhs, right, range, context),
-            _ => Ok(operators::apply(op, &lhs, &self.eval(right, context)?)),
+            _ => operators::apply(op, &lhs, &self.eval(right, context)?)
+                .map_err(|too_long| too_long.at(range)),
         }
     }
 
