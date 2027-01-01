@@ -14,7 +14,6 @@ use crate::mcp::fundamentals::build::{build, settled};
 use crate::mcp::fundamentals::{
     DEFAULT_PERIODS, FundamentalsResult, MAX_PERIODS, Period, Request, Section,
 };
-use crate::mcp::market::source_id;
 use crate::mcp::tools::{Caller, DegenViewMcp, McpSource, failure, invalid};
 use crate::mcp::transport::REQUEST_DEADLINE;
 use crate::model::chart::events::new_york;
@@ -183,7 +182,7 @@ impl DegenViewMcp {
         // Waiting took time, during which the credential may have lost its grant.
         self.still_allowed(&client, Permission::MarketsRead)?;
         Ok(Json(build(
-            source_id(source).to_owned(),
+            source.tool_name().to_owned(),
             instrument.symbol,
             &snapshot,
             &request,

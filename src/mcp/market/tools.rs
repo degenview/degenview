@@ -12,7 +12,7 @@ use crate::mcp::market::{
     DEFAULT_FEAR_GREED_DAYS, FearGreedResult, MAX_EDIT_MARKETS, MAX_ENTRY_PAGE,
     MAX_FEAR_GREED_DAYS, MAX_QUOTE_MARKETS, QuoteInfo, QuotesResult, SearchSourceError,
     SymbolSearchResult, WatchlistChangeResult, WatchlistCommand, WatchlistDetail, WatchlistsResult,
-    quote_info, source_id, symbol_hit,
+    quote_info, symbol_hit,
 };
 use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{
@@ -420,7 +420,7 @@ fn resolve_markets(refs: &[MarketRef]) -> Result<Vec<WatchlistInstrument>, CallT
         let item = market_item(market.source.data_source(), &market.symbol).map_err(|reason| {
             invalid(format!(
                 "{} {}: {reason}",
-                source_id(market.source.data_source()),
+                market.source.data_source().tool_name(),
                 market.symbol
             ))
         })?;
@@ -605,7 +605,7 @@ impl DegenViewMcp {
             // A failed search is reported, beside what the source knows without asking.
             let hits = outcome.unwrap_or_else(|message| {
                 source_errors.push(SearchSourceError {
-                    source: source_id(wanted).to_owned(),
+                    source: wanted.tool_name().to_owned(),
                     message: message.chars().take(300).collect(),
                 });
                 crate::service::known_matches(wanted, &query)
@@ -735,7 +735,7 @@ impl DegenViewMcp {
         }
         Ok(Json(crate::mcp::market::MarketCandlesResult {
             instrument: instrument.key(),
-            source: source_id(source).to_owned(),
+            source: source.tool_name().to_owned(),
             symbol: instrument.symbol,
             timeframe: result.timeframe,
             columns: result.columns,

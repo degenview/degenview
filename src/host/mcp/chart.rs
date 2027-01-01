@@ -18,7 +18,7 @@ use crate::model::{ChartType, Drawing, DrawingCommand, IndicatorConfig};
 use crate::workspace::{
     ChartSummary, ChartTypeError, ChartWorkspace, IndicatorError, IndicatorOutcome, RemoveOutcome,
 };
-use degenview_market_core::{DataSource, InstrumentId, Timeframe};
+use degenview_market_core::{InstrumentId, Timeframe};
 use eframe::egui;
 
 /// Runs a chart command on the app thread, on the workspace it names.
@@ -175,46 +175,6 @@ pub fn describe(command: &ChartCommand, tabs: &impl McpTabs) -> Result<Summary, 
     }
 }
 
-pub fn source_slug(source: DataSource) -> &'static str {
-    match source {
-        DataSource::Binance => "binance",
-        DataSource::Coinbase => "coinbase",
-        DataSource::Okx => "okx",
-        DataSource::Kraken => "kraken",
-        DataSource::Bybit => "bybit",
-        DataSource::Bitget => "bitget",
-        DataSource::KuCoin => "kucoin",
-        DataSource::BingX => "bingx",
-        DataSource::Gate => "gateio",
-        DataSource::Mexc => "mexc",
-        DataSource::Bitvavo => "bitvavo",
-        DataSource::Bitstamp => "bitstamp",
-        DataSource::Bitpanda => "bitpanda",
-        DataSource::TwelveData => "twelvedata",
-        DataSource::DxFeed => "dxfeed",
-        DataSource::Robinhood => "robinhood",
-        DataSource::Hyperliquid => "hyperliquid",
-        DataSource::CoinGecko => "coingecko",
-        DataSource::DexScreener => "dexscreener",
-        DataSource::Alpaca => "alpaca",
-        DataSource::Yahoo => "yahoo",
-        DataSource::Ibkr => "ibkr",
-        DataSource::Oanda => "oanda",
-        DataSource::Tiingo => "tiingo",
-        DataSource::Biquote => "biquote",
-        DataSource::MetaTrader => "metatrader",
-        DataSource::Deriv => "deriv",
-        DataSource::Vci => "vci",
-        DataSource::Moex => "moex",
-        DataSource::CryptoCap => "cryptocap",
-        DataSource::Polymarket => "polymarket",
-        DataSource::Kalshi => "kalshi",
-        DataSource::CoinMarketCap => "coinmarketcap",
-        DataSource::Formula => "formula",
-        DataSource::Custom => "custom",
-    }
-}
-
 pub fn workspace_info(workspace: &ChartWorkspace, active: bool) -> WorkspaceInfo {
     WorkspaceInfo {
         workspace_id: workspace.id().to_string(),
@@ -237,7 +197,7 @@ fn chart_info(chart: ChartSummary) -> ChartInfo {
     ChartInfo {
         chart_id: chart.id.to_string(),
         instrument: chart.instrument.key(),
-        source: source_slug(chart.instrument.source).to_owned(),
+        source: chart.instrument.source.tool_name().to_owned(),
         symbol: chart.instrument.symbol.clone(),
         display_symbol: chart.display_symbol,
         timeframe: chart.timeframe.label(),
@@ -364,7 +324,7 @@ pub fn add_chart(
         workspace_id: workspace.id().to_string(),
         chart_id: outcome.chart_id.to_string(),
         instrument: instrument.key(),
-        source: source_slug(instrument.source).to_owned(),
+        source: instrument.source.tool_name().to_owned(),
         timeframe: chart
             .as_ref()
             .map_or_else(|| workspace.timeframe(), |chart| chart.timeframe)

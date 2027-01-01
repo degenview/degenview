@@ -8,7 +8,6 @@
 //! visible.
 
 use super::McpTabs;
-use super::chart::source_slug;
 use super::snapshot::SnapshotJobs;
 use crate::mcp::alert::AlertCommand;
 use crate::mcp::bridge::{McpCommand, McpError, McpReply};
@@ -87,7 +86,7 @@ pub fn redact(mut reply: McpReply) -> McpReply {
 /// A script stopped while running may quote what it read in its message, and a script on any
 /// market can ask for the user's series.
 fn hide_failure(alert: &mut PineAlertInfo, any_own: bool) {
-    let custom = format!("{}:", source_slug(DataSource::Custom));
+    let custom = format!("{}:", DataSource::Custom.tool_name());
     // Also inside a formula.
     let may_quote = any_own || alert.instrument.to_ascii_lowercase().contains(&custom);
     if let Some(failure) = &mut alert.cannot_run
@@ -104,7 +103,7 @@ fn hide_failure(alert: &mut PineAlertInfo, any_own: bool) {
 fn hide_values(alert: &mut AlertInfo) {
     let own = [DataSource::Custom, DataSource::Formula]
         .into_iter()
-        .find(|source| alert.source == source_slug(*source))
+        .find(|source| alert.source == source.tool_name())
         .is_some_and(|source| source.reads_own_data(&alert.symbol));
     if own && alert.percent.is_some() {
         alert.reference_price = None;

@@ -782,7 +782,7 @@ mod own_data_tests {
             if source.is_line_chart() {
                 continue;
             }
-            let written = json!(crate::mcp::market::source_id(source));
+            let written = json!(source.tool_name());
             let read: McpSource = serde_json::from_value(written)
                 .unwrap_or_else(|error| panic!("{source:?}: {error}"));
             assert_eq!(read.data_source(), source);

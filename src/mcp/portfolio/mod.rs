@@ -231,7 +231,7 @@ pub fn value_holdings(
         rows.push((
             HoldingInfo {
                 asset: holding.asset.key.clone(),
-                source: crate::mcp::market::source_id(holding.asset.source).to_owned(),
+                source: holding.asset.source.tool_name().to_owned(),
                 symbol: entry.instrument.symbol.clone(),
                 name: holding
                     .asset
