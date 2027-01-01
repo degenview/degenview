@@ -8,7 +8,7 @@
 
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session::forex;
-use degenview_market_core::{DataSource, Kline, Timeframe};
+use degenview_market_core::{DataSource, Kline, SourceKind, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -40,26 +40,21 @@ impl DailyChange {
     /// not reach it: stocks already change from the previous close, and the price aggregators,
     /// the DEX pools and the prediction markets have no TradingView day to follow.
     pub fn day_grid(source: DataSource) -> Option<Grid> {
-        match source {
-            DataSource::Binance
-            | DataSource::Coinbase
-            | DataSource::Okx
-            | DataSource::Kraken
-            | DataSource::Bybit
-            | DataSource::Bitget
-            | DataSource::KuCoin
-            | DataSource::BingX
-            | DataSource::Gate
-            | DataSource::Mexc
-            | DataSource::Bitvavo
-            | DataSource::Bitstamp
-            | DataSource::Bitpanda
-            | DataSource::Robinhood
-            | DataSource::Hyperliquid
-            | DataSource::Deriv
-            | DataSource::CryptoCap => Some(Grid::Utc),
-            DataSource::Oanda | DataSource::Tiingo => Some(Grid::Forex),
-            _ => None,
+        match source.kind() {
+            SourceKind::CoinExchange | SourceKind::Synthetics | SourceKind::MarketCaps => {
+                Some(Grid::Utc)
+            }
+            SourceKind::Forex => Some(Grid::Forex),
+            SourceKind::CoinList
+            | SourceKind::Pools
+            | SourceKind::Stocks
+            | SourceKind::SharesAndPairs
+            | SourceKind::Indications
+            | SourceKind::Terminal
+            | SourceKind::Predictions
+            | SourceKind::Gauges
+            | SourceKind::Formula
+            | SourceKind::Custom => None,
         }
     }
 }

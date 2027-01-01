@@ -73,23 +73,7 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
                 provider = provider
             ),
         },
-        ErrorKind::MissingKey => match error.venue.source {
-            DataSource::Alpaca => tr!("Connect Alpaca in Settings to use stock charts.").to_owned(),
-            DataSource::DxFeed => {
-                tr!("Add your dxFeed address and token in Settings").to_owned()
-            }
-            DataSource::Oanda => {
-                tr!("Set up your Oanda account in Settings before using Oanda charts.").to_owned()
-            }
-            DataSource::Tiingo => {
-                tr!("Set up your Tiingo API key in Settings before using Tiingo charts.").to_owned()
-            }
-            DataSource::TwelveData => {
-                tr!("Set up your Twelve Data API key in Settings before using Twelve Data charts.")
-                    .to_owned()
-            }
-            _ => tr!("Set up this provider's API key in Settings first.").to_owned(),
-        },
+        ErrorKind::MissingKey => MissingKey::of(error.venue.source).chart.to_owned(),
         ErrorKind::UnknownSymbol => match error.venue.source {
             // A layout or watchlist from another computer names series that only that one has.
             DataSource::Custom => {
@@ -171,26 +155,54 @@ fn worded(error: &ProviderError, pause_left: impl Fn(Listing) -> Option<Duration
     }
 }
 
+/// What a provider's missing key is said to cost.
+struct MissingKey {
+    /// On a chart, in the symbol picker and in Settings.
+    chart: &'static str,
+    /// In a watchlist row.
+    quotes: &'static str,
+}
+
+impl MissingKey {
+    /// The words of the sources a user connects in Settings; a source without words of its own is
+    /// told of in general.
+    fn of(source: DataSource) -> Self {
+        match source {
+            DataSource::Alpaca => Self {
+                chart: tr!("Connect Alpaca in Settings to use stock charts."),
+                quotes: tr!("Connect Alpaca in Settings to see stock quotes"),
+            },
+            DataSource::DxFeed => Self {
+                chart: tr!("Add your dxFeed address and token in Settings"),
+                quotes: tr!("Add your dxFeed address and token in Settings"),
+            },
+            DataSource::Oanda => Self {
+                chart: tr!("Set up your Oanda account in Settings before using Oanda charts."),
+                quotes: tr!("Add your Oanda credentials in Settings to see Oanda quotes"),
+            },
+            DataSource::Tiingo => Self {
+                chart: tr!("Set up your Tiingo API key in Settings before using Tiingo charts."),
+                quotes: tr!("Add your Tiingo API key in Settings to see Tiingo quotes"),
+            },
+            DataSource::TwelveData => Self {
+                chart: tr!(
+                    "Set up your Twelve Data API key in Settings before using Twelve Data charts."
+                ),
+                quotes: tr!("Add your Twelve Data API key in Settings to see Twelve Data quotes"),
+            },
+            _ => Self {
+                chart: tr!("Set up this provider's API key in Settings first."),
+                quotes: tr!("Add this provider's API key in Settings to see its quotes"),
+            },
+        }
+    }
+}
+
 /// The failure as a watchlist row words it: a missing key says what it costs the quotes, where the
 /// chart says what it costs the chart. Everything else is worded as [`message`] does.
 pub fn quote_message(error: &ProviderError) -> String {
-    match (&error.kind, error.venue.source) {
-        (ErrorKind::MissingKey, DataSource::Alpaca) => {
-            tr!("Connect Alpaca in Settings to see stock quotes").to_owned()
-        }
-        (ErrorKind::MissingKey, DataSource::Oanda) => {
-            tr!("Add your Oanda credentials in Settings to see Oanda quotes").to_owned()
-        }
-        (ErrorKind::MissingKey, DataSource::Tiingo) => {
-            tr!("Add your Tiingo API key in Settings to see Tiingo quotes").to_owned()
-        }
-        (ErrorKind::MissingKey, DataSource::TwelveData) => {
-            tr!("Add your Twelve Data API key in Settings to see Twelve Data quotes").to_owned()
-        }
-        (ErrorKind::MissingKey, DataSource::DxFeed) => message(error),
-        (ErrorKind::MissingKey, _) => {
-            tr!("Add this provider's API key in Settings to see its quotes").to_owned()
-        }
+    match &error.kind {
+        ErrorKind::MissingKey => MissingKey::of(error.venue.source).quotes.to_owned(),
         _ => message(error),
     }
 }

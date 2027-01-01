@@ -2,8 +2,8 @@
 
 use crate::ui::kit::{self, BOLD};
 use degenview_market::venue::search::SearchResult;
-use degenview_market_core::DataSource;
 use degenview_market_core::market::grammar::biquote::Class;
+use degenview_market_core::{DataSource, SourceKind};
 use eframe::egui::{self, Color32, CornerRadius, Rect, Ui};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
@@ -22,50 +22,29 @@ pub(in crate::ui) fn ticker_icon(
     monogram(ui, rect, symbol);
 }
 
-/// Whether the icon cache is asked about this source's markets. Every source is named, so a new
+/// Whether the icon cache is asked about this source's markets. Every kind is named, so a new
 /// one cannot be left out unnoticed.
 fn supports_ticker_icon_lookup(source: DataSource) -> bool {
-    match source {
-        DataSource::Binance
-        | DataSource::Coinbase
-        | DataSource::Okx
-        | DataSource::Kraken
-        | DataSource::Bybit
-        | DataSource::Bitget
-        | DataSource::KuCoin
-        | DataSource::BingX
-        | DataSource::Gate
-        | DataSource::Mexc
-        | DataSource::Bitvavo
-        | DataSource::Bitstamp
-        | DataSource::Bitpanda
-        | DataSource::Robinhood
-        | DataSource::Hyperliquid
-        | DataSource::CoinGecko
-        | DataSource::DexScreener
-        | DataSource::Alpaca
-        | DataSource::Yahoo
-        | DataSource::Ibkr
-        | DataSource::Vci
-        | DataSource::Moex
+    match source.kind() {
+        SourceKind::CoinExchange
+        | SourceKind::CoinList
+        | SourceKind::Pools
+        | SourceKind::Stocks
         // Pairs, metals and indices are drawn as emblems; their coins have artwork, and so do
         // biquote's and Twelve Data's shares.
-        | DataSource::Biquote
-        | DataSource::TwelveData
-        | DataSource::DxFeed
-        | DataSource::MetaTrader
-        | DataSource::CryptoCap
+        | SourceKind::Forex
+        | SourceKind::Indications
+        | SourceKind::SharesAndPairs
+        | SourceKind::Terminal
+        | SourceKind::MarketCaps
         // Emblems put together from its code.
-        | DataSource::Deriv
-        | DataSource::Oanda
-        | DataSource::Tiingo => true,
+        | SourceKind::Synthetics => true,
         // A prediction market brings its own artwork, a formula trades no one asset, and a name of
         // the user's own is no ticker to look up, and must not be sent to an icon service.
-        DataSource::Polymarket
-        | DataSource::Kalshi
-        | DataSource::CoinMarketCap
-        | DataSource::Formula
-        | DataSource::Custom => false,
+        SourceKind::Predictions
+        | SourceKind::Gauges
+        | SourceKind::Formula
+        | SourceKind::Custom => false,
     }
 }
 
@@ -117,26 +96,22 @@ pub(crate) fn result_icon(ui: &Ui, rect: Rect, result: &SearchResult) {
 
 /// Whether `symbol` is a coin's market, whose artwork every market of that coin shares.
 fn shares_a_coins_artwork(source: DataSource, symbol: &str) -> bool {
-    match source {
-        DataSource::Binance
-        | DataSource::Coinbase
-        | DataSource::Okx
-        | DataSource::Kraken
-        | DataSource::Bybit
-        | DataSource::Bitget
-        | DataSource::KuCoin
-        | DataSource::BingX
-        | DataSource::Gate
-        | DataSource::Mexc
-        | DataSource::Bitvavo
-        | DataSource::Bitstamp
-        | DataSource::Bitpanda
-        | DataSource::Robinhood
-        | DataSource::Hyperliquid
-        | DataSource::CoinGecko => {
+    match source.kind() {
+        SourceKind::CoinExchange | SourceKind::CoinList => {
             !source.is_builder_market(symbol) && !source.may_be_traditional(symbol)
         }
-        _ => source.market_class(symbol) == Some(Class::Crypto),
+        SourceKind::Pools
+        | SourceKind::Stocks
+        | SourceKind::Forex
+        | SourceKind::SharesAndPairs
+        | SourceKind::Indications
+        | SourceKind::Terminal
+        | SourceKind::Synthetics
+        | SourceKind::MarketCaps
+        | SourceKind::Predictions
+        | SourceKind::Gauges
+        | SourceKind::Formula
+        | SourceKind::Custom => source.market_class(symbol) == Some(Class::Crypto),
     }
 }
 
