@@ -8,9 +8,9 @@
 //! the storage (a read that missed, a fresh read, a save, a removal), so two workers do not
 //! prompt at once and writes land in order.
 
-use crate::service::keychain::api_keys::KeyBackend;
-use crate::service::keychain::webhook_secrets::Scope;
-use crate::service::webhook::delivery::SecretStoreError;
+use crate::service::keychain::backend::KeyBackend;
+use crate::service::keychain::backend::Scope;
+use crate::service::keychain::backend::SecretStoreError;
 use degenview_market_core::lock::lock;
 use std::sync::Mutex;
 
@@ -127,7 +127,7 @@ impl CachedSecret {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
     use crate::service::keychain::gated_backend::gated;
     use std::sync::atomic::Ordering;
 

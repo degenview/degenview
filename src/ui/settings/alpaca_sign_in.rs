@@ -314,7 +314,7 @@ fn disclosure(ctx: &egui::Context, form: &mut SignInForm) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
     use degenview_market::error::{ErrorKind, ProviderError};
     use degenview_market_core::DataSource;
 

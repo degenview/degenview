@@ -8,19 +8,18 @@
 use crate::service::keychain::ai_keys::AiKeyStore;
 use crate::service::keychain::api_keys::{
     AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignIn, AlpacaSignInStore, ApiKeyStore,
-    BITPANDA_KEY, CMC_KEY, CredentialPair, CredentialsStore, KeyBackend, MemoryBackend,
-    OandaCredentialsStore, TIINGO_KEY, TWELVEDATA_KEY,
+    BITPANDA_KEY, CMC_KEY, CredentialPair, CredentialsStore, OandaCredentialsStore, TIINGO_KEY,
+    TWELVEDATA_KEY,
 };
+use crate::service::keychain::backend::{KeyBackend, MemoryBackend, Scope, SecretStoreError};
 use crate::service::keychain::broker_secrets::BrokerSecrets;
 use crate::service::keychain::data_secrets::DataSecrets;
 use crate::service::keychain::key_standing::KeyStamp;
 use crate::service::keychain::mcp_seal::{KeyState, SealKeyStore};
 use crate::service::keychain::proxy_password::ProxyPasswordStore;
 use crate::service::keychain::snapshot_secrets::SnapshotSecrets;
-use crate::service::keychain::webhook_secrets::Scope;
 use crate::service::llm::ProviderKind;
 use crate::service::snapshot::providers;
-use crate::service::webhook::delivery::SecretStoreError;
 use degenview_brokers::{BrokerId, Credentials, SecretStore};
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};

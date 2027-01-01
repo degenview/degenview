@@ -3,10 +3,10 @@
 //! proxy password is never prompted. Under `DEGENVIEW_NO_KEYCHAIN` it lives in memory for the
 //! session.
 
-use crate::service::keychain::api_keys::{KeyBackend, default_backend};
+use crate::service::keychain::backend::Scope;
+use crate::service::keychain::backend::SecretStoreError;
+use crate::service::keychain::backend::{KeyBackend, default_backend};
 use crate::service::keychain::cached_secret::CachedSecret;
-use crate::service::keychain::webhook_secrets::Scope;
-use crate::service::webhook::delivery::SecretStoreError;
 use std::sync::OnceLock;
 
 const SCOPE: Scope = Scope {
@@ -68,7 +68,7 @@ impl ProxyPasswordStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
     use crate::service::keychain::gated_backend::{Gate, gated};
     use std::sync::mpsc;
 

@@ -625,7 +625,7 @@ mod tests {
     use super::*;
     use crate::model::chart::snapshot::SELF_HOSTED;
     use crate::model::chart::snapshot::{SharedSnapshot, UploadError};
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
     use crate::service::keychain::snapshot_secrets::SnapshotSecrets;
     use crate::service::snapshot::export::ExportError;
     use crate::store::SharedStore;

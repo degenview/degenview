@@ -339,8 +339,9 @@ mod credentials {
     use super::super::credentials::KeychainCredentials;
     use crate::service::keychain::api_keys::{
         AlpacaCredentials, AlpacaCredentialsStore, AlpacaSignIn, AlpacaSignInStore, ApiKeyStore,
-        BITPANDA_KEY, CMC_KEY, MemoryBackend, OandaCredentialsStore, TIINGO_KEY, TWELVEDATA_KEY,
+        BITPANDA_KEY, CMC_KEY, OandaCredentialsStore, TIINGO_KEY, TWELVEDATA_KEY,
     };
+    use crate::service::keychain::backend::MemoryBackend;
     use degenview_market::ports::credentials::{AlpacaAuth, Credentials};
     use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 

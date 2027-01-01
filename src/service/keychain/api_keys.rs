@@ -4,12 +4,11 @@
 //!
 //! Reading a key can raise a Keychain prompt, so `is_configured` asks only for the item's
 //! attributes and the secret is read lazily on the first request that needs it. Under
-//! `keychain::webhook_secrets::is_disabled` (tests, `DEGENVIEW_NO_KEYCHAIN=1`) nothing touches
+//! `keychain::backend::is_disabled` (tests, `DEGENVIEW_NO_KEYCHAIN=1`) nothing touches
 //! the Keychain: keys live in memory for the session.
 
+use crate::service::keychain::backend::{KeyBackend, Scope, SecretStoreError, default_backend};
 use crate::service::keychain::key_standing::{KeyStamp, KeyStanding};
-use crate::service::keychain::webhook_secrets::{Scope, is_disabled, platform};
-use crate::service::webhook::delivery::SecretStoreError;
 use degenview_market::ports::credentials::AlpacaAuth;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
@@ -30,83 +29,6 @@ const TWELVEDATA_SERVICE: &str = "es.nico.degenview.twelvedata";
 const API_KEY_ACCOUNT: &str = "api-key-v1";
 
 // MARK: Backend
-
-/// Where the items actually live. The Keychain in the app; memory in tests.
-pub trait KeyBackend: Send + Sync {
-    fn read(&self, scope: Scope, account: &str) -> Option<String>;
-    fn exists(&self, scope: Scope, account: &str) -> bool;
-    fn write(&self, scope: Scope, account: &str, value: &str) -> Result<(), SecretStoreError>;
-    /// Removes the item. An item that is not there counts as removed; any other failure is an error:
-    /// a secret that could not be removed is still stored.
-    fn delete(&self, scope: Scope, account: &str) -> Result<(), SecretStoreError>;
-}
-
-pub struct KeychainBackend;
-
-impl KeyBackend for KeychainBackend {
-    fn read(&self, scope: Scope, account: &str) -> Option<String> {
-        platform::read(scope, account)
-    }
-    fn exists(&self, scope: Scope, account: &str) -> bool {
-        platform::exists(scope, account)
-    }
-    fn write(&self, scope: Scope, account: &str, value: &str) -> Result<(), SecretStoreError> {
-        platform::write(scope, account, value)
-    }
-    fn delete(&self, scope: Scope, account: &str) -> Result<(), SecretStoreError> {
-        platform::delete(scope, account)
-    }
-}
-
-#[derive(Default)]
-pub struct MemoryBackend {
-    items: Mutex<std::collections::HashMap<(String, bool, String), String>>,
-}
-
-impl MemoryBackend {
-    fn key(scope: Scope, account: &str) -> (String, bool, String) {
-        (
-            scope.service.to_owned(),
-            scope.shared_group,
-            account.to_owned(),
-        )
-    }
-}
-
-impl KeyBackend for MemoryBackend {
-    fn read(&self, scope: Scope, account: &str) -> Option<String> {
-        self.items
-            .lock()
-            .ok()?
-            .get(&Self::key(scope, account))
-            .cloned()
-    }
-    fn exists(&self, scope: Scope, account: &str) -> bool {
-        self.read(scope, account).is_some()
-    }
-    fn write(&self, scope: Scope, account: &str, value: &str) -> Result<(), SecretStoreError> {
-        if let Ok(mut items) = self.items.lock() {
-            items.insert(Self::key(scope, account), value.to_owned());
-        }
-        Ok(())
-    }
-    fn delete(&self, scope: Scope, account: &str) -> Result<(), SecretStoreError> {
-        if let Ok(mut items) = self.items.lock() {
-            items.remove(&Self::key(scope, account));
-        }
-        Ok(())
-    }
-}
-
-pub(crate) fn default_backend() -> Box<dyn KeyBackend> {
-    if is_disabled() {
-        Box::new(MemoryBackend::default())
-    } else {
-        Box::new(KeychainBackend)
-    }
-}
-
-// MARK: Alpaca
 
 /// The Alpaca key id and secret. The stored item is this struct as JSON (`keyID`, `secretKey`),
 /// the shape the Swift app wrote; its `Debug` leaves the secret out.
@@ -917,6 +839,7 @@ fn saved_or_env(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::keychain::backend::{MemoryBackend, is_disabled};
     use crate::service::keychain::key_standing;
     use crate::service::keychain::shared_stores::SharedStores;
     use std::sync::Arc;

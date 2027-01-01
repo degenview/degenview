@@ -3,9 +3,7 @@ use super::pine::empty_workspace;
 use super::*;
 
 use crate::model::mcp::InAppMode;
-use crate::service::keychain::api_keys::{KeyBackend, MemoryBackend};
-use crate::service::keychain::webhook_secrets::Scope;
-use crate::service::webhook::delivery::SecretStoreError;
+use crate::service::keychain::backend::{KeyBackend, MemoryBackend, Scope, SecretStoreError};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A Keychain two host loads can share, standing in for the real one across a restart.

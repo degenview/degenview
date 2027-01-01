@@ -459,7 +459,7 @@ fn requests_are_routed_by_what_the_host_is() {
 
 #[test]
 fn a_helper_process_follows_the_saved_setting() {
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
     use std::time::{Duration, Instant};
     let _applied = AppliedProxy::new(ProxyConfig {
         mode: ProxyMode::Off,

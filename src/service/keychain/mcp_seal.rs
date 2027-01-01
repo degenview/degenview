@@ -7,9 +7,9 @@
 //! On Linux without a Secret Service the key cannot be created, and the host runs unsealed.
 
 use crate::model::encoding::{hex, hex_decode_array};
-use crate::service::keychain::api_keys::{KeyBackend, KeychainBackend};
-use crate::service::keychain::webhook_secrets::Scope;
-use crate::service::webhook::delivery::SecretStoreError;
+use crate::service::keychain::backend::Scope;
+use crate::service::keychain::backend::SecretStoreError;
+use crate::service::keychain::backend::{KeyBackend, KeychainBackend};
 
 const SCOPE: Scope = Scope {
     service: "es.nico.degenview.mcp",
@@ -106,7 +106,7 @@ impl SealKeyStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
 
     fn store() -> SealKeyStore {
         SealKeyStore::with_backend(Box::new(MemoryBackend::default()))

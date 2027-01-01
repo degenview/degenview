@@ -699,7 +699,7 @@ fn keep_secret(source: &SourceDefinition, typed: &Secret) -> Result<(), String> 
         return Ok(());
     }
     let secrets = DataSecrets::shared();
-    let said = |error: crate::service::webhook::delivery::SecretStoreError| error.to_string();
+    let said = |error: crate::service::keychain::backend::SecretStoreError| error.to_string();
     let Some(origin) = source.connector.secret_origin() else {
         // One that was typed for the source before has no use left.
         let _ = secrets.remove(&source.id);

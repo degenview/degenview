@@ -878,9 +878,8 @@ fn key_credentials(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::keychain::api_keys::{
-        BITPANDA_KEY, CMC_KEY, MemoryBackend, TIINGO_KEY, TWELVEDATA_KEY,
-    };
+    use crate::service::keychain::api_keys::{BITPANDA_KEY, CMC_KEY, TIINGO_KEY, TWELVEDATA_KEY};
+    use crate::service::keychain::backend::MemoryBackend;
     use crate::service::work_queue::wait_until;
 
     fn alpaca_store() -> AlpacaCredentialsStore {

@@ -308,7 +308,7 @@ impl SnapshotHost {
 mod tests {
     use super::*;
     use crate::model::chart::snapshot::SELF_HOSTED;
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
     use crate::store::Store;
 
     fn store() -> SharedStore {
@@ -670,9 +670,7 @@ mod tests {
 
     #[test]
     fn while_the_secure_storage_has_not_answered_the_menu_says_so_instead_of_guessing() {
-        use crate::service::keychain::api_keys::KeyBackend;
-        use crate::service::keychain::webhook_secrets::Scope;
-        use crate::service::webhook::delivery::SecretStoreError;
+        use crate::service::keychain::backend::{KeyBackend, Scope, SecretStoreError};
         struct Slow(Mutex<std::sync::mpsc::Receiver<()>>);
         impl KeyBackend for Slow {
             fn read(&self, _: Scope, _: &str) -> Option<String> {

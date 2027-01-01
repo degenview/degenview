@@ -18,8 +18,8 @@ use std::sync::{Mutex, OnceLock};
 
 use degenview_brokers::{BrokerId, Credentials, SecretStore, SecretStoreError};
 
-use crate::service::keychain::api_keys::{KeyBackend, default_backend};
-use crate::service::keychain::webhook_secrets::Scope;
+use crate::service::keychain::backend::Scope;
+use crate::service::keychain::backend::{KeyBackend, default_backend};
 use degenview_market_core::lock::lock;
 
 const SERVICE: &str = "es.nico.degenview.broker";
@@ -140,7 +140,7 @@ impl SecretStore for BrokerSecrets {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::keychain::api_keys::MemoryBackend;
+    use crate::service::keychain::backend::MemoryBackend;
 
     const ID: BrokerId = BrokerId::new("acme");
 
@@ -186,7 +186,7 @@ mod tests {
         assert!(!store.is_configured(BrokerId::new("other"), "default"));
     }
 
-    use crate::service::webhook::delivery::SecretStoreError as BackendError;
+    use crate::service::keychain::backend::SecretStoreError as BackendError;
 
     /// A backend whose removals the system refuses.
     struct Stubborn(MemoryBackend);

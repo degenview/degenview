@@ -20,14 +20,13 @@
 //!
 //! The Keychain's access groups do not exist here, so `Scope::shared_group` is ignored: an item is
 //! identified by its service and account alone. Under `DEGENVIEW_NO_KEYCHAIN` the callers never
-//! reach this module (`keychain::webhook_secrets::is_disabled`).
+//! reach this module (`keychain::backend::is_disabled`).
 
 // Off Linux nothing but the tests reaches the worker.
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
 use crate::i18n::tr;
-use crate::service::keychain::webhook_secrets::Scope;
-use crate::service::webhook::delivery::SecretStoreError;
+use crate::service::keychain::backend::{Scope, SecretStoreError};
 use std::collections::HashMap;
 use std::sync::Mutex;
 #[cfg(target_os = "linux")]

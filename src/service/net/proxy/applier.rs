@@ -4,9 +4,9 @@
 //! window is open, and a change saved just before closing it must still take effect.
 
 use super::ProxyConfig;
+use crate::service::keychain::backend::SecretStoreError;
 use crate::service::keychain::proxy_password::ProxyPasswordStore;
 use crate::service::net::current::apply_proxy;
-use crate::service::webhook::delivery::SecretStoreError;
 use crate::service::work_queue;
 use degenview_market_core::lock::lock;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -154,7 +154,7 @@ mod tests {
     use super::super::ProxyMode;
     use super::super::tests::{AppliedProxy, manual};
     use super::*;
-    use crate::service::keychain::api_keys::{KeyBackend, MemoryBackend};
+    use crate::service::keychain::backend::{KeyBackend, MemoryBackend};
     use crate::service::keychain::gated_backend::gated;
     use crate::service::net::current::{proxy_status as status, snapshot};
     use crate::service::work_queue::JOB_DEADLINE;

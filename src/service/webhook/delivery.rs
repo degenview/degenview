@@ -14,6 +14,7 @@ use crate::model::webhook::{
     EndpointId, WebhookDeliveryError, WebhookDeliveryResult, WebhookEndpoint, WebhookHeader,
     WebhookHttpMethod,
 };
+use crate::service::keychain::backend::SecretStoreError;
 use crate::service::net::agent::FollowingAgent;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -53,11 +54,6 @@ pub enum TransportError {
 pub trait WebhookTransport: Send + Sync {
     fn send(&self, request: &TransportRequest) -> Result<u16, TransportError>;
 }
-
-/// Why a secret could not be saved. Carries the platform's code, never the secret.
-#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
-#[error("Couldn't save the secret: {0}")]
-pub struct SecretStoreError(pub String);
 
 /// Where an endpoint's secret lives (the Keychain in the app). The value never goes in
 /// SQLite; the endpoint row only holds templates that say where it is used.
