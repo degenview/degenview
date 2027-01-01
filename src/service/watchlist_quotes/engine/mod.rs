@@ -8,16 +8,19 @@
 //! alone, keeping its last prices marked stale; a symbol the provider rejects is found
 //! by splitting the batch and then left out for ten minutes.
 
+mod demand;
 pub mod fetch;
+mod pace;
+
+#[cfg(test)]
+pub use demand::SIDEBAR_LEASE_MS;
 
 use super::book::WatchlistQuoteBook;
 use super::provider::{QuoteProvider, Supply};
 use crate::i18n::tr;
 use crate::model::alert::AlertProviderHealth;
 use crate::model::watchlist::daily_change::{DailyChange, day_of};
-use crate::model::watchlist::quote::{
-    Freshness, WatchlistQuote, confirmed_ms, evaluate_freshness, refresh_interval_secs,
-};
+use crate::model::watchlist::quote::{Freshness, WatchlistQuote, confirmed_ms, evaluate_freshness};
 use crate::service::provider_message::quote_message;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::venue::quotes::{Outcome, QuoteRequest};
@@ -25,6 +28,8 @@ use degenview_market::venue::streams::StreamTick;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, InstrumentId, Listing, VenueSymbol};
+use demand::Demand;
+use pace::{FormulaTurn, ListingPace};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Clone, Debug)]
@@ -75,24 +80,6 @@ impl Default for Config {
 /// How long a look-up of a market's previous close may run before it is asked for again.
 const REFERENCE_CLAIM_MS: i64 = 120_000;
 
-/// How long a formula's request may be out before it is taken for lost: its lane may be waiting
-/// on slow providers.
-const FORMULA_CLAIM_MS: i64 = 600_000;
-
-/// When a formula is next asked.
-#[derive(Clone, Copy, Default)]
-struct FormulaTurn {
-    /// When the request now out was handed out.
-    asked_ms: Option<i64>,
-    next_ms: i64,
-    backoff_secs: f64,
-}
-
-/// How long a sidebar's demand lasts without being renewed. A sidebar draws every
-/// frame it is on screen; one on a background tab or in a hidden or covered window
-/// draws none, so its demand lapses instead of polling for nobody.
-pub const SIDEBAR_LEASE_MS: i64 = 3_000;
-
 /// The least time between two passes that forget idle markets.
 const PRUNE_EVERY_MS: i64 = 5_000;
 
@@ -103,39 +90,6 @@ struct DayReference {
     /// `None` when the market gave none that day, as of `looked_up_ms`.
     price: Option<f64>,
     looked_up_ms: i64,
-}
-
-struct Consumer {
-    instruments: BTreeMap<String, InstrumentId>,
-    active: bool,
-    /// Demand that lapses unless renewed (see `SIDEBAR_LEASE_MS`).
-    leased: bool,
-    /// When the consumer last asked.
-    seen_ms: i64,
-    /// The market it has selected, by instrument key: the only one of a source whose socket
-    /// (`QuoteStream::named_only`) streams for the watchlist.
-    focus: Option<String>,
-}
-
-#[derive(Clone)]
-struct SourceState {
-    backoff_secs: f64,
-    next_allowed_ms: i64,
-    last_poll_ms: i64,
-    last_successful_quote_ms: Option<i64>,
-    last_error: Option<String>,
-}
-
-impl Default for SourceState {
-    fn default() -> Self {
-        Self {
-            backoff_secs: 0.0,
-            next_allowed_ms: i64::MIN,
-            last_poll_ms: i64::MIN / 2,
-            last_successful_quote_ms: None,
-            last_error: None,
-        }
-    }
 }
 
 /// What a fetch round decided to ask one of a source's markets.
@@ -149,12 +103,12 @@ pub struct Planned {
 pub struct Engine {
     book: WatchlistQuoteBook,
     config: Config,
-    consumers: HashMap<u64, Consumer>,
+    demand: Demand,
     known: HashMap<String, WatchlistQuote>,
     /// When each price was last confirmed by its provider; what freshness is judged by.
     received: HashMap<String, i64>,
     /// Per listing: a source's markets are separate APIs, which fail and back off on their own.
-    sources: HashMap<Listing, SourceState>,
+    sources: HashMap<Listing, ListingPace>,
     rejected: HashMap<String, i64>,
     chains: HashMap<String, String>,
     unresolved_chains: HashSet<String>,
@@ -201,7 +155,7 @@ impl Engine {
         Self {
             book,
             config,
-            consumers: HashMap::new(),
+            demand: Demand::default(),
             known: HashMap::new(),
             received: HashMap::new(),
             sources: HashMap::new(),
@@ -289,61 +243,18 @@ impl Engine {
         leased: bool,
         now: i64,
     ) {
-        let instruments: BTreeMap<String, InstrumentId> = instruments
-            .into_iter()
-            .map(|instrument| (instrument.key(), instrument))
-            .collect();
-        // A sidebar republishes its rows every frame: an unchanged set only renews.
-        if let Some(held) = self.consumers.get_mut(&consumer)
-            && held.instruments == instruments
-            && held.active == active
-            && held.leased == leased
-        {
-            held.seen_ms = now;
-            return;
+        if self.demand.put(consumer, instruments, active, leased, now) {
+            self.reconcile(now);
         }
-        // A consumer that is re-inserted keeps the row it had selected, unless that row is no
-        // longer one of its own: a filtered-out row is no focus of its socket.
-        let focus = self
-            .consumers
-            .get(&consumer)
-            .and_then(|held| held.focus.clone())
-            .filter(|focus| instruments.contains_key(focus));
-        self.consumers.insert(
-            consumer,
-            Consumer {
-                instruments,
-                active,
-                leased,
-                seen_ms: now,
-                focus,
-            },
-        );
-        self.reconcile(now);
     }
 
     /// The market `consumer`'s sidebar has selected, by instrument key. A source whose socket
     /// is on the shared trade socket (`QuoteStream::named_only`) streams this one and nothing
     /// else; `None` leaves it unstreamed.
     pub fn set_focus(&mut self, consumer: u64, focus: Option<InstrumentId>, now: i64) {
-        let Some(held) = self.consumers.get_mut(&consumer) else {
-            return;
-        };
-        let focus = focus.map(|instrument| instrument.key());
-        if held.focus == focus {
-            return;
+        if self.demand.set_focus(consumer, focus.as_ref()) {
+            self.reconcile(now);
         }
-        held.focus = focus;
-        self.reconcile(now);
-    }
-
-    /// The markets the focused icons of active sidebars have selected, by instrument key.
-    fn focus_keys(&self) -> HashSet<String> {
-        self.consumers
-            .values()
-            .filter(|consumer| consumer.active)
-            .filter_map(|consumer| consumer.focus.clone())
-            .collect()
     }
 
     /// Silences leased consumers that stopped asking; true when any did. They keep their
@@ -353,13 +264,7 @@ impl Engine {
         // forget markets that nobody has asked for in a while.
         let wanted = self.wanted();
         self.prune(&wanted, now);
-        let mut expired = false;
-        for consumer in self.consumers.values_mut() {
-            if consumer.leased && consumer.active && now - consumer.seen_ms > SIDEBAR_LEASE_MS {
-                consumer.active = false;
-                expired = true;
-            }
-        }
+        let expired = self.demand.expire_leases(now);
         if expired {
             self.reconcile(now);
         }
@@ -369,42 +274,26 @@ impl Engine {
     /// A leased consumer is half way to lapsing: the caller asks the UI to draw so a
     /// visible sidebar renews (a hidden one will not, and lapses).
     pub fn lease_aging(&self, now: i64) -> bool {
-        self.consumers.values().any(|consumer| {
-            consumer.leased && consumer.active && now - consumer.seen_ms > SIDEBAR_LEASE_MS / 2
-        })
+        self.demand.lease_aging(now)
     }
 
     pub fn release(&mut self, consumer: u64, now: i64) {
-        self.consumers.remove(&consumer);
+        self.demand.release(consumer);
         self.reconcile(now);
     }
 
     /// Every market an active sidebar needs, once each.
     pub fn wanted(&self) -> BTreeMap<String, InstrumentId> {
-        let mut wanted = BTreeMap::new();
-        for consumer in self.consumers.values().filter(|consumer| consumer.active) {
-            for (key, instrument) in &consumer.instruments {
-                wanted
-                    .entry(key.clone())
-                    .or_insert_with(|| instrument.clone());
-            }
-        }
-        wanted
+        self.demand.wanted()
     }
 
     #[cfg(test)]
     pub fn subscriber_count(&self, instrument: &InstrumentId) -> usize {
-        let key = instrument.key();
-        self.consumers
-            .values()
-            .filter(|consumer| consumer.active && consumer.instruments.contains_key(&key))
-            .count()
+        self.demand.count(&instrument.key())
     }
 
     pub fn has_subscriptions(&self) -> bool {
-        self.consumers
-            .values()
-            .any(|consumer| consumer.active && !consumer.instruments.is_empty())
+        self.demand.is_any()
     }
 
     pub fn provider_health(&self) -> Vec<AlertProviderHealth> {
@@ -427,8 +316,8 @@ impl Engine {
                     source: listing.source,
                     market: listing.market,
                     last_successful_quote_ms: state.last_successful_quote_ms,
-                    last_error: state.last_error,
-                    retry_at_ms: (state.next_allowed_ms > 0).then_some(state.next_allowed_ms),
+                    last_error: state.last_error.clone(),
+                    retry_at_ms: state.retry_at_ms(),
                     has_data_gap,
                 }
             })
@@ -543,7 +432,7 @@ impl Engine {
     }
 
     fn sync_streams(&mut self, wanted: &BTreeMap<String, InstrumentId>, now: i64) {
-        let focused = self.focus_keys();
+        let focused = self.demand.focused();
         let mut streams: HashMap<DataSource, HashMap<VenueSymbol, String>> = HashMap::new();
         for (key, instrument) in wanted {
             if self.supply(instrument.listing()) != Supply::Streamed {
@@ -774,41 +663,20 @@ impl Engine {
         }
     }
 
-    /// Whether `listing` may be asked now: not while it backs off from a failure.
-    fn is_allowed(&self, listing: Listing, now: i64) -> bool {
-        self.sources
-            .get(&listing)
-            .is_none_or(|state| now >= state.next_allowed_ms)
-    }
-
-    fn is_due(&self, listing: Listing, now: i64) -> bool {
-        if !self.is_allowed(listing, now) {
-            return false;
-        }
-        let state = self.sources.get(&listing).cloned().unwrap_or_default();
-        // A second of slack: rounds drift a little late.
-        now - state.last_poll_ms >= refresh_interval_secs(listing.source) as i64 * 1_000 - 1_000
-    }
-
     /// The formulas that are due, handed out in up to two batches: the caller asks each in the
     /// background with [`fetch::fetch_claimed`], as their markets' providers may keep a request waiting
     /// for seconds, and no other price waits with it. Those with a market whose host spaces its
     /// requests are apart from the rest.
     pub fn claim_formulas(&mut self, now: i64) -> Vec<Planned> {
         let wanted = self.wanted();
-        let interval = refresh_interval_secs(DataSource::Formula) as i64 * 1_000 - 1_000;
         let mut batches: BTreeMap<bool, Planned> = BTreeMap::new();
         for (key, instrument) in &wanted {
             if instrument.source != DataSource::Formula || !self.is_polled(key, instrument, now) {
                 continue;
             }
-            let turn = self.formulas.entry(key.clone()).or_default();
-            let out = turn.asked_ms.is_some_and(|at| now - at < FORMULA_CLAIM_MS);
-            if out || now < turn.next_ms {
+            if !self.formulas.entry(key.clone()).or_default().claim(now) {
                 continue;
             }
-            turn.asked_ms = Some(now);
-            turn.next_ms = now + interval;
             let request = QuoteRequest {
                 symbol: instrument.venue_symbol(),
                 chain: None,
@@ -853,11 +721,9 @@ impl Engine {
         }
         let mut plan = Vec::new();
         for mut planned in by_listing.into_values() {
-            if self.is_due(planned.listing, now) {
-                self.sources
-                    .entry(planned.listing)
-                    .or_default()
-                    .last_poll_ms = now;
+            let pace = self.sources.entry(planned.listing).or_default();
+            if pace.is_due(planned.listing.source, now) {
+                pace.round_began(now);
                 plan.push(planned);
                 continue;
             }
@@ -867,7 +733,7 @@ impl Engine {
             planned
                 .requests
                 .retain(|(key, _)| !self.known.contains_key(key));
-            if !planned.requests.is_empty() && self.is_allowed(planned.listing, now) {
+            if !planned.requests.is_empty() && pace.is_allowed(now) {
                 plan.push(planned);
             }
         }
@@ -876,44 +742,8 @@ impl Engine {
 
     // MARK: Applying results
 
-    /// Takes in a formula batch: each formula that failed waits by its own count.
-    fn schedule_formulas(
-        &mut self,
-        planned: &Planned,
-        failed: &HashMap<&str, &ProviderError>,
-        now: i64,
-    ) {
-        for (key, request) in &planned.requests {
-            let Some(turn) = self.formulas.get_mut(key) else {
-                continue;
-            };
-            turn.asked_ms = None;
-            let Some(failure) = failed.get(request.symbol.as_str()) else {
-                turn.backoff_secs = 0.0;
-                continue;
-            };
-            // Never sooner than a formula that answered.
-            if failure.kind == ErrorKind::MissingKey {
-                turn.next_ms = turn.next_ms.max(now + 60_000);
-                continue;
-            }
-            let (low, high) = if failure.is_rate_limited() {
-                self.config.rate_limit_backoff
-            } else {
-                self.config.failure_backoff
-            };
-            turn.backoff_secs = (turn.backoff_secs * 2.0).max(low).min(high);
-            turn.next_ms = turn.next_ms.max(now + (turn.backoff_secs * 1_000.0) as i64);
-        }
-    }
-
     pub fn apply(&mut self, planned: &Planned, outcome: &Outcome, now: i64) {
         let source = planned.listing.source;
-        let mut state = self
-            .sources
-            .get(&planned.listing)
-            .cloned()
-            .unwrap_or_default();
         let mut updates: HashMap<String, WatchlistQuote> = HashMap::new();
 
         // Why each failed symbol failed; the first reason wins.
@@ -924,46 +754,24 @@ impl Engine {
             }
         }
         let source_answered = !outcome.quotes.is_empty() || outcome.complete;
-        if source == DataSource::Formula {
-            self.schedule_formulas(planned, &failed, now);
-        }
+        let pace = self.sources.entry(planned.listing).or_default();
         if outcome.provisional {
-            state.last_poll_ms = i64::MIN / 2;
+            pace.round_was_provisional();
         }
         match outcome.worst_failure() {
-            // One formula's failing market says nothing of the others', which ask other hosts:
-            // it waits by its own turn.
-            Some(failure) if source == DataSource::Formula => {
-                state.last_error = Some(quote_message(failure));
-            }
-            Some(failure) if failure.kind == ErrorKind::MissingKey => {
-                state.next_allowed_ms = now + 60_000;
-                state.last_error = Some(quote_message(failure));
-            }
-            Some(failure) => {
-                let (low, high) = if failure.is_rate_limited() {
-                    self.config.rate_limit_backoff
-                } else {
-                    self.config.failure_backoff
-                };
-                state.backoff_secs = (state.backoff_secs * 2.0).max(low).min(high);
-                state.next_allowed_ms = now + (state.backoff_secs * 1_000.0) as i64;
-                state.last_error = Some(quote_message(failure));
-            }
-            None => {
-                state.backoff_secs = 0.0;
-                state.next_allowed_ms = i64::MIN;
-                // A symbol is only called bad when its neighbours answered; if nothing did,
-                // the source is down.
-                state.last_error =
-                    (!source_answered).then(|| tr!("The provider returned no quote").to_owned());
-            }
+            Some(failure) if source == DataSource::Formula => pace.note(failure),
+            Some(failure) => pace.round_failed(failure, &self.config, now),
+            None => pace.round_succeeded(source_answered),
         }
         if !outcome.quotes.is_empty() {
-            state.last_successful_quote_ms = Some(now);
+            pace.priced(now);
         }
 
         for (key, request) in &planned.requests {
+            if let Some(turn) = self.formulas.get_mut(key) {
+                let failure = failed.get(request.symbol.as_str()).copied();
+                turn.answered(failure, &self.config, now);
+            }
             // A tick may only take the state this round answers.
             self.polled_states.remove(key);
             if let Some(quote) = outcome.quotes.get(request.symbol.as_str()) {
@@ -1011,7 +819,6 @@ impl Engine {
                 );
             }
         }
-        self.sources.insert(planned.listing, state);
         for (key, quote) in &updates {
             self.known.insert(key.clone(), quote.clone());
         }
@@ -1190,10 +997,7 @@ impl Engine {
             if source.polls_beside_its_stream() {
                 continue;
             }
-            let state = self.sources.entry(source.into()).or_default();
-            state.last_successful_quote_ms = Some(now);
-            state.last_error = None;
-            state.next_allowed_ms = i64::MIN;
+            self.sources.entry(source.into()).or_default().ticked(now);
         }
         self.book.apply(self.measured(latest, now));
     }
@@ -1220,7 +1024,7 @@ mod tests {
     use super::super::provider::LiveProvider;
     use super::fetch::{ISOLATION_BUDGET, fetch_claimed, look_up_reference, poll};
     use super::*;
-    use crate::model::watchlist::quote::{ChangeBasis, Freshness};
+    use crate::model::watchlist::quote::{ChangeBasis, Freshness, refresh_interval_secs};
     use degenview_market::ports::fakes::Rig;
     use degenview_market::ports::http;
     use degenview_market::venues::Venues;
