@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "AI assistants connected over MCP can backtest a Pine strategy in the background on up to eight markets and many parameter sets at once, with in-sample and out-of-sample results and a liquidation check for leverage, without opening a chart.",
+      "de": "Über MCP verbundene KI-Assistenten können eine Pine-Strategie im Hintergrund auf bis zu acht Märkten und mit vielen Parametersätzen gleichzeitig backtesten, mit In-Sample- und Out-of-Sample-Ergebnissen und einer Liquidationsprüfung für Hebel, ohne einen Chart zu öffnen.",
+      "es": "Los asistentes de IA conectados por MCP pueden hacer un backtest de una estrategia de Pine en segundo plano en hasta ocho mercados y con muchos conjuntos de parámetros a la vez, con resultados dentro y fuera de muestra y una comprobación de liquidación para el apalancamiento, sin abrir un gráfico.",
+      "hi": "MCP से जुड़े AI सहायक अब कोई चार्ट खोले बिना, बैकग्राउंड में एक साथ आठ बाज़ारों तक और कई पैरामीटर सेट पर Pine रणनीति का बैकटेस्ट कर सकते हैं, इन-सैंपल और आउट-ऑफ़-सैंपल नतीजों और लीवरेज के लिए लिक्विडेशन जाँच के साथ।",
+      "pl": "Asystenci AI połączeni przez MCP mogą w tle testować strategię Pine na maksymalnie ośmiu rynkach i wielu zestawach parametrów naraz, z wynikami in-sample i out-of-sample oraz sprawdzeniem likwidacji przy dźwigni, bez otwierania wykresu.",
+      "ru": "ИИ-ассистенты, подключённые по MCP, могут в фоне тестировать Pine-стратегию сразу на восьми рынках и многих наборах параметров, с результатами in-sample и out-of-sample и проверкой ликвидаций при плече, не открывая график.",
+      "zh": "通过 MCP 连接的 AI 助手可以在后台同时在最多八个市场和多组参数上回测 Pine 策略，提供样本内和样本外结果以及杠杆清算检查，无需打开图表。",
+      "zh-Hant": "透過 MCP 連接的 AI 助理可以在背景同時於最多八個市場和多組參數上回測 Pine 策略，提供樣本內與樣本外結果以及槓桿清算檢查，無需開啟圖表。"
+    }
+  }
+]
