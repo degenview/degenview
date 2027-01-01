@@ -4,11 +4,10 @@
 //! own projection so it stays on its time through pans, zooms and resizes, and is clipped to the
 //! plot and to each script pane. It is neither a drawing nor part of linked-chart navigation.
 
+use super::scene::Scene;
 use super::{ChartCard, Projection};
 use crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT;
-use crate::ui::chart::canvas::{self, CanvasStyle};
-use degenview_market_core::market::bucket::Grid;
-use eframe::egui::{Painter, Rect};
+use crate::ui::chart::canvas;
 
 impl ChartCard {
     /// The time the vertical cursor line is locked at, if it is.
@@ -21,18 +20,9 @@ impl ChartCard {
         self.marks.lock = time_ms;
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn draw_time_lock(
-        &self,
-        painter: &Painter,
-        projection: &Projection,
-        plot: Rect,
-        rect: Rect,
-        pane_rects: &[Rect],
-        style: &CanvasStyle,
-        main_visible: bool,
-        grid: Grid,
-    ) {
+    pub(super) fn draw_time_lock(&self, scene: &Scene, projection: &Projection) {
+        let (painter, layout) = (scene.painter, scene.layout);
+        let plot = layout.plot;
         let Some(time_ms) = self.marks.lock else {
             return;
         };
@@ -40,16 +30,16 @@ impl ChartCard {
         if !x.is_finite() || x < plot.left() || x > plot.right() {
             return;
         }
-        let line = style.crosshair;
-        if main_visible {
+        let line = layout.style.crosshair;
+        if layout.main_visible {
             canvas::vertical(painter, x, (plot.top(), plot.bottom()), line);
         }
-        for pane in pane_rects {
+        for pane in &layout.pane_rects {
             if pane.height() > COLLAPSED_PANE_HEIGHT {
                 canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
             }
         }
         let shown = projection.times.open_of(time_ms);
-        self.paint_time_tag(painter, plot, rect, x, shown, style, grid);
+        self.paint_time_tag(scene, x, shown);
     }
 }

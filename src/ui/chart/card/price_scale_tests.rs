@@ -628,6 +628,15 @@ fn gallery_of_the_scale_modes() {
     }
 }
 
+/// Bars that are the market's own candles, past which no clock counts.
+fn timeline(candles: &[Kline]) -> view::Timeline<'_> {
+    view::Timeline {
+        bars: candles,
+        market: candles,
+        clocks: view::Clocks::default(),
+    }
+}
+
 #[test]
 fn a_click_on_the_axis_or_the_plot_hands_a_menu_the_real_price_in_every_mode() {
     use super::context::{Spot, request};
@@ -636,14 +645,7 @@ fn a_click_on_the_axis_or_the_plot_hands_a_menu_the_real_price_in_every_mode() {
     for mode in PriceScaleMode::ALL {
         let view = view(&card, &candles, mode);
         let format = card.appearance.price_format();
-        let projection = view.projection(
-            plot(),
-            &candles,
-            &candles,
-            format,
-            view::Clocks::default(),
-            &ctx,
-        );
+        let projection = view.projection(plot(), format, timeline(&candles), &ctx);
         // 123.4 sits at some height; a click there is a price, never "+x%" or an index.
         let at = Pos2::new(plot().right() + 20.0, view.scale.y(123.4));
         let axis = request(at, Spot::PriceAxis, &projection, &view.scale, &[]);
@@ -667,22 +669,21 @@ fn the_point_value_sizes_prices_and_not_a_script_panes_values() {
     let mut view = view(&card, &candles, PriceScaleMode::Regular);
     view.point_value = 50.0;
     let ctx = egui::Context::default();
+    let pane = super::scripts::PaneInput {
+        id: 1,
+        rect: plot(),
+        area: plot(),
+        scale: view.scale.clone(),
+        format: PriceFormat::default(),
+    };
     let mut worth = [0.0; 2];
     let mut output = ctx.run_ui(Default::default(), |ui| {
-        for (worth, pane) in worth.iter_mut().zip([None, Some(1)]) {
-            *worth = view
-                .projection_on(
-                    pane,
-                    plot(),
-                    &view.scale,
-                    PriceFormat::default(),
-                    &candles,
-                    &candles,
-                    view::Clocks::default(),
-                    ui.ctx(),
-                )
-                .point_value;
-        }
+        let time = timeline(&candles);
+        worth = [
+            view.projection(plot(), PriceFormat::default(), time, ui.ctx())
+                .point_value,
+            view.projection_on(&pane, time, ui.ctx()).point_value,
+        ];
     });
     output.textures_delta.clear();
     assert_eq!(worth, [50.0, 1.0]);

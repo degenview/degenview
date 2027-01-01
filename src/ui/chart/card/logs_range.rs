@@ -8,15 +8,14 @@
 //! `picked_range`; the owner stores it in the pane's filter and hands it back through
 //! [`ChartCard::set_logs_range`].
 
+use super::scene::Scene;
 use super::{ChartCard, Projection, View};
 use crate::i18n::tr;
 use crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT;
 use crate::model::chart::moment_format;
 use crate::model::chart::viewport::zoom::Slots;
-use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::chart::time_tag;
 use crate::ui::replay::overlay::{self, PickTag, ReplayChartFrame};
-use degenview_market_core::market::bucket::Grid;
 use eframe::egui::{self, Id, Painter, Pos2, Rect, Response, Stroke};
 
 /// The candle whose slot holds `x`, the nearest end when `x` is past the candles: a drag that
@@ -51,18 +50,17 @@ impl ChartCard {
     /// from where it began, and letting go (or a click on one candle) answers with the open times
     /// of its ends in `replay.picked_range`. Panning is off meanwhile, see `drawing_claims` in
     /// `body.rs`.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn handle_range_pick(
         &self,
         ui: &egui::Ui,
         response: &Response,
+        scene: &Scene,
         painter: &Painter,
-        plot: Rect,
-        time_of: &dyn Fn(usize) -> i64,
-        view: &View,
-        grid: Grid,
         replay: &mut ReplayChartFrame,
     ) -> Option<PickTag> {
+        let (plot, view, slots) = (scene.layout.plot, scene.view, &scene.slots);
+        let grid = scene.data.source.market_grid(scene.data.symbol);
+        let time_of = |index: usize| scene.opened(index);
         let anchor_id = Id::unique(("logs-range-anchor", response.id));
         let accent = overlay::range_accent();
         let pointer = response
@@ -87,7 +85,6 @@ impl ChartCard {
             Some(anchor) => (anchor.min(under), anchor.max(under)),
             None => (under, under),
         };
-        let slots = view.slots(plot);
         let band = Rect::from_min_max(
             Pos2::new(slots.x(first as f64), plot.top()),
             Pos2::new(slots.x(last as f64 + 1.0), plot.bottom()),
@@ -124,16 +121,9 @@ impl ChartCard {
     }
 
     /// The band over the bars the pane lists, across the plot and every script pane.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn draw_logs_range(
-        &self,
-        painter: &Painter,
-        projection: &Projection,
-        plot: Rect,
-        pane_rects: &[Rect],
-        _style: &CanvasStyle,
-        main_visible: bool,
-    ) {
+    pub(super) fn draw_logs_range(&self, scene: &Scene, projection: &Projection) {
+        let (painter, layout) = (scene.painter, scene.layout);
+        let plot = layout.plot;
         let Some((from_ms, to_ms)) = self.marks.logs else {
             return;
         };
@@ -145,11 +135,12 @@ impl ChartCard {
         }
         let accent = overlay::range_accent();
         let mut spans = Vec::new();
-        if main_visible {
+        if layout.main_visible {
             spans.push((plot.top(), plot.bottom()));
         }
         spans.extend(
-            pane_rects
+            layout
+                .pane_rects
                 .iter()
                 .filter(|pane| pane.height() > COLLAPSED_PANE_HEIGHT)
                 .map(|pane| (pane.top(), pane.bottom())),
@@ -169,7 +160,7 @@ impl ChartCard {
                 }
             }
         }
-        if main_visible {
+        if layout.main_visible {
             let centre = (left.max(plot.left()) + right.min(plot.right())) / 2.0;
             PickTag::new(centre, tr!("Logs").to_owned(), accent).paint_at(
                 painter,

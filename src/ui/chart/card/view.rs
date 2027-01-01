@@ -1,6 +1,7 @@
 //! What a frame shows: the slice of the bars in view, the price range it is scaled to, and the
 //! plot area under the header.
 
+use super::scripts::PaneInput;
 use super::*;
 use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::viewport::zoom::{self, Selection, Slots};
@@ -21,6 +22,16 @@ impl Clocks {
     pub(super) fn bars(self) -> Option<Calendar> {
         self.bars
     }
+}
+
+/// The bars a projection places things in time by.
+#[derive(Clone, Copy)]
+pub(super) struct Timeline<'a> {
+    /// What the chart draws.
+    pub(super) bars: &'a [Kline],
+    /// The market's own candles.
+    pub(super) market: &'a [Kline],
+    pub(super) clocks: Clocks,
 }
 
 /// The geometry of the last frame, as a test needs it to aim a pointer.
@@ -240,53 +251,47 @@ impl View {
         }
     }
 
+    /// Where times and prices lie on the price plot.
     pub(super) fn projection<'a>(
         &'a self,
         plot: Rect,
-        bars: &'a [Kline],
-        market: &'a [Kline],
         format: PriceFormat,
-        clocks: Clocks,
-        ctx: &egui::Context,
-    ) -> Projection<'a> {
-        self.projection_on(None, plot, &self.scale, format, bars, market, clocks, ctx)
-    }
-
-    /// Where this view lies on one plot: the price plot (`pane` is `None`, `scale` the view's own)
-    /// or a script pane's, whose `scale` is the pane's own value scale.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn projection_on<'a>(
-        &'a self,
-        pane: Option<u64>,
-        plot: Rect,
-        scale: &'a PriceScale,
-        format: PriceFormat,
-        bars: &'a [Kline],
-        market: &'a [Kline],
-        clocks: Clocks,
+        time: Timeline<'a>,
         ctx: &egui::Context,
     ) -> Projection<'a> {
         Projection {
-            pane,
+            pane: None,
             plot,
-            header_bottom: scale.top,
+            header_bottom: self.scale.top,
             pixels_per_point: ctx.pixels_per_point(),
             measure: TextMeasure::new(ctx),
             format,
-            // A script pane's values are not the market's prices, so no contract sizes them.
-            point_value: if pane.is_none() {
-                self.point_value
-            } else {
-                1.0
-            },
-            scale,
-            times: TimeIndex::new(bars, clocks.bars),
-            market,
-            market_clock: clocks.market,
+            point_value: self.point_value,
+            scale: &self.scale,
+            times: TimeIndex::new(time.bars, time.clocks.bars),
+            market: time.market,
+            market_clock: time.clocks.market,
             start: self.start,
             slot_width: self.slot_width,
             lead: self.lead,
             widths: self.widths.clone(),
+        }
+    }
+
+    /// Where times and values lie on a script pane, which has a value scale of its own.
+    pub(super) fn projection_on<'a>(
+        &'a self,
+        pane: &'a PaneInput,
+        time: Timeline<'a>,
+        ctx: &egui::Context,
+    ) -> Projection<'a> {
+        Projection {
+            pane: Some(pane.id),
+            header_bottom: pane.scale.top,
+            // A script pane's values are not the market's prices, so no contract sizes them.
+            point_value: 1.0,
+            scale: &pane.scale,
+            ..self.projection(pane.area, pane.format, time, ctx)
         }
     }
 }

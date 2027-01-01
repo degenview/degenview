@@ -104,7 +104,8 @@ impl ChartCard {
         }
     }
 
-    fn marked(&self, layout: &frame::FrameLayout, view: &View) -> Option<Marked> {
+    fn marked(&self, scene: &Scene) -> Option<Marked> {
+        let layout = scene.layout;
         let id = self.points.marked?;
         // While points are being picked only the picked ones show.
         if self.setup.pick.is_some() {
@@ -128,35 +129,20 @@ impl ChartCard {
         let pane = layout.pane_outputs.iter().position(|(pane, _)| *pane == id);
         let surface = match pane {
             Some(index) => {
-                let rect = *layout.pane_rects.get(index)?;
-                if !scripts::shows_values(rect) {
+                if !scripts::shows_values(layout.pane_rects[index]) {
                     return None;
                 }
-                let plot = scripts::pane_plot(layout.plot, rect);
-                let scale = scripts::pane_scale(
-                    layout.pane_outputs[index].1,
-                    view.visible,
-                    &layout.bars[view.start..view.end],
-                    plot,
-                    view.slot_width,
-                    layout.pane_specs.get(index)?.zoom,
-                );
-                Surface { rect: plot, scale }
+                let (rect, scale) = scene.pane_surface(index);
+                Surface { rect, scale }
             }
             None if declaration.overlay && layout.main_visible => Surface {
                 rect: self.below_header(layout.plot),
-                scale: view.scale.clone(),
+                scale: scene.view.scale.clone(),
             },
             None => return None,
         };
         // On a pane with no values there is no price scale: only the times stand on it.
-        let priced = pane.is_none_or(|index| {
-            crate::ui::pine::geometry::pane_has_scale(
-                layout.pane_outputs[index].1,
-                view.visible,
-                &layout.bars[view.start..view.end],
-            )
-        });
+        let priced = pane.is_none_or(|index| scene.pane_has_values(index));
         let points = points
             .into_iter()
             .map(|point| match point.price {
@@ -194,13 +180,11 @@ impl ChartCard {
     /// Takes the chart's primary button for the marked points: a press on one is the point's, so
     /// it never pans or draws, and only a drag (egui's: past a click's reach) moves it. The chart
     /// keeps the other buttons. Returns whether Esc was spent letting a dragged point go.
-    #[allow(clippy::too_many_arguments)]
     pub(in crate::ui::chart::card) fn handle_markers(
         &mut self,
         ui: &egui::Ui,
         chart: &Response,
-        layout: &frame::FrameLayout,
-        view: &View,
+        scene: &Scene,
         projection: &Projection,
         magnet: MagnetMode,
         allowed: bool,
@@ -209,7 +193,7 @@ impl ChartCard {
         if self.points.drag.is_some_and(|drag| drag.released) {
             self.points.drag = None;
         }
-        let Some(marked) = allowed.then(|| self.marked(layout, view)).flatten() else {
+        let Some(marked) = allowed.then(|| self.marked(scene)).flatten() else {
             self.points.drag = None;
             return false;
         };
@@ -269,7 +253,8 @@ impl ChartCard {
             && let Some(at) = at
             && (at != drag.from || drag.value != drag.grabbed)
         {
-            let on_price_chart = !layout
+            let on_price_chart = !scene
+                .layout
                 .pane_outputs
                 .iter()
                 .any(|(pane, _)| *pane == marked.instance);
@@ -310,14 +295,8 @@ impl ChartCard {
         escaped
     }
 
-    pub(in crate::ui::chart::card) fn paint_markers(
-        &self,
-        painter: &egui::Painter,
-        layout: &frame::FrameLayout,
-        view: &View,
-        projection: &Projection,
-    ) {
-        let Some(marked) = self.marked(layout, view) else {
+    pub(in crate::ui::chart::card) fn paint_markers(&self, scene: &Scene, projection: &Projection) {
+        let Some(marked) = self.marked(scene) else {
             return;
         };
         for (index, point) in marked.points.iter().enumerate() {
@@ -326,7 +305,7 @@ impl ChartCard {
                 .drag
                 .filter(|drag| !drag.cancelled && drag.index == index)
                 .map_or(*point, |drag| drag.value);
-            self.paint_point(painter, &marked.surface, projection, layout, shown);
+            self.paint_point(scene, &marked.surface, projection, shown);
         }
     }
 }

@@ -23,6 +23,22 @@ pub(super) struct AlertTags {
     pub(super) deletes: Vec<AlertId>,
 }
 
+impl AlertTags {
+    /// Takes what the lines drawn this frame were asked for.
+    pub(super) fn apply(&mut self, asked: lines::Shown) {
+        if asked.menu.is_some() {
+            self.menu = asked.menu;
+        }
+        self.moves.extend(asked.moves);
+        for id in asked.toggled {
+            if !self.open.remove(&id) {
+                self.open.insert(id);
+            }
+        }
+        self.deletes.extend(asked.deleted);
+    }
+}
+
 impl ChartCard {
     /// The ids of the alerts drawn as lines on this chart, for tests.
     #[cfg(test)]

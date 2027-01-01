@@ -651,43 +651,6 @@ impl PaneInput {
     }
 }
 
-/// The panes that show values and can have drawings: not a folded one, one with nothing to scale
-/// yet, or the preview of a script being written.
-pub(super) fn pane_inputs(
-    pane_rects: &[Rect],
-    specs: &[PaneSpec],
-    outputs: &[(u64, &Arc<VisualOutput>)],
-    bars: &[Kline],
-    view: &super::view::View,
-    price_plot: Rect,
-) -> Vec<PaneInput> {
-    let shown = &bars[view.start..view.end];
-    pane_rects
-        .iter()
-        .zip(specs)
-        .zip(outputs)
-        .filter(|(_, (id, _))| *id != PREVIEW_INSTANCE)
-        .filter_map(|((rect, spec), (id, pine))| {
-            let scale = readable_pane_scale(
-                pine,
-                view.visible,
-                shown,
-                price_plot,
-                *rect,
-                view.slot_width,
-                spec.zoom,
-            )?;
-            Some(PaneInput {
-                id: *id,
-                rect: *rect,
-                area: pane_plot(price_plot, *rect),
-                format: pane_price_format(pine, &scale),
-                scale,
-            })
-        })
-        .collect()
-}
-
 /// The crosshair's tag for a value in the pane of `pine`: in the script's declared format. A
 /// script's values are not prices, so without one the chart's price format is not theirs either:
 /// one pane writes every tag with the same places, taken from its range: a thousandth of it or
@@ -757,29 +720,29 @@ pub(super) fn pane_axes(layout: &frame::FrameLayout) -> Vec<PaneAxis> {
 /// a value axis fitted to the script's outputs, sharing the price chart's horizontal layout so
 /// bar slots line up with the candles above (the time axis stays up there). The pane takes the
 /// canvas' grid, scale text and separator like the price chart does, each with its own scale.
-#[allow(clippy::too_many_arguments)]
+///
+/// `tick_xs` are where the time labels stand. `pointer` and `click` are where the two are, if they
+/// are to find what the script drew. `drawings` paints the user's drawings on the pane.
 pub(super) fn draw_script_pane(
-    painter: &egui::Painter,
-    pane: Rect,
-    price_plot: Rect,
-    pine: &VisualOutput,
-    shown: &[Kline],
-    visible: VisibleBars,
-    slot_width: f32,
-    zoom: f64,
-    x_for_index: &dyn Fn(i64) -> f32,
-    width_for: &dyn Fn(i64) -> f32,
-    style: &CanvasStyle,
+    scene: &Scene,
+    index: usize,
     tick_xs: &[f32],
     pointer: Option<Pos2>,
     click: Option<Pos2>,
-    drawings: &mut dyn FnMut(Pass, &egui::Painter, Rect, &PriceScale),
+    drawings: &mut dyn FnMut(Pass, &PaneInput),
 ) -> DrawnPane {
-    let plot = pane_plot(price_plot, pane);
+    let (painter, style, view) = (scene.painter, &scene.layout.style, scene.view);
+    let (shown, visible, slot_width) = (scene.shown, view.visible, view.slot_width);
+    let pane = scene.layout.pane_rects[index];
+    let zoom = scene.layout.pane_specs[index].zoom;
+    let pine = scene.layout.pane_outputs[index].1;
+    let plot = pane_plot(scene.layout.plot, pane);
     if plot.height() <= 1.0 {
         return DrawnPane::default();
     }
-    let scale = pane_scale(pine, visible, shown, plot, slot_width, zoom);
+    let (_, scale) = scene.pane_surface(index);
+    let surface = scene.pane_on(index, plot, scale);
+    let scale = &surface.scale;
     let y_for = |value: f64| scale.y(value);
     let labels = pane_labels(pine, visible, shown, plot.height(), slot_width, zoom, style);
     if let Some(grid) = style.vertical_grid {
@@ -807,7 +770,7 @@ pub(super) fn draw_script_pane(
         );
     }
     // The user's drawings sit under the script's plots, as on TradingView.
-    drawings(Pass::Under, painter, plot, &scale);
+    drawings(Pass::Under, &surface);
     let layer = PineLayer {
         pine,
         candles: shown,
@@ -820,8 +783,8 @@ pub(super) fn draw_script_pane(
             egui::Rangef::new(scale.y(high), scale.y(low))
         },
         slot_width,
-        x_for_index,
-        width_for,
+        x_for_index: &|index| scene.x_at(index),
+        width_for: &|index| scene.width_at(index),
         y_for: &y_for,
         // What hangs off a bar stands at that bar's price, read on the pane's own scale.
         price_y: &y_for,
@@ -830,7 +793,7 @@ pub(super) fn draw_script_pane(
     let clipped = painter.with_clip_rect(plot.expand2(Vec2::new(0.0, 0.0)));
     layer.draw_background(&clipped);
     layer.draw_foreground(&clipped);
-    drawings(Pass::Over, painter, plot, &scale);
+    drawings(Pass::Over, &surface);
     // Tables pin to the plot's corners and are never price-anchored, so they sit outside the
     // series clip.
     let tables = layer.draw_tables(painter);

@@ -5,14 +5,14 @@
 //! seconds. The scroll itself only moves the viewport, so it never reruns a script or touches a
 //! drawing; linked charts follow through the same time-range sync as any other pan.
 
+use super::scene::Scene;
 use super::{ChartCard, Projection};
 use crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT;
-use crate::ui::chart::canvas::{self, CanvasStyle};
+use crate::ui::chart::canvas;
 use crate::ui::chart::time_tag;
 use crate::ui::theme;
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Grid;
-use eframe::egui::{Painter, Rect, Stroke};
+use eframe::egui::Stroke;
 use std::time::{Duration, Instant};
 
 /// How long the marker stays up.
@@ -81,18 +81,9 @@ impl ChartCard {
             .map(|(time_ms, _)| time_ms)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn draw_bar_marker(
-        &self,
-        painter: &Painter,
-        projection: &Projection,
-        plot: Rect,
-        rect: Rect,
-        pane_rects: &[Rect],
-        style: &CanvasStyle,
-        main_visible: bool,
-        grid: Grid,
-    ) {
+    pub(super) fn draw_bar_marker(&self, scene: &Scene, projection: &Projection) {
+        let (painter, layout) = (scene.painter, scene.layout);
+        let plot = layout.plot;
         let Some((time_ms, since)) = self.marks.bar else {
             return;
         };
@@ -112,16 +103,16 @@ impl ChartCard {
             stroke: Stroke::new(1.5, accent),
             dash: crate::model::chart::kind::LineDash::Solid,
         };
-        if main_visible {
+        if layout.main_visible {
             canvas::vertical(painter, x, (plot.top(), plot.bottom()), line);
         }
-        for pane in pane_rects {
+        for pane in &layout.pane_rects {
             if pane.height() > COLLAPSED_PANE_HEIGHT {
                 canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
             }
         }
-        let label = self.time_text(time_ms, grid);
-        time_tag::paint(painter, plot, rect, x, label, accent, style);
+        let label = self.time_text(time_ms, layout.grid);
+        time_tag::paint(painter, plot, layout.rect, x, label, accent, &layout.style);
     }
 }
 
@@ -130,6 +121,7 @@ mod tests {
     use super::super::marks::TimeMarks;
     use super::*;
     use degenview_market_core::Timeframe;
+    use degenview_market_core::market::bucket::Grid;
 
     fn candles(count: i64) -> Vec<Kline> {
         (0..count)

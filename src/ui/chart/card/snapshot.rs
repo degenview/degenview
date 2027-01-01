@@ -7,7 +7,7 @@
 
 use super::events::Placed as PlacedEvent;
 use super::frame::{
-    Decor, FrameData, FrameLayout, Overlays, Placed, Written, split_forced_overlays,
+    Decor, FrameData, FrameLayout, FrameState, Overlays, Placed, Written, split_forced_overlays,
 };
 use super::overlays::OverlayFrame;
 use super::*;
@@ -148,21 +148,19 @@ impl SnapshotError {
 
 struct SnapshotOverlays<'a> {
     card: &'a ChartCard,
-    painter: egui::Painter,
     include_trading: bool,
 }
 
 impl Overlays for SnapshotOverlays<'_> {
     fn finish(
         &mut self,
-        _data: &FrameData,
-        layout: &FrameLayout,
-        view: &View,
+        scene: &super::scene::Scene,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
         _written: Written,
     ) {
-        let painter = self.painter.with_clip_rect(layout.plot);
+        let (layout, view) = (scene.layout, scene.view);
+        let painter = scene.painter.with_clip_rect(layout.plot);
         lines::paint(
             &painter,
             layout.plot,
@@ -371,23 +369,21 @@ impl ChartCard {
             );
             let mut overlays = SnapshotOverlays {
                 card: self,
-                painter: painter.clone(),
                 include_trading: input.include_trading,
             };
             self.paint_frame(
-                painter,
-                data,
-                layout,
-                view,
-                &mut layer,
-                &mut drawing,
+                &self.scene(painter, data, layout, view),
                 &Decor {
                     chart_id: 0,
                     replay_active: input.replay_active,
                     time_lock: false,
                     crosshair: None,
                 },
-                &mut overlays,
+                &mut FrameState {
+                    layer: &mut layer,
+                    drawing: &mut drawing,
+                    overlays: &mut overlays,
+                },
             );
         })
     }

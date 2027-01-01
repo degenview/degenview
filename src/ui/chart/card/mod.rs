@@ -1,7 +1,12 @@
-//! A chart card: one chart's state and how it is drawn. The card's state and the small shared
-//! helpers live here; the children split the rest by concern, among them the header (`header`),
-//! the plot's frame (`body`, `frame`), the layers under the crosshair (`paint`), the crosshair and
-//! its readout (`crosshair`), the price scale (`price_scale`), what a frame shows (`view`) and the
+//! A chart card: one chart's state and how it is drawn. The card and the small shared helpers live
+//! here; the children split the rest by concern, each with the state that is its own.
+//!
+//! A frame goes through `body`: it lays the chart out (`frame_layout`), answers the pointer, makes
+//! the read-only [`Scene`](scene::Scene) the painters share (`scene`), paints it
+//! (`frame::paint_frame`, the one list of what lies over what, which a snapshot goes through too)
+//! and then carries out what the live chart's own controls were asked for (`live_overlays`).
+//! Among the others are the header (`header`), the layers under the crosshair (`paint`), the
+//! crosshair (`crosshair`), the price scale (`price_scale`), what a frame shows (`view`) and the
 //! Pine scripts on the chart (`scripts`).
 
 use crate::host::pine::chart::{
@@ -178,10 +183,8 @@ use press_claim::PressClaim;
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
 pub use replay::ReplayGap;
-use scripts::{
-    draw_script_pane, own_scale, pane_labels, pane_price_format, pane_tag_label,
-    readable_pane_scale,
-};
+use scene::Scene;
+use scripts::{draw_script_pane, own_scale, pane_labels, pane_tag_label, readable_pane_scale};
 pub use snapshot::{FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotGeometry, SnapshotInput};
 use time_axis::{TimeAxisCache, TimeLabel};
 #[cfg(test)]
@@ -1045,6 +1048,7 @@ mod points;
 mod press_claim;
 mod price_scale;
 mod replay;
+mod scene;
 mod scripts;
 mod session_shade;
 mod snapshot;

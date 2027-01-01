@@ -785,7 +785,7 @@ Drawings can sit on a script's pane (RSI, MACD, your own Pine), as on TradingVie
   another pane. Anchors are in the pane's own values (RSI 36.95), so they may be zero or negative on
   a log chart; nothing converts them to a price.
 - **One projection per pane.** `Projection::pane` is `None` for the price plot; a pane's holds its
-  own `PriceScale` (`readable_pane_scale`) and plot (`pane_plot`). `DrawingFrame::pane` says which
+  own `PriceScale` and plot (`Scene::readable_pane`). `DrawingFrame::pane` says which
   one the layer works on, and `DrawingFrame::shows` is the one predicate for what is seen and
   picked there. The card runs `DrawingLayer::update` once a frame, on `engaged_pane()` or else the
   pane under the pointer (`ChartCard::update_drawings`), and paints each pane in two passes
@@ -810,7 +810,7 @@ Drawings can sit on a script's pane (RSI, MACD, your own Pine), as on TradingVie
   removal does (ids are never reused within a session). Hiding the script keeps
   them and keeps drawing them, as TradingView does. A hidden script does not run, and one that
   failed, or has not answered since it was edited, has no output either, so the card remembers the
-  output each pane drew last (`ChartCard::pane_scales`, in memory; a removed script's stays for the
+  output each pane drew last (`Panes::scales` in `card/panes.rs`, in memory; a removed script's stays for the
   undo, until more than 16 are kept). `ChartCard::held_pane_scales` hands it to the frame as
   `FrameData::held_panes` for every pane with no output of its own. That output is only a scale:
   nothing of the script is drawn from it, it adds no label width to the axis and the values

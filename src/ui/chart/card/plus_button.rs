@@ -4,7 +4,6 @@
 
 use super::context::ContextRequest;
 use super::crosshair::{Area, paint_value_tag};
-use super::frame::FrameLayout;
 use super::*;
 use crate::model::app_theme::AppColor;
 use crate::model::chart::context::{PaneLevel, Target};
@@ -74,46 +73,27 @@ impl ChartCard {
     /// Paints the button for this frame: on the crosshair's level while the pointer is on this
     /// chart, else on the level of its open menu. `offered` is false while the pointer belongs to
     /// something else (a tool in hand, a pick, a replay start).
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn paint_plus_button(
         &mut self,
         ui: &egui::Ui,
-        painter: &egui::Painter,
-        data: &frame::FrameData,
-        layout: &FrameLayout,
-        view: &View,
+        scene: &Scene,
         crosshair: Option<&CrosshairInfo>,
         chart_id: u64,
         offered: bool,
-        style: &CanvasStyle,
     ) {
+        let (painter, layout) = (scene.painter, scene.layout);
         self.plus.shown = None;
         if !offered {
             return;
         }
-        let plot = layout.plot;
+        let (plot, style) = (layout.plot, &layout.style);
         let live = crosshair
             .filter(|crosshair| !crosshair.frozen && crosshair.owner_id == chart_id)
             .and_then(|crosshair| {
                 let level = crosshair.level?;
-                let (area, y, label) = self.level_on_screen(
-                    level,
-                    plot,
-                    &layout.pane_rects,
-                    &layout.pane_specs,
-                    &layout.pane_outputs,
-                    view.visible,
-                    data.candles,
-                    view.slot_width,
-                    &view.scale,
-                    layout.main_visible,
-                )?;
+                let (area, y, label) = self.level_on_screen(scene, level, scene.data.candles)?;
                 let x = plot.left() + plot.width() * crosshair.x_fraction as f32;
-                let format = self.price_format();
-                let clocks = self.clocks(data.chart_type, (data.symbol, data.source));
-                let time_ms = view
-                    .projection(plot, data.bars, data.candles, format, clocks, ui.ctx())
-                    .bar_time(x);
+                let time_ms = scene.projection().bar_time(x);
                 let (value, pane) = match (level, area) {
                     (HoverLevel::Price(price), _) => (price, None),
                     (HoverLevel::Pane { id, value }, Area::Pane(_)) => (
@@ -148,18 +128,8 @@ impl ChartCard {
                     },
                     None => HoverLevel::Price(spot.value),
                 };
-                let Some((_, y, label)) = self.level_on_screen(
-                    level,
-                    plot,
-                    &layout.pane_rects,
-                    &layout.pane_specs,
-                    &layout.pane_outputs,
-                    view.visible,
-                    data.candles,
-                    view.slot_width,
-                    &view.scale,
-                    layout.main_visible,
-                ) else {
+                let Some((_, y, label)) = self.level_on_screen(scene, level, scene.data.candles)
+                else {
                     return;
                 };
                 canvas::horizontal(painter, (plot.left(), plot.right()), y, style.crosshair);
