@@ -16,6 +16,7 @@
 
 pub mod call;
 pub mod extra;
+mod inline;
 
 use crate::runtime::rewind::Log;
 use crate::runtime::value::RuntimeValue;
@@ -272,12 +273,12 @@ pub struct Supertrend {
 }
 
 /// `ta.macd`'s lengths when a call leaves them out (TradingView requires all three; the session
-/// binds them in `inline_call`).
+/// binds them in `inline`).
 pub const MACD_DEFAULTS: [i64; 3] = [12, 26, 9];
 
 /// The `ta.*` names `evaluate` computes from one source series and a length. The bar-relative ones
 /// (`ta.sar`, `ta.supertrend`) go through `evaluate_price` instead.
-pub const SUPPORTED: [&str; 27] = [
+pub const SUPPORTED: [&str; 28] = [
     "ta.sma",
     "ta.ema",
     "ta.rma",
@@ -305,11 +306,9 @@ pub const SUPPORTED: [&str; 27] = [
     "ta.percentrank",
     "ta.max",
     "ta.min",
+    // A `math` function by name, a window of the source's last values like the rest here.
+    "math.sum",
 ];
-
-pub fn is_supported(name: &str) -> bool {
-    SUPPORTED.contains(&name) || matches!(name, "ta.linreg" | "math.sum")
-}
 
 fn float(value: f64) -> RuntimeValue {
     RuntimeValue::Float(value)
@@ -1959,8 +1958,6 @@ mod tests {
         );
         assert_eq!(state.results.len(), 1, "every evaluation is recorded");
         assert_eq!(state.inputs.len(), 1);
-        assert!(is_supported("ta.sma") && is_supported("ta.linreg") && is_supported("math.sum"));
-        assert!(!is_supported("ta.sar"));
         // Every advertised name evaluates to something other than the unknown-name fallback path
         // for a long enough series.
         let series: Vec<f64> = (1..=60)

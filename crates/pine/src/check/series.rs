@@ -14,10 +14,10 @@
 use std::collections::HashMap;
 
 use crate::ValueType;
+use crate::builtins::table::{Route, TaInline};
 use crate::check::type_checker::Checked;
 use crate::compiler::{registry, symbol_catalog};
-use crate::runtime::call_binding::route_of;
-use crate::syntax::ast::{Expression, Parameter, Qualifier, Route};
+use crate::syntax::ast::{Expression, Parameter, Qualifier};
 
 /// What a call of one of the script's functions does, as seen from its definition.
 #[derive(Clone, Copy)]
@@ -30,13 +30,13 @@ pub struct Summary<'a> {
 }
 
 /// Whether the builtin `name` keeps state from the bars it ran on: the `ta` families (`math.sum`
-/// and `fixnan` are evaluated by them), but for `ta.tr` and `runtime.error`.
+/// and `fixnan` are evaluated by them), but for `ta.tr`.
 pub fn builtin_keeps_state(name: &str) -> bool {
-    !matches!(name, "ta.tr" | "runtime.error")
-        && matches!(
-            route_of(name),
-            Some(Route::TaTable | Route::TaExtra | Route::TaInline)
-        )
+    match registry::route_of(name) {
+        Some(Route::TaTable | Route::TaExtra(_)) => true,
+        Some(Route::TaInline(function)) => function != TaInline::TrueRange,
+        _ => false,
+    }
 }
 
 #[derive(Clone, Copy)]

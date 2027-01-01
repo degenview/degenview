@@ -1,6 +1,7 @@
 //! Pine Script abstract syntax tree: the node types `Parser` produces and the type
 //! checker / runtime / editor consume. Mirrors `Pine/Language/AST/*.swift`.
 
+use crate::builtins::table::Route;
 use crate::{SourceRange, ValueType};
 
 /// A literal written in source. Runtime-only kinds (tuples, object handles) are not literals.
@@ -12,30 +13,6 @@ pub enum Literal {
     String(String),
     Color(u32),
     Na,
-}
-
-/// The family of builtins that evaluates a call, so that the interpreter can go straight to it
-/// instead of asking each family in turn (`call_binding`).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Route {
-    Scalar,
-    Collection,
-    Math,
-    Strings,
-    TaTable,
-    TaExtra,
-    /// The `ta.*` functions and `fixnan` that the session evaluates inline (`call_binding::INLINE`).
-    TaInline,
-    Drawings,
-    Visuals,
-    Strategy,
-    /// `strategy.closedtrades.<property>(n)` and `strategy.opentrades.<property>(n)`.
-    StrategyTrade,
-    Alert,
-    /// `indicator()`, `strategy()`, `library()` and the `input` functions.
-    Input,
-    /// A method of the variable at the call's head (`levels.push(x)`), which no builtin answers.
-    Receiver,
 }
 
 #[derive(Clone, Debug, PartialEq)]

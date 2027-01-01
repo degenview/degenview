@@ -1,9 +1,8 @@
-//! The builtin functions DegenView runs, in one place, for the compiler to ask.
+//! The builtin functions DegenView runs, by name: whether there is one, and what runs it.
 //!
-//! Each module that evaluates a family of builtins keeps its own list (`array::KNOWN`,
-//! `math::SUPPORTED`, `drawings::NAMESPACES`, …) and stays the truth the interpreter dispatches from.
-//! This module gathers those lists, plus the few names the session evaluates inline, into one lookup,
-//! so that a check which needs "is this a builtin?" does not have to know about ten of them.
+//! The functions are declared once, in `builtins::table`, with the route of each. This module
+//! indexes that table for the compiler, which asks "is this a builtin?", and for the interpreter,
+//! which asks for the route (`call_binding`, `Session::call`).
 //!
 //! A namespace is **closed** when every function the runtime accepts in it is registered: a call to
 //! another name there is a compile error (`name_check`), because it would fail the run at that line.
@@ -12,17 +11,15 @@
 //! `"ns.member"` the engine's source mentions is registered (runtime ⊆ registry). A false error on a
 //! script that runs is worse than a missed typo, so a namespace that fails a guard stays open.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use super::symbol_catalog;
+use crate::builtins::table::{self, Route};
 use crate::outputs::LabelStyle;
 use crate::outputs::drawings::FromName;
-use crate::{
-    builtins, builtins::array, builtins::map, builtins::math, builtins::matrix, builtins::misc,
-    builtins::strings, builtins::ta, builtins::ta::extra, compiler, footprint::call,
-    inputs::arguments, outputs::drawings, strategy::builtins as strategy_builtins,
-};
+use crate::runtime::fast_hash::FastMap;
+use crate::{builtins, builtins::array, builtins::ta::extra, compiler};
 
 /// The namespaces whose functions are all registered.
 ///
@@ -81,65 +78,6 @@ pub const CLOSED_VALUES: &[&str] = &[
     "session",
 ];
 
-/// Functions of the remaining families, which the session evaluates in `scalar_call` and
-/// `misc_call` rather than from a table of their own.
-const OTHER_FUNCTIONS: [&str; 32] = [
-    "color.new",
-    "color.rgb",
-    "color.from_gradient",
-    "color.r",
-    "color.g",
-    "color.b",
-    "color.t",
-    "ticker.new",
-    "ticker.standard",
-    "ticker.modify",
-    "ticker.inherit",
-    "ticker.heikinashi",
-    "ticker.renko",
-    "ticker.kagi",
-    "ticker.linebreak",
-    "ticker.pointfigure",
-    "timeframe.in_seconds",
-    "timeframe.change",
-    "timeframe.from_seconds",
-    "runtime.error",
-    "request.security",
-    "request.security_lower_tf",
-    "request.currency_rate",
-    "request.footprint",
-    "chart.point",
-    "max_bars_back",
-    "fixnan",
-    "alert",
-    "alertcondition",
-    "log.info",
-    "log.warning",
-    "log.error",
-];
-
-/// `ta.*` functions the session evaluates inline, outside `ta::SUPPORTED` and `extra::FUNCTIONS`.
-const TA_INLINE: [&str; 15] = [
-    "ta.barssince",
-    "ta.vwap",
-    "ta.dmi",
-    "ta.cum",
-    "ta.correlation",
-    "ta.tr",
-    "ta.atr",
-    "ta.bb",
-    "ta.pivothigh",
-    "ta.pivotlow",
-    "ta.sar",
-    "ta.supertrend",
-    "ta.macd",
-    "ta.stdev",
-    "ta.variance",
-];
-
-/// `str.*` functions the session evaluates inline rather than from `strings::SUPPORTED`.
-const STR_INLINE: [&str; 1] = ["str.format_time"];
-
 /// Whether `namespace` is closed: an unregistered function in it is an error.
 pub fn is_closed(namespace: &str) -> bool {
     CLOSED.contains(&namespace)
@@ -150,10 +88,25 @@ pub fn is_closed_for_values(namespace: &str) -> bool {
     CLOSED_VALUES.contains(&namespace)
 }
 
-/// Whether `name` is a builtin function DegenView runs.
+/// What runs a call of the builtin `name`; `None` when no builtin has that name.
+pub fn route_of(name: &str) -> Option<Route> {
+    registry()
+        .routes
+        .get(name)
+        .copied()
+        .or_else(|| table::route_by_prefix(name))
+}
+
+/// Whether `name(…)` is a call of a builtin DegenView declares, a cast to a type included.
+pub fn is_callable(name: &str) -> bool {
+    // The `array.new_<type>` family is matched by prefix, not declared.
+    registry().routes.contains_key(name) || array::handles(name)
+}
+
+/// Whether `name` is a builtin function DegenView runs. Not a cast to a type (`color(na)`,
+/// `line(na)`): its name is the type's before it is a function's.
 pub fn is_function(name: &str) -> bool {
-    // The `array.new_<type>` family is matched by prefix, not listed.
-    registry().functions.contains(name) || array::handles(name)
+    is_callable(name) && !route_of(name).is_some_and(Route::is_type_cast)
 }
 
 /// The collections of every drawing a script has made (`line.all`).
@@ -220,7 +173,7 @@ pub fn all_functions() -> &'static [String] {
 }
 
 struct Registry {
-    functions: HashSet<String>,
+    routes: FastMap<String, Route>,
     sorted: Vec<String>,
     by_namespace: HashMap<&'static str, Vec<String>>,
 }
@@ -231,68 +184,27 @@ fn registry() -> &'static Registry {
 }
 
 fn build() -> Registry {
-    let mut names: Vec<String> = Vec::new();
-    let mut add = |name: &str| names.push(name.to_owned());
-
-    for name in array::KNOWN
+    let routes: FastMap<String, Route> = table::declared().into_iter().collect();
+    let mut sorted: Vec<String> = routes
         .iter()
-        .chain(&map::NAMES)
-        .chain(&math::SUPPORTED)
-        .chain(&strings::SUPPORTED)
-        .chain(&ta::SUPPORTED)
-        .chain(&extra::FUNCTIONS)
-        .chain(&arguments::FUNCTIONS)
-        .chain(&strategy_builtins::NAMES)
-        .chain(&misc::UNAVAILABLE_FEEDS)
-        .chain(&misc::UNIMPLEMENTED_FUNCTIONS)
-        .chain(&misc::CURRENCY_CONVERSIONS)
-        .chain(&TA_INLINE)
-        .chain(&STR_INLINE)
-        .chain(&OTHER_FUNCTIONS)
-        .chain(drawings::CHART_POINT_NAMES)
-    {
-        add(name);
-    }
-    // `ta.linreg` is handled by the session before `ta::SUPPORTED`, which does not list it.
-    add("ta.linreg");
-    for member in matrix::MEMBERS {
-        add(&format!("matrix.{member}"));
-    }
-    for (namespace, members) in drawings::NAMESPACES {
-        for member in members {
-            add(&format!("{namespace}.{member}"));
-        }
-    }
-    for member in call::FOOTPRINT_FUNCTIONS {
-        add(&format!("footprint.{member}"));
-    }
-    for member in call::ROW_FUNCTIONS {
-        add(&format!("volume_row.{member}"));
-    }
-    for property in strategy_builtins::CLOSED_TRADE_PROPERTIES {
-        add(&format!("strategy.closedtrades.{property}"));
-    }
-    for property in strategy_builtins::OPEN_TRADE_PROPERTIES {
-        add(&format!("strategy.opentrades.{property}"));
-    }
-
-    let mut by_namespace: HashMap<&'static str, Vec<String>> = HashMap::new();
-    for namespace in CLOSED {
-        let prefix = format!("{namespace}.");
-        let mut members: Vec<String> = names
-            .iter()
-            .filter(|name| name.starts_with(&prefix))
-            .cloned()
-            .collect();
-        members.sort();
-        members.dedup();
-        by_namespace.insert(namespace, members);
-    }
-    let functions: HashSet<String> = names.into_iter().collect();
-    let mut sorted: Vec<String> = functions.iter().cloned().collect();
+        .filter(|(_, route)| !route.is_type_cast())
+        .map(|(name, _)| name.clone())
+        .collect();
     sorted.sort();
+    let by_namespace = CLOSED
+        .iter()
+        .map(|namespace| {
+            let prefix = format!("{namespace}.");
+            let members = sorted
+                .iter()
+                .filter(|name| name.starts_with(&prefix))
+                .cloned()
+                .collect();
+            (*namespace, members)
+        })
+        .collect();
     Registry {
-        functions,
+        routes,
         sorted,
         by_namespace,
     }

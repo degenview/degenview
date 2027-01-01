@@ -184,8 +184,10 @@ pub fn builtins() -> &'static [Item] {
         // feed, which are registered so the compiler knows them but are not worth suggesting.
         for name in registry::all_functions().iter().filter(|name| {
             let name = name.as_str();
-            (!misc::UNAVAILABLE_FEEDS.contains(&name) || name == "request.currency_rate")
+            !misc::UNAVAILABLE_FEEDS.contains(&name)
                 && !misc::CURRENCY_CONVERSIONS.contains(&name)
+                // Both are offered as the variables they are first.
+                && !matches!(name, "time" | "time_close")
                 && name != "chart.point"
         }) {
             add(name, Kind::Function);

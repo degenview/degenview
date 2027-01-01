@@ -12,8 +12,8 @@ use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 
 const PREDICATES: [&str; 3] = ["str.contains", "str.startswith", "str.endswith"];
 
-/// Every `str.*` function this module computes.
-pub const SUPPORTED: [&str; 17] = [
+/// Every `str.*` function [`call`] computes.
+pub const SUPPORTED: [&str; 15] = [
     "str.replace",
     "str.pos",
     "str.length",
@@ -29,8 +29,6 @@ pub const SUPPORTED: [&str; 17] = [
     "str.repeat",
     "str.tonumber",
     "str.format",
-    "str.tostring",
-    "str.split",
 ];
 
 pub fn call(

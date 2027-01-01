@@ -1,21 +1,16 @@
 //! Binds each call to what evaluates it, when the session is built.
 //!
-//! `Session::call` used to find a builtin by asking each family in turn, with string tests and table
-//! scans, on every execution of every call: about a hundred comparisons before `ta.sma` is reached,
-//! about two hundred for `plot` or `strategy.entry`. A call that nothing in the program can capture
-//! (no function, method, type or import alias of that name or head) always lands in the same family,
-//! so the answer is worked out once here and stored on the call (`Expression::Call::route`).
+//! A call that nothing in the program can capture (no function, method, type or import alias of that
+//! name or head) always means the same builtin, so its route is looked up once here
+//! (`registry::route_of`) and stored on the call (`Expression::Call::route`).
 //!
 //! A dotted call no builtin answers is a method of the variable at its head (`levels.push(x)`, which
 //! the parser reads as one name), so it is routed to that variable (`Route::Receiver`).
 //!
-//! A call this pass leaves alone, or whose route hands it back, takes the old chain: user functions
-//! and constructors, library calls, the builtins `is_by_value` names, debugger watch expressions
-//! (parsed separately, so never bound). The chain keeps its "unknown function" error as the
-//! backstop.
-//!
-//! `route_of` mirrors the order of that chain, so it must be kept in step with it. The tests run
-//! every registered function both ways and compare.
+//! A call this pass leaves alone is looked up each time it runs (`Session::call`): the script's own
+//! functions and constructors, library calls, a builtin whose name or head the script also uses, and
+//! debugger watch expressions (parsed separately, so never bound). Both ways end in the same
+//! handler, `Session::call_routed`. The tests run every registered function both ways and compare.
 
 pub(crate) mod hoist;
 #[cfg(test)]
@@ -24,95 +19,38 @@ pub(crate) mod total;
 
 use std::collections::HashSet;
 
+use crate::builtins::table::Route;
 use crate::compiler::program::CompiledProgram;
-use crate::syntax::ast::{Expression, Route, Statement};
+use crate::compiler::registry;
+use crate::syntax::ast::{Expression, Statement};
 
 /// Call-site number to the position of the function or method the type checker resolved it to.
 type Targets = std::collections::HashMap<usize, usize>;
-use crate::{
-    builtins::alert, builtins::array, builtins::map, builtins::math, builtins::matrix,
-    builtins::strings, builtins::ta, builtins::ta::extra, outputs::drawings, outputs::visuals,
-    strategy::builtins, time,
-};
 
-/// The names `Session::scalar_call` answers, besides the `time` parts (`time::PART_NAMES`).
-pub const SCALAR_NAMES: [&str; 19] = [
-    "na",
-    "nz",
-    "int",
-    "float",
-    "bool",
-    "string",
-    "color",
-    "color.new",
-    "str.format_time",
-    "color.r",
-    "color.g",
-    "color.b",
-    "color.t",
-    "color.from_gradient",
-    "timeframe.in_seconds",
-    "timeframe.change",
-    "timeframe.from_seconds",
-    "color.rgb",
-    "time",
+/// What the names of the namespaces with no variables to call a method on begin with. An unknown
+/// member of one is an unknown function, not a method of a variable of that name.
+const NO_RECEIVERS: [&str; 6] = [
+    "request.",
+    "log.",
+    "ticker.",
+    "footprint.",
+    "volume_row.",
+    "chart.point",
 ];
 
-/// More `scalar_call` names (`time_close`, `timestamp`, `str.tostring`), kept apart so the first
-/// list stays the ones a reader would expect.
-const MORE_SCALAR_NAMES: [&str; 3] = ["time_close", "timestamp", "str.tostring"];
-
-/// What `Session::call` evaluates inline, between the families, rather than in one of them.
-pub(crate) const INLINE: [&str; 18] = [
-    "ta.sar",
-    "ta.supertrend",
-    "fixnan",
-    "ta.tr",
-    "runtime.error",
-    "ta.barssince",
-    "ta.vwap",
-    "ta.dmi",
-    "ta.cum",
-    "ta.correlation",
-    "ta.atr",
-    "ta.bb",
-    "ta.pivothigh",
-    "ta.pivotlow",
-    "ta.linreg",
-    "ta.macd",
-    "ta.stdev",
-    "ta.variance",
-];
-
-/// The builtins `Session::call`'s chain evaluates by value or one-off, which have no `Route`:
-/// `request.*`, `log.*`, `ticker.*`, `str.split`, the footprint accessors and the few
-/// `strategy` converters. Listed once, here; the tests hold every registered function to being
-/// either routed or one of these.
-pub fn is_by_value(name: &str) -> bool {
-    name.starts_with("request.")
-        || name.starts_with("log.")
-        || name.starts_with("ticker.")
-        || name.starts_with("footprint.")
-        || name.starts_with("volume_row.")
-        || name.starts_with("chart.point")
-        || matches!(
-            name,
-            "str.split"
-                | "max_bars_back"
-                | "strategy.convert_to_account"
-                | "strategy.convert_to_symbol"
-        )
+fn is_in_a_namespace_without_receivers(name: &str) -> bool {
+    NO_RECEIVERS.iter().any(|prefix| name.starts_with(prefix))
 }
 
-/// Whether the call written as `name` is a builtin: the chain finds it before it looks for a
+/// Whether the call written as `name` is a builtin: `Session::call` finds it before it looks for a
 /// variable that has the member (`levels.push(x)`). A builtin keeps the name it is written with,
 /// whatever a local called like its namespace is renamed to (`syntax::rename`), and the debugger's
 /// expressions follow the same rule.
 pub fn is_builtin_call(name: &str) -> bool {
-    route_of(name).is_some() || is_by_value(name)
+    registry::route_of(name).is_some() || is_in_a_namespace_without_receivers(name)
 }
 
-/// Whether the chain answers the call written as `name` in `program` without reading a variable: a
+/// Whether the call written as `name` in `program` is answered without reading a variable: a
 /// builtin, a constructor of a type the program declares (`Zone.new`), or a function or constructor
 /// of a library it imports (`lib.f`, `lib.Zone.new`). Such a call keeps its written name where a
 /// local is called like its head; any other dotted call is a method of the variable at its head.
@@ -143,68 +81,6 @@ fn constructs(statements: &[Statement], name: &str) -> bool {
             matches!(statement, Statement::TypeDeclaration { name, .. } if name == written)
         })
     })
-}
-
-/// The family that evaluates a call to `name`, as `Session::call`'s chain would reach it. `None` for
-/// what the chain handles by value or one-off: `request.*`, `log.*`, `ticker.*`, `str.split`, and
-/// anything unknown.
-pub fn route_of(name: &str) -> Option<Route> {
-    if is_input_call(name) {
-        return Some(Route::Input);
-    }
-    if SCALAR_NAMES.contains(&name)
-        || MORE_SCALAR_NAMES.contains(&name)
-        || time::PART_NAMES.contains(&name)
-    {
-        return Some(Route::Scalar);
-    }
-    if array::handles(name) || map::handles(name) || matrix::handles(name) {
-        return Some(Route::Collection);
-    }
-    if name == "str.split" {
-        return None;
-    }
-    if math::SUPPORTED.contains(&name) && name != "math.sum" {
-        return Some(Route::Math);
-    }
-    if strings::SUPPORTED.contains(&name) {
-        return Some(Route::Strings);
-    }
-    if INLINE.contains(&name) {
-        return Some(Route::TaInline);
-    }
-    if ta::is_supported(name) {
-        return Some(Route::TaTable);
-    }
-    if extra::FUNCTIONS.contains(&name) {
-        return Some(Route::TaExtra);
-    }
-    if is_drawing_function(name) {
-        return Some(Route::Drawings);
-    }
-    if visuals::handles(name) {
-        return Some(Route::Visuals);
-    }
-    if name.starts_with("strategy.closedtrades.") || name.starts_with("strategy.opentrades.") {
-        return Some(Route::StrategyTrade);
-    }
-    if builtins::handles(name) {
-        return Some(Route::Strategy);
-    }
-    if alert::handles(name) {
-        return Some(Route::Alert);
-    }
-    None
-}
-
-/// `indicator()`, `strategy()`, `library()` and the `input` functions.
-pub(crate) fn is_input_call(name: &str) -> bool {
-    matches!(name, "indicator" | "strategy" | "library" | "input") || name.starts_with("input.")
-}
-
-/// `line.new`, `label.set_x1`, … : a member of a drawing namespace, not the `chart.point` constructors.
-fn is_drawing_function(name: &str) -> bool {
-    drawings::handles(name) && !name.starts_with("chart.point")
 }
 
 /// Sets `route` on every call in `program` and in the libraries it imports.
@@ -260,7 +136,10 @@ fn route_for(name: &str, captured: &HashSet<String>) -> Option<Route> {
     if captured.contains(name) || captured.contains(head) {
         return None;
     }
-    route_of(name).or_else(|| (name.contains('.') && !is_by_value(name)).then_some(Route::Receiver))
+    registry::route_of(name).or_else(|| {
+        (name.contains('.') && !is_in_a_namespace_without_receivers(name))
+            .then_some(Route::Receiver)
+    })
 }
 
 fn bind_block(statements: &mut [Statement], captured: &HashSet<String>, targets: Option<&Targets>) {

@@ -14,6 +14,7 @@ pub mod random;
 pub mod regex_lite;
 pub mod strings;
 pub mod ta;
+pub mod table;
 
 use super::runtime::value::RuntimeValue;
 use crate::ValueType;

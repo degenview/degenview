@@ -5,6 +5,7 @@ use super::{INTERNAL_PREFIX, SavedNames, Session, Step};
 use crate::builtins::array::Bound;
 use crate::compiler::program::InputValue;
 use crate::compiler::registry;
+use crate::runtime::call_routes::{BuiltinCall, unknown_function};
 use crate::runtime::fast_hash::FastMap;
 use crate::runtime::operators;
 use crate::runtime::types::{RuntimeContext, RuntimeFunction};
@@ -13,27 +14,30 @@ use crate::runtime::value::{RefKind, RuntimeValue};
 use crate::syntax::ast::{AssignmentOperator, Expression};
 use crate::syntax::rename;
 use crate::{Diagnostic, DiagnosticCategory, SourceRange};
-use crate::{
-    builtins::alert, builtins::array, builtins::map, builtins::math, builtins::matrix,
-    builtins::strings, builtins::ta, outputs::drawings, outputs::visuals, strategy::builtins,
-};
+use crate::{builtins::array, builtins::map, builtins::matrix, outputs::drawings};
 
 impl Session {
     pub(crate) fn call(
         &mut self,
         name: &str,
         arguments: &[crate::syntax::ast::Argument],
-        route: Option<crate::syntax::ast::Route>,
+        route: Option<crate::builtins::table::Route>,
         site: usize,
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        // A call nothing the script declares can capture goes straight to the family that evaluates
-        // it (`call_binding`). A family that does not take it hands it back, to the chain below.
+        let call = BuiltinCall {
+            name,
+            arguments,
+            site,
+            range,
+        };
+        // A call nothing the script declares can capture goes straight to what evaluates it
+        // (`call_binding`). Only a receiver that is not one hands it back, to the search below.
         #[cfg(any(test, feature = "corpus"))]
         let route = if self.ignore_routes { None } else { route };
         if let Some(route) = route
-            && let Some(value) = self.call_routed(route, name, arguments, site, range, context)?
+            && let Some(value) = self.call_routed(route, &call, context)?
         {
             return Ok(value);
         }
@@ -70,112 +74,16 @@ impl Session {
         {
             return self.invoke(function, name, arguments, site, range, context);
         }
-        // The declaration and input builtins are no-ops here (their values are read at compile time).
-        if crate::runtime::call_binding::is_input_call(name) {
-            return self.input_call(name, site, range, context);
-        }
-        if let Some(value) = self.scalar_call(name, arguments, site, range, context)? {
-            return Ok(value);
-        }
-        if let Some(value) = self.collection_call(name, arguments, range, context)? {
-            return Ok(value);
-        }
-        if name == "str.split" {
-            let values = self.eval_all(arguments, context)?;
-            let subject = values
-                .first()
-                .and_then(RuntimeValue::text_value)
-                .unwrap_or_default();
-            let separator = values
-                .get(1)
-                .and_then(RuntimeValue::text_value)
-                .unwrap_or_default();
-            let pieces = strings::split(subject, separator)
-                .into_iter()
-                .map(RuntimeValue::String)
-                .collect();
-            return Ok(array::new_array(&mut self.working, pieces));
-        }
-        if math::SUPPORTED.contains(&name) && name != "math.sum" {
-            return self.math_call(name, arguments, site, context);
-        }
-        if strings::SUPPORTED.contains(&name) && name != "str.tostring" {
-            return self.strings_call(name, arguments, range, context);
-        }
-        if crate::runtime::call_binding::INLINE.contains(&name) {
-            return self.inline_call(name, arguments, site, range, context);
-        }
-        if ta::is_supported(name) {
-            return self.ta_table_call(name, arguments, site, context);
-        }
-        if let Some(value) = self.extra_ta_call(name, arguments, site, range, context)? {
-            return Ok(value);
-        }
-        if let Some(value) = self.misc_call(name, arguments, range, context)? {
-            return Ok(value);
-        }
-        if drawings::handles(name) {
-            return self.drawings_call(name, arguments, range, context);
-        }
-        if visuals::handles(name) {
-            return self.visuals_call(name, arguments, site, range, context);
-        }
-        if name.starts_with("strategy.closedtrades.") || name.starts_with("strategy.opentrades.") {
-            return self.strategy_trade_call(name, arguments, range, context);
-        }
-        if builtins::handles(name) {
-            return self.strategy_call(name, arguments, range, context);
-        }
-        if alert::handles(name) {
-            return self.alert_call(name, arguments, site, range, context);
-        }
-        if name == "request.security" {
-            // Sites are numbered per source: a library's are looked up under the library.
-            let blank = match &context.scope {
-                None => self.program.request_blanks.get(&site),
-                Some(library) => self
-                    .linkage
-                    .request_blanks
-                    .get(library)
-                    .and_then(|blanks| blanks.get(&site)),
-            }
-            .copied();
-            let outer = std::mem::replace(&mut self.request_scope, context.scope.clone());
-            let value = self.security_call(arguments, site, range, context);
-            self.request_scope = outer;
-            let value = value?;
-            self.run_on_chart(arguments, context)?;
-            return Ok(value.or_blank(blank.unwrap_or_default()));
-        }
-        if name == "request.security_lower_tf" {
-            let outer = std::mem::replace(&mut self.request_scope, context.scope.clone());
-            let value = self.security_lower_tf_call(arguments, site, range, context);
-            self.request_scope = outer;
-            let value = value?;
-            self.run_on_chart(arguments, context)?;
-            return Ok(value);
-        }
-        if name == "request.footprint" {
-            return self.footprint_request(arguments, range, context);
-        }
-        if let Some((namespace, member)) = name.split_once('.')
-            && crate::footprint::call::handles(namespace, member)
+        if let Some(route) = registry::route_of(name)
+            && let Some(value) = self.call_routed(route, &call, context)?
         {
-            return self.footprint_function(namespace, member, arguments, range, context);
+            return Ok(value);
         }
         if let Some(value) = self.receiver_call(name, arguments, site, range, context)? {
             return Ok(value);
         }
         // Any name still unhandled is genuinely unknown.
-        Err(Diagnostic::error(
-            "PINE4007",
-            DiagnosticCategory::Runtime,
-            format!(
-                "Unknown or unsupported function '{}'.",
-                rename::display_text(name)
-            ),
-            range,
-        ))
+        Err(unknown_function(name, range))
     }
 
     /// The value an `input.*` call stands for: the user's override, or the declared default, of
@@ -338,7 +246,7 @@ impl Session {
     /// source order into stack slots (an omitted one is `na`), with `receiver` as the first when the
     /// call is a method. `None`, with nothing evaluated, when any argument is named: that call goes
     /// through `bind_named`. Arguments past `count` are not evaluated, as `bind_named` skips them.
-    fn positional_operands(
+    pub(crate) fn positional_operands(
         &mut self,
         receiver: Option<&RuntimeValue>,
         arguments: &[crate::syntax::ast::Argument],
@@ -359,28 +267,11 @@ impl Session {
         Ok(Some(slots))
     }
 
-    /// A `map.*` function call with only positional arguments, run without binding them by name.
-    /// Its own function so the operand slots stay out of `collection_call`'s frame, which every
-    /// `array.*` call crosses.
+    /// `array.size` or `array.get` with only positional arguments, run without binding them by
+    /// name; `receiver` is the array when it is written `a.size()`. Its own function so the operand
+    /// slots stay out of the frame of `array_call`, which every `array.*` call crosses.
     #[inline(never)]
-    fn map_call_positional(
-        &mut self,
-        name: &str,
-        arguments: &[crate::syntax::ast::Argument],
-        range: SourceRange,
-        context: &mut RuntimeContext,
-    ) -> Result<Option<RuntimeValue>, Diagnostic> {
-        let count = map::parameters(name).len();
-        let Some(slots) = self.positional_operands(None, arguments, count, context)? else {
-            return Ok(None);
-        };
-        map::call_positional(name, &slots[..count], &mut self.working, range).map(Some)
-    }
-
-    /// `array.size` or `array.get` with only positional arguments, as `map_call_positional` runs a
-    /// map call; `receiver` is the array when it is written `a.size()`.
-    #[inline(never)]
-    fn array_read_positional(
+    pub(crate) fn array_read_positional(
         &mut self,
         read: array::Read,
         receiver: Option<&RuntimeValue>,
@@ -395,58 +286,6 @@ impl Session {
         let [first, second, _] = &slots;
         read.run(&[Some(first), Some(second)], &self.working, range)
             .map(Some)
-    }
-
-    /// Runs one `array.*`/`map.*`/`matrix.*` call, or `None` when the name is none of them.
-    pub(crate) fn collection_call(
-        &mut self,
-        name: &str,
-        arguments: &[crate::syntax::ast::Argument],
-        range: SourceRange,
-        context: &mut RuntimeContext,
-    ) -> Result<Option<RuntimeValue>, Diagnostic> {
-        // `array.from` is variadic, so it cannot use the named-parameter binder. Evaluate its
-        // arguments exactly once, in source order, and construct the array directly.
-        if name == "array.from" {
-            let values = self.eval_all(arguments, context)?;
-            let value = array::call(
-                name,
-                &Bound::default(),
-                &values,
-                &mut self.working,
-                self.mintick,
-                range,
-            )?;
-            return Ok(Some(value));
-        }
-        if let Some(read) = name.strip_prefix("array.").and_then(array::Read::of)
-            && let Some(value) =
-                self.array_read_positional(read, None, arguments, range, context)?
-        {
-            return Ok(Some(value));
-        }
-        let parameters = if array::handles(name) {
-            array::parameters(name)
-        } else if map::handles(name) {
-            let parameters = map::parameters(name);
-            if let Some(value) = self.map_call_positional(name, arguments, range, context)? {
-                return Ok(Some(value));
-            }
-            parameters
-        } else if matrix::handles(name) {
-            matrix::parameters(name)
-        } else {
-            return Ok(None);
-        };
-        let bound = self.bind_named(arguments, parameters, context)?;
-        let value = if array::handles(name) {
-            array::call(name, &bound, &[], &mut self.working, self.mintick, range)?
-        } else if map::handles(name) {
-            map::call(name, &bound, &mut self.working, range)?
-        } else {
-            matrix::call(name, &bound, &mut self.working, self.mintick, range)?
-        };
-        Ok(Some(value))
     }
 
     pub(super) fn method_call_on_value(

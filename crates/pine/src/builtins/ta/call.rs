@@ -4,11 +4,12 @@
 use super::extra;
 use crate::builtins::array::{Bound, new_array};
 use crate::builtins::market_values;
+use crate::builtins::table::TaExtra;
+use crate::runtime::call_routes::BuiltinCall;
 use crate::runtime::session::Session;
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::RuntimeValue;
-use crate::syntax::ast::Argument;
-use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
+use crate::syntax::token::{Diagnostic, DiagnosticCategory};
 
 fn number(bound: &Bound, name: &str, default: f64) -> f64 {
     bound
@@ -26,48 +27,47 @@ fn length(bound: &Bound, name: &str) -> i64 {
 
 /// The parameters of the `ta.*` functions in [`builtins::ta::extra`], in Pine's order; None for any other name.
 pub fn parameters(name: &str) -> Option<&'static [&'static str]> {
-    Some(match name {
-        "ta.alma" => &["series", "length", "offset", "sigma", "floor"],
-        "ta.cog" | "ta.mode" => &["source", "length"],
-        "ta.percentile_nearest_rank" | "ta.percentile_linear_interpolation" => {
-            &["source", "length", "percentage"]
+    let (_, function) = TaExtra::ALL.iter().find(|(known, _)| *known == name)?;
+    Some(function.parameters())
+}
+
+impl TaExtra {
+    fn parameters(self) -> &'static [&'static str] {
+        match self {
+            Self::Alma => &["series", "length", "offset", "sigma", "floor"],
+            Self::Cog | Self::Mode | Self::Vwma | Self::Rci => &["source", "length"],
+            Self::PercentileNearestRank | Self::PercentileLinearInterpolation => {
+                &["source", "length", "percentage"]
+            }
+            Self::ValueWhen => &["condition", "source", "occurrence"],
+            Self::Mfi => &["series", "length"],
+            Self::Stoch => &["source", "high", "low", "length"],
+            Self::Wpr => &["length"],
+            Self::Keltner | Self::KeltnerWidth => &["series", "length", "mult", "useTrueRange"],
+            Self::BollingerWidth => &["series", "length", "mult"],
+            Self::Tsi => &["source", "short_length", "long_length"],
+            Self::PivotPointLevels => &["type", "anchor", "developing"],
         }
-        "ta.valuewhen" => &["condition", "source", "occurrence"],
-        "ta.mfi" => &["series", "length"],
-        "ta.vwma" => &["source", "length"],
-        "ta.stoch" => &["source", "high", "low", "length"],
-        "ta.wpr" => &["length"],
-        "ta.kc" | "ta.kcw" => &["series", "length", "mult", "useTrueRange"],
-        "ta.bbw" => &["series", "length", "mult"],
-        "ta.tsi" => &["source", "short_length", "long_length"],
-        "ta.rci" => &["source", "length"],
-        "ta.pivot_point_levels" => &["type", "anchor", "developing"],
-        _ => return None,
-    })
+    }
 }
 
 impl Session {
-    /// `ta.alma`, `ta.mfi`, `ta.valuewhen`, … None when `name` is not one of them.
+    /// `ta.alma`, `ta.mfi`, `ta.valuewhen`, …
     pub(crate) fn extra_ta_call(
         &mut self,
-        name: &str,
-        arguments: &[Argument],
-        site: usize,
-        range: SourceRange,
+        function: TaExtra,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
-    ) -> Result<Option<RuntimeValue>, Diagnostic> {
-        let Some(parameters) = parameters(name) else {
-            return Ok(None);
-        };
-        let bound = self.bind_named(arguments, parameters, context)?;
+    ) -> Result<RuntimeValue, Diagnostic> {
+        let range = call.range;
+        let bound = self.bind_named(call.arguments, function.parameters(), context)?;
         let na = RuntimeValue::Na;
         let source = |key: &str| bound.get(key).unwrap_or(&na).clone();
-        let key = self.site_key(site, context);
         let bar = context.bar.clone();
         let previous_close = market_values::previous_close(&self.working);
-        let state = self.ta_state(key);
-        let value = match name {
-            "ta.alma" => extra::alma(
+        let state = self.ta_site(call, context);
+        let value = match function {
+            TaExtra::Alma => extra::alma(
                 &source("series"),
                 length(&bound, "length"),
                 number(&bound, "offset", 0.85),
@@ -78,34 +78,34 @@ impl Session {
                     .unwrap_or(false),
                 state,
             ),
-            "ta.cog" => extra::cog(&source("source"), length(&bound, "length"), state),
-            "ta.mode" => extra::mode(&source("source"), length(&bound, "length"), state),
-            "ta.percentile_nearest_rank" | "ta.percentile_linear_interpolation" => {
+            TaExtra::Cog => extra::cog(&source("source"), length(&bound, "length"), state),
+            TaExtra::Mode => extra::mode(&source("source"), length(&bound, "length"), state),
+            TaExtra::PercentileNearestRank | TaExtra::PercentileLinearInterpolation => {
                 extra::percentile(
                     &source("source"),
                     length(&bound, "length"),
                     number(&bound, "percentage", f64::NAN),
-                    name == "ta.percentile_linear_interpolation",
+                    function == TaExtra::PercentileLinearInterpolation,
                     state,
                 )
             }
-            "ta.valuewhen" => extra::valuewhen(
+            TaExtra::ValueWhen => extra::valuewhen(
                 &source("condition"),
                 &source("source"),
                 length(&bound, "occurrence"),
                 state,
             ),
-            "ta.mfi" => extra::mfi(&source("series"), length(&bound, "length"), &bar, state),
-            "ta.vwma" => extra::vwma(&source("source"), length(&bound, "length"), &bar, state),
-            "ta.stoch" => extra::stoch(
+            TaExtra::Mfi => extra::mfi(&source("series"), length(&bound, "length"), &bar, state),
+            TaExtra::Vwma => extra::vwma(&source("source"), length(&bound, "length"), &bar, state),
+            TaExtra::Stoch => extra::stoch(
                 &source("source"),
                 &source("high"),
                 &source("low"),
                 length(&bound, "length"),
                 state,
             ),
-            "ta.wpr" => extra::wpr(length(&bound, "length"), &bar, state),
-            "ta.kc" => {
+            TaExtra::Wpr => extra::wpr(length(&bound, "length"), &bar, state),
+            TaExtra::Keltner => {
                 let (basis, upper, lower) = extra::keltner(
                     &source("series"),
                     length(&bound, "length"),
@@ -122,7 +122,7 @@ impl Session {
                     |value: Option<f64>| value.map_or(RuntimeValue::Na, RuntimeValue::Float);
                 RuntimeValue::Tuple(vec![float(basis), float(upper), float(lower)])
             }
-            "ta.kcw" => extra::keltner_width(
+            TaExtra::KeltnerWidth => extra::keltner_width(
                 &source("series"),
                 length(&bound, "length"),
                 number(&bound, "mult", f64::NAN),
@@ -134,14 +134,14 @@ impl Session {
                 previous_close,
                 state,
             ),
-            "ta.bbw" => extra::bollinger_width(
+            TaExtra::BollingerWidth => extra::bollinger_width(
                 &source("series"),
                 length(&bound, "length"),
                 number(&bound, "mult", 2.0),
                 state,
             ),
-            "ta.rci" => extra::rci(&source("source"), length(&bound, "length"), state),
-            "ta.pivot_point_levels" => {
+            TaExtra::Rci => extra::rci(&source("source"), length(&bound, "length"), state),
+            TaExtra::PivotPointLevels => {
                 let kind = bound
                     .get("type")
                     .and_then(RuntimeValue::text_value)
@@ -182,14 +182,14 @@ impl Session {
                     .collect();
                 new_array(&mut self.working, values)
             }
-            _ => extra::tsi(
+            TaExtra::Tsi => extra::tsi(
                 &source("source"),
                 length(&bound, "short_length"),
                 length(&bound, "long_length"),
                 state,
             ),
         };
-        Ok(Some(value))
+        Ok(value)
     }
 
     /// The state of the `ta.*` call site `key`, told which bar of its series is running.
@@ -238,34 +238,5 @@ mod tests {
                 variable.name
             );
         }
-    }
-
-    #[test]
-    fn every_function_ta_extra_lists_has_parameters_and_the_reverse() {
-        for name in extra::FUNCTIONS {
-            assert!(parameters(name).is_some(), "{name}");
-        }
-        let probes = [
-            "ta.alma",
-            "ta.cog",
-            "ta.mode",
-            "ta.percentile_nearest_rank",
-            "ta.percentile_linear_interpolation",
-            "ta.valuewhen",
-            "ta.mfi",
-            "ta.vwma",
-            "ta.stoch",
-            "ta.wpr",
-            "ta.kc",
-            "ta.kcw",
-            "ta.bbw",
-            "ta.tsi",
-            "ta.rci",
-            "ta.pivot_point_levels",
-        ];
-        for name in probes {
-            assert!(extra::FUNCTIONS.contains(&name), "{name}");
-        }
-        assert_eq!(probes.len(), extra::FUNCTIONS.len());
     }
 }
