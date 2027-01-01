@@ -9,6 +9,7 @@ use super::wire::{Api, MARKET_STATUSES, code};
 use crate::candles::normalize;
 use crate::error::{ErrorKind, ProviderError};
 use crate::ports::http::Retry;
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, Span};
 use crate::venue::quotes::{Background, Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
@@ -75,10 +76,12 @@ impl QuoteSource for Bitpanda {
         if asked.is_empty() {
             return Ok(Fetched::default());
         }
+        // Every code is percent-encoded before it reaches the address.
+        let encoded: Vec<String> = asked.iter().map(|code| encode_component(code)).collect();
         // The caller owns backoff: a refused round is not asked again.
         let body = self.api.get(
             &key,
-            &format!("/tickers?pair={}", asked.join(",")),
+            &format!("/tickers?pair={}", encoded.join(",")),
             MARKET_STATUSES,
             Retry::Never,
         )?;

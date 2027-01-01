@@ -8,7 +8,7 @@ use DataSource::{
     Alpaca, Binance, BingX, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap,
     Coinbase, CryptoCap, Custom, Deriv, DexScreener, DxFeed, Formula, Gate, Hyperliquid, Ibkr,
     Kalshi, Kraken, KuCoin, MetaTrader, Mexc, Moex, Oanda, Okx, Polymarket, Robinhood, Tiingo,
-    TwelveData, Vci, Yahoo,
+    Tonghuashun, TwelveData, Vci, Yahoo,
 };
 use degenview_market::error::ErrorKind;
 use degenview_market::venue::candles::CandleRequest;
@@ -69,6 +69,7 @@ fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_han
         Oanda,
         Tiingo,
         TwelveData,
+        Tonghuashun,
         // As far back as dxFeed keeps candles of the length.
         DxFeed,
         Vci,

@@ -160,6 +160,11 @@ pub fn twelvedata_test_connection() -> Result<(), ProviderError> {
     wiring::venues().twelvedata.test_connection()
 }
 
+/// Settings ▸ Market Data ▸ Tonghuashun ▸ Test Connection, with the saved key.
+pub fn tonghuashun_test_connection() -> Result<(), ProviderError> {
+    wiring::venues().tonghuashun.test_connection()
+}
+
 pub fn tiingo_test_connection() -> Result<(), ProviderError> {
     wiring::venues().tiingo.test_connection()
 }
@@ -409,6 +414,7 @@ pub fn stock_listing(
         DataSource::Vci => wiring::venues().vci.stock_listing(ticker),
         DataSource::Moex => wiring::venues().moex.stock_listing(ticker),
         DataSource::TwelveData => wiring::venues().twelvedata.stock_listing(ticker),
+        DataSource::Tonghuashun => wiring::venues().tonghuashun.stock_listing(ticker),
         DataSource::DxFeed => wiring::venues().dxfeed.stock_listing(ticker),
         // No other source lists stocks: nothing is listed under its tickers.
         _ => Ok(None),

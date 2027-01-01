@@ -52,6 +52,8 @@ pub enum KeyOwner {
     Bitpanda,
     /// Required: Twelve Data answers nothing without one, and has no public key in this app.
     TwelveData,
+    /// Required: Tonghuashun answers nothing without one, and has no public key in this app.
+    Tonghuashun,
 }
 
 /// The form of a provider's one API key (CoinMarketCap, Tiingo, Bitpanda).
@@ -75,6 +77,7 @@ pub struct ApiKeysState {
     pub tiingo: KeyForm,
     pub bitpanda: KeyForm,
     pub twelvedata: KeyForm,
+    pub tonghuashun: KeyForm,
 }
 
 impl Default for ApiKeysState {
@@ -87,6 +90,7 @@ impl Default for ApiKeysState {
             tiingo: KeyForm::new(KeyOwner::Tiingo),
             bitpanda: KeyForm::new(KeyOwner::Bitpanda),
             twelvedata: KeyForm::new(KeyOwner::TwelveData),
+            tonghuashun: KeyForm::new(KeyOwner::Tonghuashun),
         }
     }
 }
@@ -282,9 +286,13 @@ impl KeyForm {
         match (configured, self.owner) {
             (true, _) => (tr!("API key configured"), Tone::Good),
             (false, KeyOwner::CoinMarketCap) => (tr!("Public API mode"), Tone::Neutral),
-            (false, KeyOwner::Tiingo | KeyOwner::Bitpanda | KeyOwner::TwelveData) => {
-                (tr!("Not configured"), Tone::Neutral)
-            }
+            (
+                false,
+                KeyOwner::Tiingo
+                | KeyOwner::Bitpanda
+                | KeyOwner::TwelveData
+                | KeyOwner::Tonghuashun,
+            ) => (tr!("Not configured"), Tone::Neutral),
         }
     }
 
@@ -324,7 +332,10 @@ impl KeyForm {
                 self.configured = false;
                 StatusMessage::ok(match self.owner {
                     KeyOwner::CoinMarketCap => tr!("Key removed. Public API mode is active."),
-                    KeyOwner::Tiingo | KeyOwner::Bitpanda | KeyOwner::TwelveData => {
+                    KeyOwner::Tiingo
+                    | KeyOwner::Bitpanda
+                    | KeyOwner::TwelveData
+                    | KeyOwner::Tonghuashun => {
                         tr!("Key removed.")
                     }
                 })
@@ -383,6 +394,7 @@ pub(in crate::ui) enum KeyPage {
     Tiingo,
     Bitpanda,
     TwelveData,
+    Tonghuashun,
 }
 
 /// The page's fields, Test, Remove and what they said, saved as typed. The form's stores are the
@@ -419,6 +431,12 @@ pub(in crate::ui) fn credentials(ui: &mut egui::Ui, keys: &mut ApiKeysState, pag
             &mut keys.twelvedata,
             ApiKeyStore::twelvedata(),
             crate::service::twelvedata_test_connection,
+        ),
+        KeyPage::Tonghuashun => key_credentials(
+            ui,
+            &mut keys.tonghuashun,
+            ApiKeyStore::tonghuashun(),
+            crate::service::tonghuashun_test_connection,
         ),
     }
 }
@@ -510,6 +528,22 @@ fn how_to_steps(ui: &mut egui::Ui, page: KeyPage) {
                 }),
             );
         }),
+        KeyPage::Tonghuashun => section(ui, tr!("Getting your key"), None, |ui| {
+            kit::steps(
+                ui,
+                &[
+                    Step::new(tr!("Create a Tonghuashun account.")),
+                    Step::new(tr!(
+                        "Open the API keys page of your dashboard and copy your key."
+                    )),
+                    Step::new(tr!("Paste it here.")),
+                ],
+                Some(Opens {
+                    label: tr!("Open Tonghuashun\u{2019}s API keys page"),
+                    url: TONGHUASHUN_KEY_URL,
+                }),
+            );
+        }),
         KeyPage::Bitpanda => section(ui, tr!("Getting your key"), None, |ui| {
             kit::steps(
                 ui,
@@ -583,6 +617,7 @@ pub(in crate::ui) fn saved_badge(keys: &ApiKeysState, page: KeyPage) -> (&'stati
         KeyPage::Tiingo => keys.tiingo.saved_badge(ApiKeyStore::tiingo()),
         KeyPage::Bitpanda => keys.bitpanda.saved_badge(ApiKeyStore::bitpanda()),
         KeyPage::TwelveData => keys.twelvedata.saved_badge(ApiKeyStore::twelvedata()),
+        KeyPage::Tonghuashun => keys.tonghuashun.saved_badge(ApiKeyStore::tonghuashun()),
     }
 }
 
@@ -817,6 +852,7 @@ const CMC_KEY_URL: &str = "https://pro.coinmarketcap.com/signup/";
 const TIINGO_KEY_URL: &str = "https://www.tiingo.com/account/api/token";
 const BITPANDA_KEY_URL: &str = "https://app.bitpanda.com/my-account/apikey?tab=Fusion";
 const TWELVEDATA_KEY_URL: &str = "https://twelvedata.com/account/api-keys";
+const TONGHUASHUN_KEY_URL: &str = "https://fuyao.aicubes.cn/admin/";
 
 /// The key field, Test Connection and Remove Key of a provider's one API key, saved as it is typed.
 /// The link to get a key is the button under the steps (`how_to`).
@@ -843,6 +879,7 @@ fn key_credentials(
                         KeyOwner::Tiingo => "tiingo-key",
                         KeyOwner::Bitpanda => "bitpanda-key",
                         KeyOwner::TwelveData => "twelvedata-key",
+                        KeyOwner::Tonghuashun => "tonghuashun-key",
                     },
                     title,
                     Some(hint),
@@ -879,7 +916,7 @@ fn key_credentials(
 mod tests {
     use super::*;
     use crate::service::keychain::api_keys::{
-        BITPANDA_KEY, CMC_KEY, MemoryBackend, TIINGO_KEY, TWELVEDATA_KEY,
+        BITPANDA_KEY, CMC_KEY, MemoryBackend, TIINGO_KEY, TONGHUASHUN_KEY, TWELVEDATA_KEY,
     };
     use crate::service::work_queue::wait_until;
 
@@ -1140,6 +1177,11 @@ mod tests {
                     KeyPage::TwelveData,
                 ),
                 (
+                    "tonghuashun",
+                    SettingsSection::MarketData,
+                    KeyPage::Tonghuashun,
+                ),
+                (
                     "coinmarketcap",
                     SettingsSection::MarketData,
                     KeyPage::CoinMarketCap,
@@ -1158,6 +1200,8 @@ mod tests {
                     ApiKeyStore::with_backend(BITPANDA_KEY, Box::new(MemoryBackend::default()));
                 let twelvedata =
                     ApiKeyStore::with_backend(TWELVEDATA_KEY, Box::new(MemoryBackend::default()));
+                let tonghuashun =
+                    ApiKeyStore::with_backend(TONGHUASHUN_KEY, Box::new(MemoryBackend::default()));
                 let mut keys = ApiKeysState::default();
                 let mut last = None;
                 for _ in 0..3 {
@@ -1193,6 +1237,12 @@ mod tests {
                                     &mut keys.twelvedata,
                                     &twelvedata,
                                     crate::service::twelvedata_test_connection,
+                                ),
+                                KeyPage::Tonghuashun => key_credentials(
+                                    ui,
+                                    &mut keys.tonghuashun,
+                                    &tonghuashun,
+                                    crate::service::tonghuashun_test_connection,
                                 ),
                             }
                             how_to(ui, page);

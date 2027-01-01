@@ -37,6 +37,9 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::TwelveData => {
             egui::include_image!("../../../assets/source_logos/twelvedata.svg")
         }
+        DataSource::Tonghuashun => {
+            egui::include_image!("../../../assets/source_logos/tonghuashun.png")
+        }
         DataSource::DxFeed => egui::include_image!("../../../assets/source_logos/dxfeed.svg"),
         DataSource::Biquote => egui::include_image!("../../../assets/source_logos/biquote.svg"),
         DataSource::MetaTrader => {

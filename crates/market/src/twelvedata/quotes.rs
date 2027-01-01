@@ -7,6 +7,7 @@ use super::TwelveData;
 use super::wire::{MARKET_STATUSES, error_of, symbol};
 use crate::error::{ErrorKind, ProviderError};
 use crate::ports::http::Retry;
+use crate::url::encode_component;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::DataSource;
@@ -37,10 +38,12 @@ impl QuoteSource for TwelveData {
             return Ok(Fetched::default());
         }
         let names: Vec<&str> = asked.iter().map(|(_, name)| name.as_str()).collect();
+        // Every code is percent-encoded before it reaches the address.
+        let encoded: Vec<String> = names.iter().map(|name| encode_component(name)).collect();
         // The caller owns backoff: a refused round is not asked again.
         let body = self.api.get(
             &key,
-            &format!("/quote?symbol={}", names.join(",")),
+            &format!("/quote?symbol={}", encoded.join(",")),
             MARKET_STATUSES,
             Retry::Never,
         )?;
@@ -153,6 +156,30 @@ mod tests {
         assert_eq!(
             sent.last().map(String::as_str),
             Some("https://api.twelvedata.com/quote?symbol=AAPL,EUR%2FUSD,ZZZ")
+        );
+    }
+
+    #[test]
+    fn symbols_are_percent_encoded_in_the_url() {
+        let rig = Rig::new();
+        rig.credentials.save_twelvedata("k");
+        rig.http.on("/api_usage", r#"{"plan_limit":8}"#);
+        rig.http.on("/quote", BATCHED);
+        let venue = TwelveData::new(&rig.context());
+        let requests = [
+            QuoteRequest::plain(DataSource::TwelveData, "AAPL"),
+            QuoteRequest::plain(DataSource::TwelveData, "X/Y.Z"),
+        ];
+        venue.fetch_quotes(Market::Spot, &requests).expect("prices");
+        let sent = rig.http.urls();
+        let asked = sent.last().map(String::as_str).expect("a quote request");
+        assert!(
+            asked.contains("symbol=AAPL,X%2FY.Z"),
+            "symbols must be encoded: {asked}"
+        );
+        assert!(
+            !asked.contains("X/Y.Z"),
+            "raw / must not split the path: {asked}"
         );
     }
 

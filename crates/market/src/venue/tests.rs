@@ -14,7 +14,7 @@ use DataSource::{
     Alpaca, Binance, BingX, Biquote, Bitget, Bitpanda, Bitstamp, Bitvavo, Bybit, CoinGecko,
     CoinMarketCap, Coinbase, CryptoCap, Custom, Deriv, DexScreener, DxFeed, Formula, Gate,
     Hyperliquid, Ibkr, Kalshi, Kraken, KuCoin, MetaTrader, Mexc, Moex, Oanda, Okx, Polymarket,
-    Robinhood, Tiingo, TwelveData, Vci, Yahoo,
+    Robinhood, Tiingo, Tonghuashun, TwelveData, Vci, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -69,6 +69,7 @@ fn a_time_range_of_candles_is_asked_of_thirty_one_venues() {
             Oanda,
             Tiingo,
             TwelveData,
+            Tonghuashun,
             DxFeed,
             Biquote,
             MetaTrader,
@@ -229,6 +230,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Oanda, Some(100)),
         (Tiingo, Some(100)),
         (TwelveData, Some(30)),
+        (Tonghuashun, Some(30)),
         (DxFeed, Some(50)),
         (Biquote, Some(50)),
         (MetaTrader, Some(50)),
@@ -275,7 +277,17 @@ fn the_venues_that_name_the_assets_they_list() {
     assert_eq!(
         having(|venue| venue.asset_names().is_some()),
         [
-            KuCoin, Gate, Mexc, Bitvavo, Bitpanda, Robinhood, TwelveData, Biquote, Vci, Moex
+            KuCoin,
+            Gate,
+            Mexc,
+            Bitvavo,
+            Bitpanda,
+            Robinhood,
+            TwelveData,
+            Tonghuashun,
+            Biquote,
+            Vci,
+            Moex
         ]
     );
 }
@@ -302,6 +314,7 @@ fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
             (Alpaca, Pace::Alpaca { waits: true }),
             (Tiingo, Pace::Tiingo),
             (TwelveData, Pace::TwelveData { per_minute: 8 }),
+            (Tonghuashun, Pace::Tonghuashun { per_minute: 300 }),
             (Deriv, Pace::Deriv),
             (CryptoCap, Pace::CryptoCap),
         ]

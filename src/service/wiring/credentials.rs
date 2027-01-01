@@ -22,6 +22,7 @@ pub struct KeyStores<'a> {
     pub tiingo: &'a ApiKeyStore,
     pub bitpanda: &'a ApiKeyStore,
     pub twelvedata: &'a ApiKeyStore,
+    pub tonghuashun: &'a ApiKeyStore,
 }
 
 impl KeychainCredentials<'static> {
@@ -36,6 +37,7 @@ impl KeychainCredentials<'static> {
                 tiingo: ApiKeyStore::tiingo(),
                 bitpanda: ApiKeyStore::bitpanda(),
                 twelvedata: ApiKeyStore::twelvedata(),
+                tonghuashun: ApiKeyStore::tonghuashun(),
             },
             |name| std::env::var(name).ok(),
         )
@@ -102,6 +104,10 @@ impl Credentials for KeychainCredentials<'_> {
 
     fn twelvedata(&self) -> Option<String> {
         api_keys::twelvedata_api_key_with(self.keys.twelvedata, &self.env)
+    }
+
+    fn tonghuashun(&self) -> Option<String> {
+        api_keys::tonghuashun_api_key_with(self.keys.tonghuashun, &self.env)
     }
 
     fn tiingo(&self) -> Option<String> {

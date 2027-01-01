@@ -113,6 +113,8 @@ pub enum Icon {
     IbkrMark,
     /// Twelve Data's stand-in mark: a 1 and a 2.
     TwelveDataMark,
+    /// Tonghuashun's stand-in mark: T and H.
+    TonghuashunMark,
     DxFeedMark,
     /// Tiingo's mark: two leaning bars crossing into a heart-like check.
     TiingoMark,
@@ -596,6 +598,15 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 p(7.4, 12.0),
                 p(12.6, 12.0),
             ]);
+        }
+        // T and H side by side.
+        Icon::TonghuashunMark => {
+            line(&[p(3.0, 2.6), p(3.0, 13.4)]);
+            line(&[p(3.0, 2.6), p(6.6, 2.6)]);
+            line(&[p(3.0, 8.0), p(6.6, 8.0)]);
+            line(&[p(7.4, 2.6), p(7.4, 13.4)]);
+            line(&[p(7.4, 8.0), p(11.8, 8.0)]);
+            line(&[p(11.8, 2.6), p(11.8, 8.0)]);
         }
         // Four corner arrows, the lower left one turned in.
         Icon::DxFeedMark => {

@@ -11,6 +11,7 @@
 use super::{BASE_URL, Robinhood, STATUSES, code};
 use crate::error::ProviderError;
 use crate::ports::http::{Request, Retry};
+use crate::url::encode_component;
 use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::DataSource;
@@ -95,7 +96,10 @@ impl QuoteSource for Robinhood {
         if asked.is_empty() {
             return Ok(Fetched::default());
         }
-        let codes: Vec<String> = asked.iter().map(|(_, code)| code.clone()).collect();
+        let codes: Vec<String> = asked
+            .iter()
+            .map(|(_, code)| encode_component(code))
+            .collect();
         let prices = self.results(&format!("{BASE_URL}/quotes/?symbols={}", codes.join(",")))?;
         self.refresh_day_ago(&codes);
         let now = self.clock.now_ms();

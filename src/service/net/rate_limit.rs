@@ -126,6 +126,7 @@ static TIINGO: OnceLock<RateLimiter> = OnceLock::new();
 static CRYPTO_CAP: OnceLock<RateLimiter> = OnceLock::new();
 static ALPACA: OnceLock<RateLimiter> = OnceLock::new();
 static TWELVE_DATA: OnceLock<RateLimiter> = OnceLock::new();
+static TONGHUASHUN: OnceLock<RateLimiter> = OnceLock::new();
 static BINANCE_SPOT: OnceLock<RateLimiter> = OnceLock::new();
 static BINANCE_FUTURES: OnceLock<RateLimiter> = OnceLock::new();
 static BINANCE_OPEN_INTEREST: OnceLock<RateLimiter> = OnceLock::new();
@@ -229,6 +230,14 @@ pub fn alpaca() -> &'static RateLimiter {
 /// many this app may spend of them with each request, and the schedule follows it.
 pub fn twelvedata(per_minute: u16) -> &'static RateLimiter {
     let limiter = TWELVE_DATA
+        .get_or_init(|| RateLimiter::budget(usize::from(per_minute), Duration::from_secs(60)));
+    limiter.set_most(usize::from(per_minute));
+    limiter
+}
+
+/// Tonghuashun's requests a minute: the key's plan sets the allowance.
+pub fn tonghuashun(per_minute: u16) -> &'static RateLimiter {
+    let limiter = TONGHUASHUN
         .get_or_init(|| RateLimiter::budget(usize::from(per_minute), Duration::from_secs(60)));
     limiter.set_most(usize::from(per_minute));
     limiter

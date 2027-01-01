@@ -352,6 +352,7 @@ mod credentials {
         tiingo: ApiKeyStore,
         bitpanda: ApiKeyStore,
         twelvedata: ApiKeyStore,
+        tonghuashun: ApiKeyStore,
     }
 
     /// Stores in memory, none shared with the app's.
@@ -367,6 +368,10 @@ mod credentials {
                 TWELVEDATA_KEY,
                 Box::new(MemoryBackend::default()),
             ),
+            tonghuashun: ApiKeyStore::with_backend(
+                crate::service::keychain::api_keys::TONGHUASHUN_KEY,
+                Box::new(MemoryBackend::default()),
+            ),
         }
     }
 
@@ -380,6 +385,7 @@ mod credentials {
                 tiingo: &stores.tiingo,
                 bitpanda: &stores.bitpanda,
                 twelvedata: &stores.twelvedata,
+                tonghuashun: &stores.tonghuashun,
             },
             env,
         )

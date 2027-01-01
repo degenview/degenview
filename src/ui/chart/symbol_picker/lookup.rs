@@ -389,6 +389,7 @@ mod tests {
                 "Tiingo",
                 "Oanda",
                 "Twelve Data",
+                "同花顺",
                 "biquote",
                 "Deriv"
             ]
@@ -402,6 +403,7 @@ mod tests {
                 "Vietcap",
                 "Moscow Exchange",
                 "Twelve Data",
+                "同花顺",
                 "biquote"
             ]
         );

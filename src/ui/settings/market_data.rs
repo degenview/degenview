@@ -21,6 +21,7 @@ pub enum Service {
     Alpaca,
     Ibkr,
     TwelveData,
+    Tonghuashun,
     DxFeed,
     Oanda,
     Tiingo,
@@ -31,10 +32,11 @@ pub enum Service {
 
 impl Service {
     /// In the order the page lists them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Alpaca,
         Self::Ibkr,
         Self::TwelveData,
+        Self::Tonghuashun,
         Self::DxFeed,
         Self::Oanda,
         Self::Tiingo,
@@ -49,6 +51,7 @@ impl Service {
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
             Self::TwelveData => "Twelve Data",
+            Self::Tonghuashun => "Tonghuashun",
             Self::DxFeed => "dxFeed",
             Self::Bitpanda => "Bitpanda",
             Self::Ibkr => "Interactive Brokers",
@@ -64,6 +67,7 @@ impl Service {
             Self::Oanda => Icon::OandaMark,
             Self::Tiingo => Icon::TiingoMark,
             Self::TwelveData => Icon::TwelveDataMark,
+            Self::Tonghuashun => Icon::TonghuashunMark,
             Self::DxFeed => Icon::DxFeedMark,
             Self::Bitpanda => Icon::BitpandaMark,
             Self::Ibkr => Icon::IbkrMark,
@@ -79,6 +83,7 @@ impl Service {
             Self::Oanda => DataSource::Oanda,
             Self::Tiingo => DataSource::Tiingo,
             Self::TwelveData => DataSource::TwelveData,
+            Self::Tonghuashun => DataSource::Tonghuashun,
             Self::Bitpanda => DataSource::Bitpanda,
             Self::Ibkr => DataSource::Ibkr,
             Self::CoinMarketCap => DataSource::CoinMarketCap,
@@ -94,6 +99,9 @@ impl Service {
             Self::Oanda => tr!("Forex, metals and index CFDs"),
             Self::Tiingo => tr!("Forex history kept on this computer"),
             Self::TwelveData => tr!("Stocks, forex, metals and coins"),
+            Self::Tonghuashun => {
+                tr!("A-shares, funds (adjusted NAV), indices, futures and options")
+            }
             Self::DxFeed => tr!("US stocks, indices, forex and futures"),
             Self::Bitpanda => tr!("Crypto markets"),
             Self::Ibkr => tr!("US shares and funds"),
@@ -108,6 +116,7 @@ impl Service {
         let free = match self {
             Self::Alpaca
             | Self::TwelveData
+            | Self::Tonghuashun
             | Self::Oanda
             | Self::Tiingo
             | Self::CoinMarketCap
@@ -132,6 +141,9 @@ impl Service {
             Self::TwelveData => tr!(
                 "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
             ),
+            Self::Tonghuashun => tr!(
+                "Connect a Tonghuashun API key to chart A-share, fund (adjusted NAV), index, futures and options daily bars, see snapshots and search symbols."
+            ),
             Self::DxFeed => tr!(
                 "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
             ),
@@ -155,6 +167,7 @@ impl Service {
             Self::Oanda => Some(KeyPage::Oanda),
             Self::Tiingo => Some(KeyPage::Tiingo),
             Self::TwelveData => Some(KeyPage::TwelveData),
+            Self::Tonghuashun => Some(KeyPage::Tonghuashun),
             Self::Bitpanda => Some(KeyPage::Bitpanda),
             Self::CoinMarketCap => Some(KeyPage::CoinMarketCap),
             Self::DxFeed | Self::Ibkr | Self::SecEdgar => None,
@@ -384,6 +397,26 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// Every source whose key is saved in Settings has a card on the Market Data page: a new
+    /// keyed source must be added to `Service::ALL` or it will not show under Settings.
+    #[test]
+    fn every_keyed_source_has_a_market_data_service_card() {
+        for source in [
+            DataSource::Alpaca,
+            DataSource::Oanda,
+            DataSource::Tiingo,
+            DataSource::TwelveData,
+            DataSource::Tonghuashun,
+            DataSource::Bitpanda,
+            DataSource::CoinMarketCap,
+        ] {
+            assert!(
+                Service::ALL.iter().any(|s| s.source() == Some(source)),
+                "{source:?} missing from Service::ALL"
+            );
         }
     }
 }

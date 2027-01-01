@@ -602,6 +602,10 @@ msgstr "वॉल्यूम-भारित RSI, 0 से 100 तक।"
 msgid "A web address that answers with JSON, JSON Lines or CSV. It is asked again and again."
 msgstr "एक वेब पता जो JSON, JSON Lines या CSV में उत्तर देता है। इससे बार-बार पूछा जाता है।"
 
+#: src/ui/settings/market_data.rs
+msgid "A-shares, funds (adjusted NAV), indices, futures and options"
+msgstr "ए-शेयर, फंड (समायोजित एनएवी), सूचकांक, वायदा और विकल्प"
+
 #: src/model/drawings/tool.rs
 msgid "ABCD pattern"
 msgstr "ABCD पैटर्न"
@@ -27532,6 +27536,11 @@ msgstr "कोई डेटा उपलब्ध नहीं है"
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Twelve Data के मार्केट AAPL, EUR/USD या BTC/USD की तरह लिखे जाते हैं"
 
+msgid ""
+"Connect a Tonghuashun API key to chart A-share, fund (adjusted NAV), index, futures and options daily bars, see "
+"snapshots and search symbols."
+msgstr "ए-शेयर, फंड (समायोजित एनएवी), सूचकांक, वायदा और विकल्प के दैनिक बार चार्ट देखने, स्नैपशॉट देखने और प्रतीक खोजने के लिए टोंगहुआशुन API कुंजी कनेक्ट करें।"
+
 msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
 msgstr "US स्टॉक और ETF, फ़ॉरेक्स पेयर, धातुएँ और कॉइन खोजने और चार्ट करने के लिए Twelve Data की API कुंजी जोड़ें। मुफ़्त प्लान काफ़ी है।"
 
@@ -27543,6 +27552,24 @@ msgstr "अपने डैशबोर्ड का API कुंजी पे�
 
 msgid "Open Twelve Data’s API keys page"
 msgstr "Twelve Data का API कुंजी पेज खोलें"
+
+msgid "Create a Tonghuashun account."
+msgstr "Tonghuashun खाता बनाएं"
+
+msgid "Open Tonghuashun’s API keys page"
+msgstr "Tonghuashun का API कुंजी पेज खोलें"
+
+msgid "{provider} 缺少必填参数 (code 1001)"
+msgstr "{provider} आवश्यक पैरामीटर कम है (कोड 1001)"
+
+msgid "{provider} 参数格式无效 (code 1002)"
+msgstr "{provider} अमान्य पैरामीटर प्रारूप (कोड 1002)"
+
+msgid "{provider} 参数超出范围 (code 1003)"
+msgstr "{provider} पैरामीटर सीमा से बाहर है (कोड 1003)"
+
+msgid "{provider} 参数冲突 (code 1004)"
+msgstr "{provider} पैरामीटर संघर्ष (कोड 1004)"
 
 msgid "Set up Twelve Data to search its markets"
 msgstr "Twelve Data के मार्केट खोजने के लिए इसे सेट अप करें"

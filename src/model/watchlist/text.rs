@@ -436,7 +436,7 @@ fn instrument_on(
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::TwelveData => {
+        DataSource::TwelveData | DataSource::Tonghuashun => {
             let symbol = source.display_symbol(&rest);
             if !symbol
                 .chars()

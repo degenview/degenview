@@ -831,6 +831,10 @@ msgstr "Ein volumengewichteter RSI, 0 bis 100."
 msgid "A web address that answers with JSON, JSON Lines or CSV. It is asked again and again."
 msgstr "Eine Webadresse, die mit JSON, JSON Lines oder CSV antwortet. Sie wird immer wieder abgefragt."
 
+#: src/ui/settings/market_data.rs
+msgid "A-shares, funds (adjusted NAV), indices, futures and options"
+msgstr "A-Aktien, Fonds (bereinigter NAV), Indizes, Futures und Optionen"
+
 #: src/model/drawings/tool.rs
 msgid "ABCD pattern"
 msgstr "ABCD-Muster"
@@ -27496,6 +27500,11 @@ msgstr "Keine Daten verfügbar"
 msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
 msgstr "Twelve-Data-Märkte werden wie AAPL, EUR/USD oder BTC/USD geschrieben"
 
+msgid ""
+"Connect a Tonghuashun API key to chart A-share, fund (adjusted NAV), index, futures and options daily bars, see "
+"snapshots and search symbols."
+msgstr "Verbinden Sie einen Tonghuashun-API-Schlüssel, um Tageskurse von A-Aktien, Fonds (bereinigter NAV), Indizes, Futures und Optionen zu charten, Snapshots zu sehen und Symbole zu suchen."
+
 msgid "Connect a Twelve Data API key to search and chart US stocks and ETFs, forex pairs, metals and coins. The free plan is enough."
 msgstr "Verbinde einen Twelve-Data-API-Schlüssel, um US-Aktien und ETFs, Devisenpaare, Metalle und Coins zu suchen und im Chart anzuzeigen. Der kostenlose Tarif reicht aus."
 
@@ -27507,6 +27516,24 @@ msgstr "Öffne in deinem Dashboard die Seite mit den API-Schlüsseln und kopiere
 
 msgid "Open Twelve Data’s API keys page"
 msgstr "Twelve Datas Seite für API-Schlüssel öffnen"
+
+msgid "Create a Tonghuashun account."
+msgstr "Erstelle ein Tonghuashun-Konto."
+
+msgid "Open Tonghuashun’s API keys page"
+msgstr "Tonghuashuns Seite für API-Schlüssel öffnen"
+
+msgid "{provider} 缺少必填参数 (code 1001)"
+msgstr "{provider} fehlt ein erforderlicher Parameter (code 1001)"
+
+msgid "{provider} 参数格式无效 (code 1002)"
+msgstr "{provider} ungültiges Parameterformat (code 1002)"
+
+msgid "{provider} 参数超出范围 (code 1003)"
+msgstr "{provider} Parameter außerhalb des Bereichs (code 1003)"
+
+msgid "{provider} 参数冲突 (code 1004)"
+msgstr "{provider} Parameterkonflikt (code 1004)"
 
 msgid "Set up Twelve Data to search its markets"
 msgstr "Twelve Data einrichten, um seine Märkte zu suchen"
