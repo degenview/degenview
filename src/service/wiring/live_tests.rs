@@ -1875,96 +1875,206 @@ fn live_hyperliquid_hub_drops_an_unlisted_market_and_rebuilds_without_a_gap() {
     assert!(hears(&eth, "ETH", 60));
 }
 
-/// The app pointed at the cutting proxy of the two tests below, until dropped: the setting is the
-/// whole process's, so left behind it fails every test run after.
-struct CuttingProxy;
+/// Cuts the connections of a live feed.
+mod relay {
+    use super::symbol;
+    use crate::service::live::LiveFeed;
+    use crate::service::net::ws;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::streams::{CandleSockets, CandleStream};
+    use degenview_market_core::lock::lock;
+    use degenview_market_core::{DataSource, Listing, Timeframe, VenueSymbol};
+    use std::collections::HashSet;
+    use std::net::{Shutdown, TcpListener, TcpStream};
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
 
-impl CuttingProxy {
-    /// `None`, having said why, when nothing listens where the proxy should.
-    fn connect() -> Option<Self> {
-        use crate::service::net::proxy::{ProxyConfig, ProxyMode};
-        if std::net::TcpStream::connect(("127.0.0.1", 18089)).is_err() {
-            println!("skipped: no proxy on 127.0.0.1:18089");
-            return None;
-        }
-        let config = ProxyConfig {
-            mode: ProxyMode::Manual,
-            host: "127.0.0.1".to_owned(),
-            port: Some(18089),
-            ..ProxyConfig::default()
-        };
-        crate::service::net::apply_proxy_for_test(config, None);
-        Some(Self)
+    /// One connection's way to its venue: a port on this machine that carries what is sent to it to
+    /// the venue and back, byte for byte, until the test cuts it. TLS is still the venue's own.
+    struct Relay {
+        port: u16,
+        /// Both ends of every connection carried so far.
+        ends: Arc<Mutex<Vec<TcpStream>>>,
     }
-}
 
-impl Drop for CuttingProxy {
-    fn drop(&mut self) {
-        crate::service::net::apply_proxy_for_test(Default::default(), None);
+    impl Relay {
+        fn to(host: String, port: u16) -> Self {
+            let listener = TcpListener::bind(("127.0.0.1", 0)).expect("a free port");
+            let relay = Self {
+                port: listener.local_addr().expect("its address").port(),
+                ends: Arc::default(),
+            };
+            let ends = Arc::clone(&relay.ends);
+            std::thread::spawn(move || {
+                for app in listener.incoming().flatten() {
+                    // A venue that cannot be reached is a closed connection, which the feed retries.
+                    if let Ok((venue, _)) = ws::dial(&host, port)
+                        && Self::carry(&app, &venue).is_ok()
+                    {
+                        lock(&ends).extend([app, venue]);
+                    }
+                }
+            });
+            relay
+        }
+
+        /// Copies each way until either end closes, which closes the other.
+        fn carry(app: &TcpStream, venue: &TcpStream) -> std::io::Result<()> {
+            for stream in [app, venue] {
+                stream.set_read_timeout(None)?;
+                stream.set_write_timeout(None)?;
+            }
+            for (from, to) in [(app, venue), (venue, app)] {
+                let (mut from, mut to) = (from.try_clone()?, to.try_clone()?);
+                std::thread::spawn(move || {
+                    let _ = std::io::copy(&mut from, &mut to);
+                    let _ = from.shutdown(Shutdown::Both);
+                    let _ = to.shutdown(Shutdown::Both);
+                });
+            }
+            Ok(())
+        }
+
+        /// Breaks the connection there is; the next one is carried again.
+        fn cut(&self) {
+            let ends = std::mem::take(&mut *lock(&self.ends));
+            assert!(!ends.is_empty(), "nothing was connected");
+            for end in ends {
+                // One that is closed already says so.
+                let _ = end.shutdown(Shutdown::Both);
+            }
+        }
+    }
+
+    /// A venue's candle stream with each of its connections behind a [`Relay`]. Only these sockets
+    /// know of it: the app's proxy setting is the whole process's, and set for one test it would
+    /// carry every other test running beside it.
+    pub(super) struct Relayed {
+        venue: &'static dyn CandleStream,
+        /// The relays, and the markets (by id key) each one's connection carries.
+        connections: Mutex<Vec<(Relay, HashSet<String>)>>,
+    }
+
+    impl Relayed {
+        /// Opens a feed of `names` over relays, and waits until every connection brought a candle.
+        pub(super) fn feed(
+            venue: &'static dyn CandleStream,
+            source: DataSource,
+            names: &[&str],
+        ) -> (&'static Self, LiveFeed) {
+            // A feed's stream is the venue's, which lives as long as the app.
+            let relayed: &'static Self = Box::leak(Box::new(Self {
+                venue,
+                connections: Mutex::default(),
+            }));
+            let feed = LiveFeed::connect(
+                relayed,
+                Listing::spot(source),
+                names.iter().map(|name| symbol(source, name)).collect(),
+                Timeframe::MINUTE_1,
+                Notify::new(|| {}),
+            )
+            .expect("a feed");
+            relayed.wait_for_candles(&feed, source);
+            assert!(feed.take_gaps().is_empty(), "nothing was cut yet");
+            (relayed, feed)
+        }
+
+        /// The markets each connection carries.
+        pub(super) fn carried(&self) -> Vec<HashSet<String>> {
+            let connections = lock(&self.connections);
+            connections.iter().map(|(_, keys)| keys.clone()).collect()
+        }
+
+        /// Waits until a candle came over every connection.
+        fn wait_for_candles(&self, feed: &LiveFeed, source: DataSource) {
+            let mut silent = self.carried();
+            let deadline = Instant::now() + Duration::from_secs(60);
+            while !silent.is_empty() {
+                assert!(Instant::now() < deadline, "no candle of any of {silent:?}");
+                std::thread::sleep(Duration::from_millis(100));
+                for (name, _) in feed.inbox.drain() {
+                    silent.retain(|keys| !keys.contains(&source.id_key(&name)));
+                }
+            }
+        }
+
+        /// Cuts one connection: the gap names its markets and no others, and then candles come over
+        /// every connection, the cut one included.
+        pub(super) fn cut_and_recover(&self, index: usize, feed: &LiveFeed, source: DataSource) {
+            lock(&self.connections)[index].0.cut();
+            let deadline = Instant::now() + Duration::from_secs(30);
+            let mut gap = HashSet::new();
+            while gap.is_empty() {
+                assert!(Instant::now() < deadline, "the cut was not noticed");
+                std::thread::sleep(Duration::from_millis(50));
+                gap = feed.take_gaps();
+            }
+            // What came before the cut says nothing about the connection after it.
+            feed.inbox.drain();
+            self.wait_for_candles(feed, source);
+            gap.extend(feed.take_gaps());
+            println!("gap for {} markets, and candles again", gap.len());
+            assert_eq!(gap, self.carried()[index]);
+        }
+    }
+
+    impl CandleStream for Relayed {
+        fn listings(&self) -> &'static [Listing] {
+            self.venue.listings()
+        }
+
+        fn open(
+            &self,
+            listing: Listing,
+            symbols: &[VenueSymbol],
+            base: Timeframe,
+        ) -> Option<CandleSockets> {
+            let mut sockets = self.venue.open(listing, symbols, base)?;
+            let mut connections = Vec::new();
+            for (index, session) in sockets.sessions.iter_mut().enumerate() {
+                let markets = sockets.markets.as_ref().map_or(symbols, |all| &all[index]);
+                let keys = markets
+                    .iter()
+                    .map(|market| listing.source.id_key(market.as_str()))
+                    .collect();
+                let relay = Relay::to(std::mem::take(&mut session.host), session.port);
+                // The URL stays the venue's, and with it the name its certificate is checked for.
+                session.host = "127.0.0.1".to_owned();
+                session.port = relay.port;
+                connections.push((relay, keys));
+            }
+            *lock(&self.connections) = connections;
+            Some(sockets)
+        }
     }
 }
 
 /// A connection that breaks is a gap for its markets, and the feed hears candles again once it
-/// reconnects. Run with a proxy that cuts its tunnels now and then listening on 127.0.0.1:18089
-/// (a CONNECT proxy that closes every tunnel each 20 s); the test points the app's proxy at it.
+/// reconnects, each time it happens.
 #[test]
-#[ignore = "needs the network and a proxy that cuts connections"]
+#[ignore = "needs the network"]
 fn live_binance_hub_reports_a_gap_when_the_connection_is_cut_and_recovers() {
-    use crate::service::live::LiveFeed;
-    use crate::service::notify::Notify;
     use degenview_market::venue::Venue;
-    use degenview_market_core::Listing;
-    use std::time::{Duration, Instant};
 
-    let Some(_proxy) = CuttingProxy::connect() else {
-        return;
-    };
+    let source = DataSource::Binance;
     let stream = venues().binance.candle_stream().expect("a candle stream");
-    let listing = Listing::spot(DataSource::Binance);
-    let markets = ["BTCUSDT", "ETHUSDT"].map(|name| symbol(DataSource::Binance, name));
-    let feed = LiveFeed::connect(
-        stream,
-        listing,
-        markets.to_vec(),
-        Timeframe::MINUTE_1,
-        Notify::new(|| {}),
-    )
-    .expect("a feed");
-    let (mut gaps, mut heard_after_gap) = (0, 0);
-    let end = Instant::now() + Duration::from_secs(75);
-    while Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(250));
-        let broken = feed.take_gaps();
-        if !broken.is_empty() {
-            gaps += 1;
-            println!("gap for {broken:?}");
-            assert!(broken.contains("btcusdt") && broken.contains("ethusdt"));
-        }
-        if !feed.inbox.drain().is_empty() && gaps > 0 {
-            heard_after_gap += 1;
-        }
+    let (relayed, feed) = relay::Relayed::feed(stream, source, &["BTCUSDT", "ETHUSDT"]);
+    assert_eq!(relayed.carried().len(), 1, "one connection carries both");
+    for _ in 0..2 {
+        relayed.cut_and_recover(0, &feed, source);
     }
-    println!("{gaps} gaps, {heard_after_gap} reads after the first");
-    assert!(gaps >= 2, "the proxy cut the tunnel three times: {gaps}");
-    assert!(heard_after_gap > 20, "candles flow after reconnects");
 }
 
 /// MEXC carries 30 markets a connection, so 35 are on two. When only one connection is cut,
 /// the gap names the markets of that connection (30 or 5) and not all 35, and the others keep
-/// their candles. Run with a proxy on 127.0.0.1:18089 that cuts only its newest tunnel every
-/// 20 s (`ONE=1`).
+/// their candles.
 #[test]
-#[ignore = "needs the network and a proxy that cuts one connection"]
+#[ignore = "needs the network"]
 fn live_mexc_hub_gaps_only_the_markets_of_the_cut_connection() {
-    use crate::service::live::LiveFeed;
-    use crate::service::notify::Notify;
     use degenview_market::venue::Venue;
-    use degenview_market_core::Listing;
-    use std::time::{Duration, Instant};
 
-    let Some(_proxy) = CuttingProxy::connect() else {
-        return;
-    };
+    let source = DataSource::Mexc;
     let stream = venues().mexc.candle_stream().expect("a candle stream");
     let names: Vec<String> = [
         "BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT", "LTC", "BCH", "TRX",
@@ -1974,37 +2084,13 @@ fn live_mexc_hub_gaps_only_the_markets_of_the_cut_connection() {
     .iter()
     .map(|coin| format!("{coin}USDT"))
     .collect();
-    let symbols: Vec<VenueSymbol> = names
-        .iter()
-        .map(|name| symbol(DataSource::Mexc, name))
-        .collect();
-    let feed = LiveFeed::connect(
-        stream,
-        Listing::spot(DataSource::Mexc),
-        symbols,
-        Timeframe::MINUTE_1,
-        Notify::new(|| {}),
-    )
-    .expect("a feed");
-    let mut sizes = Vec::new();
-    let mut heard = std::collections::BTreeSet::new();
-    let end = Instant::now() + Duration::from_secs(80);
-    while Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(250));
-        let broken = feed.take_gaps();
-        if !broken.is_empty() {
-            println!("gap for {} markets", broken.len());
-            sizes.push(broken.len());
-        }
-        heard.extend(feed.inbox.drain().into_iter().map(|(name, _)| name));
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let (relayed, feed) = relay::Relayed::feed(stream, source, &names);
+    let sizes: Vec<usize> = relayed.carried().iter().map(|keys| keys.len()).collect();
+    assert_eq!(sizes, [30, 5]);
+    for index in [0, 1] {
+        relayed.cut_and_recover(index, &feed, source);
     }
-    println!("{} markets heard; gap sizes {sizes:?}", heard.len());
-    assert!(sizes.len() >= 2, "cut at least twice: {sizes:?}");
-    assert!(
-        sizes.iter().all(|size| *size == 30 || *size == 5),
-        "a gap is one connection's markets, never all 35: {sizes:?}"
-    );
-    assert!(heard.len() > 20, "candles flow: {}", heard.len());
 }
 
 /// Both markets' candle sockets take their subscriptions, and the forming candle arrives.
