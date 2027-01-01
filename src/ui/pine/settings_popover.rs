@@ -6,20 +6,18 @@
 //! settings sheet's script rows both open it, pointing at themselves.
 
 use super::style_view;
+use crate::host::pine;
 use crate::i18n::{tr, tr_c};
 use crate::model::pine::instance::PineInstance;
 use crate::pine_studio::inputs;
-use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::icons::Icon;
 use crate::ui::kit::popover::{self, Placement};
 use crate::ui::kit::{self, SEMIBOLD};
 use crate::ui::settings::card;
 use crate::ui::theme;
-use degenview_pine::compiler;
 use degenview_pine::compiler::program::InputSchema;
 use degenview_pine::inputs::values::{self, InputValues};
 use degenview_pine::outputs::style_overrides::{StyleOverrides, StyleRow};
-use degenview_pine::syntax::token::Limits;
 use eframe::egui::{
     self, Align, Context, CursorIcon, Id, Label, Layout, Rect, ScrollArea, Sense, Ui, UiBuilder,
     Vec2, vec2,
@@ -111,7 +109,7 @@ impl PineSettingsPopover {
     /// `rows` are the styleable outputs of the script's last run; with none (it has not run, or
     /// draws nothing) there is no Style page.
     pub fn open(chart_id: u64, instance: &PineInstance, rows: Vec<StyleRow>, anchor: Rect) -> Self {
-        let program = compiler::compile(&instance.source, Limits::default(), &LibraryRegistry);
+        let program = pine::compile(&instance.source);
         let declared = program.declaration.title.trim();
         let title = if declared.is_empty() {
             tr!("Script").to_owned()

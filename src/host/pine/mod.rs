@@ -26,7 +26,7 @@ use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::venue;
 use degenview_market_core::{Kline, Timeframe, VenueSymbol};
 use degenview_pine::compiler;
-use degenview_pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
+use degenview_pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo, VisualOutput};
 use degenview_pine::runtime::session::{RunError, Session};
 use degenview_pine::runtime::support::{
     ChartSpan, MAX_SERIES_CANDLES, SecurityDataProvider, SecurityKey, SeriesDepth,
@@ -39,6 +39,11 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
+
+/// Compiles `source` against the saved script libraries.
+pub fn compile(source: &str) -> CompiledProgram {
+    compiler::compile(source, Limits::default(), &LibraryRegistry)
+}
 
 /// Fetches `request.security` series through the REST kline service, so a script can read a symbol
 /// the chart does not carry. `candles` is blocking: it asks the source synchronously for what

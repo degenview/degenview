@@ -1,6 +1,7 @@
 //! The shared Pine alert editor for charts, Pine Studio and the Alerts window.
 
 use crate::clock::now_ms;
+use crate::host::pine::{self, script_catalog};
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::message::{self, AlertMessageContext};
 use crate::model::alert::pine::{
@@ -8,13 +9,12 @@ use crate::model::alert::pine::{
     PineAlertSubscription,
 };
 use crate::model::chart::{session_choice, synthetic::Construction};
+use crate::model::picker::market::MarketPickerPrefs;
 use crate::model::pine::instance::PineInstance;
-use crate::model::pine::script::{LocalScript, ScriptType, hash_source};
+use crate::model::pine::script::{LocalScript, hash_source};
 use crate::model::watchlist::new_id;
 use crate::model::webhook::WebhookEndpoint;
 use crate::service::work_queue::{self, Pending};
-use crate::store::SharedStore;
-use crate::store::scripts::{ScriptStore, registry::LibraryRegistry};
 use crate::ui::chart::symbol_picker::{self, ScriptPick, SymbolPicker};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
@@ -28,6 +28,7 @@ use degenview_pine::compiler::{
 use degenview_pine::inputs::values::{self, InputEdit, InputValues};
 use degenview_pine::syntax::token::{DiagnosticSeverity, Limits};
 use eframe::egui::{self, Id, Ui};
+use std::sync::Arc;
 
 const WIDTH: f32 = 480.0;
 /// With the script's inputs beside the rest of the form.
@@ -58,7 +59,6 @@ impl Default for PineAlertMarket {
 }
 
 pub struct PineAlertEditorState {
-    store: SharedStore,
     draft: PineAlertSubscription,
     creating: bool,
     legacy: bool,
@@ -108,13 +108,13 @@ struct ScriptDescription {
 
 impl PineAlertEditorState {
     pub fn from_chart(
-        store: SharedStore,
+        prefs: Arc<dyn MarketPickerPrefs>,
         origin: ChartKey,
         instance: &PineInstance,
         market: PineAlertMarket,
     ) -> Self {
         let mut state = Self::from_script(
-            store,
+            prefs,
             instance.script_id.clone(),
             instance.name.clone(),
             instance.source.to_string(),
@@ -128,7 +128,7 @@ impl PineAlertEditorState {
     }
 
     pub fn from_script(
-        store: SharedStore,
+        prefs: Arc<dyn MarketPickerPrefs>,
         script_id: Option<String>,
         script_name: String,
         source: String,
@@ -157,12 +157,15 @@ impl PineAlertEditorState {
                 ..PineAlertSnapshot::default()
             }),
         };
-        Self::new(store, draft, true)
+        Self::new(prefs, draft, true)
     }
 
-    pub fn from_library(store: SharedStore, market: Option<PineAlertMarket>) -> Self {
+    pub fn from_library(
+        prefs: Arc<dyn MarketPickerPrefs>,
+        market: Option<PineAlertMarket>,
+    ) -> Self {
         let mut state = Self::from_script(
-            store,
+            prefs,
             None,
             String::new(),
             String::new(),
@@ -173,11 +176,17 @@ impl PineAlertEditorState {
         state
     }
 
-    pub fn for_edit(store: SharedStore, subscription: &PineAlertSubscription) -> Self {
-        Self::new(store, subscription.clone(), false)
+    pub fn for_edit(
+        prefs: Arc<dyn MarketPickerPrefs>,
+        subscription: &PineAlertSubscription,
+    ) -> Self {
+        Self::new(prefs, subscription.clone(), false)
     }
 
-    pub fn for_duplicate(store: SharedStore, subscription: &PineAlertSubscription) -> Self {
+    pub fn for_duplicate(
+        prefs: Arc<dyn MarketPickerPrefs>,
+        subscription: &PineAlertSubscription,
+    ) -> Self {
         let mut duplicate = subscription.clone();
         duplicate.id = new_id();
         duplicate.created_at_ms = now_ms();
@@ -188,7 +197,7 @@ impl PineAlertEditorState {
                 snapshot.expires_at_ms = None;
             }
         }
-        let mut state = Self::new(store, duplicate, true);
+        let mut state = Self::new(prefs, duplicate, true);
         state.frozen_dependencies = subscription.snapshot.is_some();
         state.selected = subscription
             .snapshot
@@ -197,7 +206,11 @@ impl PineAlertEditorState {
         state
     }
 
-    fn new(store: SharedStore, draft: PineAlertSubscription, creating: bool) -> Self {
+    fn new(
+        prefs: Arc<dyn MarketPickerPrefs>,
+        draft: PineAlertSubscription,
+        creating: bool,
+    ) -> Self {
         let legacy = draft.snapshot.is_none();
         let mut snapshot = draft.snapshot.clone().unwrap_or_default();
         if legacy {
@@ -209,8 +222,7 @@ impl PineAlertEditorState {
         let needs_compile = !draft.source.is_empty();
         Self {
             custom_timeframe: None,
-            market_picker: SymbolPicker::new(store.clone()),
-            store,
+            market_picker: SymbolPicker::new(prefs),
             draft,
             creating,
             legacy,
@@ -255,14 +267,8 @@ impl PineAlertEditorState {
             && self.library_load.is_none()
             && self.library_error.is_none()
         {
-            self.library_load = Some(work_queue::SCRIPTS.start(Some(ctx.into()), || {
-                let mut store = ScriptStore::default_location()
-                    .ok_or_else(|| tr!("The scripts folder isn't available.").to_owned())?;
-                let mut scripts = store.all_scripts().map_err(|error| error.to_string())?;
-                scripts.retain(|script| script.script_type != ScriptType::Library);
-                scripts.sort_by_key(|script| script.name.to_lowercase());
-                Ok(scripts)
-            }));
+            self.library_load =
+                Some(work_queue::SCRIPTS.start(Some(ctx.into()), script_catalog::read));
         }
         if let Some(result) = self.library_load.as_mut().and_then(|pending| {
             pending.poll_or(|| Err(tr!("The scripts folder isn't available.").to_owned()))
@@ -317,8 +323,7 @@ impl PineAlertEditorState {
             self.update_lacks_alerts = false;
             self.updating = true;
             self.compile = Some(work_queue::SCRIPTS.start(Some(ctx.into()), move || {
-                let script = ScriptStore::default_location()
-                    .and_then(|mut store| store.script(&script_id).ok().flatten())
+                let script = script_catalog::find(&script_id)
                     .ok_or_else(|| tr!("The saved script is unavailable.").to_owned())?;
                 describe(script.source, script.name, None)
             }));
@@ -423,9 +428,8 @@ impl PineAlertEditorState {
             })
     }
 
-    fn subscriptions_repeat(&self) -> bool {
-        let subscriptions =
-            degenview_market_core::lock::lock(&self.store).pine_subscriptions_cached();
+    /// Whether one of the saved `subscriptions` is an active alert with these settings.
+    fn repeats(&self, subscriptions: &[PineAlertSubscription]) -> bool {
         let timeframe = Timeframe::parse(&self.draft.timeframe).expect("validated timeframe");
         let symbol_key = self.symbol_key_for(timeframe);
         subscriptions.iter().any(|alert| {
@@ -503,7 +507,7 @@ fn describe(
 ) -> Result<ScriptDescription, String> {
     let program = match frozen {
         Some(snapshot) => compiler::compile(&source, Limits::default(), snapshot),
-        None => compiler::compile(&source, Limits::default(), &LibraryRegistry),
+        None => pine::compile(&source),
     };
     if let Some(error) = program
         .diagnostics
@@ -593,11 +597,13 @@ pub fn window_size(state: &PineAlertEditorState) -> [f32; 2] {
 /// The smallest the window may be made: the market picker is a sheet over it and needs its room.
 pub const MIN_WINDOW: [f32; 2] = symbol_picker::MIN_HOST_SIZE;
 
-/// The editor as a sheet over the window it is drawn in (Pine Studio).
+/// The editor as a sheet over the window it is drawn in (Pine Studio). `saved` are the script alerts
+/// there are, for the note that one already does the same.
 pub fn show_sheet(
     ctx: &egui::Context,
     state: &mut PineAlertEditorState,
     endpoints: &[WebhookEndpoint],
+    saved: &[PineAlertSubscription],
 ) -> Option<PineAlertEditorOutcome> {
     state.poll(ctx);
     let market_was_open = state.market_picker.is_open();
@@ -631,7 +637,7 @@ pub fn show_sheet(
                 side_by_side,
                 Some(max_height),
             );
-            footer(ui, state, &mut outcome, submit, can_save);
+            footer(ui, state, saved, &mut outcome, submit, can_save);
         },
     );
     if market_was_open || state.market_picker.is_open() {
@@ -649,6 +655,7 @@ pub fn show_window(
     ui: &mut Ui,
     state: &mut PineAlertEditorState,
     endpoints: &[WebhookEndpoint],
+    saved: &[PineAlertSubscription],
 ) -> Option<PineAlertEditorOutcome> {
     let ctx = ui.ctx().clone();
     state.poll(&ctx);
@@ -670,7 +677,7 @@ pub fn show_window(
         .show_separator_line(false)
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            footer(ui, state, &mut outcome, submit, can_save);
+            footer(ui, state, saved, &mut outcome, submit, can_save);
         });
     egui::CentralPanel::default().frame(chrome).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -814,6 +821,7 @@ fn fields(
 fn footer(
     ui: &mut Ui,
     state: &mut PineAlertEditorState,
+    saved: &[PineAlertSubscription],
     outcome: &mut Option<PineAlertEditorOutcome>,
     submit: &str,
     can_save: bool,
@@ -824,7 +832,7 @@ fn footer(
             kit::RED,
             tr!("The script has no alert() or alertcondition() calls."),
         ))
-    } else if can_save && state.save_error.is_none() && state.subscriptions_repeat() {
+    } else if can_save && state.save_error.is_none() && state.repeats(saved) {
         Some((
             kit::ORANGE,
             tr!("An active alert already uses these settings."),
@@ -1851,9 +1859,9 @@ fn expiration(ui: &mut Ui, snapshot: &mut PineAlertSnapshot, days: &mut Option<u
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Arc, Mutex};
+    use std::sync::Mutex;
 
-    fn store() -> SharedStore {
+    fn store() -> Arc<dyn MarketPickerPrefs> {
         Arc::new(Mutex::new(crate::store::Store::open_in_memory().unwrap()))
     }
 
@@ -2002,15 +2010,14 @@ alertcondition(close > open, "Rise", "Price moved up")"#;
                 ("no-alert", "plot(close)"),
             ] {
                 let mut state = editor(source);
+                let mut alerts = Vec::new();
                 if case == "repeat" {
                     // A copy of an alert that is already running says so in the footer.
                     let PineAlertEditorOutcome::Save(saved) = state.save() else {
                         panic!("the sheet saves");
                     };
-                    degenview_market_core::lock::lock(&state.store)
-                        .insert_pine_alert(&saved)
-                        .unwrap();
                     state.draft.id = saved.id.wrapping_add(1);
+                    alerts.push(*saved);
                 }
                 if case != "named" && case != "dynamic" && case != "delivery" && case != "repeat" {
                     state.construction = None;
@@ -2057,7 +2064,7 @@ alertcondition(close > open, "Rise", "Price moved up")"#;
                 for _ in 0..9 {
                     crate::ui::theme::sync(&screen.ctx);
                     last = Some(screen.run(Vec::new(), |ui| {
-                        let _ = show_window(ui, &mut state, &[]);
+                        let _ = show_window(ui, &mut state, &[], &alerts);
                     }));
                 }
                 screen.save(&format!("script-alert-{case}-{name}"), last.unwrap());
