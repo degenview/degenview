@@ -27,12 +27,12 @@ use crate::service::cache::lookup::{self, Hit, LookupCache};
 use crate::service::discovery::coin_index;
 use crate::service::work_queue;
 use degenview_market::venue::coins::CoinDirectory;
-use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::crypto_cap::Art;
 use degenview_market_core::market::emblem::Mark;
 use degenview_market_core::market::grammar::biquote::Class;
 use degenview_market_core::market::yahoo_listing;
+use degenview_market_core::{DataSource, SourceKind};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -247,27 +247,21 @@ pub fn clear_memory() {
 
 /// The symbol reduced to its base asset, used by the symbol-keyed steps of the chain.
 fn base_symbol(source: DataSource, symbol: &str) -> String {
-    match source {
-        DataSource::Binance
-        | DataSource::Coinbase
-        | DataSource::Okx
-        | DataSource::Kraken
-        | DataSource::Bybit
-        | DataSource::Bitget
-        | DataSource::KuCoin
-        | DataSource::BingX
-        | DataSource::Gate
-        | DataSource::Mexc
-        | DataSource::Bitvavo
-        | DataSource::Bitstamp
-        | DataSource::Bitpanda
-        | DataSource::Robinhood
-        | DataSource::Hyperliquid
-        | DataSource::Biquote
-        | DataSource::TwelveData
-        | DataSource::DxFeed
-        | DataSource::MetaTrader => source.base_asset(symbol).to_lowercase(),
-        _ => symbol.to_lowercase(),
+    match source.kind() {
+        SourceKind::CoinExchange
+        | SourceKind::Indications
+        | SourceKind::SharesAndPairs
+        | SourceKind::Terminal => source.base_asset(symbol).to_lowercase(),
+        SourceKind::CoinList
+        | SourceKind::Pools
+        | SourceKind::Stocks
+        | SourceKind::Forex
+        | SourceKind::Synthetics
+        | SourceKind::MarketCaps
+        | SourceKind::Predictions
+        | SourceKind::Gauges
+        | SourceKind::Formula
+        | SourceKind::Custom => symbol.to_lowercase(),
     }
 }
 

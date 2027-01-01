@@ -5,12 +5,12 @@ use crate::format::in_currency;
 use crate::i18n::number::{abbreviate, trimmed};
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
-use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::custom;
 use degenview_market_core::market::quote::{ExtendedQuote, OwnReading, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::{self, SessionMode, forex};
+use degenview_market_core::{DataSource, SourceKind};
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -24,41 +24,21 @@ pub enum ChangeBasis {
 
 impl ChangeBasis {
     pub fn for_source(source: DataSource) -> Self {
-        match source {
-            DataSource::Binance
-            | DataSource::Coinbase
-            | DataSource::Okx
-            | DataSource::Kraken
-            | DataSource::Bybit
-            | DataSource::Bitget
-            | DataSource::KuCoin
-            | DataSource::BingX
-            | DataSource::Gate
-            | DataSource::Mexc
-            | DataSource::Bitvavo
-            | DataSource::Bitstamp
-            | DataSource::Bitpanda
-            | DataSource::Robinhood
-            | DataSource::Hyperliquid
-            | DataSource::CoinGecko
-            | DataSource::DexScreener
-            | DataSource::Oanda
-            | DataSource::MetaTrader
-            | DataSource::Tiingo
-            | DataSource::Deriv
-            | DataSource::CryptoCap => Self::Rolling24h,
+        match source.kind() {
+            SourceKind::CoinExchange
+            | SourceKind::CoinList
+            | SourceKind::Pools
+            | SourceKind::Forex
+            | SourceKind::Terminal
+            | SourceKind::Synthetics
+            | SourceKind::MarketCaps => Self::Rolling24h,
             // Its price is the newest day's close against the one before it.
-            DataSource::Alpaca
-            | DataSource::Yahoo
-            | DataSource::Ibkr
-            | DataSource::TwelveData
-            | DataSource::DxFeed
-            | DataSource::Vci
-            | DataSource::Moex
-            | DataSource::Biquote
-            | DataSource::Formula
-            | DataSource::Custom => Self::PreviousClose,
-            DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
+            SourceKind::Stocks
+            | SourceKind::SharesAndPairs
+            | SourceKind::Indications
+            | SourceKind::Formula
+            | SourceKind::Custom => Self::PreviousClose,
+            SourceKind::Predictions | SourceKind::Gauges => Self::Window,
         }
     }
 
@@ -327,57 +307,76 @@ fn trading_day((symbol, source): (&str, DataSource), t_ms: i64) -> i64 {
 
 // MARK: Freshness
 
+/// How often a source's quotes are asked for, and how long one is taken for current.
+struct Pace {
+    every_secs: u64,
+    current_for_secs: i64,
+}
+
+impl Pace {
+    /// Every source is named, so a new one has to say what its provider allows.
+    fn of(source: DataSource) -> Self {
+        let (every_secs, current_for_secs) = match source {
+            DataSource::Binance
+            | DataSource::Okx
+            | DataSource::Kraken
+            | DataSource::Bybit
+            | DataSource::Bitget
+            | DataSource::Gate
+            | DataSource::Mexc
+            | DataSource::Alpaca
+            | DataSource::Yahoo
+            | DataSource::Oanda
+            | DataSource::Tiingo
+            | DataSource::Biquote
+            | DataSource::MetaTrader
+            | DataSource::Vci => (5, 45),
+            // Refreshed from REST every 30 seconds when the socket has been quiet.
+            DataSource::Coinbase => (5, 90),
+            // Read from this computer. What a series says of its age comes first
+            // ([`maximum_price_age_secs`]); this is for one that says nothing, so that values
+            // imported from long ago set off no alert.
+            DataSource::Custom => (5, 300),
+            // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
+            // KuCoin's and BingX's socket bring their prices; the poll beside it is every ticker,
+            // half a megabyte of them.
+            // The Moscow Exchange's are a quarter hour late whatever the pace, and its service
+            // states no limit.
+            DataSource::KuCoin
+            | DataSource::BingX
+            | DataSource::Moex
+            | DataSource::Bitvavo
+            | DataSource::Bitstamp
+            | DataSource::Bitpanda
+            | DataSource::Robinhood => (10, 45),
+            // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute. A
+            // formula's are a request for every leg.
+            DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => (10, 60),
+            // Every share of Interactive Brokers is a short stream of its own from the program on
+            // this computer, which holds a hundred at a time; dxFeed takes a connection of its own
+            // each round.
+            DataSource::Ibkr | DataSource::DxFeed => (15, 60),
+            DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => (30, 120),
+            // Every market is a request of its own, out of 220 a minute; its socket brings the
+            // price.
+            DataSource::Deriv => (30, 90),
+            // Every market is a credit, out of the plan's 8 a minute and 800 a day: a minute
+            // apart. Three rounds, which a plan's budget may spread over more than one minute.
+            DataSource::TwelveData => (60, 180),
+            // Its readings come every five minutes and are kept for one.
+            DataSource::CryptoCap => (60, CRYPTO_CAP_PRICE_AGE_SECS),
+            DataSource::CoinMarketCap => (0, 0),
+        };
+        Self {
+            every_secs,
+            current_for_secs,
+        }
+    }
+}
+
 /// Seconds between refreshes of a source while a sidebar is visible.
 pub fn refresh_interval_secs(source: DataSource) -> u64 {
-    match source {
-        DataSource::Binance
-        | DataSource::Coinbase
-        | DataSource::Okx
-        | DataSource::Kraken
-        | DataSource::Bybit
-        | DataSource::Bitget
-        | DataSource::Gate
-        | DataSource::Mexc
-        | DataSource::Alpaca
-        | DataSource::Yahoo
-        | DataSource::Oanda
-        | DataSource::Tiingo
-        | DataSource::Biquote
-        | DataSource::MetaTrader
-        | DataSource::Vci
-        // Read from this computer.
-        | DataSource::Custom => 5,
-        // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
-        // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
-        // KuCoin's and BingX's socket bring their prices; the poll beside it is every ticker, half a
-        // megabyte of them.
-        // The Moscow Exchange's are a quarter hour late whatever the pace, and its service states no
-        // limit.
-        DataSource::KuCoin
-        | DataSource::BingX
-        | DataSource::Moex
-        | DataSource::Bitvavo
-        | DataSource::Bitstamp
-        | DataSource::Bitpanda
-        | DataSource::Robinhood
-        | DataSource::DexScreener
-        | DataSource::Hyperliquid
-        // A request for every leg.
-        | DataSource::Formula => 10,
-        // Every share is a short stream of its own from the program on this computer, which
-        // holds a hundred at a time.
-        DataSource::Ibkr => 15,
-        // A connection of its own each round.
-        DataSource::DxFeed => 15,
-        DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
-        // Every market is a request of its own, out of 220 a minute; its socket brings the price.
-        DataSource::Deriv => 30,
-        // Every market is a credit, out of the plan's 8 a minute and 800 a day: a minute apart.
-        DataSource::TwelveData => 60,
-        // Its readings come every five minutes and are kept for one.
-        DataSource::CryptoCap => 60,
-        DataSource::CoinMarketCap => 0,
-    }
+    Pace::of(source).every_secs
 }
 
 /// How old a price's own time may be when a price alert judges it. A current market's price is
@@ -412,45 +411,7 @@ const OPEN_INTEREST_PRICE_AGE_SECS: i64 = 11 * 60;
 /// How long after its last refresh a price is still shown as current: a few poll
 /// intervals, so one missed round does not dim a row but a real outage does.
 pub fn maximum_age_secs(source: DataSource) -> i64 {
-    match source {
-        DataSource::Binance
-        | DataSource::Okx
-        | DataSource::Kraken
-        | DataSource::Bybit
-        | DataSource::Bitget
-        | DataSource::KuCoin
-        | DataSource::BingX
-        | DataSource::Gate
-        | DataSource::Mexc
-        | DataSource::Bitvavo
-        | DataSource::Bitstamp
-        | DataSource::Bitpanda
-        | DataSource::Robinhood
-        | DataSource::Alpaca
-        | DataSource::Yahoo
-        | DataSource::Oanda
-        | DataSource::Tiingo
-        | DataSource::Biquote
-        | DataSource::MetaTrader
-        | DataSource::Vci
-        | DataSource::Moex => 45,
-        DataSource::DexScreener
-        | DataSource::Hyperliquid
-        | DataSource::Formula
-        | DataSource::Ibkr
-        | DataSource::DxFeed => 60,
-        // Three rounds, which a plan's budget may spread over more than one minute.
-        DataSource::TwelveData => 180,
-        // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet, and
-        // Deriv is polled that often.
-        DataSource::Coinbase | DataSource::Deriv => 90,
-        DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 120,
-        DataSource::CryptoCap => CRYPTO_CAP_PRICE_AGE_SECS,
-        DataSource::CoinMarketCap => 0,
-        // What a series says of itself comes first ([`maximum_price_age_secs`]); this is for one
-        // that says nothing, so that values imported from long ago set off no alert.
-        DataSource::Custom => 300,
-    }
+    Pace::of(source).current_for_secs
 }
 
 /// How old the user's own series says its newest value may be.

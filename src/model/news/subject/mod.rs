@@ -4,11 +4,11 @@
 #[cfg(test)]
 mod tests;
 
-use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Exchange;
 use degenview_market_core::market::grammar::biquote::Class;
 use degenview_market_core::market::index;
 use degenview_market_core::market::well_known;
+use degenview_market_core::{DataSource, SourceKind};
 
 /// A market as the feeds know it.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -123,7 +123,8 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
         .to_uppercase();
     // On a coin exchange the letters an index or a commodity goes by are a coin's (`SPX`,
     // `GOLD`), but for the metals' own codes.
-    let coins_only = is_coin_exchange(source);
+    // Every market of one that is no share is a coin's.
+    let coins_only = source.kind() == SourceKind::CoinExchange;
     if let Some(future) = commodity(&base)
         && (!coins_only || METAL_CODES.contains(&base.as_str()))
     {
@@ -177,29 +178,6 @@ pub fn subject(source: DataSource, symbol: &str, company: Option<&str>) -> Optio
     } else {
         None
     }
-}
-
-/// Whether every market of `source` that is no share is a coin's.
-fn is_coin_exchange(source: DataSource) -> bool {
-    use DataSource::*;
-    matches!(
-        source,
-        Binance
-            | Coinbase
-            | Okx
-            | Kraken
-            | Bybit
-            | Bitget
-            | KuCoin
-            | BingX
-            | Gate
-            | Mexc
-            | Bitvavo
-            | Bitstamp
-            | Bitpanda
-            | Robinhood
-            | Hyperliquid
-    )
 }
 
 /// `base` without the number Yahoo ends a coin's symbol with to tell it from a namesake

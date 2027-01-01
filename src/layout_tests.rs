@@ -1472,6 +1472,342 @@ fn production_code_leaves_out_only_the_test_items() {
     }
 }
 
+/// How many sources a match may single out beside a catch-all. More than that is a table, where
+/// the catch-all hides a source nobody thought of: say it in the source's record
+/// (`degenview_market_core::market::profile`), match on `SourceKind`, or name every source.
+const SOURCES_SINGLED_OUT: usize = 3;
+
+/// The functions that sort more sources than that and leave the rest to a catch-all, and why. It
+/// only gets shorter.
+/// An entry stands for one place: by its function, so that moving a file changes nothing here.
+const KNOWN_SOURCE_WILDCARDS: &[(&str, &str)] = &[
+    (
+        "asset_of",
+        "the exchanges the flow panel knows; any other source has no flow to show",
+    ),
+    (
+        "continuation",
+        "the general rule is the venue's grammar; these write symbols it does not read",
+    ),
+    (
+        "from_environment_with",
+        "the keys of the sources that take one",
+    ),
+    (
+        "for_source",
+        "the picker's notices of sources that need keys",
+    ),
+    (
+        "from_market",
+        "how a row is named where its symbol is no name",
+    ),
+    ("holder", "the keys of the sources that take one"),
+    (
+        "instrument_on",
+        "the wording for a pair written wrong; the match around it names every source",
+    ),
+    ("market", "the picker's market of a watchlist row"),
+    (
+        "market_kind",
+        "the picker's tabs: could match on SourceKind",
+    ),
+    (
+        "of",
+        "words for a missing key; a source without its own is told of in general",
+    ),
+    ("open_market_settings", "the Settings page of a source"),
+    ("open_script_settings", "the Settings page of a source"),
+    ("pair_line", "the picker's second line"),
+    ("serves_timeframe", "the alert sheet's timeframes"),
+    ("settings_action", "the Settings page of a source"),
+    (
+        "stock_listing",
+        "each asks its venue; any other source lists no stocks",
+    ),
+    (
+        "trading_kind",
+        "the picker's badge: could match on SourceKind",
+    ),
+];
+
+/// How many sources there were when the catch-alls over them were last read.
+const SOURCES_LOOKED_UP: usize = 35;
+
+/// A `match`, `matches!` or `if let` that names some sources and lets the others fall through.
+#[derive(Debug, Eq, PartialEq)]
+struct SourceWildcard {
+    function: String,
+    sources: BTreeSet<String>,
+}
+
+/// Finds the [`SourceWildcard`]s of a file's production code. What compares with `==`, looks
+/// into a list, is a `let … else`, or stands in another macro's arguments is not found.
+#[derive(Default)]
+struct SourceWildcards {
+    functions: Vec<String>,
+    found: Vec<SourceWildcard>,
+}
+
+impl SourceWildcards {
+    fn of(source: &str) -> Vec<SourceWildcard> {
+        let mut finder = Self::default();
+        finder.visit_file(&syn::parse_file(source).expect("source is Rust"));
+        finder.found
+    }
+
+    fn keep(&mut self, sources: BTreeSet<String>) {
+        if !sources.is_empty() {
+            let function = self.functions.last().cloned().unwrap_or_default();
+            self.found.push(SourceWildcard { function, sources });
+        }
+    }
+}
+
+/// The sources a pattern names: `DataSource::Okx`, `Self::Okx` or an imported `Okx`. Another enum
+/// with a variant of a source's name counts where it is written as `Self`.
+fn sources_in(pattern: &syn::Pat) -> BTreeSet<String> {
+    struct Names(BTreeSet<String>);
+    impl Names {
+        fn add(&mut self, name: String) {
+            let known = degenview_market_core::DataSource::ALL
+                .iter()
+                .any(|source| format!("{source:?}") == name);
+            if known {
+                self.0.insert(name);
+            }
+        }
+    }
+    impl<'ast> Visit<'ast> for Names {
+        fn visit_path(&mut self, node: &'ast syn::Path) {
+            let segments: Vec<String> = node
+                .segments
+                .iter()
+                .map(|segment| segment.ident.to_string())
+                .collect();
+            if let [.., owner, name] = &segments[..]
+                && (owner == "DataSource" || owner == "Self")
+            {
+                self.add(name.clone());
+            }
+            visit::visit_path(self, node);
+        }
+
+        /// What a guard compares with is not part of the pattern.
+        fn visit_pat_guard(&mut self, node: &'ast syn::PatGuard) {
+            self.visit_pat(&node.pat);
+        }
+
+        fn visit_pat_ident(&mut self, node: &'ast syn::PatIdent) {
+            self.add(node.ident.to_string());
+            visit::visit_pat_ident(self, node);
+        }
+    }
+    let mut names = Names(BTreeSet::new());
+    names.visit_pat(pattern);
+    names.0
+}
+
+/// Whether `pattern` takes whatever is left: `_`, a name, or a tuple or `Some` of them.
+/// One with a guard does not: the compiler still asks for the rest.
+fn takes_the_rest(pattern: &syn::Pat) -> bool {
+    match pattern {
+        syn::Pat::Wild(_) => true,
+        syn::Pat::Ident(name) => {
+            // A bare `None` reads as a name here, and takes nothing but itself.
+            let binds = !name.ident.to_string().starts_with(char::is_uppercase);
+            name.subpat.is_none() && binds
+        }
+        syn::Pat::Tuple(tuple) => tuple.elems.iter().all(takes_the_rest),
+        syn::Pat::TupleStruct(inner) => {
+            inner.path.is_ident("Some") && inner.elems.iter().all(takes_the_rest)
+        }
+        syn::Pat::Or(either) => either.cases.iter().any(takes_the_rest),
+        syn::Pat::Paren(inner) => takes_the_rest(&inner.pat),
+        _ => false,
+    }
+}
+
+impl<'ast> Visit<'ast> for SourceWildcards {
+    fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
+        if !node.attrs.iter().any(is_cfg_test) {
+            visit::visit_item_mod(self, node);
+        }
+    }
+
+    fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
+        if !node.attrs.iter().any(is_cfg_test) {
+            self.functions.push(node.sig.ident.to_string());
+            visit::visit_item_fn(self, node);
+            self.functions.pop();
+        }
+    }
+
+    fn visit_impl_item_fn(&mut self, node: &'ast syn::ImplItemFn) {
+        if !node.attrs.iter().any(is_cfg_test) {
+            self.functions.push(node.sig.ident.to_string());
+            visit::visit_impl_item_fn(self, node);
+            self.functions.pop();
+        }
+    }
+
+    fn visit_expr_match(&mut self, node: &'ast syn::ExprMatch) {
+        if node.arms.iter().any(|arm| takes_the_rest(&arm.pat)) {
+            let named = node.arms.iter().flat_map(|arm| sources_in(&arm.pat));
+            self.keep(named.collect());
+        }
+        visit::visit_expr_match(self, node);
+    }
+
+    fn visit_expr_let(&mut self, node: &'ast syn::ExprLet) {
+        self.keep(sources_in(&node.pat));
+        visit::visit_expr_let(self, node);
+    }
+
+    fn visit_macro(&mut self, node: &'ast syn::Macro) {
+        if node.path.is_ident("matches") {
+            let pattern = |input: syn::parse::ParseStream| {
+                input.parse::<syn::Expr>()?;
+                input.parse::<syn::Token![,]>()?;
+                let pattern = syn::Pat::parse_multi_with_leading_vert(input)?;
+                input.parse::<TokenStream>()?;
+                Ok(pattern)
+            };
+            let pattern = syn::parse::Parser::parse2(pattern, node.tokens.clone())
+                .expect("matches! takes a value and a pattern");
+            self.keep(sources_in(&pattern));
+        }
+        visit::visit_macro(self, node);
+    }
+}
+
+/// Every catch-all over the sources in the production code, with its file.
+fn source_wildcards() -> Vec<(String, SourceWildcard)> {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut found = Vec::new();
+    for (dir, files, _) in directories() {
+        let dir = dir.strip_prefix(manifest).expect("under the manifest");
+        if dir.iter().any(|part| part == "tests") {
+            continue;
+        }
+        for stem in files {
+            if stem == "tests" || stem.ends_with("_tests") {
+                continue;
+            }
+            let file = dir.join(format!("{stem}.rs"));
+            let text = fs::read_to_string(manifest.join(&file)).expect("source readable");
+            if !text.contains("DataSource") {
+                continue;
+            }
+            let file = file.to_string_lossy().replace('\\', "/");
+            found.extend(
+                SourceWildcards::of(&text)
+                    .into_iter()
+                    .map(|wildcard| (file.clone(), wildcard)),
+            );
+        }
+    }
+    found.sort_by(|(a, one), (b, two)| (a, &one.function).cmp(&(b, &two.function)));
+    found
+}
+
+/// `file function: Okx, Kraken`, one to a line.
+fn listed<'a>(wildcards: impl IntoIterator<Item = &'a (String, SourceWildcard)>) -> String {
+    wildcards
+        .into_iter()
+        .map(|(file, wildcard)| {
+            let sources: Vec<&str> = wildcard.sources.iter().map(String::as_str).collect();
+            format!("{file} {}: {}", wildcard.function, sources.join(", "))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn no_table_over_the_sources_ends_in_a_catch_all() {
+    let tables: Vec<_> = source_wildcards()
+        .into_iter()
+        .filter(|(_, wildcard)| wildcard.sources.len() > SOURCES_SINGLED_OUT)
+        .collect();
+    // A second table in a function of a known name is a new one.
+    let is_known = |wildcard: &SourceWildcard| {
+        let called = |name: &str| name == wildcard.function;
+        KNOWN_SOURCE_WILDCARDS.iter().any(|(name, _)| called(name))
+            && tables
+                .iter()
+                .filter(|(_, other)| called(&other.function))
+                .count()
+                == 1
+    };
+    let offenders = listed(tables.iter().filter(|(_, wildcard)| !is_known(wildcard)));
+    assert!(
+        offenders.is_empty(),
+        "a new source would fall into the catch-all unnoticed: put the fact in the source's \
+         record (market/profile.rs), match on SourceKind, or name every source:\n{offenders}"
+    );
+    let settled: Vec<&str> = KNOWN_SOURCE_WILDCARDS
+        .iter()
+        .map(|(function, _)| *function)
+        .filter(|function| !tables.iter().any(|(_, found)| found.function == *function))
+        .collect();
+    assert!(
+        settled.is_empty(),
+        "these no longer hide a source; remove them from KNOWN_SOURCE_WILDCARDS:\n{}",
+        settled.join("\n")
+    );
+}
+
+/// The compiler asks a new source for its record and for an arm in every exhaustive match. What it
+/// cannot ask for is listed here once, when the source is added.
+#[test]
+fn a_new_source_is_looked_for_in_every_catch_all() {
+    let sources = degenview_market_core::DataSource::ALL.len();
+    assert!(
+        sources == SOURCES_LOOKED_UP,
+        "there are {sources} market sources now. These places single some out and treat every \
+         other one alike: see whether the new one belongs in them, then set SOURCES_LOOKED_UP to \
+         {sources}:\n{}",
+        listed(&source_wildcards())
+    );
+}
+
+#[test]
+fn a_catch_all_over_the_sources_is_found_however_it_is_written() {
+    let found = |body: &str| {
+        let code = format!("impl DataSource {{ fn asks(self) -> bool {{ {body} }} }}");
+        let wildcards = SourceWildcards::of(&code);
+        assert!(wildcards.iter().all(|found| found.function == "asks"));
+        wildcards
+            .into_iter()
+            .map(|found| found.sources.into_iter().collect::<Vec<_>>().join(" "))
+            .collect::<Vec<_>>()
+    };
+    for body in [
+        "match self { Self::Okx | Self::Kraken => true, _ => false }",
+        "match source { DataSource::Okx => true, DataSource::Kraken => true, other => other.x() }",
+        "match source { Okx | Kraken => true, _ => false }",
+        "match (source, 1) { (DataSource::Okx | DataSource::Kraken, 1) => true, (_, _) => false }",
+        "match found { Some(DataSource::Okx | DataSource::Kraken) => true, Some(_) | None => false }",
+        "matches!(source, DataSource::Okx | DataSource::Kraken if open)",
+        "if let DataSource::Okx | DataSource::Kraken = source { true } else { false }",
+    ] {
+        assert_eq!(found(body), ["Kraken Okx"], "{body}");
+    }
+    for body in [
+        // The compiler asks for the rest.
+        "match self { Self::Okx => true, Self::Kraken => false }",
+        "match self { Self::Okx => true, _ if open => true, Self::Kraken => false }",
+        "match source { Some(DataSource::Okx | DataSource::Kraken) => true, None => false }",
+        // Another enum's variants.
+        "match exchange { Exchange::Binance => true, _ => false }",
+    ] {
+        assert!(found(body).is_empty(), "{body}");
+    }
+    assert!(
+        SourceWildcards::of("#[cfg(test)] mod tests { fn f() { matches!(s, DataSource::Okx); } }")
+            .is_empty()
+    );
+}
+
 #[test]
 fn venues_are_built_only_by_the_wiring_and_tests() {
     let mut offenders = Vec::new();

@@ -391,11 +391,10 @@ impl MarketHours {
     /// The hours of a source's markets, a stock's where it lists stocks: for the market a chart
     /// or a search hit names, [`Self::for_market`].
     pub fn for_source(source: degenview_market_core::DataSource) -> Self {
-        match source {
-            degenview_market_core::DataSource::Alpaca
-            | degenview_market_core::DataSource::Yahoo
-            | degenview_market_core::DataSource::Ibkr => Self::UsStock,
-            _ => Self::Continuous,
+        if source.trades_us_session() {
+            Self::UsStock
+        } else {
+            Self::Continuous
         }
     }
 

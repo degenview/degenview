@@ -13,6 +13,7 @@ use crate::market::index::{self, StockIndex};
 use crate::market::metatrader;
 use crate::market::option::{self, OptionContract};
 use crate::market::price_step;
+use crate::market::profile::SourceKind;
 use crate::market::timeframe::Timeframe;
 use serde::{Deserialize, Serialize};
 
@@ -91,84 +92,17 @@ pub enum DataSource {
 
 impl DataSource {
     pub fn display_name(self) -> &'static str {
-        match self {
-            Self::Binance => "Binance",
-            Self::Coinbase => "Coinbase",
-            Self::Okx => "OKX",
-            Self::Kraken => "Kraken",
-            Self::Bybit => "Bybit",
-            Self::Bitget => "Bitget",
-            Self::KuCoin => "KuCoin",
-            Self::BingX => "BingX",
-            Self::Gate => "Gate.io",
-            Self::Mexc => "MEXC",
-            Self::Bitvavo => "Bitvavo",
-            Self::Bitstamp => "Bitstamp",
-            Self::Bitpanda => "Bitpanda",
-            Self::Robinhood => "Robinhood",
-            Self::Hyperliquid => "Hyperliquid",
-            Self::CoinGecko => "CoinGecko",
-            Self::DexScreener => "DEXScreener",
-            Self::Alpaca => "Alpaca (IEX)",
-            Self::Yahoo => "Yahoo Finance",
-            Self::Ibkr => "Interactive Brokers",
-            Self::Oanda => "Oanda",
-            Self::Tiingo => "Tiingo",
-            Self::TwelveData => "Twelve Data",
-            Self::DxFeed => "dxFeed",
-            Self::Biquote => "biquote",
-            Self::MetaTrader => "MetaTrader 5",
-            Self::Deriv => "Deriv",
-            Self::Vci => "Vietcap",
-            Self::Moex => "Moscow Exchange",
-            Self::CryptoCap => "CRYPTOCAP",
-            Self::Polymarket => "Polymarket",
-            Self::Kalshi => "Kalshi",
-            Self::CoinMarketCap => "CoinMarketCap",
-            Self::Formula => "Formula",
-            Self::Custom => "Custom",
-        }
+        self.profile().name
     }
 
     /// Upper-case provider prefix in the import/export text format.
     pub fn watchlist_slug(self) -> &'static str {
-        match self {
-            Self::Binance => "BINANCE",
-            Self::Coinbase => "COINBASE",
-            Self::Okx => "OKX",
-            Self::Kraken => "KRAKEN",
-            Self::Bybit => "BYBIT",
-            Self::Bitget => "BITGET",
-            Self::KuCoin => "KUCOIN",
-            Self::BingX => "BINGX",
-            Self::Gate => "GATEIO",
-            Self::Mexc => "MEXC",
-            Self::Bitvavo => "BITVAVO",
-            Self::Bitstamp => "BITSTAMP",
-            Self::Bitpanda => "BITPANDA",
-            Self::Robinhood => "ROBINHOOD",
-            Self::Hyperliquid => "HYPERLIQUID",
-            Self::CoinGecko => "COINGECKO",
-            Self::DexScreener => "DEXSCREENER",
-            Self::Alpaca => "ALPACA",
-            Self::Yahoo => "YAHOO",
-            Self::Ibkr => "IBKR",
-            Self::Oanda => "OANDA",
-            Self::Tiingo => "TIINGO",
-            Self::TwelveData => "TWELVEDATA",
-            Self::DxFeed => "DXFEED",
-            Self::Biquote => "BIQUOTE",
-            Self::MetaTrader => "MT5",
-            Self::Deriv => "DERIV",
-            Self::Vci => "VCI",
-            Self::Moex => "MOEX",
-            Self::CryptoCap => "CRYPTOCAP",
-            Self::Polymarket => "POLYMARKET",
-            Self::Kalshi => "KALSHI",
-            Self::CoinMarketCap => "CMC",
-            Self::Formula => "FORMULA",
-            Self::Custom => "CUSTOM",
-        }
+        self.profile().slug
+    }
+
+    /// The source's name as every MCP tool spells it.
+    pub fn tool_name(self) -> &'static str {
+        self.profile().tool_name
     }
 
     /// Every source, in the order the pickers list them.
@@ -222,48 +156,12 @@ impl DataSource {
     /// late value is a tick of it, and takes a correction to an older bar still within it as no new
     /// history: committed at the close, either would be a rewrite and a silent replay.
     ///
-    /// Measured 2026-11-27: the streamed exchanges were done within 15 s, Coinbase corrected
-    /// minute bars up to 185 s after their close (its servers differ by cents, also on bars with a
-    /// successor), GeckoTerminal filled one 105 s after its close, and CoinGecko delivers and
-    /// finishes bars minutes late, at no fixed delay.
+    /// Measured 2026-11-27: the streamed exchanges were done within 15 s; what the others took
+    /// stands in their records (`market::profile`).
     pub fn settle_delay_ms(self) -> Option<i64> {
-        const SECOND: i64 = 1_000;
-        match self {
-            Self::CoinGecko | Self::CryptoCap => None,
-            Self::Coinbase => Some(240 * SECOND),
-            Self::DexScreener => Some(180 * SECOND),
-            Self::Binance
-            | Self::Okx
-            | Self::Kraken
-            | Self::Bybit
-            | Self::Bitget
-            | Self::KuCoin
-            | Self::BingX
-            | Self::Gate
-            | Self::Mexc
-            | Self::Bitvavo
-            | Self::Bitstamp
-            | Self::Bitpanda
-            | Self::Robinhood
-            | Self::Hyperliquid
-            | Self::Ibkr
-            | Self::Deriv => Some(30 * SECOND),
-            Self::Alpaca
-            | Self::Yahoo
-            | Self::Vci
-            | Self::Moex
-            | Self::Oanda
-            | Self::Tiingo
-            | Self::TwelveData
-            | Self::DxFeed
-            | Self::Biquote
-            | Self::MetaTrader
-            | Self::Polymarket
-            | Self::Kalshi
-            | Self::CoinMarketCap
-            | Self::Formula
-            | Self::Custom => Some(60 * SECOND),
-        }
+        self.profile()
+            .settles_after_secs
+            .map(|secs| i64::from(secs) * 1_000)
     }
 
     /// Whether an alert's level on this source can be zero or less: the user's own data. A
@@ -330,7 +228,7 @@ impl DataSource {
     /// Whether this source's markets are currency pairs and the metals and index CFDs quoted beside
     /// them, which trade from Sunday evening to Friday evening.
     pub fn is_forex(self) -> bool {
-        matches!(self, Self::Oanda | Self::Tiingo)
+        self.kind() == SourceKind::Forex
     }
 
     /// Whether the market `symbol` names is a sum so large it is written in units (`1.74T`,
@@ -413,7 +311,7 @@ impl DataSource {
 
     /// Whether this source quotes probabilities in 0…1, charted as lines.
     pub fn is_prediction_market(self) -> bool {
-        matches!(self, Self::Polymarket | Self::Kalshi)
+        self.kind() == SourceKind::Predictions
     }
 
     /// The stock market index `symbol` names on this source: Yahoo's `^GSPC`.
@@ -644,46 +542,21 @@ impl DataSource {
     }
 
     /// Whether this source reports a volume per candle at all: turnover, or for Oanda and most of
-    /// biquote the count of price changes. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
-    /// quotes with no traded amount, Robinhood states none, and the line charts report none at all.
+    /// biquote the count of price changes.
     pub fn reports_volume(self) -> bool {
-        matches!(
-            self,
-            Self::Binance
-                | Self::Coinbase
-                | Self::Okx
-                | Self::Kraken
-                | Self::Bybit
-                | Self::Bitget
-                | Self::KuCoin
-                | Self::BingX
-                | Self::Gate
-                | Self::Mexc
-                | Self::Bitvavo
-                | Self::Bitstamp
-                | Self::Bitpanda
-                | Self::Hyperliquid
-                | Self::DexScreener
-                | Self::Alpaca
-                | Self::Yahoo
-                | Self::Ibkr
-                | Self::Vci
-                | Self::Moex
-                | Self::Oanda
-                | Self::TwelveData
-                | Self::DxFeed
-                | Self::Biquote
-                | Self::MetaTrader
-                | Self::Formula
-                // Where a series has traded amounts: [`Self::provides_volume`] asks the series.
-                | Self::Custom
-        )
+        self.profile().reports_volume
+    }
+
+    /// What most of an exchange's pairs are priced in, or those of a source that lists pairs beside
+    /// its shares; `None` where no quote is the usual one.
+    pub fn home_quote(self) -> Option<&'static str> {
+        self.profile().home_quote
     }
 
     /// Whether this source serves US stock listings (Alpaca and Yahoo). A provider may also serve
     /// markets with another schedule, such as Yahoo's European ETF listings.
     pub fn trades_us_session(self) -> bool {
-        matches!(self, Self::Alpaca | Self::Yahoo | Self::Ibkr)
+        self.grid() == Grid::UsEquities
     }
 
     /// Whether this source lists shares (Alpaca, Yahoo, Interactive Brokers, Vietcap and the Moscow Exchange): what has a company behind
@@ -691,16 +564,7 @@ impl DataSource {
     /// session's meaning (options, extended hours, the US listings book), this carries only
     /// the kind of market.
     pub fn lists_stocks(self) -> bool {
-        matches!(
-            self,
-            Self::Alpaca
-                | Self::Yahoo
-                | Self::Ibkr
-                | Self::TwelveData
-                | Self::DxFeed
-                | Self::Vci
-                | Self::Moex
-        )
+        matches!(self.kind(), SourceKind::Stocks | SourceKind::SharesAndPairs)
     }
 
     /// Whether the market `symbol` names is of a kind this source lists stocks for: a market of
@@ -836,7 +700,7 @@ impl DataSource {
 
     /// Whether this source's data is drawn as a line rather than candles.
     pub fn is_line_chart(self) -> bool {
-        self.is_prediction_market() || matches!(self, Self::CoinMarketCap)
+        matches!(self.kind(), SourceKind::Predictions | SourceKind::Gauges)
     }
 
     /// Whether a chart of this source can carry indicators and scripts. A prediction market or a
@@ -849,41 +713,23 @@ impl DataSource {
     /// broker. Not CoinMarketCap's gauges, not the crypto market caps, which are figures of the
     /// whole market and trade as nothing, and not a formula over other markets.
     ///
-    /// Written as a match over every source, so a new one has to answer before anything fills.
+    /// Written as a match over every kind, so a new one has to answer before anything fills.
     pub fn has_tradable_price(self) -> bool {
-        match self {
-            Self::Binance
-            | Self::Coinbase
-            | Self::Okx
-            | Self::Kraken
-            | Self::Bybit
-            | Self::Bitget
-            | Self::KuCoin
-            | Self::BingX
-            | Self::Gate
-            | Self::Mexc
-            | Self::Bitvavo
-            | Self::Bitstamp
-            | Self::Bitpanda
-            | Self::Robinhood
-            | Self::Hyperliquid
-            | Self::CoinGecko
-            | Self::DexScreener
-            | Self::Alpaca
-            | Self::Yahoo
-            | Self::Ibkr
-            | Self::Vci
-            | Self::Moex
-            | Self::Oanda
-            | Self::Tiingo
-            | Self::TwelveData
-            | Self::DxFeed
-            | Self::Biquote
-            | Self::MetaTrader
-            | Self::Deriv
-            | Self::Polymarket
-            | Self::Kalshi => true,
-            Self::CryptoCap | Self::CoinMarketCap | Self::Formula | Self::Custom => false,
+        match self.kind() {
+            SourceKind::CoinExchange
+            | SourceKind::CoinList
+            | SourceKind::Pools
+            | SourceKind::Stocks
+            | SourceKind::Forex
+            | SourceKind::SharesAndPairs
+            | SourceKind::Indications
+            | SourceKind::Terminal
+            | SourceKind::Synthetics
+            | SourceKind::Predictions => true,
+            SourceKind::MarketCaps
+            | SourceKind::Gauges
+            | SourceKind::Formula
+            | SourceKind::Custom => false,
         }
     }
 

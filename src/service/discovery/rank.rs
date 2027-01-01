@@ -189,27 +189,9 @@ fn is_named_stock(result: &SearchResult, needle: &str) -> bool {
 
 /// What most of an exchange's markets are priced in.
 fn is_home_quote(source: DataSource, quote: &str) -> bool {
-    let home = match source {
-        DataSource::Binance => "USDT",
-        DataSource::Coinbase => "USD",
-        DataSource::Okx => "USDT",
-        DataSource::Kraken => "USD",
-        DataSource::Bybit => "USDT",
-        DataSource::Bitget => "USDT",
-        DataSource::KuCoin => "USDT",
-        DataSource::BingX => "USDT",
-        DataSource::Gate => "USDT",
-        DataSource::Mexc => "USDT",
-        DataSource::Bitvavo => "EUR",
-        DataSource::Bitstamp => "USD",
-        DataSource::Bitpanda => "EUR",
-        DataSource::TwelveData => "USD",
-        DataSource::DxFeed => "USD",
-        DataSource::Robinhood => "USD",
-        DataSource::Hyperliquid => "USDC",
-        _ => return false,
-    };
-    home.eq_ignore_ascii_case(quote)
+    source
+        .home_quote()
+        .is_some_and(|home| home.eq_ignore_ascii_case(quote))
 }
 
 /// An exchange's main quote first (EUR on Bitvavo and Bitpanda, USDT on Binance, OKX, Bybit, Bitget, KuCoin, BingX, Gate.io and MEXC, USD on Coinbase, Kraken, Bitstamp, Robinhood and Twelve Data), then the other dollar

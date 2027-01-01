@@ -88,47 +88,6 @@ pub const MAX_ENTRY_PAGE: usize = 500;
 /// Markets one watchlist edit may add or remove.
 pub const MAX_EDIT_MARKETS: usize = 100;
 
-/// The provider's name as every MCP tool spells it.
-pub fn source_id(source: DataSource) -> &'static str {
-    match source {
-        DataSource::Binance => "binance",
-        DataSource::Coinbase => "coinbase",
-        DataSource::Okx => "okx",
-        DataSource::Kraken => "kraken",
-        DataSource::Bybit => "bybit",
-        DataSource::Bitget => "bitget",
-        DataSource::KuCoin => "kucoin",
-        DataSource::BingX => "bingx",
-        DataSource::Gate => "gateio",
-        DataSource::Mexc => "mexc",
-        DataSource::Bitvavo => "bitvavo",
-        DataSource::Bitstamp => "bitstamp",
-        DataSource::Bitpanda => "bitpanda",
-        DataSource::Robinhood => "robinhood",
-        DataSource::Hyperliquid => "hyperliquid",
-        DataSource::CoinGecko => "coingecko",
-        DataSource::DexScreener => "dexscreener",
-        DataSource::Alpaca => "alpaca",
-        DataSource::Yahoo => "yahoo",
-        DataSource::Ibkr => "ibkr",
-        DataSource::Oanda => "oanda",
-        DataSource::Tiingo => "tiingo",
-        DataSource::TwelveData => "twelvedata",
-        DataSource::DxFeed => "dxfeed",
-        DataSource::Biquote => "biquote",
-        DataSource::MetaTrader => "metatrader",
-        DataSource::Deriv => "deriv",
-        DataSource::Vci => "vci",
-        DataSource::Moex => "moex",
-        DataSource::CryptoCap => "cryptocap",
-        DataSource::Polymarket => "polymarket",
-        DataSource::Kalshi => "kalshi",
-        DataSource::CoinMarketCap => "coinmarketcap",
-        DataSource::Formula => "formula",
-        DataSource::Custom => "custom",
-    }
-}
-
 // MARK: Search
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
@@ -149,7 +108,7 @@ pub struct SymbolHit {
 pub fn symbol_hit(result: &SearchResult) -> SymbolHit {
     let instrument = InstrumentId::new(result.source, result.full_symbol.clone());
     SymbolHit {
-        source: source_id(result.source).to_owned(),
+        source: result.source.tool_name().to_owned(),
         symbol: result.full_symbol.clone(),
         display: result.symbol.clone(),
         instrument: instrument.key(),
@@ -297,7 +256,7 @@ pub fn fear_greed_result(reading: &LatestReading, days: u32) -> FearGreedResult 
         ));
     }
     FearGreedResult {
-        source: source_id(DataSource::CoinMarketCap).to_owned(),
+        source: DataSource::CoinMarketCap.tool_name().to_owned(),
         value: reading.value,
         classification,
         classification_label,
@@ -438,7 +397,7 @@ pub fn quote_info(instrument: &InstrumentId, quote: Option<&WatchlistQuote>) -> 
     };
     QuoteInfo {
         instrument: instrument.key(),
-        source: source_id(instrument.source).to_owned(),
+        source: instrument.source.tool_name().to_owned(),
         symbol: instrument.symbol.clone(),
         last: finite(last),
         change: finite(change),
@@ -543,7 +502,7 @@ fn market_entry(
             .clone()
             .unwrap_or_else(|| item.shown_name().to_owned()),
         label: (!item.label.is_empty()).then(|| item.label.clone()),
-        source: Some(source_id(instrument.source).to_owned()),
+        source: Some(instrument.source.tool_name().to_owned()),
         symbol: Some(instrument.symbol.clone()),
         instrument: Some(instrument.key()),
         section: section.map(str::to_owned),

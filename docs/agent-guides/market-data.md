@@ -2,11 +2,27 @@
 
 ## Adding a provider
 
-1. Add `DataSource` metadata in `degenview_market_core` (display name, watchlist slug,
-   prediction flag, volume and line/candle mode). A new `DataSource` is saved data (charts,
-   watchlists, alerts and synced layouts name it, `snake_case`): a build that does not know it
-   cannot read them back, so it is released as a release candidate first
-   ([Releases and updates](releases-updates.md)).
+1. Add the variant to `DataSource` and to `DataSource::ALL`, and its record in
+   `crates/market-core/src/market/profile.rs`: names, kind, candle grid, delay, settle time, volume,
+   what its socket brings, usual quote. A record has no defaults, so it does not compile until all
+   of it is said. A plain fact about a source goes there; one that changes with the symbol, or
+   between spot and perpetuals, stays a function of `DataSource`.
+   - `SourceKind` says what sort of markets a source has. Ask `source.kind()` where every source of
+     a kind has the same answer, and name every kind: a new exchange then needs no arm there.
+   - The compiler asks for the rest: `natives` and the symbol grammar in the core, and in the app
+     what belongs to one consumer and is kept in one table there (`watchlist::quote::Pace`, the
+     logo, a watchlist row's icon). Not every such table names every source: those that end in a
+     catch-all are `KNOWN_SOURCE_WILDCARDS`.
+   - What the compiler cannot ask for, `layout_tests.rs` lists: with the source added,
+     `a_new_source_is_looked_for_in_every_catch_all` fails and names every `match`, `matches!` and
+     `if let` that singles some sources out. Go through them, then raise `SOURCES_LOOKED_UP`. It
+     does not see comparisons (`==`) and lists (`[A, B].contains`).
+   - A `match` with a catch-all may name three sources at most
+     (`no_table_over_the_sources_ends_in_a_catch_all`); beyond that it is a table, where a new
+     source would be forgotten.
+   - A new `DataSource` is saved data (charts, watchlists, alerts and synced layouts name it,
+     `snake_case`): a build that does not know it cannot read them back, so it is released as a
+     release candidate first ([Releases and updates](releases-updates.md)).
 2. Keep venue code in `crates/market/src/<venue>/`. `mod.rs` holds the venue, its `Venue` impl and
    static `VenueInfo` (id, `Caching`, optional pace). Split implemented capabilities into files such
    as `klines`, `catalog`, `search` (remote search), `quotes`, `candle_stream`, `quote_stream`,

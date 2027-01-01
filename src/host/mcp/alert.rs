@@ -1,4 +1,3 @@
-use super::chart::source_slug;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::mcp::confirmation;
@@ -263,7 +262,7 @@ pub fn alert_info(alert: &PriceAlert, last_triggered_ms: Option<i64>) -> AlertIn
     AlertInfo {
         alert_id: alert.id.to_string(),
         instrument: alert.asset.key(),
-        source: source_slug(alert.asset.source()).to_owned(),
+        source: alert.asset.source().tool_name().to_owned(),
         symbol: alert.asset.instrument.symbol.clone(),
         condition,
         target_price: alert.condition.target().map(price),

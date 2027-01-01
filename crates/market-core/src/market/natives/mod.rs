@@ -16,6 +16,7 @@ use crate::market::formula;
 use crate::market::index::IndexHours;
 use crate::market::metatrader;
 use crate::market::option;
+use crate::market::profile::SourceKind;
 use crate::market::schedule::{self, OpenWeek, Schedule};
 use crate::market::session::SessionMode;
 use crate::{InstrumentId, TimeUnit, Timeframe};
@@ -899,59 +900,17 @@ impl DataSource {
 
     /// The delay of a provider's markets unless one has its own. Every provider has to say, so a
     /// new one decides.
-    const fn default_delay(self) -> Option<Duration> {
-        match self {
-            Self::Binance
-            | Self::Coinbase
-            | Self::Okx
-            | Self::Kraken
-            | Self::Bybit
-            | Self::Bitget
-            | Self::KuCoin
-            | Self::BingX
-            | Self::Gate
-            | Self::Mexc
-            | Self::Bitvavo
-            | Self::Bitstamp
-            | Self::Bitpanda
-            | Self::Robinhood
-            | Self::Hyperliquid
-            | Self::CoinGecko
-            | Self::DexScreener
-            | Self::Alpaca
-            | Self::Yahoo
-            | Self::Ibkr
-            | Self::Oanda
-            | Self::Tiingo
-            | Self::TwelveData
-            | Self::DxFeed
-            | Self::Biquote
-            | Self::MetaTrader
-            | Self::Deriv
-            | Self::Vci
-            | Self::CryptoCap
-            | Self::Polymarket
-            | Self::Kalshi
-            | Self::CoinMarketCap
-            | Self::Formula
-            | Self::Custom => None,
-            // The service's data is free with a quarter hour's delay (checked 2026-12-15: a
-            // price's `TIME` was 15 minutes behind its `SYSTIME`, as the newest candle was).
-            Self::Moex => Some(Duration::from_secs(15 * 60)),
-        }
+    fn default_delay(self) -> Option<Duration> {
+        self.profile()
+            .delay_mins
+            .map(|mins| Duration::from_secs(u64::from(mins) * 60))
     }
 
     /// Where the source's markets cut their buckets unless one has hours of its own: a stock's
     /// intraday candles follow the US session, a currency pair's the forex trading day,
     /// everything else the UTC day.
-    pub(crate) const fn grid(self) -> Grid {
-        match self {
-            Self::Alpaca | Self::Yahoo | Self::Ibkr => Grid::UsEquities,
-            Self::Vci => Grid::Zoned(&crate::market::bucket::VIETNAM_ZONE),
-            Self::Moex => Grid::Zoned(&crate::market::bucket::MOSCOW_ZONE),
-            Self::Oanda | Self::Tiingo => Grid::Forex,
-            _ => Grid::Utc,
-        }
+    pub(crate) fn grid(self) -> Grid {
+        self.profile().grid
     }
 
     /// Whether `symbol` has a pre and post market beside its regular session. An index is only
@@ -960,10 +919,8 @@ impl DataSource {
         // A formula keeps a leg's hours, and has no price of its own outside them.
         // Interactive Brokers' bars are asked for the regular session only, so it has no pre or
         // post market to show; Twelve Data serves the regular session only too.
-        !matches!(
-            self,
-            Self::Formula | Self::Custom | Self::Ibkr | Self::TwelveData | Self::DxFeed
-        ) && self.market_grid(symbol) == Grid::UsEquities
+        !self.own_sessions().is_empty()
+            && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
     }
@@ -972,10 +929,16 @@ impl DataSource {
     /// where there is no choice: no stock, or a provider with the regular session alone. Yahoo
     /// has no night.
     pub fn sessions(self, symbol: &str) -> &'static [SessionMode] {
-        use SessionMode::{Extended, Hours23, Hours24, Regular};
-        if !self.has_extended_hours(symbol) {
-            return &[];
+        if self.has_extended_hours(symbol) {
+            self.own_sessions()
+        } else {
+            &[]
         }
+    }
+
+    /// The hours the source has of a US share; none where it serves the regular session alone.
+    fn own_sessions(self) -> &'static [SessionMode] {
+        use SessionMode::{Extended, Hours23, Hours24, Regular};
         match self {
             Self::Alpaca => &[Regular, Extended, Hours24, Hours23],
             Self::Yahoo => &[Regular, Extended],
@@ -1186,45 +1149,25 @@ impl DataSource {
     /// Whether the source can chart `timeframe`: its candles fold to it, CoinGecko's price
     /// samples are fine enough, or the source draws a line that follows any timeframe.
     pub fn serves(self, timeframe: Timeframe) -> bool {
-        match self {
-            Self::Binance
-            | Self::Coinbase
-            | Self::Okx
-            | Self::Kraken
-            | Self::Bybit
-            | Self::Bitget
-            | Self::KuCoin
-            | Self::BingX
-            | Self::Gate
-            | Self::Mexc
-            | Self::Bitvavo
-            | Self::Bitstamp
-            | Self::Bitpanda
-            | Self::Robinhood
-            | Self::Hyperliquid
-            | Self::Alpaca
-            | Self::Yahoo
-            | Self::Ibkr
-            | Self::Vci
-            | Self::Moex
-            | Self::Oanda
-            | Self::Tiingo
-            | Self::TwelveData
-            | Self::DxFeed
-            | Self::Biquote
-            | Self::MetaTrader
-            | Self::Deriv
-            | Self::DexScreener => self.plan(timeframe).is_some(),
-            Self::CoinGecko => samples::chart_days(timeframe, 1).is_some(),
+        match self.kind() {
+            SourceKind::CoinExchange
+            | SourceKind::Pools
+            | SourceKind::Stocks
+            | SourceKind::Forex
+            | SourceKind::SharesAndPairs
+            | SourceKind::Indications
+            | SourceKind::Terminal
+            | SourceKind::Synthetics => self.plan(timeframe).is_some(),
+            SourceKind::CoinList => samples::chart_days(timeframe, 1).is_some(),
             // Its readings are five minutes apart, or coarser where a longer candle is built.
-            Self::CryptoCap => samples::divides(timeframe, crypto_cap::FINEST_SPACING_MS),
+            SourceKind::MarketCaps => samples::divides(timeframe, crypto_cap::FINEST_SPACING_MS),
             // Their lines are drawn from points a minute or more apart.
-            Self::Polymarket | Self::Kalshi => !timeframe.is_subminute(),
+            SourceKind::Predictions => !timeframe.is_subminute(),
             // Which lengths one series has is its venue's say.
-            Self::CoinMarketCap | Self::Custom => true,
+            SourceKind::Gauges | SourceKind::Custom => true,
             // Its legs' say: each is asked for what its bars need (`formula::Plan`), and one that
             // has no candles of that length answers so.
-            Self::Formula => true,
+            SourceKind::Formula => true,
         }
     }
 

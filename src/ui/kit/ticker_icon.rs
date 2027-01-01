@@ -3,10 +3,10 @@
 
 use super::{BOLD, emblem, galley_on, source_logo, window};
 use crate::service::image::icon;
-use degenview_market_core::DataSource;
 use degenview_market_core::market::emblem as marks;
 use degenview_market_core::market::grammar::biquote::Class;
 use degenview_market_core::market::metatrader::Kind;
+use degenview_market_core::{DataSource, SourceKind};
 use eframe::egui::{self, Color32, CornerRadius, FontId, Painter, Rect, Ui, Vec2};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
@@ -25,47 +25,40 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
         return;
     }
     let base = source.base_asset(label);
-    let lookup = match source {
+    let lookup = match source.kind() {
         // Not looked up under the coin of the same ticker; the cache finds nothing for it.
-        DataSource::Hyperliquid if source.is_builder_market(market) => {
+        SourceKind::CoinExchange if source.is_builder_market(market) => {
             Some((source, market.to_owned()))
         }
         // It may be a stock under a coin's ticker: the cache asks its listing.
-        _ if source.may_be_traditional(market) => Some((source, market.to_owned())),
-        DataSource::Binance
-        | DataSource::Coinbase
-        | DataSource::Okx
-        | DataSource::Kraken
-        | DataSource::Bybit
-        | DataSource::Bitget
-        | DataSource::KuCoin
-        | DataSource::BingX
-        | DataSource::Gate
-        | DataSource::Mexc
-        | DataSource::Bitvavo
-        | DataSource::Bitstamp
-        | DataSource::Bitpanda
-        | DataSource::Robinhood
-        | DataSource::Hyperliquid
-        | DataSource::CoinGecko => {
+        SourceKind::CoinExchange if source.may_be_traditional(market) => {
+            Some((source, market.to_owned()))
+        }
+        SourceKind::CoinExchange | SourceKind::CoinList => {
             let coin = source.multiple_of(market).unwrap_or_else(|| base.clone());
             Some((DataSource::Binance, format!("{coin}USDT")))
         }
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::Ibkr => Some((source, base.clone())),
-        DataSource::MetaTrader => match source.terminal_kind(market) {
+        // No artwork service knows a Vietnamese or a Russian share.
+        SourceKind::Stocks => source.trades_us_session().then(|| (source, base.clone())),
+        SourceKind::Terminal => match source.terminal_kind(market) {
             Some(Kind::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
             // A broker's share by its ticker, as its listing has it.
             Some(Kind::Stock | Kind::Fund) => Some((DataSource::Yahoo, base.clone())),
             _ => None,
         },
-        DataSource::Biquote | DataSource::TwelveData | DataSource::DxFeed => {
-            match source.market_class(market) {
-                Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
-                Some(Class::Stock) => Some((source, base.clone())),
-                _ => None,
-            }
-        }
-        _ => None,
+        SourceKind::Indications | SourceKind::SharesAndPairs => match source.market_class(market) {
+            Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
+            Some(Class::Stock) => Some((source, base.clone())),
+            _ => None,
+        },
+        SourceKind::Pools
+        | SourceKind::Forex
+        | SourceKind::Synthetics
+        | SourceKind::MarketCaps
+        | SourceKind::Predictions
+        | SourceKind::Gauges
+        | SourceKind::Formula
+        | SourceKind::Custom => None,
     };
     if let Some((source, found)) = &lookup
         && cached_logo(ui, rect, *source, found, None, Color32::WHITE)
