@@ -6,7 +6,7 @@ mod fx;
 mod registration;
 #[cfg(test)]
 mod tests;
-mod window;
+pub(super) mod window;
 
 pub(super) use fx::SharedFxRates;
 

@@ -2,9 +2,9 @@ use super::AppAction;
 use super::DegenViewApp;
 use super::now_ms;
 use super::tabs::TabContent;
-use super::window::focused_viewports;
+use super::window::close_front;
 use crate::host::settings::SettingsHost;
-use crate::host::tab::window::{CloseTarget, TabRequest};
+use crate::host::tab::window::TabRequest;
 use crate::host::tradingview::Start;
 
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
@@ -56,13 +56,8 @@ impl DegenViewApp {
                     self.add_tab(window);
                 }
                 NativeCommand::CloseTab => {
-                    match self.tabs.windows().close_target(focused_viewports(ctx)) {
-                        Some(CloseTarget::Tab(tab)) => self.tabs.request_close(ctx, tab),
-                        // Each window answers this as it answers its own close button.
-                        Some(CloseTarget::Window(viewport)) => {
-                            ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Close);
-                        }
-                        None => {}
+                    if let Some(tab) = close_front(ctx, self.tabs.windows()) {
+                        self.tabs.request_close(ctx, tab);
                     }
                 }
                 NativeCommand::MoveTabToNewWindow => self.tabs.windows().detach_active(),
