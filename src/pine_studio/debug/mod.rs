@@ -12,6 +12,10 @@ pub(in crate::pine_studio) mod gallery;
 pub(in crate::pine_studio) mod host;
 pub mod marks;
 pub(in crate::pine_studio) mod panel;
+#[cfg(test)]
+mod panel_gallery;
+#[cfg(test)]
+mod session_tests;
 pub mod state;
 #[cfg(test)]
 pub(in crate::pine_studio) mod studio_tests;
