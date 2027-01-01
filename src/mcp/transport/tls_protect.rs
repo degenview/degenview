@@ -230,7 +230,10 @@ mod tests {
         let bytes = Plain.wrap("-----BEGIN CERTIFICATE-----").unwrap();
         assert_eq!(bytes, b"-----BEGIN CERTIFICATE-----");
         assert_eq!(Plain.unwrap(&bytes).unwrap(), "-----BEGIN CERTIFICATE-----");
-        assert!(Plain.unwrap(&[0xFF, 0xFE]).is_err());
+        assert_eq!(
+            Plain.unwrap(&[0xFF, 0xFE]).unwrap_err().to_string(),
+            "The TLS file is not text"
+        );
     }
 
     #[test]
@@ -274,12 +277,19 @@ mod tests {
     #[test]
     fn dpapi_refuses_plain_text_and_a_damaged_blob() {
         let error = Dpapi.unwrap(b"-----BEGIN CERTIFICATE-----\n").unwrap_err();
-        assert!(error.contains("not protected"), "{error}");
+        assert_eq!(
+            error.to_string(),
+            "The TLS file is not protected for this Windows user, so it was not used"
+        );
         let mut bytes = Dpapi.wrap("secret key").unwrap();
         let last = bytes.len() - 1;
         bytes[last] ^= 0xFF;
-        let error = Dpapi.unwrap(&bytes).unwrap_err();
-        assert!(error.contains("cannot be decrypted"), "{error}");
+        let error = Dpapi.unwrap(&bytes).unwrap_err().to_string();
+        assert!(
+            error.starts_with("The TLS file cannot be decrypted by this Windows user (error ")
+                && error.ends_with("); it was made by another account or machine, or is damaged"),
+            "{error}"
+        );
         assert!(Dpapi.unwrap(MAGIC).is_err(), "an empty blob is not a file");
     }
 }

@@ -442,23 +442,97 @@ mod tests {
     #[test]
     fn a_bad_tls_file_is_reported_in_the_language_in_use() {
         use crate::i18n::{Locale, with_locale};
-        let english = TlsIdentity::from_file_text("garbage").unwrap_err();
+        let refused = |text: &str| TlsIdentity::from_file_text(text).unwrap_err().to_string();
+        let english = refused("garbage");
         assert_eq!(english, "The TLS file has no address line");
-        let pseudo = with_locale(Locale::PSEUDO, || {
-            TlsIdentity::from_file_text("garbage").unwrap_err()
-        });
+        let pseudo = with_locale(Locale::PSEUDO, || refused("garbage"));
         assert_ne!(pseudo, english, "worded outside tr!");
         // A certificate for another address is refused with a message that names both.
         let identity = TlsIdentity::generate(address()).unwrap();
         let other: IpAddr = "10.0.0.9".parse().unwrap();
         let text = identity.to_file_text();
         let moved = text.replacen(&address().to_string(), &other.to_string(), 1);
-        let english = TlsIdentity::from_file_text(&moved).unwrap_err();
-        let pseudo = with_locale(Locale::PSEUDO, || {
-            TlsIdentity::from_file_text(&moved).unwrap_err()
-        });
+        let english = refused(&moved);
+        let pseudo = with_locale(Locale::PSEUDO, || refused(&moved));
         assert_ne!(pseudo, english, "worded outside tr!");
-        assert!(english.contains("10.0.0.9"), "{english}");
+        assert_eq!(english, "The TLS certificate does not name 10.0.0.9");
+        // With the file's path after it, both halves are in the language.
+        let dir = scratch("language");
+        std::fs::write(path_in(&dir), &moved).unwrap();
+        let loaded = || load_or_create(&dir, other).unwrap_err().to_string();
+        let path = path_in(&dir).display().to_string();
+        assert_eq!(loaded(), format!("{english} ({path})"));
+        assert_eq!(
+            with_locale(Locale::PSEUDO, loaded),
+            format!("[{pseudo} ({path})]")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_a_file_lacks_is_reported_in_these_words() {
+        let refused = |text: &str| TlsIdentity::from_file_text(text).unwrap_err().to_string();
+        let a = TlsIdentity::generate(address()).unwrap();
+        let b = TlsIdentity::generate(address()).unwrap();
+        let line = format!("{ADDRESS_PREFIX}{}\n", address());
+        assert_eq!(
+            refused(&format!("{line}{}", a.cert_pem)),
+            "The TLS file has no key"
+        );
+        let unreadable = refused(&line);
+        assert!(
+            unreadable.starts_with("The TLS certificate is unreadable: "),
+            "{unreadable}"
+        );
+        let mixed = refused(&format!("{line}{}{}", a.cert_pem, b.key_pem));
+        assert!(
+            mixed.starts_with("The TLS certificate does not fit its key: "),
+            "{mixed}"
+        );
+    }
+
+    /// The file's own troubles name the file; the system's words follow.
+    #[cfg(unix)]
+    #[test]
+    fn what_cannot_be_read_or_written_is_reported_in_these_words() {
+        let dir = scratch("words");
+        let path = path_in(&dir);
+        let load = |dir: &Path| load_or_create(dir, address()).unwrap_err().to_string();
+        std::fs::create_dir(&path).unwrap();
+        assert_eq!(
+            load(&dir),
+            format!(
+                "{} is not a regular file, so it was not used",
+                path.display()
+            )
+        );
+        std::fs::remove_dir(&path).unwrap();
+        // A folder where the temporary file goes cannot be cleared as a file is.
+        let temp = path.with_extension("pem.tmp");
+        std::fs::create_dir(&temp).unwrap();
+        let system = std::fs::remove_file(&temp).unwrap_err();
+        assert_eq!(
+            load(&dir),
+            format!("Could not clear {}: {system}", temp.display())
+        );
+        std::fs::remove_dir(&temp).unwrap();
+        let file = dir.join("file");
+        std::fs::write(&file, "x").unwrap();
+        let below = file.join("below");
+        let system = std::fs::create_dir_all(&below).unwrap_err();
+        assert_eq!(
+            load(&below),
+            format!("Could not create {}: {system}", below.display())
+        );
+        std::fs::remove_file(dir.join(LOCK_FILE_NAME)).unwrap();
+        std::fs::create_dir(dir.join(LOCK_FILE_NAME)).unwrap();
+        let lock = dir.join(LOCK_FILE_NAME);
+        assert!(
+            load(&dir).starts_with(&format!("Could not open {}: ", lock.display())),
+            "{}",
+            load(&dir)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -514,8 +588,11 @@ mod tests {
         let dir = scratch("damaged");
         let path = path_in(&dir);
         std::fs::write(&path, "not a certificate").unwrap();
-        let error = load_or_create(&dir, address()).unwrap_err();
-        assert!(error.contains("mcp-tls.pem"), "{error}");
+        let error = load_or_create(&dir, address()).unwrap_err().to_string();
+        assert_eq!(
+            error,
+            format!("The TLS file has no address line ({})", path.display())
+        );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "not a certificate");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -566,7 +643,9 @@ mod tests {
             ("192.168.1.20", &["example.test"][..]),
             ("192.168.1.20", &["10.0.0.7", "10.0.0.8"][..]),
         ] {
-            let error = TlsIdentity::from_file_text(&file_text_for(recorded, names)).unwrap_err();
+            let error = TlsIdentity::from_file_text(&file_text_for(recorded, names))
+                .unwrap_err()
+                .to_string();
             assert!(
                 error.contains("does not name"),
                 "{recorded} / {names:?}: {error}"
@@ -589,7 +668,9 @@ mod tests {
         let path = path_in(&dir);
         let text = file_text_for("192.168.1.20", &["10.0.0.7"]);
         std::fs::write(&path, &text).unwrap();
-        let error = load_or_create(&dir, "192.168.1.20".parse().unwrap()).unwrap_err();
+        let error = load_or_create(&dir, "192.168.1.20".parse().unwrap())
+            .unwrap_err()
+            .to_string();
         assert!(
             error.contains("does not name") && error.contains("mcp-tls.pem"),
             "{error}"
@@ -665,7 +746,7 @@ mod tests {
         let real = dir.join("elsewhere.pem");
         std::fs::rename(path_in(&dir), &real).unwrap();
         std::os::unix::fs::symlink(&real, path_in(&dir)).unwrap();
-        let error = load_or_create(&dir, address()).unwrap_err();
+        let error = load_or_create(&dir, address()).unwrap_err().to_string();
         assert!(error.contains("not a regular file"), "{error}");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -711,10 +792,14 @@ mod tests {
         let holder = lock_dir(&dir, std::time::Duration::from_millis(100)).unwrap();
         let started = std::time::Instant::now();
         let error = load_or_create_within(&dir, address(), std::time::Duration::from_millis(200))
-            .unwrap_err();
-        assert!(
-            error.contains("Another DegenView") && error.contains(LOCK_FILE_NAME),
-            "{error}"
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            error,
+            format!(
+                "Another DegenView has held {} for 1 second; try again in a moment",
+                dir.join(LOCK_FILE_NAME).display()
+            )
         );
         assert!(
             started.elapsed() < std::time::Duration::from_secs(3),
@@ -793,7 +878,7 @@ mod tests {
         let path = path_in(&dir);
         let text = file_text_for("192.168.1.20", &["192.168.1.20"]);
         std::fs::write(&path, &text).unwrap();
-        let error = load_fake(&dir, address()).unwrap_err();
+        let error = load_fake(&dir, address()).unwrap_err().to_string();
         assert!(
             error.contains("not protected") && error.contains("mcp-tls.pem"),
             "{error}"
@@ -825,7 +910,9 @@ mod tests {
             }
         }
         let dir = scratch("failing");
-        let error = load_or_create_with(&dir, address(), LOCK_TIMEOUT, &Failing).unwrap_err();
+        let error = load_or_create_with(&dir, address(), LOCK_TIMEOUT, &Failing)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("could not protect"), "{error}");
         assert!(!path_in(&dir).exists());
         assert!(!path_in(&dir).with_extension("pem.tmp").exists());

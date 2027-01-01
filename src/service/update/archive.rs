@@ -1017,4 +1017,173 @@ mod tests {
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
         let _ = fs::remove_dir_all(root);
     }
+
+    // MARK: Texts
+
+    fn says<T: std::fmt::Debug, E: std::fmt::Display>(result: Result<T, E>) -> String {
+        match result {
+            Ok(value) => panic!("expected a refusal, got {value:?}"),
+            Err(error) => error.to_string(),
+        }
+    }
+
+    /// The words the update banner shows, whole: they are what a person quotes in a report.
+    #[test]
+    fn a_refused_zip_is_reported_in_these_words() {
+        let zip = |entries: &[(&str, u32)]| directory_only_zip(entries);
+        assert_eq!(says(precheck(b"")), "The download is not a valid zip.");
+        let mut zip64 = zip(&[("a", 1)]);
+        let eocd = zip64.len() - 22;
+        zip64[eocd + 10..eocd + 12].copy_from_slice(&[0xFF, 0xFF]);
+        assert_eq!(
+            says(precheck(&zip64)),
+            "The download uses an unsupported zip format."
+        );
+        assert_eq!(
+            says(precheck(&zip(&[]))),
+            "The download has an unexpected number of files."
+        );
+        assert_eq!(
+            says(precheck(&zip(&[("../x", 1)]))),
+            "The download contains an unsafe file path."
+        );
+        assert_eq!(
+            says(precheck(&zip(&[("a", 0xFFFF_FFFF)]))),
+            "The download unpacks to more data than an update should."
+        );
+    }
+
+    #[test]
+    fn a_refused_binary_is_reported_in_these_words() {
+        let root = scratch("texts");
+        let out = root.join("out");
+        let not_degenview = "The download is not a DegenView app.";
+        let other_cpu = "The download is for a different kind of processor.";
+
+        let zip = make_zip(&[("README.md", b"x")], zip::CompressionMethod::Stored);
+        assert_eq!(says(extract_exe(&zip, &out)), not_degenview);
+        let unreadable = says(extract_exe(b"not a zip", &out));
+        assert!(
+            unreadable.starts_with("Could not unpack the download: ")
+                && unreadable.len() > "Could not unpack the download: ".len(),
+            "{unreadable}"
+        );
+        let exe = root.join("exe");
+        fs::write(&exe, fake_pe(0x014C)).unwrap();
+        assert_eq!(says(check_exe(&exe)), other_cpu);
+        assert_eq!(says(check_exe(&root.join("missing"))), not_degenview);
+
+        assert_eq!(
+            says(extract_tar_gz_binary(b"not gzip", &out)),
+            "The download is not a valid archive."
+        );
+        let unsafe_name = make_targz(&[("../evil", b"x", Kind::File)]);
+        assert_eq!(
+            says(extract_tar_gz_binary(&unsafe_name, &out)),
+            "The download contains an unsafe file path."
+        );
+        let missing = make_targz(&[("./README.md", b"x", Kind::File)]);
+        assert_eq!(says(extract_tar_gz_binary(&missing, &out)), not_degenview);
+        let damaged = says(extract_tar_gz_binary(&[0x1f, 0x8b, 0, 0], &out));
+        assert!(
+            damaged.starts_with("Could not unpack the download: "),
+            "{damaged}"
+        );
+        let elf = root.join("elf");
+        fs::write(&elf, fake_elf(0x03)).unwrap();
+        assert_eq!(says(check_elf(&elf)), other_cpu);
+        assert_eq!(says(check_elf(&root.join("missing"))), not_degenview);
+        // A folder that cannot be made: the system's own words follow.
+        let blocked = root.join("elf").join("out");
+        let whole = make_targz(&[("./degenview", b"x", Kind::File)]);
+        let system = fs::create_dir_all(&blocked).unwrap_err();
+        assert_eq!(
+            says(extract_tar_gz_binary(&whole, &blocked)),
+            format!("Could not unpack the download: {system}")
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_refused_bundle_and_a_failed_extraction_are_reported_in_these_words() {
+        let root = scratch("bundle-texts");
+        let app = fake_app(&root, "x");
+        assert_eq!(
+            says(check_bundle(&root.join("Missing.app"))),
+            "The download is not a DegenView app."
+        );
+        let extra = app.join("Contents/payload");
+        fs::write(&extra, "#!/bin/sh").unwrap();
+        make_executable(&extra);
+        assert_eq!(
+            says(check_bundle(&app)),
+            "The download is not a DegenView app (unexpected executable Contents/payload)."
+        );
+        fs::remove_file(&extra).unwrap();
+        std::os::unix::fs::symlink("/etc/passwd", app.join("Contents/link")).unwrap();
+        assert_eq!(
+            says(check_bundle(&app)),
+            "The download is not a DegenView app (Contents/link links outside the app)."
+        );
+
+        let sh = |script: &str| {
+            let mut command = Command::new("/bin/sh");
+            command.arg("-c").arg(script);
+            command
+        };
+        let limit = Duration::from_secs(5);
+        assert_eq!(
+            says(run_bounded(&mut sh("exit 3"), &root, 1 << 20, limit)),
+            "unpacking failed (exit status: 3)"
+        );
+        assert_eq!(
+            says(run_bounded(
+                &mut sh("sleep 5"),
+                &root,
+                1 << 20,
+                Duration::from_millis(50)
+            )),
+            "unpacking took too long"
+        );
+        assert_eq!(
+            says(run_bounded(&mut sh("sleep 5"), &root, 1, limit)),
+            "it unpacks to more data than an update should"
+        );
+        let absent = Command::new(root.join("absent")).spawn().unwrap_err();
+        assert_eq!(
+            says(run_bounded(
+                &mut Command::new(root.join("absent")),
+                &root,
+                1,
+                limit
+            )),
+            absent.to_string()
+        );
+        #[cfg(target_os = "macos")]
+        assert_eq!(
+            says(extract(&root.join("absent.zip"), &root.join("out"))),
+            "Could not unpack the download: unpacking failed (exit status: 1)"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_refusal_and_its_cause_follow_the_language() {
+        use crate::i18n::{Locale, with_locale};
+        let pseudo = with_locale(Locale::PSEUDO, || says(precheck(b"")));
+        assert_ne!(pseudo, says(precheck(b"")));
+        #[cfg(unix)]
+        {
+            let root = scratch("locale");
+            let app = fake_app(&root, "x");
+            std::os::unix::fs::symlink("/etc/passwd", app.join("Contents/link")).unwrap();
+            let pseudo = with_locale(Locale::PSEUDO, || says(check_bundle(&app)));
+            assert!(pseudo.contains("Contents/link"), "{pseudo}");
+            for english in ["The download is not", "links outside"] {
+                assert!(!pseudo.contains(english), "{pseudo}");
+            }
+            let _ = fs::remove_dir_all(root);
+        }
+    }
 }

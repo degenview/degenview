@@ -414,8 +414,10 @@ fn a_conflict_whose_copy_cannot_be_written_overwrites_nothing_and_finishes_later
     };
     {
         let store = b.store.lock().unwrap();
-        assert!(
-            crate::sync::engine::apply::apply_batch(&store, &mut b.library, &batch, &ctx).is_err()
+        let refused = crate::sync::engine::apply::apply_batch(&store, &mut b.library, &batch, &ctx);
+        assert_eq!(
+            refused.unwrap_err().to_string(),
+            "could not keep the other version: disk full"
         );
     }
     assert_eq!(b.library.sorted().len(), 1);
@@ -483,4 +485,19 @@ fn applying_a_conflict_again_after_a_failure_later_in_the_batch_makes_no_second_
     b.apply_to_store(&batch);
     assert!(after_failure <= 1);
     assert_eq!(copies(&b), 1, "the replay made another copy");
+}
+
+#[test]
+fn what_a_library_refuses_reaches_the_sync_page_in_its_own_words() {
+    let (mut store, root) = temp_store("refusals");
+    let mut sink = StoreScriptSink {
+        store: &mut store,
+        unsaved: HashSet::new(),
+    };
+    let missing = sink.update("absent", "Name", V1, false).unwrap_err();
+    assert_eq!(missing.to_string(), "The script no longer exists.");
+    let mut none = crate::sync::record::scripts::NoScripts;
+    let refused = none.adopt("id", "Name", V1, false).unwrap_err();
+    assert_eq!(refused.to_string(), "no script library");
+    let _ = std::fs::remove_dir_all(root);
 }

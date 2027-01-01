@@ -187,9 +187,31 @@ mod tests {
             let root = scratch("unsigned");
             let app = fake_app(&root, "x");
             let helper = app.join(crate::service::update::archive::HELPER_APP);
-            assert!(team_id(&app).is_err());
-            assert!(verify_bundle(&app, &helper, "AB12CD34EF").is_err());
+            assert_eq!(
+                team_id(&app).unwrap_err().to_string(),
+                "This copy of DegenView is not signed with a Developer ID, so it cannot update itself."
+            );
+            assert_eq!(
+                verify_bundle(&app, &helper, "AB12CD34EF")
+                    .unwrap_err()
+                    .to_string(),
+                "The download is not signed by the same developer as this app."
+            );
+            assert_eq!(
+                verify_bundle(&app, &helper, "not a team")
+                    .unwrap_err()
+                    .to_string(),
+                "This app's Team ID is not valid."
+            );
             let _ = std::fs::remove_dir_all(root);
+        }
+
+        #[test]
+        fn a_tool_that_cannot_start_is_reported_in_the_systems_words() {
+            let absent = "/nonexistent/degenview-codesign";
+            let system = Command::new(absent).spawn().err().unwrap();
+            let error = run(&mut Command::new(absent)).err().unwrap();
+            assert_eq!(error.to_string(), system.to_string());
         }
 
         #[test]

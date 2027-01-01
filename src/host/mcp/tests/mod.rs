@@ -401,7 +401,17 @@ fn a_certificate_that_cannot_be_loaded_leaves_no_fingerprint_behind() {
     host.apply(McpAction::SetBind(lan()));
     assert!(host.tls_fingerprint().is_some());
     std::fs::write(dir.join(crate::mcp::transport::tls::FILE_NAME), "damaged").unwrap();
-    assert!(host.tls_identity().is_err());
+    // What the page says is the reason, whole, as a notice and as the server's state.
+    let path = dir.join(crate::mcp::transport::tls::FILE_NAME);
+    let reason = format!("The TLS file has no address line ({})", path.display());
+    host.settings.enabled = true;
+    host.start_server();
+    assert_eq!(host.notice(), Some(reason.as_str()));
+    assert!(
+        matches!(host.status(), McpStatus::Failed(message) if message == reason),
+        "{:?}",
+        host.status()
+    );
     assert_eq!(host.tls_fingerprint(), None, "nothing stale is shown");
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -339,13 +339,18 @@ mod tests {
             std::env::temp_dir().join(format!("degenview-limit-{}.json", std::process::id()));
         write_text(&path, &"x".repeat(2048)).unwrap();
         assert!(read_text_up_to(&path, 4096).is_ok());
-        let error = read_text_up_to(&path, 1024).unwrap_err();
-        assert!(error.contains("too large"), "{error}");
+        assert_eq!(
+            read_text_up_to(&path, 1024).unwrap_err().to_string(),
+            format!(
+                "{} is 2 KB, which is too large to be what was asked for (the limit is 1 KB).",
+                path.display()
+            )
+        );
         let _ = std::fs::remove_file(&path);
-        assert!(
-            read_text_up_to(&path, 4096)
-                .unwrap_err()
-                .starts_with("Could not read")
+        let system = std::fs::metadata(&path).unwrap_err();
+        assert_eq!(
+            read_text_up_to(&path, 4096).unwrap_err().to_string(),
+            format!("Could not read {}: {system}", path.display())
         );
     }
 
@@ -362,6 +367,29 @@ mod tests {
         write_text(&path, "a,b\n1,2\n").unwrap();
         assert_eq!(read_text(&path).unwrap(), "a,b\n1,2\n");
         let _ = std::fs::remove_file(&path);
-        assert!(read_text(&path).unwrap_err().starts_with("Could not read"));
+        let system = std::fs::read(&path).unwrap_err();
+        assert_eq!(
+            read_text(&path).unwrap_err().to_string(),
+            format!("Could not read {}: {system}", path.display())
+        );
+        let nowhere = path.join("below.csv");
+        let system = std::fs::write(&nowhere, "x").unwrap_err();
+        assert_eq!(
+            write_text(&nowhere, "x").unwrap_err().to_string(),
+            format!("Could not write {}: {system}", nowhere.display())
+        );
+    }
+
+    /// `osascript` reports on stderr: a script it cannot run is an error in its own words, and
+    /// "User canceled" (-128) is no error at all.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn what_osascript_refuses_is_reported_and_a_cancel_is_not() {
+        assert_eq!(run("error number -128").unwrap(), None);
+        let error = run("error \"no panel\" number 7").unwrap_err().to_string();
+        assert!(
+            error.starts_with("The file dialog failed: ") && error.ends_with("no panel (7)"),
+            "{error}"
+        );
     }
 }

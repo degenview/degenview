@@ -222,6 +222,18 @@ mod tests {
         dir
     }
 
+    pub(super) fn release_without_asset() -> crate::service::update::check::Release {
+        crate::service::update::check::Release {
+            tag: "v9.9.9".to_owned(),
+            version: "9.9.9".to_owned(),
+            url: String::new(),
+            asset: None,
+            manual_only: None,
+            notes_asset: None,
+            notes: None,
+        }
+    }
+
     #[test]
     fn a_checksum_mismatch_or_short_body_is_rejected() {
         let asset = |size, sha256: &str| ReleaseAsset {
@@ -233,8 +245,15 @@ mod tests {
         // sha256("abc")
         let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         assert!(verify(b"abc", &asset(3, abc)).is_ok());
-        assert!(verify(b"abd", &asset(3, abc)).is_err());
-        assert!(verify(b"ab", &asset(3, abc)).is_err());
+        assert_eq!(
+            verify(b"abd", &asset(3, abc)).unwrap_err().to_string(),
+            "The download does not match its published checksum."
+        );
+        // The length is looked at first.
+        assert_eq!(
+            verify(b"ab", &asset(3, abc)).unwrap_err().to_string(),
+            "The download is incomplete."
+        );
     }
 
     use std::io;
@@ -264,7 +283,10 @@ mod tests {
         let (root, current, new, old) = swap_fixture("swap-first");
         let refuse = |_: &Path, _: &Path| Err(io::Error::other("busy"));
         let error = swap_paths(&current, &new, &old, &refuse).unwrap_err();
-        assert!(error.contains("move the current app aside"), "{error}");
+        assert_eq!(
+            error.to_string(),
+            "Could not move the current app aside: busy"
+        );
         assert_eq!(fs::read_to_string(&current).unwrap(), "old");
         let _ = fs::remove_dir_all(root);
     }
@@ -275,11 +297,11 @@ mod tests {
         // The new copy has gone missing: only the move into place fails.
         fs::remove_file(&new).unwrap();
         let error = swap_paths(&current, &new, &old, &|from, to| fs::rename(from, to)).unwrap_err();
-        assert!(
-            error.starts_with("Could not install the new app"),
-            "{error}"
+        let system = fs::rename(&new, root.join("elsewhere")).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("Could not install the new app: {system}")
         );
-        assert!(!error.contains("Putting the old one back"), "{error}");
         assert_eq!(fs::read_to_string(&current).unwrap(), "old");
         let _ = fs::remove_dir_all(root);
     }
@@ -297,12 +319,14 @@ mod tests {
             }
         };
         let error = swap_paths(&current, &new, &old, &rename).unwrap_err();
-        assert!(
-            error.contains("no space") && error.contains("denied"),
-            "{error}"
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "Could not install the new app: no space. Putting the old one back failed too (denied). It is at {}: move it to {} to get it back.",
+                old.display(),
+                current.display()
+            )
         );
-        assert!(error.contains(&old.display().to_string()), "{error}");
-        assert!(error.contains(&current.display().to_string()), "{error}");
         assert!(!current.exists());
         assert_eq!(fs::read_to_string(&old).unwrap(), "old");
         let _ = fs::remove_dir_all(root);
@@ -318,7 +342,14 @@ mod tests {
         let _ = new;
         fs::rename(&current, &old).unwrap();
         let error = keep_only_copy(&staging, &current).unwrap_err();
-        assert!(error.contains("previous version"), "{error}");
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "DegenView is missing from {} and the previous version is in {}. Move it back, then try the update again.",
+                current.display(),
+                staging.join("old").display()
+            )
+        );
         // No staging folder at all: nothing to protect.
         assert!(keep_only_copy(&root.join("nothing"), &current).is_ok());
         let _ = fs::remove_dir_all(root);

@@ -563,4 +563,27 @@ mod tests {
         );
         assert!(!line.contains("open"), "{line}");
     }
+
+    /// Refused before anything is asked of GitHub or written to disk.
+    #[test]
+    fn a_release_without_a_download_is_refused_in_these_words() {
+        let app = Path::new("/nonexistent/DegenView.app");
+        let error = prepare(app, &super::super::tests::release_without_asset(), &|_| {
+            panic!("nothing starts")
+        })
+        .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "This release has no download for this computer."
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_running_test_binary_is_not_in_a_bundle() {
+        assert_eq!(
+            install_target().unwrap_err().to_string(),
+            "DegenView is not running from an app bundle."
+        );
+    }
 }

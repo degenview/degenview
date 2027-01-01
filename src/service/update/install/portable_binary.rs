@@ -566,10 +566,24 @@ mod tests {
     fn a_development_build_or_unwritable_folder_is_not_installable() {
         let root = scratch("exe-target");
         let exe = root.join("degenview.exe");
-        assert_eq!(target_for(&exe, Path::new("/elsewhere")), Ok(exe.clone()));
+        assert_eq!(target_for(&exe, Path::new("/elsewhere")).unwrap(), exe);
         // Under the source tree: `cargo run`.
-        assert!(target_for(&exe, &root).is_err());
-        assert!(target_for(&root.join("missing").join("degenview.exe"), Path::new("/x")).is_err());
+        assert_eq!(
+            target_for(&exe, &root).unwrap_err().to_string(),
+            "A development build does not update itself."
+        );
+        let missing = root.join("missing");
+        let advice = if cfg!(windows) {
+            "Move DegenView to a folder you own, such as Documents."
+        } else {
+            "Install DegenView in a folder you own, such as ~/.local/bin."
+        };
+        assert_eq!(
+            target_for(&missing.join("degenview.exe"), Path::new("/x"))
+                .unwrap_err()
+                .to_string(),
+            format!("{} is not writable. {advice}", missing.display())
+        );
         let _ = fs::remove_dir_all(root);
     }
 
@@ -591,7 +605,35 @@ mod tests {
     #[test]
     fn the_running_test_binary_is_a_development_build() {
         let error = install_target().unwrap_err();
-        assert!(error.contains("development build"), "{error}");
+        assert_eq!(
+            error.to_string(),
+            "A development build does not update itself."
+        );
+    }
+
+    #[test]
+    fn what_cannot_be_prepared_or_reopened_is_reported_in_these_words() {
+        let exe = Path::new("/nonexistent/degenview");
+        let error = prepare(exe, &super::super::tests::release_without_asset(), &|_| {
+            panic!("nothing starts")
+        })
+        .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "This release has no download for this computer."
+        );
+        let root = scratch("reopen");
+        let gone = Prepared {
+            exe: root.join("absent"),
+            staging: root.join("staging"),
+            new_exe: root.join("new"),
+        };
+        let system = std::process::Command::new(&gone.exe).spawn().unwrap_err();
+        assert_eq!(
+            relaunch(&gone).unwrap_err().to_string(),
+            format!("Updated, but could not restart: {system}. Reopen DegenView.")
+        );
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]
@@ -782,8 +824,11 @@ mod tests {
         let waited = wait_for_pid(stays.id(), 300);
         let _ = stays.kill();
         let _ = stays.wait();
-        assert_eq!(waited, Err(predecessor_running().to_owned()));
+        assert_eq!(
+            waited.unwrap_err().to_string(),
+            "The previous DegenView is still running. Close it, then open DegenView again."
+        );
         // A pid that is gone (the child just killed and reaped) is fine.
-        assert_eq!(wait_for_pid(stays.id(), 300), Ok(()));
+        assert!(wait_for_pid(stays.id(), 300).is_ok());
     }
 }
