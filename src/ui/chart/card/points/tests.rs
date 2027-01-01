@@ -35,7 +35,7 @@ fn picking() -> Harness {
 fn wait_for_panes(harness: &mut Harness, count: usize, script: u64) {
     wait_until("the script's pane never ran", || {
         harness.draw();
-        harness.card.pane_ids.len() == count && harness.card.pine_status(script).is_some()
+        harness.card.panes.ids.len() == count && harness.card.pine_status(script).is_some()
     });
 }
 
@@ -400,7 +400,7 @@ fn a_pane_squeezed_beside_a_maximized_one_takes_no_click() {
     wait_for_panes(&mut harness, 2, other);
     harness.pane_button(other, crate::ui::chart::buttons::PaneAction::ToggleMaximize);
     harness.draw();
-    assert_eq!(harness.card.maximized_pane, Some(other));
+    assert_eq!(harness.card.panes.maximized, Some(other));
     let width = harness.card.probe.expect("a plot").plot.center().x;
     for y in (0..harness.size.y as i32).step_by(4) {
         click(&mut harness, Pos2::new(width, y as f32));
@@ -534,7 +534,7 @@ fn a_pane_with_nothing_drawn_gives_no_price() {
     let asked = harness.card.add_pine_instance(None, "Nothing", source);
     harness.card.set_setup_view(asking(Some(asked)));
     wait_for_panes(&mut harness, 1, asked);
-    assert_eq!(harness.card.pane_ids, [asked]);
+    assert_eq!(harness.card.panes.ids, [asked]);
     // The pane is there from the start; one more frame lays the run's values in it.
     harness.draw();
     let plot = harness.card.probe.expect("a plot").plot;
@@ -558,7 +558,7 @@ fn asking_a_drawn_pane(axes: PointAxes) -> (Harness, Pos2) {
     view.pick.as_mut().expect("a pick").axes = axes;
     harness.card.set_setup_view(view);
     wait_for_panes(&mut harness, 1, asked);
-    assert_eq!(harness.card.pane_ids, [asked]);
+    assert_eq!(harness.card.panes.ids, [asked]);
     // The pane is there from the start; one more frame lays the run's values in it.
     harness.draw();
     let plot = harness.card.probe.expect("a plot").plot;
@@ -608,7 +608,7 @@ fn a_time_is_picked_on_a_pane_that_has_no_price_scale() {
     view.pick.as_mut().expect("a pick").axes = PointAxes::Time("t".into());
     harness.card.set_setup_view(view);
     wait_for_panes(&mut harness, 1, asked);
-    assert_eq!(harness.card.pane_ids, [asked]);
+    assert_eq!(harness.card.panes.ids, [asked]);
     // The pane is there from the start; one more frame lays the run's values in it.
     harness.draw();
     let plot = harness.card.probe.expect("a plot").plot;
@@ -783,7 +783,7 @@ fn the_crosshair_takes_the_magnet_with_a_dragged_price_point() {
     harness.card.set_marked_script(Some(id));
     harness.draw();
     harness.magnet = crate::model::MagnetMode::Strong;
-    let view = harness.card.drawn.clone().expect("drawn view");
+    let view = harness.card.last.view.clone().expect("drawn view");
     let slot = view.end - 10;
     let from = Pos2::new(view.slots().centre(slot as f64), view.scale().y(level));
     harness.pointer = Some(from);

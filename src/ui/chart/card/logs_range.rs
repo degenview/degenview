@@ -39,12 +39,12 @@ impl ChartCard {
     /// The bars the logs pane is listing (open times, both ends included), if it is limiting them.
     #[cfg(test)]
     pub fn logs_range(&self) -> Option<(i64, i64)> {
-        self.logs_range
+        self.marks.logs
     }
 
     /// Shows the band over the bars the logs pane lists, or takes it away.
     pub fn set_logs_range(&mut self, range: Option<(i64, i64)>) {
-        self.logs_range = range;
+        self.marks.logs = range;
     }
 
     /// "Drag over the bars" mode: the candle under the pointer is outlined, a drag paints the band
@@ -134,7 +134,7 @@ impl ChartCard {
         _style: &CanvasStyle,
         main_visible: bool,
     ) {
-        let Some((from_ms, to_ms)) = self.logs_range else {
+        let Some((from_ms, to_ms)) = self.marks.logs else {
             return;
         };
         let (from, to) = (from_ms.min(to_ms), from_ms.max(to_ms));

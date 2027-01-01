@@ -177,6 +177,7 @@ pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use press_claim::PressClaim;
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
+pub use replay::ReplayGap;
 use scripts::{
     draw_script_pane, own_scale, pane_labels, pane_price_format, pane_tag_label,
     readable_pane_scale,
@@ -352,33 +353,15 @@ impl SeriesLine {
     }
 }
 
-/// A replay that starts before all the candles a chart holds.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ReplayGap {
-    /// Older candles are being fetched.
-    Loading,
-    /// The market or the chart's history does not reach that far.
-    Unavailable,
-}
-
+/// A chart's state. What belongs together is kept together, in the module that works with it
+/// (`market`, `replay`, `events`, `alerts` and so on); what several of them share is here.
+#[derive(Default)]
 pub struct ChartCard {
-    /// The places the market last drawn is quoted in (`DataSource::quoted_decimals`).
-    quoted_decimals: Option<u8>,
-    /// Whether the market last drawn is written in units (`DataSource::quoted_in_units`).
-    quoted_in_units: bool,
-    /// What one point of the market last drawn is worth (`DataSource::money_point_value`), which
-    /// a position drawing sizes by.
-    money_point_value: f64,
+    /// What the market last drawn is, as the workspace describes it.
+    market: market::MarketFacts,
     appearance: ChartAppearance,
-    /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
-    /// size of, and what Select portion maps a selection from.
-    body_rect: Rect,
-    /// How wide the price axis was at the last frame, in points (0 while no plot is drawn): the
-    /// header, drawn after the body over the plot, keeps its trade pills left of the axis.
-    axis_width: f32,
-    /// The change the header names beside the title, set by the live frame alone: a snapshot
-    /// paints through the same painter and must leave it be.
-    bar_change: Option<BarChange>,
+    /// Where the parts of the last frame stood.
+    last: last_frame::LastFrame,
     /// How much of the plot's top the header covers: the price scale starts below it, and what
     /// anchors to the plot's top (readouts, tags) sits under it. A snapshot has no header.
     top_inset: f32,
@@ -387,63 +370,20 @@ pub struct ChartCard {
     /// Pine Studio's preview: its header has nothing that acts on a workspace (no drag handle, no
     /// watchlist star), and its market title opens the market picker.
     preview: bool,
-    /// How far down the last frame's status line and legend reached.
-    readouts_bottom: std::cell::Cell<f32>,
-    /// Whether the header last drawn needed a second row.
-    header_wraps: std::cell::Cell<bool>,
-    /// Where the header's buttons stood when it was last drawn; it is drawn over the plot.
-    header_controls: std::cell::RefCell<Vec<Rect>>,
-    /// Where the navigation and pane buttons stand on the plot this frame.
-    plot_controls: Vec<Rect>,
-    /// The plus button on the crosshair's level, as last painted.
-    plus: Option<PlusButton>,
-    /// The level of the plus button whose menu is up.
-    plus_held: Option<PlusSpot>,
-    plus_press: PressClaim,
+    /// How the header was last drawn.
+    header: header::HeaderState,
+    /// The plus button on the crosshair's level.
+    plus: plus_button::PlusState,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
     series: Vec<SeriesLine>,
-    /// During replay, the last time the lines may reach.
-    series_cutoff: Option<i64>,
-    /// During replay, when the replayed bar is over: compared markets show nothing that had not
-    /// happened by then.
-    replay_end: Option<i64>,
-    /// Why a replay leaves the plot with nothing, to say so in its place.
-    replay_gap: Option<ReplayGap>,
-    /// The dividends and splits of the stock shown, handed in by the workspace.
-    actions: Option<Arc<degenview_fundamentals::CorporateActions>>,
-    /// The stock's company and filings, and the results releases worked out from them once.
-    company: Option<Arc<degenview_fundamentals::CompanyFilings>>,
-    results: Vec<degenview_fundamentals::ResultsRelease>,
-    /// The economic releases of every economy, and the ones this market's chart marks. Set each
-    /// frame.
-    releases: Option<std::sync::Arc<Vec<degenview_calendar::EconomicEvent>>>,
-    release_countries: Vec<&'static str>,
-    /// The newest story about the market, where this chart marks it. Set each frame.
-    latest_news: Option<degenview_market_core::news::Article>,
-    /// What the news marker's popover asked for.
-    news_requested: Option<events::NewsRequest>,
-    /// A marker's menu asked for the Events page of the settings.
-    events_settings_requested: bool,
-    /// Whether this chart has the "Go to" button: the workspace's charts do, a preview does not.
-    offers_go_to: bool,
-    /// The "Go to" button was clicked, until the workspace reads it.
-    go_to_requested: bool,
-    /// A jump refitted a price scale the user had placed: the next frame places it again, on
-    /// what it then draws.
-    pin_prices: bool,
-    /// The day a marker's popover asked to see the calendar at, until the workspace reads it.
-    calendar_requested: Option<i64>,
-    /// The event marker a click pinned open. View state, not saved.
-    event_pin: Option<crate::model::chart::events::MarkerKey>,
-    /// Where the event markers were at the last frame: a press there is a marker's, not the
-    /// chart's.
-    event_hits: Vec<Rect>,
-    marker_press: PressClaim,
-    /// What an event popover's button asked the Financials window for, until the workspace takes
-    /// it.
-    financials_requested: Option<crate::ui::fundamentals::financials::Place>,
+    /// How far a replay lets the chart see.
+    replay: replay::ReplayLimits,
+    /// The market's events and the markers that stand for them.
+    events: events::EventState,
+    /// The "Go to" button and the jump it makes.
+    go_to: go_to::GoToState,
     /// The markets compared on this chart: their configuration and candles, handed in by the
     /// workspace. Drawn under the main series on the chart's own time axis.
     overlay: overlays::OverlayState,
@@ -452,17 +392,10 @@ pub struct ChartCard {
     viewport: ChartViewport,
     /// The drag in progress, if one began on this chart.
     gesture: Option<navigation::ActiveGesture>,
-    /// Whether the view reached the oldest bar the chart holds, so older ones are wanted.
-    near_oldest: bool,
-    /// The bars at the last frame: how far the newest one has moved since is how far a view that
-    /// does not show it has to move to stay on the same bars.
-    bars_seen: Option<navigation::BarsSeen>,
-    /// The horizontal viewport as this frame's input found it, to tell what the user changed.
-    sync_baseline: Option<crate::model::chart::viewport::HorizontalViewport>,
-    /// What the user's navigation changed this frame, for the workspace to hand to linked charts.
-    sync_change: Option<crate::model::chart::sync::HorizontalChange>,
-    /// Where the plot last drawn lay, for [`Self::plot_map`].
-    drawn: Option<ViewGeometry>,
+    /// The series the viewport counts in, as the last frame drew it.
+    bars_drawn: navigation::BarsDrawn,
+    /// This chart's side of linked navigation.
+    sync: sync::SyncState,
     /// What the last frame drew, for the tests that drive the chart by pointer.
     #[cfg(test)]
     probe: Option<Probe>,
@@ -482,10 +415,8 @@ pub struct ChartCard {
     preview_inputs: HashMap<String, InputValue>,
     /// The instances' runs: the latest output, failure and logs of each, run in the background.
     pine: ChartRuns,
-    /// The last output each script pane drew while its script was shown, by instance id. A hidden
-    /// script does not run, but its pane keeps the scale its drawings are laid on, so they stay
-    /// where they were drawn (TradingView keeps drawing them).
-    pane_scales: HashMap<u64, Arc<VisualOutput>>,
+    /// The script panes under the price chart.
+    panes: panes::Panes,
     /// What a click on a candle is for while the chart is in "click a candle" mode.
     pick_kind: overlay::PickKind,
     /// The bars a price-based chart type constructed from the candles, kept until the candles or
@@ -493,11 +424,6 @@ pub struct ChartCard {
     constructed: Option<Arc<ConstructedSeries>>,
     /// The workspace's timeframe, for the watermark.
     timeframe: Option<Timeframe>,
-    /// Whether the market has volume at the timeframe asked for
-    /// ([`DataSource::provides_volume`]), told by the fetch that asks.
-    market_volume: bool,
-    /// The user's series on the chart has had nothing new for longer than it says it may.
-    stale: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
     /// The width table of the bars measured last (Volume Candles), shared by every pass that
@@ -506,34 +432,11 @@ pub struct ChartCard {
     /// The built-in indicators of the bars last painted. Behind a lock for painting, which only
     /// reads the card.
     indicator_cache: std::sync::Mutex<IndicatorCache>,
-    /// The time the forming bar has left, which the workspace works out each frame from the
-    /// chart's data and the clock. The card draws it and never looks at either.
-    countdown: Option<Countdown>,
     /// Whether the chart's price scale grows downward. The workspace pushes it each frame
     /// ([`Self::set_scale_inverted`]); a chart's own state, never a template's.
     scale_inverted: bool,
-    /// The extended-hours price of a stock, which the workspace reads from the quote book.
-    /// Drawn as a second price tag; not part of a replayed chart.
-    extended: Option<ExtendedQuote>,
-    /// What a stock is listed as (company, exchange), which the workspace reads from its listing
-    /// book. Names the market in the header, as TradingView does.
-    listing: Option<StockListing>,
-    /// The script pane that fills the chart, if one does. View state, not saved.
-    maximized_pane: Option<u64>,
-    /// The scripts that had a pane at the last frame, top to bottom.
-    pane_ids: Vec<u64>,
-    /// The line between panes being dragged. View state, not saved.
-    pane_drag: Option<pane_divider::PaneDrag>,
-    /// The time a vertical cursor line is locked at (context menu). View state, not saved: it is
-    /// not a drawing, and it follows neither templates nor linked charts.
-    time_lock: Option<i64>,
-    /// The bars the logs pane lists, shown as a band. View state, not saved.
-    logs_range: Option<(i64, i64)>,
-    /// The bar "Scroll to bar" went to and when: a marker shown for a few seconds. View state.
-    bar_marker: Option<(i64, std::time::Instant)>,
-    /// Where the view was before a scroll the workspace made outside a frame, until the next frame
-    /// measures the change for linked charts.
-    scroll_from: Option<crate::model::chart::viewport::HorizontalViewport>,
+    /// The marks the chart was given at a time.
+    marks: marks::TimeMarks,
     /// The Zoom In tool: armed state, the rectangle being dragged, the views to zoom out to.
     /// View state, never saved.
     zoom: zoom_rect::ZoomTool,
@@ -551,73 +454,29 @@ pub struct ChartCard {
     dot_shown: bool,
     /// What the Demonstration cursor drew and has not yet faded. View state, never saved.
     demo: crate::model::cursor::demo::Marks,
-    /// The option behind the values tooltip on long press, pushed each frame.
-    values_tooltip: bool,
-    /// Where the current press stands on its way to the tooltip.
-    hold: values_tooltip::Hold,
-    /// How many bars the newest end has moved by since this card began, whatever the view showed:
-    /// up as bars arrive, down as a replay cuts them. What a stored view is translated by (see
-    /// [`zoom_rect::ViewStep`]).
-    arrivals: i64,
-    /// Which series the viewport's offset counts in; moves when that changes meaning.
-    series_epoch: u64,
-    /// The construction the card last drew, to notice one being edited. View state.
-    drawn_series: Option<Construction>,
-    /// Table view is open on this chart: build its feed each frame something changes.
-    table_wanted: bool,
-    table_feed: Option<Arc<crate::model::chart::table::TableFeed>>,
-    /// Fingerprint of what `table_feed` was built from.
-    table_stamp: u64,
-    /// The price alerts to draw as lines (the workspace fills them each frame), and the tag
-    /// right-clicked since the last request was read.
-    alert_lines: Vec<crate::model::alert::line::AlertLine>,
-    alert_menu: Option<lines::LineMenu>,
-    /// The market the alert tags are dragged on, and the tags dropped on a new level since the
-    /// workspace last took them.
-    alert_market: lines::Market,
-    alert_moves: Vec<lines::AlertMove>,
+    /// The values tooltip on long press.
+    hold: values_tooltip::HoldState,
+    /// The feed of this chart's Table view.
+    table: table::TableState,
+    /// The price alerts drawn as lines.
+    alerts: alerts::AlertTags,
     /// Pane buttons that change the chart's scripts, until the workspace takes them.
     script_commands: Vec<crate::model::pine::command::ScriptCommand>,
     /// What the workspace shows of scripts being set up from the chart.
     setup: SetupView,
-    setup_events: Vec<SetupEvent>,
+    /// The points a script is set by on the chart, and what was done to them.
+    points: points::PointState,
     declarations: Declarations,
-    /// The indicator legend: folded away by its toggle, where it took the pointer last frame, the
-    /// indicator menu it asked for, and the script whose settings are up.
-    legend_collapsed: bool,
-    legend_covered: Vec<Rect>,
-    legend_press: PressClaim,
-    #[cfg(test)]
-    legend_toggle: Option<Rect>,
-    /// The menu a row asked for: an indicator's, or the status line's.
-    indicator_menu: Option<(Option<IndicatorKey>, Pos2)>,
-    /// This frame's click that no drawing was under: it selects or removes the indicator there.
-    indicator_click: Option<(Pos2, Click)>,
-    /// Whether the pointer lifts a source to the front this frame, and the one lifted last.
-    raising: Raising,
-    raised: Option<Source>,
-    configuring: Option<u64>,
+    /// The indicator legend.
+    legend: legend::LegendState,
+    /// What the pointer does with the indicators it is on.
+    pointed: source_order::Pointed,
     /// The highest instance id this card has given out.
     last_instance_id: u64,
-    selected_indicator: Option<IndicatorKey>,
-    /// The script whose points show.
-    marked: Option<u64>,
-    marker_drag: Option<points::MarkerDrag>,
-    /// The pointer's shape over a marked point this frame.
-    marker_cursor: Option<egui::CursorIcon>,
-    point_moves: Vec<PointMove>,
-    /// The alerts whose pill is open (the rest show only their arrow), and the ones deleted from
-    /// their pill since the workspace last took them. Never saved.
-    alert_open: std::collections::HashSet<crate::model::alert::AlertId>,
-    alert_deletes: Vec<crate::model::alert::AlertId>,
-    /// Whether the corner carries the price-scale menu (a script preview has none), and the mode
-    /// picked from it since the workspace last took it.
-    scale_menu: bool,
-    scale_request: Option<ScalePick>,
-    /// The hours the candles drawn cover, which the workspace sets with each fetch, and the ones
-    /// picked from the corner menu since it last took them.
+    /// The menus in the chart's corner.
+    corner: context::CornerMenus,
+    /// The hours the candles drawn cover, which the workspace sets with each fetch.
     session: SessionMode,
-    session_request: Option<SessionMode>,
 }
 
 /// The bars a price-based type built, with what they were built from.
@@ -632,133 +491,6 @@ struct ConstructedSeries {
 /// The instance the Pine Studio's single-script preview chart runs.
 pub const PREVIEW_INSTANCE: u64 = 0;
 
-impl Default for ChartCard {
-    fn default() -> Self {
-        Self {
-            quoted_decimals: None,
-            quoted_in_units: false,
-            money_point_value: 1.0,
-            appearance: ChartAppearance::default(),
-            body_rect: Rect::ZERO,
-            axis_width: 0.0,
-            bar_change: Default::default(),
-            top_inset: 0.0,
-            closable: false,
-            preview: false,
-            readouts_bottom: Default::default(),
-            header_wraps: Default::default(),
-            header_controls: Default::default(),
-            plot_controls: Vec::new(),
-            plus: None,
-            plus_held: None,
-            plus_press: PressClaim::default(),
-            title: None,
-            series: Vec::new(),
-            series_cutoff: None,
-            replay_end: None,
-            replay_gap: None,
-            actions: None,
-            company: None,
-            results: Vec::new(),
-            event_pin: None,
-            releases: None,
-            release_countries: Vec::new(),
-            latest_news: None,
-            news_requested: None,
-            events_settings_requested: false,
-            offers_go_to: false,
-            go_to_requested: false,
-            pin_prices: false,
-            calendar_requested: None,
-            event_hits: Vec::new(),
-            marker_press: PressClaim::default(),
-            financials_requested: None,
-            overlay: overlays::OverlayState::default(),
-            viewport: ChartViewport::default(),
-            gesture: None,
-            bars_seen: None,
-            near_oldest: false,
-            sync_baseline: None,
-            sync_change: None,
-            drawn: None,
-            #[cfg(test)]
-            probe: None,
-            script_extent: OverlayExtent::default(),
-            layer: DrawingLayer::default(),
-            paper: PaperCardState::default(),
-            live: Default::default(),
-            instances: Vec::new(),
-            preview_inputs: HashMap::new(),
-            pine: ChartRuns::default(),
-            pane_scales: HashMap::new(),
-            pick_kind: overlay::PickKind::default(),
-            constructed: None,
-            timeframe: None,
-            market_volume: true,
-            stale: false,
-            time_axis: Default::default(),
-            width_cache: Default::default(),
-            indicator_cache: Default::default(),
-            countdown: None,
-            scale_inverted: false,
-            extended: None,
-            listing: None,
-            maximized_pane: None,
-            pane_ids: Vec::new(),
-            pane_drag: None,
-            time_lock: None,
-            bar_marker: None,
-            logs_range: None,
-            scroll_from: None,
-            zoom: zoom_rect::ZoomTool::default(),
-            zoom_exact: 0.0,
-            wheel_zoom: None,
-            snapshot_select: false,
-            cursor: crate::model::CursorMode::default(),
-            dot_shown: false,
-            demo: Default::default(),
-            values_tooltip: true,
-            hold: Default::default(),
-            arrivals: 0,
-            series_epoch: 0,
-            drawn_series: None,
-            table_wanted: false,
-            table_feed: None,
-            table_stamp: 0,
-            alert_lines: Vec::new(),
-            alert_menu: None,
-            alert_market: lines::Market::default(),
-            alert_moves: Vec::new(),
-            script_commands: Vec::new(),
-            setup: SetupView::default(),
-            setup_events: Vec::new(),
-            declarations: Declarations::default(),
-            legend_collapsed: false,
-            legend_covered: Vec::new(),
-            legend_press: PressClaim::default(),
-            #[cfg(test)]
-            legend_toggle: None,
-            indicator_menu: None,
-            indicator_click: None,
-            raising: Raising::default(),
-            raised: None,
-            configuring: None,
-            last_instance_id: 0,
-            selected_indicator: None,
-            marked: None,
-            marker_drag: None,
-            marker_cursor: None,
-            point_moves: Vec::new(),
-            alert_open: std::collections::HashSet::new(),
-            alert_deletes: Vec::new(),
-            scale_menu: true,
-            scale_request: None,
-            session: SessionMode::Regular,
-            session_request: None,
-        }
-    }
-}
-
 impl ChartCard {
     pub fn appearance(&self) -> ChartAppearance {
         self.appearance
@@ -770,8 +502,8 @@ impl ChartCard {
     pub fn price_format(&self) -> PriceFormat {
         let pinned = self.appearance.price_format();
         PriceFormat {
-            decimals: pinned.decimals.or(self.quoted_decimals),
-            in_units: self.quoted_in_units,
+            decimals: pinned.decimals.or(self.market.quoted_decimals),
+            in_units: self.market.quoted_in_units,
             ..pinned
         }
     }
@@ -815,7 +547,7 @@ impl ChartCard {
     /// How many evaluated scripts draw in panes under the price chart. A pending script claims no
     /// pane until its compiled declaration says it needs one.
     pub fn pane_count(&self) -> usize {
-        self.pane_ids.len()
+        self.panes.ids.len()
     }
 
     pub fn set_timeframe(&mut self, timeframe: Timeframe) {
@@ -851,7 +583,7 @@ impl ChartCard {
     ) -> Option<session_menu::SessionButton> {
         let offered = source.session_choices(symbol);
         let intraday = self.timeframe.is_some_and(Timeframe::is_intraday);
-        (self.scale_menu && intraday && !offered.is_empty()).then_some(
+        (self.corner.shown && intraday && !offered.is_empty()).then_some(
             session_menu::SessionButton {
                 shown: self.session,
                 offered,
@@ -875,24 +607,24 @@ impl ChartCard {
     }
 
     pub fn set_countdown(&mut self, countdown: Option<Countdown>) {
-        self.countdown = countdown;
+        self.market.countdown = countdown;
     }
 
     /// The extended-hours price to show beside the chart's own, or `None` inside the regular
     /// session and for a market without one.
     pub fn set_extended_quote(&mut self, extended: Option<ExtendedQuote>) {
-        self.extended = extended;
+        self.market.extended = extended;
     }
 
     /// What the chart's stock is listed as, once the workspace knows.
     pub fn set_listing(&mut self, listing: Option<StockListing>) {
-        self.listing = listing;
+        self.market.listing = listing;
     }
 
     /// The market's name in the header: an explicit title, else a stock's company, else the
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
-        match (&self.title, &self.listing) {
+        match (&self.title, &self.market.listing) {
             (None, Some(listing)) if source.is_named_by_listing(symbol) => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
@@ -909,6 +641,7 @@ impl ChartCard {
             return Vec::new();
         };
         let exchange = self
+            .market
             .listing
             .as_ref()
             .and_then(|listing| listing.exchange.as_deref())
@@ -929,23 +662,21 @@ impl ChartCard {
     /// How late the newest price of `symbol` is, to be marked on its chart; `None` for a market
     /// published as it trades, and while a replay cuts the series.
     pub fn shown_delay(&self, symbol: &str, source: DataSource) -> Option<std::time::Duration> {
-        source
-            .data_delay(symbol)
-            .filter(|_| self.series_cutoff.is_none())
+        source.data_delay(symbol).filter(|_| !self.replay.cuts())
     }
 
     pub fn set_stale(&mut self, stale: bool) {
-        self.stale = stale;
+        self.market.stale = stale;
     }
 
     /// Whether the chart says its data is old; not while a replay cuts the series.
     pub fn shown_stale(&self) -> bool {
-        self.stale && self.series_cutoff.is_none()
+        self.market.stale && !self.replay.cuts()
     }
 
     /// What of the extended price this chart shows: nothing while a replay cuts the series.
     pub fn shown_extended_quote(&self) -> Option<ExtendedQuote> {
-        self.extended.filter(|_| self.series_cutoff.is_none())
+        self.market.extended.filter(|_| !self.replay.cuts())
     }
 
     /// The change across the candles on screen as (price, percent), by the same window the plot
@@ -1041,12 +772,12 @@ impl ChartCard {
 
     /// Says whether the market has volume at the timeframe now asked for.
     pub fn set_market_volume(&mut self, has_volume: bool) {
-        self.market_volume = has_volume;
+        self.market.has_volume = has_volume;
     }
 
     /// Whether the chart's market, of `source`, has volume to draw.
     pub fn has_volume(&self, source: DataSource) -> bool {
-        source.reports_volume() && self.market_volume
+        source.reports_volume() && self.market.has_volume
     }
 
     /// The chart type drawn for `source`: the selected one, else candles when the market cannot
@@ -1160,24 +891,6 @@ impl ChartCard {
         self.series = series;
     }
 
-    pub fn set_series_cutoff(&mut self, cutoff: Option<i64>) {
-        // A replay start picked in history leaves the plot empty past its newest bar. With the
-        // bars back that would be empty space in the middle of the present.
-        let lifted = cutoff.is_none() && self.series_cutoff.is_some();
-        if lifted && self.viewport.horizontal.right_offset < 0.0 {
-            self.viewport.horizontal.follow_latest();
-        }
-        self.series_cutoff = cutoff;
-    }
-
-    pub fn set_replay_end(&mut self, end_ms: Option<i64>) {
-        self.replay_end = end_ms;
-    }
-
-    pub fn set_replay_gap(&mut self, gap: Option<ReplayGap>) {
-        self.replay_gap = gap;
-    }
-
     /// The name in the header: the explicit title, else the market's own symbol.
     fn display_title(&self, symbol: &str, source: DataSource) -> String {
         self.title
@@ -1187,7 +900,7 @@ impl ChartCard {
 
     /// A line's points up to the replay cutoff.
     fn series_points<'a>(&self, line: &'a SeriesLine) -> impl Iterator<Item = &'a Kline> + use<'a> {
-        let cutoff = self.series_cutoff;
+        let cutoff = self.replay.cutoff;
         line.candles
             .iter()
             .take_while(move |candle| cutoff.is_none_or(|cutoff| candle.open_time <= cutoff))
@@ -1228,7 +941,7 @@ impl ChartCard {
     /// Whether the view is within two screens of the oldest bar the chart holds, early enough for
     /// the next page to arrive before the user scrolls onto it.
     pub fn near_oldest_bar(&self) -> bool {
-        self.near_oldest
+        self.last.near_oldest
     }
 
     /// The scroll position and hand-placed price range a layout keeps.
@@ -1297,6 +1010,7 @@ impl ChartCard {
     }
 }
 
+mod alerts;
 mod bar_colors;
 mod bar_marker;
 mod body;
@@ -1313,19 +1027,24 @@ mod go_to;
 mod header;
 pub(in crate::ui) mod header_buttons;
 mod indicator_hit;
+mod last_frame;
 mod legend;
 mod legend_change;
 mod live_overlays;
+mod market;
+mod marks;
 mod navigation;
 mod overlay_card;
 mod overlays;
 mod paint;
 mod pane_divider;
+mod panes;
 mod plot_map;
 mod plus_button;
 mod points;
 mod press_claim;
 mod price_scale;
+mod replay;
 mod scripts;
 mod session_shade;
 mod snapshot;

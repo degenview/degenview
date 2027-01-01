@@ -301,7 +301,8 @@ impl ChartCard {
             })
             .collect();
         let maximized = self
-            .maximized_pane
+            .panes
+            .maximized
             .filter(|id| pane_specs.iter().any(|pane| pane.id == *id));
         let time_axis_height = style.time_axis_height();
         // What stays above a maximized pane: the header, drawn over the card's top, and the time

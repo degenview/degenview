@@ -128,7 +128,7 @@ impl ChartCard {
         if let Some(text) = &pick.prompt
             && prompt::show(ui, chart_id, chart, text)
         {
-            self.setup_events.push(SetupEvent::PromptClosed);
+            self.points.answers.push(SetupEvent::PromptClosed);
         }
         if pick.pane.is_none() {
             paint_pane_hint(painter, layout, &pick);
@@ -165,7 +165,7 @@ impl ChartCard {
             self.price_format().picked(surface.scale.price(at.y))
         };
         if price.is_finite() {
-            self.setup_events.push(SetupEvent::Picked {
+            self.points.answers.push(SetupEvent::Picked {
                 time_ms: anchor.time_ms,
                 price,
             });

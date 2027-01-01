@@ -254,7 +254,7 @@ impl ChartCard {
     /// The candles of `overlay`'s market that may be seen: all of them live, in a replay those
     /// that were over by its moment.
     fn shown_candles<'f>(&self, overlay: &ChartOverlay, feed: &'f OverlayFeed) -> &'f [Kline] {
-        let Some(end) = self.replay_end else {
+        let Some(end) = self.replay.end else {
             return &feed.candles;
         };
         let timeframe = self.feed_timeframe();

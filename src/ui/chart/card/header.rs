@@ -10,10 +10,19 @@ const TITLE_ROW: f32 = 2.0 * header_buttons::TITLE_LINE;
 /// How far the star's own margins eat into the row's gaps, on each side of it.
 const STAR_TUCK: f32 = 3.0;
 
+/// How the header was last drawn. Cells: the header only reads the card.
+#[derive(Default)]
+pub(super) struct HeaderState {
+    /// Whether it needed a second row.
+    pub(super) wraps: std::cell::Cell<bool>,
+    /// Where its buttons stood; it is drawn over the plot.
+    pub(super) controls: std::cell::RefCell<Vec<Rect>>,
+}
+
 impl ChartCard {
     /// How high the header stands: a second row only where the last one drawn needed it.
     pub fn header_height(&self) -> f32 {
-        if self.header_wraps.get() {
+        if self.header.wraps.get() {
             HEADER_TWO_ROWS
         } else {
             HEADER_HEIGHT
@@ -36,7 +45,7 @@ impl ChartCard {
         drag_id: u64,
     ) {
         let header_width = ui.available_width();
-        let mut controls = self.header_controls.borrow_mut();
+        let mut controls = self.header.controls.borrow_mut();
         controls.clear();
         // The body sets the card's own copy; the header is drawn from the market it is given.
         let places = source.quoted_decimals(symbol);
@@ -87,6 +96,7 @@ impl ChartCard {
         // The bar's change, longest first: price and percent where a price difference means
         // something, and the percent alone where it does not or the room is too tight.
         let change = self
+            .last
             .bar_change
             .filter(|_| self.appearance.canvas.status_line.bar_change);
         let priced = !source.is_prediction_market() && source != DataSource::CoinMarketCap;
@@ -322,8 +332,8 @@ impl ChartCard {
                                 .find(fits)
                                 .map(|text| (text, change.color))
                         });
-                    self.header_wraps.set(index.is_some() || wrapped.is_some());
-                    if self.header_wraps.get() {
+                    self.header.wraps.set(index.is_some() || wrapped.is_some());
+                    if self.header.wraps.get() {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 6.0;
                             if let Some(index) = index {
@@ -419,17 +429,17 @@ impl ChartCard {
     /// Where the header's buttons stood last frame, for tests that hover them.
     #[cfg(test)]
     pub fn header_control_rects(&self) -> Vec<Rect> {
-        self.header_controls.borrow().clone()
+        self.header.controls.borrow().clone()
     }
 
     /// Whether the pointer is on a button over the plot, other than the legend's and the overlay
     /// card's, which answer for themselves.
     pub(super) fn control_has_pointer(&self, ctx: &egui::Context) -> bool {
         ctx.pointer_latest_pos().is_some_and(|at| {
-            let header = self.header_controls.borrow();
+            let header = self.header.controls.borrow();
             header
                 .iter()
-                .chain(&self.plot_controls)
+                .chain(&self.last.plot_controls)
                 .any(|rect| rect.contains(at))
         })
     }
@@ -437,8 +447,8 @@ impl ChartCard {
     /// How far from the header's right edge the trade pills must end: the price axis the header is
     /// drawn over, and a gap. Zero before a plot has been drawn, which leaves the pills at the corner.
     fn axis_clearance(&self) -> f32 {
-        if self.axis_width > 0.0 {
-            self.axis_width + AXIS_GAP
+        if self.last.axis_width > 0.0 {
+            self.last.axis_width + AXIS_GAP
         } else {
             0.0
         }

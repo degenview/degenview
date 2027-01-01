@@ -133,7 +133,7 @@ impl ChartCard {
             return true;
         }
         if args.candles.is_empty() {
-            if let Some(gap) = self.replay_gap {
+            if let Some(gap) = self.replay.gap {
                 let note = match gap {
                     ReplayGap::Loading => {
                         tr!("Loading older candles for the replay\u{2026}").to_owned()
@@ -224,17 +224,6 @@ impl ChartCard {
         bars: (&[Kline], ChartType),
     ) {
         self.script_extent = self.extent_of(&self.viewport, outputs, line, bars, None);
-    }
-
-    /// The panes the layout drew are the card's panes; a maximized one that is gone is dropped.
-    pub(super) fn keep_panes_in_step(&mut self, layout: &FrameLayout) {
-        self.pane_ids = layout.pane_specs.iter().map(|pane| pane.id).collect();
-        if self
-            .maximized_pane
-            .is_some_and(|id| !self.pane_ids.contains(&id))
-        {
-            self.maximized_pane = None;
-        }
     }
 
     /// The drawing layer's pointer, then the chart's own navigation, on the layout this frame
@@ -350,7 +339,7 @@ impl ChartCard {
                 || self.demonstration_claims_drag();
             self.handle_hold(ui, response, plot, blocked);
         } else {
-            self.hold = Default::default();
+            self.hold.phase = Default::default();
         }
         // Drawing's claims on the press decide whether a drag is ours; a drag that is takes the
         // view over from a zoom in motion before anything reads its geometry.
@@ -418,7 +407,7 @@ impl ChartCard {
         let cursor = free && drawing.tool == crate::model::Tool::Cursor;
         let (down, modified) =
             ui.input(|input| (input.pointer.primary_down(), input.modifiers.any()));
-        self.raising = match response.hover_pos() {
+        self.pointed.raising = match response.hover_pos() {
             Some(_) if cursor && down => Raising::Held,
             Some(at) if cursor && !self.layer.is_over_drawing() => Raising::At(at),
             _ => Raising::Off,
@@ -436,7 +425,7 @@ impl ChartCard {
         .then(|| click::position(ui, response, egui::PointerButton::Primary))
         .flatten()
         .map(|at| (at, Click::Select));
-        self.indicator_click = middle.or(primary);
+        self.pointed.click = middle.or(primary);
     }
 
     /// What the overlays asked for while painting.
@@ -454,12 +443,9 @@ impl ChartCard {
             session,
             events,
         } = results;
-        self.event_pin = events.pinned;
-        self.event_hits = events.hits;
-        self.financials_requested = events.financials.or(self.financials_requested);
-        self.events_settings_requested |= events.settings;
-        self.calendar_requested = events.calendar.or(self.calendar_requested);
-        self.news_requested = events.news.or(self.news_requested.take());
+        self.events.pin = events.pinned;
+        self.events.hits = events.hits;
+        self.events.requests.add(events.requests);
         if let Some(shown) = events.shown {
             self.appearance_mut().canvas.events = shown;
         }
@@ -467,15 +453,15 @@ impl ChartCard {
             self.apply_pane_action(id, action);
         }
         if alert_menu.is_some() {
-            self.alert_menu = alert_menu;
+            self.alerts.menu = alert_menu;
         }
-        self.alert_moves.extend(alert_moves);
+        self.alerts.moves.extend(alert_moves);
         for id in alert_toggled {
-            if !self.alert_open.remove(&id) {
-                self.alert_open.insert(id);
+            if !self.alerts.open.remove(&id) {
+                self.alerts.open.insert(id);
             }
         }
-        self.alert_deletes.extend(alert_deleted);
+        self.alerts.deletes.extend(alert_deleted);
         self.live.actions.extend(live);
         self.paper.actions.extend(paper.0);
         self.paper.menu = paper.1.or(self.paper.menu.take());
@@ -483,10 +469,10 @@ impl ChartCard {
             self.apply_navigation(action, bars);
         }
         if scale_pick.is_some() {
-            self.scale_request = scale_pick;
+            self.corner.scale = scale_pick;
         }
         if session.is_some() {
-            self.session_request = session;
+            self.corner.session = session;
         }
     }
 }
@@ -640,7 +626,7 @@ impl ChartCard {
         drawing: &mut DrawingFrame,
         replay: &mut ReplayChartFrame,
     ) -> ChartPointer {
-        self.sync_baseline = None;
+        self.sync.baseline = None;
         let args = BodyArgs {
             symbol,
             candles,
@@ -652,9 +638,7 @@ impl ChartCard {
             chart_id,
             waited,
         };
-        self.quoted_decimals = source.quoted_decimals(symbol);
-        self.quoted_in_units = source.quoted_in_units(symbol);
-        self.money_point_value = source.money_point_value(symbol);
+        self.market.quote_as(source, symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
         // A Duplicate asked for from outside is for this draw. One that could not make it (no
         // candles yet, a placeholder, a held pointer) must not make it later out of nowhere.
@@ -709,9 +693,7 @@ impl ChartCard {
         );
         let rect = response.rect;
         pointer.rect = Some(rect);
-        self.body_rect = rect;
-        self.axis_width = 0.0;
-        self.bar_change = None;
+        self.last.begin(rect);
         let style = CanvasStyle::resolve(&self.appearance.canvas);
         let full_rect = rect;
         canvas::paint_background(&painter, rect, style.fill);
@@ -719,7 +701,7 @@ impl ChartCard {
         if self.paint_placeholder(ui, &response, &painter, args, &mut pointer) {
             // Nothing is plotted, so no level is left for a click or a key to act at, and no
             // bar built from candles that are gone.
-            self.plus = None;
+            self.plus.shown = None;
             self.constructed = None;
             return pointer;
         }
@@ -735,8 +717,8 @@ impl ChartCard {
         // Editing a price-based type's construction (box size, reversal) rebuilds its bars, which
         // is a different series for a stored view as much as another type is.
         let drawn = constructed.as_ref().map(|built| built.construction);
-        if drawn != self.drawn_series {
-            self.drawn_series = drawn;
+        if drawn != self.bars_drawn.construction {
+            self.bars_drawn.construction = drawn;
             self.new_series();
         }
         let bars: &[Kline] = constructed
@@ -773,7 +755,7 @@ impl ChartCard {
             indicators,
             scripts: None,
             frozen_declared: None,
-            countdown: self.countdown,
+            countdown: self.market.countdown,
             extended: self.shown_extended_quote(),
             delay: self.shown_delay(args.symbol, args.source),
         };
@@ -789,10 +771,10 @@ impl ChartCard {
             &painter,
             &style,
         );
-        self.keep_panes_in_step(&layout);
+        self.panes.keep_in_step(&layout.pane_specs);
         self.handle_pane_dividers(ui, chart_id, &layout, replay.selecting);
         let plot = layout.plot;
-        self.axis_width = full_rect.max.x - plot.max.x;
+        self.last.axis_width = full_rect.max.x - plot.max.x;
         let pane_rects = &layout.pane_rects;
         let chart_hovered = ui.rect_contains_pointer(full_rect);
         let (regions, view) =
@@ -802,15 +784,16 @@ impl ChartCard {
             ui.ctx().request_repaint();
         }
         let Some(view) = view else {
-            self.plus = None;
+            self.plus.shown = None;
             return pointer;
         };
-        self.near_oldest = view.start <= self.viewport.horizontal.visible * NEAR_OLDEST_SCREENS;
+        self.last.near_oldest =
+            view.start <= self.viewport.horizontal.visible * NEAR_OLDEST_SCREENS;
         let drawn = view.geometry(plot, bars.len());
-        if std::mem::take(&mut self.pin_prices) {
+        if std::mem::take(&mut self.go_to.pin_prices) {
             self.viewport.vertical.manual = Some(PriceRange::new(drawn.minimum, drawn.maximum));
         }
-        self.drawn = Some(drawn);
+        self.last.view = Some(drawn);
         #[cfg(test)]
         {
             self.probe = Some(Probe {
@@ -927,7 +910,7 @@ impl ChartCard {
             legend,
             ..
         } = overlays;
-        self.raised = raised;
+        self.pointed.raised = raised;
         let offered = !self.preview
             && self.cursor.caps().axis_tags
             && drawing.tool == crate::model::Tool::Cursor
@@ -940,12 +923,12 @@ impl ChartCard {
             ui, &painter, &data, &layout, &view, crosshair, chart_id, offered, &style,
         );
         pointer.overlay_action = overlay_action.or(indicator_clicked);
-        self.plot_controls = controls;
+        self.last.plot_controls = controls;
         pointer.on_control = on_overlay_card || self.control_has_pointer(ui.ctx());
         self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
         let hovered = self.crosshair_bar(crosshair, chart_id, (symbol, source), plot, &view, bars);
-        self.bar_change = self.header_change(&painter, &data, &layout, &view, hovered);
+        self.last.bar_change = self.header_change(&painter, &data, &layout, &view, hovered);
         if layout.main_visible && self.cursor.caps().highlights {
             let now = ui.input(|input| input.time);
             self.paint_demonstration(&painter, plot, &projection, now);

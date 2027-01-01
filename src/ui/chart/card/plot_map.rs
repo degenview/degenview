@@ -67,7 +67,7 @@ impl ChartCard {
     /// The map of the plot last drawn; `None` before the chart has been drawn with bars.
     /// `candles` are those the chart shows (cut at a replay cursor).
     pub fn plot_map(&self, candles: &[Kline], market: (&str, DataSource)) -> Option<PlotMap> {
-        let view = self.drawn.clone()?;
+        let view = self.last.view.clone()?;
         let bars = self
             .constructed_bars(candles, market)
             .unwrap_or_else(|| candles.to_vec());
@@ -82,7 +82,7 @@ impl ChartCard {
     /// A plot as if drawn: `plot` showing `bars` slots from the first candle, between the prices.
     #[cfg(test)]
     pub(crate) fn pretend_drawn(&mut self, plot: Rect, bars: usize, prices: (f64, f64)) {
-        self.drawn = Some(ViewGeometry {
+        self.last.view = Some(ViewGeometry {
             start: 0,
             end: bars,
             lead: 0.0,

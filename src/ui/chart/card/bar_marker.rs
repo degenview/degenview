@@ -46,7 +46,9 @@ impl ChartCard {
         let widths = self.bar_widths(candles);
         let axis = self.bar_axis(total, widths.as_deref());
         // Linked charts follow the move: the frame that draws next measures it from here.
-        self.scroll_from.get_or_insert(self.viewport.horizontal);
+        self.sync
+            .scrolled_from
+            .get_or_insert(self.viewport.horizontal);
         let horizontal = &mut self.viewport.horizontal;
         if time_ms < first.open_time {
             horizontal.right_offset = horizontal.offset_limits(axis).1;
@@ -60,7 +62,7 @@ impl ChartCard {
         let past = (horizontal.visible + axis.reserved) as f64 / 2.0;
         horizontal.right_offset = axis.offset_at(axis.units_at(index as f64 + 0.5) + past);
         horizontal.clamp(axis);
-        self.bar_marker = Some((candles[index].open_time, Instant::now()));
+        self.marks.bar = Some((candles[index].open_time, Instant::now()));
         Scrolled::Done
     }
 
@@ -73,7 +75,8 @@ impl ChartCard {
     /// The open time of the bar the marker stands on, while it is up.
     #[cfg(test)]
     pub fn bar_marker(&self) -> Option<i64> {
-        self.bar_marker
+        self.marks
+            .bar
             .filter(|(_, since)| since.elapsed() < MARKER_LIFETIME)
             .map(|(time_ms, _)| time_ms)
     }
@@ -90,7 +93,7 @@ impl ChartCard {
         main_visible: bool,
         grid: Grid,
     ) {
-        let Some((time_ms, since)) = self.bar_marker else {
+        let Some((time_ms, since)) = self.marks.bar else {
             return;
         };
         let age = since.elapsed();
@@ -124,6 +127,7 @@ impl ChartCard {
 
 #[cfg(test)]
 mod tests {
+    use super::super::marks::TimeMarks;
     use super::*;
     use degenview_market_core::Timeframe;
 
@@ -220,11 +224,11 @@ mod tests {
         // The next frame starts from where the view was before the scroll, so it sees the move.
         card.begin_sync_frame();
         card.end_sync_frame(("X", DataSource::Binance), &bars);
-        assert!(card.sync_change.is_some());
+        assert!(card.sync.change.is_some());
         // And a frame after that has nothing new to report.
         card.begin_sync_frame();
         card.end_sync_frame(("X", DataSource::Binance), &bars);
-        assert!(card.sync_change.is_none());
+        assert!(card.sync.change.is_none());
     }
 
     #[test]
@@ -287,7 +291,10 @@ mod tests {
     #[test]
     fn a_marker_that_ran_out_is_gone() {
         let card = ChartCard {
-            bar_marker: Some((7, Instant::now() - MARKER_LIFETIME - Duration::from_secs(1))),
+            marks: TimeMarks {
+                bar: Some((7, Instant::now() - MARKER_LIFETIME - Duration::from_secs(1))),
+                ..TimeMarks::default()
+            },
             ..ChartCard::default()
         };
         assert_eq!(card.bar_marker(), None);

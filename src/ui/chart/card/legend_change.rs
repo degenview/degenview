@@ -201,7 +201,7 @@ mod tests {
         let mut harness = Harness::new(ChartCanvas::default());
         let named = |harness: &mut Harness| {
             harness.draw();
-            let change = harness.card.bar_change.expect("a change");
+            let change = harness.card.last.bar_change.expect("a change");
             (change.price, change.price - change.amount)
         };
         let closes: Vec<f64> = harness.candles.iter().map(|bar| bar.close).collect();
@@ -249,7 +249,7 @@ mod tests {
 
     fn drawn(harness: &mut Harness) -> BarChange {
         harness.draw();
-        harness.card.bar_change.expect("a change")
+        harness.card.last.bar_change.expect("a change")
     }
 
     #[test]

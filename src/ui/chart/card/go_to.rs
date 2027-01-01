@@ -9,15 +9,26 @@ use crate::model::chart::viewport::MIN_ZOOM;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::{Kline, Timeframe};
 
+#[derive(Default)]
+pub(super) struct GoToState {
+    /// Whether this chart has the "Go to" button: the workspace's charts do, a preview does not.
+    pub(super) offered: bool,
+    /// The button was clicked, until the workspace reads it.
+    pub(super) requested: bool,
+    /// A jump refitted a price scale the user had placed: the next frame places it again, on
+    /// what it then draws.
+    pub(super) pin_prices: bool,
+}
+
 impl ChartCard {
     /// Puts the "Go to" button on this chart's navigation group.
     pub fn offer_go_to(&mut self) {
-        self.offers_go_to = true;
+        self.go_to.offered = true;
     }
 
     /// Whether the "Go to" button was clicked since this was last read.
     pub fn take_go_to_request(&mut self) -> bool {
-        std::mem::take(&mut self.go_to_requested)
+        std::mem::take(&mut self.go_to.requested)
     }
 
     /// A click of the "Go to date" navigation button, as the frame's overlays report it.
@@ -45,8 +56,10 @@ impl ChartCard {
             return Scrolled::NoBars;
         }
         // The frame that draws next measures the move from here, so linked charts follow it.
-        self.scroll_from.get_or_insert(self.viewport.horizontal);
-        self.pin_prices |= !self.prices_fit_screen();
+        self.sync
+            .scrolled_from
+            .get_or_insert(self.viewport.horizontal);
+        self.go_to.pin_prices |= !self.prices_fit_screen();
         self.reset_price_scale();
         self.gesture = None;
         let asked = |moment: Moment| moment.bar(candles, grid, timeframe);
@@ -124,7 +137,7 @@ impl ChartCard {
         let shown = (horizontal.visible + axis.reserved) as f64;
         horizontal.right_offset = axis.offset_at(middle + shown / 2.0);
         horizontal.clamp(axis);
-        self.bar_marker = None;
+        self.marks.bar = None;
         if from.is_some() {
             Scrolled::Done
         } else {

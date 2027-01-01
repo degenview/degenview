@@ -16,19 +16,29 @@ use degenview_pine::compiler::program::VisualOutput;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+/// Table view of this chart.
+#[derive(Default)]
+pub(super) struct TableState {
+    /// It is open: its feed is built each frame something changes.
+    pub(super) wanted: bool,
+    pub(super) feed: Option<Arc<TableFeed>>,
+    /// Fingerprint of what `feed` was built from.
+    stamp: u64,
+}
+
 impl ChartCard {
     /// Whether the workspace has a table open on this chart. Closing it drops the feed.
     pub fn set_table_wanted(&mut self, wanted: bool) {
-        self.table_wanted = wanted;
+        self.table.wanted = wanted;
         if !wanted {
-            self.table_feed = None;
-            self.table_stamp = 0;
+            self.table.feed = None;
+            self.table.stamp = 0;
         }
     }
 
     /// What the table shows, as of the last frame.
     pub fn table_feed(&self) -> Option<Arc<TableFeed>> {
-        self.table_feed.clone()
+        self.table.feed.clone()
     }
 
     pub(super) fn feed_table(
@@ -40,12 +50,12 @@ impl ChartCard {
         indicators: &IndicatorConfig,
         outputs: &[(Arc<VisualOutput>, VisualOrder, u64)],
     ) {
-        if !self.table_wanted {
+        if !self.table.wanted {
             return;
         }
         let drawn = indicators.drawn();
         let stamp = stamp(bars, chart_type, &drawn, outputs);
-        if stamp == self.table_stamp && self.table_feed.is_some() {
+        if stamp == self.table.stamp && self.table.feed.is_some() {
             return;
         }
         let mut extras = Vec::new();
@@ -110,8 +120,8 @@ impl ChartCard {
                 });
             }
         }
-        self.table_stamp = stamp;
-        self.table_feed = Some(Arc::new(TableFeed {
+        self.table.stamp = stamp;
+        self.table.feed = Some(Arc::new(TableFeed {
             bars_label: crate::model::labels::chart_type(chart_type).to_owned(),
             ohlc: !line,
             volume: self.has_volume(source),

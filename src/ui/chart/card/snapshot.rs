@@ -167,9 +167,9 @@ impl Overlays for SnapshotOverlays<'_> {
             &painter,
             layout.plot,
             &view.scale,
-            &self.card.alert_lines,
+            &self.card.alerts.lines,
             self.card.price_format(),
-            &self.card.alert_open,
+            &self.card.alerts.open,
         );
         if self.include_trading {
             self.card.paper.paint_markers(
@@ -196,7 +196,7 @@ impl ChartCard {
     /// without the header's strip, since a snapshot has no header over its plot. A point of it
     /// is the same point of the snapshot, counted from the frame's top-left corner.
     pub fn snapshot_frame(&self) -> Rect {
-        let body = self.body_rect;
+        let body = self.last.body;
         Rect::from_min_size(
             egui::pos2(body.left(), body.top() + self.top_inset),
             Vec2::new(body.width(), (body.height() - self.top_inset).max(1.0)),
@@ -206,7 +206,7 @@ impl ChartCard {
     /// Where the chart's body (header strip included) was drawn at the last frame, in window
     /// points.
     pub fn body_rect(&self) -> Rect {
-        self.body_rect
+        self.last.body
     }
 
     /// What instance `id`'s last run drew, counted.
@@ -224,7 +224,7 @@ impl ChartCard {
     /// Pretends the chart was drawn at `size`.
     #[cfg(test)]
     pub fn set_snapshot_size_for_tests(&mut self, size: Vec2) {
-        self.body_rect = Rect::from_min_size(egui::Pos2::ZERO, size);
+        self.last.body = Rect::from_min_size(egui::Pos2::ZERO, size);
     }
 
     /// The scripts' last runs over the chart `input` pictures, in the order it draws them, laid on

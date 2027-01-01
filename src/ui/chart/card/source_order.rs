@@ -35,6 +35,17 @@ pub(super) enum Click {
     Remove,
 }
 
+/// The indicators under the pointer and the one selected, as the card keeps them between frames.
+#[derive(Default)]
+pub(super) struct Pointed {
+    /// This frame's click that no drawing was under: it selects or removes the indicator there.
+    pub(super) click: Option<(Pos2, Click)>,
+    /// Whether the pointer lifts a source to the front this frame, and the one lifted last.
+    pub(super) raising: Raising,
+    pub(super) raised: Option<Source>,
+    pub(super) selected: Option<IndicatorKey>,
+}
+
 type Paint<'a> = Box<dyn Fn(&Painter) + 'a>;
 
 /// One source's painting, and the part of it a pointer can take hold of. Both come from the

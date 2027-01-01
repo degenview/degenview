@@ -74,7 +74,7 @@ fn folding_leaves_only_the_toggle_with_the_count() {
     let mut harness = with_ema();
     harness.indicators.show_volume = true;
     at(&mut harness, "EMA");
-    let toggle = harness.card.legend_toggle.expect("a toggle").center();
+    let toggle = harness.card.legend.toggle.expect("a toggle").center();
     tap(&mut harness, toggle);
     assert!(harness.card.legend_collapsed());
     assert_eq!(find(&mut harness, "EMA"), None);
@@ -261,7 +261,7 @@ fn folding_hides_the_price_rows_and_keeps_every_panes_row() {
     wait_for_run(&mut harness, id);
     at(&mut harness, "EMA");
     at(&mut harness, "Osc");
-    let toggle = harness.card.legend_toggle.expect("a toggle").center();
+    let toggle = harness.card.legend.toggle.expect("a toggle").center();
     tap(&mut harness, toggle);
     assert!(harness.card.legend_collapsed());
     assert_eq!(find(&mut harness, "EMA"), None, "the price row is folded");
@@ -269,7 +269,7 @@ fn folding_hides_the_price_rows_and_keeps_every_panes_row() {
     at(&mut harness, "14");
 
     // The toggle unfolds it again.
-    let toggle = harness.card.legend_toggle.expect("a toggle").center();
+    let toggle = harness.card.legend.toggle.expect("a toggle").center();
     tap(&mut harness, toggle);
     assert!(!harness.card.legend_collapsed());
     at(&mut harness, "EMA");
@@ -297,14 +297,14 @@ fn removing_the_last_price_row_takes_the_toggle_away() {
     let mut harness = with_ema();
     let id = harness.card.add_pine_instance(None, "Saved name", PANE);
     wait_for_run(&mut harness, id);
-    let toggle = harness.card.legend_toggle.expect("a toggle").center();
+    let toggle = harness.card.legend.toggle.expect("a toggle").center();
     tap(&mut harness, toggle);
     at(&mut harness, "Osc");
 
     // No price row is left to hang a toggle on, so nothing may stay folded.
     harness.indicators.show_ema = false;
     at(&mut harness, "Osc");
-    assert!(harness.card.legend_toggle.is_none());
+    assert!(harness.card.legend.toggle.is_none());
 }
 
 #[test]
@@ -411,7 +411,7 @@ fn the_chart_under_the_plot_buttons_sees_no_pointer() {
             harness.clock += 0.1;
             harness.frame();
         }
-        for button in harness.card.plot_controls.clone() {
+        for button in harness.card.last.plot_controls.clone() {
             harness.pointer = Some(button.center());
             harness.frame();
             let (_, pointer) = harness.frame();

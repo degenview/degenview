@@ -304,7 +304,8 @@ impl ChartCard {
     /// that are told the type they draw.
     pub(super) fn bar_widths(&self, bars: &[Kline]) -> Option<Arc<BarWidths>> {
         let chart_type = self.appearance.style.chart_type;
-        self.market_volume
+        self.market
+            .has_volume
             .then(|| self.weigh(bars, chart_type))
             .flatten()
     }
@@ -541,7 +542,7 @@ impl ChartCard {
             lead: window.lead,
             widths,
             reserved: framing.reserved,
-            point_value: self.money_point_value,
+            point_value: self.market.money_point_value,
             visible: VisibleBars::from_window(window, candles.len()),
         })
     }
@@ -641,7 +642,7 @@ impl ChartCard {
         self.viewport.reset();
         self.reset_pane_scales();
         self.gesture = None;
-        self.bars_seen = None;
+        self.bars_drawn.seen = None;
         self.forget_zoom_history();
     }
 
@@ -649,7 +650,9 @@ impl ChartCard {
     /// the shortcut): linked charts follow it, as they follow the Reset button. A market or
     /// timeframe change is not the user's navigation and calls `reset_view` itself.
     pub fn reset_view_for_user(&mut self) {
-        self.scroll_from.get_or_insert(self.viewport.horizontal);
+        self.sync
+            .scrolled_from
+            .get_or_insert(self.viewport.horizontal);
         self.reset_view();
     }
 
@@ -664,7 +667,9 @@ impl ChartCard {
     /// [`Self::scroll_to_latest`] as the user asks for it outside the chart's own draw (the
     /// shortcut): linked charts follow it, as they follow [`Self::reset_view_for_user`].
     pub fn scroll_to_latest_for_user(&mut self) {
-        self.scroll_from.get_or_insert(self.viewport.horizontal);
+        self.sync
+            .scrolled_from
+            .get_or_insert(self.viewport.horizontal);
         self.scroll_to_latest();
     }
 
@@ -678,8 +683,8 @@ impl ChartCard {
     pub fn abort_drawing(&mut self) {
         self.layer.abandon();
         self.demo.clear();
-        self.event_pin = None;
-        self.event_hits.clear();
+        self.events.pin = None;
+        self.events.hits.clear();
     }
 
     /// Whether the price axis follows the bars on screen (no range placed by dragging).
@@ -713,7 +718,7 @@ impl ChartCard {
     pub fn toggle_price_autoscale(&mut self) {
         if !self.prices_fit_screen() {
             self.reset_price_scale();
-        } else if let Some(shown) = self.drawn.as_ref() {
+        } else if let Some(shown) = self.last.view.as_ref() {
             self.viewport.vertical.manual = Some(PriceRange::new(shown.minimum, shown.maximum));
         }
     }

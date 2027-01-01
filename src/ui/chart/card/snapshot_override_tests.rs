@@ -776,9 +776,9 @@ fn drawing_with_overrides_changes_nothing_in_the_card() {
     let viewport = harness.card.saved_viewport();
     let horizontal = harness.card.horizontal();
     let visible = harness.card.visible_candles();
-    let panes = harness.card.pane_ids.clone();
+    let panes = harness.card.panes.ids.clone();
     let extent = format!("{:?}", harness.card.script_extent);
-    let near_oldest = harness.card.near_oldest;
+    let near_oldest = harness.card.last.near_oldest;
     let own = dumped(&painted(&harness, &input(&harness, false)));
     let frozen = harness.card.snapshot_outputs(&input(&harness, false));
     let mut overridden = input(&harness, false);
@@ -812,9 +812,9 @@ fn drawing_with_overrides_changes_nothing_in_the_card() {
     assert_eq!(harness.card.saved_viewport(), viewport);
     assert_eq!(harness.card.horizontal(), horizontal);
     assert_eq!(harness.card.visible_candles(), visible);
-    assert_eq!(harness.card.pane_ids, panes);
+    assert_eq!(harness.card.panes.ids, panes);
     assert_eq!(format!("{:?}", harness.card.script_extent), extent);
-    assert_eq!(harness.card.near_oldest, near_oldest);
+    assert_eq!(harness.card.last.near_oldest, near_oldest);
     assert_eq!(harness.card.pane_count(), 1);
     assert!(harness.card.pine_status(id).is_some());
     // The card's own picture is what it was.

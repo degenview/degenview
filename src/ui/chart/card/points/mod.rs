@@ -8,12 +8,25 @@ mod pick;
 #[cfg(test)]
 mod tests;
 
-pub(super) use drag::MarkerDrag;
+use drag::MarkerDrag;
 pub use drag::PointMove;
 
 use super::*;
 use crate::host::pine::declaration::ScriptDeclaration;
 use degenview_pine::inputs::points::{PointAxes, PointValue};
+
+/// The points a script is set by, as the card keeps them between frames.
+#[derive(Default)]
+pub(super) struct PointState {
+    /// What the user answered a script being set up, until the workspace takes it.
+    answers: Vec<SetupEvent>,
+    /// The script whose points show.
+    marked: Option<u64>,
+    drag: Option<MarkerDrag>,
+    /// The pointer's shape over a marked point this frame.
+    cursor: Option<egui::CursorIcon>,
+    moves: Vec<PointMove>,
+}
 
 /// A script being added that waits for its inputs: shown on the card, not yet on the chart.
 #[derive(Clone, Debug, PartialEq)]
@@ -55,11 +68,11 @@ pub enum SetupEvent {
 impl ChartCard {
     /// The indicator the legend shows as selected.
     pub fn set_selected_indicator(&mut self, selected: Option<IndicatorKey>) {
-        self.selected_indicator = selected;
+        self.pointed.selected = selected;
     }
 
     pub(in crate::ui) fn selected_indicator(&self) -> Option<IndicatorKey> {
-        self.selected_indicator
+        self.pointed.selected
     }
 
     pub fn set_setup_view(&mut self, view: SetupView) {
@@ -67,7 +80,7 @@ impl ChartCard {
     }
 
     pub fn take_setup_events(&mut self) -> Vec<SetupEvent> {
-        std::mem::take(&mut self.setup_events)
+        std::mem::take(&mut self.points.answers)
     }
 
     pub(super) fn pending_script(&self, id: u64) -> Option<&PendingScript> {

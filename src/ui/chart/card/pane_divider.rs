@@ -41,7 +41,7 @@ impl ChartCard {
     /// Whether a pane's divider is being dragged.
     #[cfg(test)]
     pub(crate) fn dragging_pane(&self) -> bool {
-        self.pane_drag.is_some()
+        self.panes.drag.is_some()
     }
 
     /// Lets the pointer drag the line above each expanded pane. Runs before the chart's own input
@@ -62,19 +62,20 @@ impl ChartCard {
             || picking;
         if no_lines
             || self
-                .pane_drag
+                .panes
+                .drag
                 .as_ref()
                 .is_some_and(|drag| !drag.is_on(layout))
         {
-            self.pane_drag = None;
+            self.panes.drag = None;
         }
         if no_lines {
             return;
         }
         // egui lets go of a drag on Esc, and the press is spent on that: nothing else gives up
         // anything with it (a script waiting for its points would go).
-        if self.pane_drag.is_some() && crate::ui::kit::focus::take_escape(ui.ctx()) {
-            self.pane_drag = None;
+        if self.panes.drag.is_some() && crate::ui::kit::focus::take_escape(ui.ctx()) {
+            self.panes.drag = None;
         }
         let total = layout.full_rect.height();
         for (index, (pane, rect)) in layout.pane_specs.iter().zip(&layout.pane_rects).enumerate() {
@@ -89,7 +90,7 @@ impl ChartCard {
                 ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
             }
             if response.drag_started() {
-                self.pane_drag = Some(PaneDrag {
+                self.panes.drag = Some(PaneDrag {
                     pane: pane.id,
                     total,
                     panes: layout.pane_specs.clone(),
@@ -97,7 +98,7 @@ impl ChartCard {
                 });
             }
             if response.dragged()
-                && let Some(drag) = self.pane_drag.as_ref().filter(|drag| drag.pane == pane.id)
+                && let Some(drag) = self.panes.drag.as_ref().filter(|drag| drag.pane == pane.id)
                 && let Some(origin) = ui.input(|input| input.pointer.press_origin())
                 && let Some(now) = response.interact_pointer_pos()
             {
@@ -111,7 +112,7 @@ impl ChartCard {
                 ui.ctx().request_repaint();
             }
             if response.drag_stopped() {
-                self.pane_drag = None;
+                self.panes.drag = None;
             }
         }
     }

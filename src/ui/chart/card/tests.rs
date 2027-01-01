@@ -784,7 +784,7 @@ fn the_trade_pills_stay_left_of_the_price_axis() {
 
     // A wide and a narrow axis: the right pill ends a gap before it, whatever its width.
     for axis in [64.0, 120.0] {
-        card.axis_width = axis;
+        card.last.axis_width = axis;
         let (left, right) = pill_span(&card, width);
         assert!(
             right <= width - axis - 8.0,
@@ -901,7 +901,7 @@ fn stock_header_frame(
     }));
     let bar = candle(258.50, 266.10);
     let candles = [bar.clone()];
-    card.bar_change = BarChange::new(&bar, Some(258.50), theme::up());
+    card.last.bar_change = BarChange::new(&bar, Some(258.50), theme::up());
     let mut screen = Screen::new(egui::vec2(width, 60.0));
     let mut output = None;
     for _ in 0..3 {
@@ -979,7 +979,7 @@ fn a_forex_pairs_change_is_written_to_the_places_it_is_quoted_in() {
     let mut card = ChartCard::default();
     let bar = candle(1.14000, 1.14123);
     let candles = [bar.clone()];
-    card.bar_change = BarChange::new(&bar, Some(1.14000), theme::up());
+    card.last.bar_change = BarChange::new(&bar, Some(1.14000), theme::up());
     let mut screen = Screen::new(egui::vec2(700.0, 60.0));
     let output = screen.run(Vec::new(), |ui| {
         card.header(
@@ -1226,7 +1226,7 @@ fn the_headers_handle_name_and_buttons_stand_on_one_line() {
     let bar = candle(64_000.0, 64_348.0);
     let mut card = ChartCard::default();
     card.set_closable(true);
-    card.bar_change = BarChange::new(&bar, Some(64_000.0), theme::up());
+    card.last.bar_change = BarChange::new(&bar, Some(64_000.0), theme::up());
     let candles = [bar];
     // A wide card's header is one row; a narrow one wraps the change under the name.
     for (width, rows) in [(500.0, 1), (230.0, 2)] {
@@ -1255,7 +1255,7 @@ fn the_headers_handle_name_and_buttons_stand_on_one_line() {
                     });
             }));
         }
-        assert_eq!(card.header_wraps.get(), rows == 2, "at {width}");
+        assert_eq!(card.header.wraps.get(), rows == 2, "at {width}");
         let (mut handle, mut name, mut glyphs) = (Vec::new(), None, Vec::new());
         let (mut name_end, mut change_start) = (0.0_f32, None);
         for clipped in output.expect("ran").shapes {

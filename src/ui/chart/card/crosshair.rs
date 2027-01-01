@@ -76,7 +76,7 @@ impl ChartCard {
         let answering = asked.and_then(|pick| {
             let (area, bounds) = match pick.pane {
                 Some(id) => {
-                    let index = self.pane_ids.iter().position(|pane| *pane == id)?;
+                    let index = self.panes.ids.iter().position(|pane| *pane == id)?;
                     (Area::Pane(index), *pane_rects.get(index)?)
                 }
                 None => (Area::Plot, plot),

@@ -13,12 +13,12 @@ use eframe::egui::{Painter, Rect};
 impl ChartCard {
     /// The time the vertical cursor line is locked at, if it is.
     pub fn time_lock(&self) -> Option<i64> {
-        self.time_lock
+        self.marks.lock
     }
 
     /// Locks the line at `time_ms`, or releases it.
     pub fn set_time_lock(&mut self, time_ms: Option<i64>) {
-        self.time_lock = time_ms;
+        self.marks.lock = time_ms;
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -33,7 +33,7 @@ impl ChartCard {
         main_visible: bool,
         grid: Grid,
     ) {
-        let Some(time_ms) = self.time_lock else {
+        let Some(time_ms) = self.marks.lock else {
             return;
         };
         let x = projection.x(time_ms);

@@ -44,12 +44,29 @@ pub(super) enum Hold {
     Spent,
 }
 
+/// The tooltip as the card keeps it between frames.
+pub(super) struct HoldState {
+    /// The option behind it, pushed each frame.
+    enabled: bool,
+    /// Where the current press stands on its way to it.
+    pub(super) phase: Hold,
+}
+
+impl Default for HoldState {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            phase: Hold::Idle,
+        }
+    }
+}
+
 impl ChartCard {
     /// Turns the tooltip on or off, pushed each frame from the workspace's option.
     pub fn set_values_tooltip(&mut self, on: bool) {
-        self.values_tooltip = on;
+        self.hold.enabled = on;
         if !on {
-            self.hold = Hold::Idle;
+            self.hold.phase = Hold::Idle;
         }
     }
 
@@ -72,16 +89,16 @@ impl ChartCard {
                 input.pointer.latest_pos(),
             )
         });
-        let enabled = self.values_tooltip && self.cursor.caps().values_on_hold;
+        let enabled = self.hold.enabled && self.cursor.caps().values_on_hold;
         if !down || !enabled || blocked {
-            self.hold = if down && enabled {
+            self.hold.phase = if down && enabled {
                 Hold::Spent
             } else {
                 Hold::Idle
             };
             return;
         }
-        self.hold = match self.hold {
+        self.hold.phase = match self.hold.phase {
             Hold::Idle => match pointer.filter(|point| plot.contains(*point)) {
                 Some(origin)
                     if pressed
@@ -100,7 +117,7 @@ impl ChartCard {
                 } else {
                     ui.ctx()
                         .request_repaint_after(Duration::from_secs_f64(LONG_PRESS - (now - since)));
-                    self.hold
+                    self.hold.phase
                 }
             }
             held @ (Hold::Showing | Hold::Spent) => held,
@@ -109,11 +126,11 @@ impl ChartCard {
 
     /// The press is the tooltip's: the chart must not pan under it.
     pub(super) fn values_hold_claims_drag(&self) -> bool {
-        self.hold == Hold::Showing
+        self.hold.phase == Hold::Showing
     }
 
     pub(super) fn shows_values_tooltip(&self) -> bool {
-        self.hold == Hold::Showing
+        self.hold.phase == Hold::Showing
     }
 
     /// The tooltip's `(label, value)` rows for the bar at `index`, and how many of the first ones

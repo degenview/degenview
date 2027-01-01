@@ -82,30 +82,30 @@ fn marker_at(marked: &Marked, projection: &Projection, at: Pos2) -> Option<(usiz
 impl ChartCard {
     /// The script whose points show: the card draws them and lets them be dragged.
     pub fn set_marked_script(&mut self, instance: Option<u64>) {
-        self.marked = instance;
-        if self.marker_drag.map(|drag| drag.instance) != instance {
-            self.marker_drag = None;
+        self.points.marked = instance;
+        if self.points.drag.map(|drag| drag.instance) != instance {
+            self.points.drag = None;
         }
     }
 
     pub fn take_point_moves(&mut self) -> Vec<PointMove> {
-        std::mem::take(&mut self.point_moves)
+        std::mem::take(&mut self.points.moves)
     }
 
     /// Whether this frame's primary press, drag or click belongs to a marked point.
     pub(in crate::ui::chart::card) fn marker_claims_drag(&self) -> bool {
-        self.marker_drag.is_some()
+        self.points.drag.is_some()
     }
 
     /// Shows the pointer's shape over a marked point, over whatever the chart under it asked for.
     pub(in crate::ui::chart::card) fn set_marker_cursor(&self, ctx: &egui::Context) {
-        if let Some(cursor) = self.marker_cursor {
+        if let Some(cursor) = self.points.cursor {
             ctx.set_cursor_icon(cursor);
         }
     }
 
     fn marked(&self, layout: &frame::FrameLayout, view: &View) -> Option<Marked> {
-        let id = self.marked?;
+        let id = self.points.marked?;
         // While points are being picked only the picked ones show.
         if self.setup.pick.is_some() {
             return None;
@@ -180,7 +180,7 @@ impl ChartCard {
         &self,
         layout: &frame::FrameLayout,
     ) -> bool {
-        self.marker_drag.is_some_and(|drag| {
+        self.points.drag.is_some_and(|drag| {
             !drag.released
                 && !drag.cancelled
                 && drag.grabbed.price.is_some()
@@ -205,12 +205,12 @@ impl ChartCard {
         magnet: MagnetMode,
         allowed: bool,
     ) -> bool {
-        self.marker_cursor = None;
-        if self.marker_drag.is_some_and(|drag| drag.released) {
-            self.marker_drag = None;
+        self.points.cursor = None;
+        if self.points.drag.is_some_and(|drag| drag.released) {
+            self.points.drag = None;
         }
         let Some(marked) = allowed.then(|| self.marked(layout, view)).flatten() else {
-            self.marker_drag = None;
+            self.points.drag = None;
             return false;
         };
         let (pressed, released, down, other_button, at, origin) = ui.input(|input| {
@@ -230,7 +230,7 @@ impl ChartCard {
             && let Some(from) = origin.or(at)
             && let Some((index, _)) = marker_at(&marked, projection, from)
         {
-            self.marker_drag = Some(MarkerDrag {
+            self.points.drag = Some(MarkerDrag {
                 instance: marked.instance,
                 index,
                 from,
@@ -241,11 +241,12 @@ impl ChartCard {
             });
         }
         let held = self
-            .marker_drag
+            .points
+            .drag
             .filter(|drag| drag.instance == marked.instance && drag.index < marked.points.len());
         let Some(mut drag) = held else {
-            self.marker_drag = None;
-            self.marker_cursor = chart
+            self.points.drag = None;
+            self.points.cursor = chart
                 .hover_pos()
                 .filter(|_| !down && !other_button)
                 .and_then(|over| marker_at(&marked, projection, over))
@@ -295,7 +296,7 @@ impl ChartCard {
             // Only a release the chart saw drops the point: one that happened while the chart was
             // not drawn leaves it where it was.
             if released && !drag.cancelled && drag.value != drag.grabbed {
-                self.point_moves.push(PointMove {
+                self.points.moves.push(PointMove {
                     instance: drag.instance,
                     index: drag.index,
                     time_ms: drag.value.time_ms.unwrap_or_default(),
@@ -303,9 +304,9 @@ impl ChartCard {
                 });
             }
         } else {
-            self.marker_cursor = Some(cursor_for(point));
+            self.points.cursor = Some(cursor_for(point));
         }
-        self.marker_drag = Some(drag);
+        self.points.drag = Some(drag);
         escaped
     }
 
@@ -321,7 +322,8 @@ impl ChartCard {
         };
         for (index, point) in marked.points.iter().enumerate() {
             let shown = self
-                .marker_drag
+                .points
+                .drag
                 .filter(|drag| !drag.cancelled && drag.index == index)
                 .map_or(*point, |drag| drag.value);
             self.paint_point(painter, &marked.surface, projection, layout, shown);

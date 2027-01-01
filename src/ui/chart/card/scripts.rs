@@ -29,7 +29,7 @@ impl ChartCard {
 
     /// Brings a pane that fills the chart back down, so every pane and the price chart show.
     pub fn restore_panes(&mut self) {
-        self.maximized_pane = None;
+        self.panes.maximized = None;
     }
 
     /// Opens a script's own pane if it is folded to its title strip.
@@ -99,8 +99,8 @@ impl ChartCard {
         match command {
             ScriptCommand::Remove(id) => {
                 self.remove_pine_instance(*id);
-                if self.maximized_pane == Some(*id) {
-                    self.maximized_pane = None;
+                if self.panes.maximized == Some(*id) {
+                    self.panes.maximized = None;
                 }
             }
             ScriptCommand::MoveTo(id, index) => self.move_pine_instance(*id, *index),
@@ -246,7 +246,7 @@ impl ChartCard {
     /// Where the last frame's status line and legend ended: what is laid over the chart stands
     /// under it.
     pub fn readouts_bottom(&self) -> f32 {
-        self.readouts_bottom.get()
+        self.last.readouts_bottom.get()
     }
 
     /// Sets (or clears) the one script the preview chart runs.
@@ -338,7 +338,7 @@ impl ChartCard {
             series,
             theme: self.script_theme(),
             visible_range: self.visible_open_range(bars),
-            replaying: self.replay_end.is_some(),
+            replaying: self.replay.end.is_some(),
         };
         let outputs = self.pine.update(ctx, &chart, &self.instances);
         self.remember_pane_scales(&outputs);
@@ -360,14 +360,15 @@ impl ChartCard {
     fn remember_pane_scales(&mut self, outputs: &[frame::Placed]) {
         for (output, _, id) in outputs {
             if !output.overlay && output.bar_count > 0 && *id != PREVIEW_INSTANCE {
-                self.pane_scales.insert(*id, Arc::clone(output));
+                self.panes.scales.insert(*id, Arc::clone(output));
             }
         }
         // A removed script's pane stays remembered for the undo that brings it back (ids are not
         // reused within a session); only a long list of them is cleared.
-        if self.pane_scales.len() > MAX_REMEMBERED_PANES {
+        if self.panes.scales.len() > MAX_REMEMBERED_PANES {
             let instances = &self.instances;
-            self.pane_scales
+            self.panes
+                .scales
                 .retain(|id, _| instances.iter().any(|instance| instance.id == *id));
         }
     }
@@ -384,7 +385,7 @@ impl ChartCard {
             .filter(|(output, _, id)| {
                 !output.overlay && output.bar_count == 0 && *id != PREVIEW_INSTANCE
             })
-            .filter_map(|(_, _, id)| Some((*id, Arc::clone(self.pane_scales.get(id)?))))
+            .filter_map(|(_, _, id)| Some((*id, Arc::clone(self.panes.scales.get(id)?))))
             .collect()
     }
 
@@ -416,7 +417,7 @@ impl ChartCard {
     pub(super) fn apply_pane_action(&mut self, id: u64, action: PaneAction) {
         match action {
             PaneAction::MoveUp | PaneAction::MoveDown => {
-                let Some(position) = self.pane_ids.iter().position(|pane| *pane == id) else {
+                let Some(position) = self.panes.ids.iter().position(|pane| *pane == id) else {
                     return;
                 };
                 let neighbour = if action == PaneAction::MoveUp {
@@ -424,7 +425,7 @@ impl ChartCard {
                 } else {
                     Some(position + 1)
                 }
-                .and_then(|index| self.pane_ids.get(index).copied());
+                .and_then(|index| self.panes.ids.get(index).copied());
                 // Panes are drawn in the order of their scripts, so a pane trades places with its
                 // neighbour by taking the neighbour's place in the instance list.
                 if let Some(other) = neighbour
@@ -432,8 +433,8 @@ impl ChartCard {
                 {
                     self.script_commands.push(ScriptCommand::MoveTo(id, index));
                     // The next click, before the next frame, sees the new order.
-                    if let Some(at) = self.pane_ids.iter().position(|pane| *pane == other) {
-                        self.pane_ids.swap(position, at);
+                    if let Some(at) = self.panes.ids.iter().position(|pane| *pane == other) {
+                        self.panes.ids.swap(position, at);
                     }
                 }
             }
@@ -441,19 +442,19 @@ impl ChartCard {
                 if let Some(instance) = self.instances.iter_mut().find(|i| i.id == id) {
                     instance.pane.collapsed = !instance.pane.collapsed;
                 }
-                if self.maximized_pane == Some(id) {
-                    self.maximized_pane = None;
+                if self.panes.maximized == Some(id) {
+                    self.panes.maximized = None;
                 }
             }
             PaneAction::ToggleMaximize => {
-                if self.maximized_pane == Some(id) {
-                    self.maximized_pane = None;
+                if self.panes.maximized == Some(id) {
+                    self.panes.maximized = None;
                 } else {
                     // A maximized pane is expanded: that is the state it returns to.
                     if let Some(instance) = self.instances.iter_mut().find(|i| i.id == id) {
                         instance.pane.collapsed = false;
                     }
-                    self.maximized_pane = Some(id);
+                    self.panes.maximized = Some(id);
                 }
             }
             PaneAction::Remove => self.script_commands.push(ScriptCommand::Remove(id)),

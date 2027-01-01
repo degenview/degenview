@@ -129,17 +129,19 @@ impl Overlays for LiveOverlays<'_> {
     }
 
     fn raised(&mut self, stack: &Stack, painter: &egui::Painter, plot: Rect) -> Option<Source> {
-        self.raised = match self.card.raising {
+        self.raised = match self.card.pointed.raising {
             Raising::Off => None,
-            Raising::Held => self.card.raised,
-            Raising::At(at) if plot.contains(at) => stack.under(painter, at, self.card.raised),
+            Raising::Held => self.card.pointed.raised,
+            Raising::At(at) if plot.contains(at) => {
+                stack.under(painter, at, self.card.pointed.raised)
+            }
             Raising::At(_) => None,
         };
         self.raised
     }
 
     fn indicator_click(&self) -> Option<(Pos2, Click)> {
-        self.card.indicator_click
+        self.card.pointed.click
     }
 
     fn clicked_indicator(&mut self, key: IndicatorKey, click: Click) {
@@ -177,7 +179,7 @@ impl Overlays for LiveOverlays<'_> {
             && !self.response.dragged();
         let live = legend_ui::Live {
             selected: self.card.selected_indicator(),
-            open: self.card.configuring,
+            open: self.card.legend.configuring,
             interactive,
         };
         self.legend = legend_ui::show(self.ui, painter, self.chart_id, plan, look, live);
@@ -237,9 +239,9 @@ impl Overlays for LiveOverlays<'_> {
                 &painter,
                 plot,
                 scale,
-                &self.card.alert_lines,
+                &self.card.alerts.lines,
                 self.card.price_format(),
-                &self.card.alert_open,
+                &self.card.alerts.open,
             );
             let below = self.card.below_header(plot);
             let painter = self.ui.painter().with_clip_rect(below);
@@ -250,10 +252,10 @@ impl Overlays for LiveOverlays<'_> {
                 self.ui,
                 plot,
                 scale,
-                &self.card.alert_lines,
+                &self.card.alerts.lines,
                 self.card.price_format(),
-                self.card.alert_market,
-                &self.card.alert_open,
+                self.card.alerts.market,
+                &self.card.alerts.open,
             );
             if alerts.menu.is_some() {
                 self.alert_menu = alerts.menu;
@@ -288,7 +290,7 @@ impl Overlays for LiveOverlays<'_> {
                 &taken,
                 &layout.style,
                 self.chart_hovered,
-                self.card.offers_go_to,
+                self.card.go_to.offered,
                 &mut self.controls,
             )
         {
@@ -302,7 +304,7 @@ impl Overlays for LiveOverlays<'_> {
                 written.tables,
                 &layout.style,
                 self.card.latest_is_away(),
-                self.card.offers_go_to,
+                self.card.go_to.offered,
                 &mut self.controls,
             )
         {
@@ -325,7 +327,7 @@ impl Overlays for LiveOverlays<'_> {
                 },
                 self.card.latest_news(),
                 self.card.today(data),
-                self.card.event_pin,
+                self.card.events.pin,
                 self.card.appearance.canvas.events,
                 degenview_calendar::concern::offered(data.source, data.symbol),
                 self.markers_enabled,
@@ -341,7 +343,7 @@ impl Overlays for LiveOverlays<'_> {
         );
         self.overlay_action = card.action;
         self.on_overlay_card = card.on_card;
-        self.card.readouts_bottom.set(written.readouts_bottom);
+        self.card.last.readouts_bottom.set(written.readouts_bottom);
         // Under the status line, the legend and the compared markets, which share its corner.
         if let Some(tag) = self.pick_tag.take() {
             let readouts = written.readouts_bottom;
@@ -351,7 +353,7 @@ impl Overlays for LiveOverlays<'_> {
         }
         // The scale menu sits where the axes meet, which a chart with no plot to draw has not got.
         if layout.main_visible
-            && self.card.scale_menu
+            && self.card.corner.shown
             && let Some(mut cell) = scale_menu::corner(plot, layout.rect)
         {
             if let Some(button) = self.card.session_button(data.symbol, data.source) {

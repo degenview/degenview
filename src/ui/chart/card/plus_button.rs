@@ -26,16 +26,26 @@ pub struct PlusButton {
     pub spot: PlusSpot,
 }
 
+/// The button as the card keeps it between frames.
+#[derive(Default)]
+pub(super) struct PlusState {
+    /// The button as last painted.
+    pub(super) shown: Option<PlusButton>,
+    /// The level of the button whose menu is up.
+    pub(super) held: Option<PlusSpot>,
+    press: PressClaim,
+}
+
 impl ChartCard {
     /// Whether the pointer is the button's, where it stood at the last frame.
     pub(super) fn plus_has_pointer(&mut self, ctx: &egui::Context) -> bool {
-        let area = self.plus.as_ref().map(|plus| plus.rect);
-        self.plus_press.holds(ctx, area.as_slice())
+        let area = self.plus.shown.as_ref().map(|plus| plus.rect);
+        self.plus.press.holds(ctx, area.as_slice())
     }
 
     /// The menu a click on the button asks for.
     pub(super) fn plus_request(&self, response: &egui::Response) -> Option<ContextRequest> {
-        let plus = self.plus.as_ref()?;
+        let plus = self.plus.shown.as_ref()?;
         if !(response.clicked() || response.secondary_clicked()) {
             return None;
         }
@@ -53,12 +63,12 @@ impl ChartCard {
 
     /// The level the button shows now, for a keyboard shortcut that acts at it.
     pub fn plus_spot(&self) -> Option<&PlusSpot> {
-        self.plus.as_ref().map(|plus| &plus.spot)
+        self.plus.shown.as_ref().map(|plus| &plus.spot)
     }
 
     /// The level of the button whose menu is up, which stays marked while the pointer is in it.
     pub fn set_plus_held(&mut self, held: Option<PlusSpot>) {
-        self.plus_held = held;
+        self.plus.held = held;
     }
 
     /// Paints the button for this frame: on the crosshair's level while the pointer is on this
@@ -77,7 +87,7 @@ impl ChartCard {
         offered: bool,
         style: &CanvasStyle,
     ) {
-        self.plus = None;
+        self.plus.shown = None;
         if !offered {
             return;
         }
@@ -128,7 +138,7 @@ impl ChartCard {
             Some(found) => found,
             // The pointer left for the menu: the level it asked about stays marked.
             None => {
-                let Some(spot) = self.plus_held.clone() else {
+                let Some(spot) = self.plus.held.clone() else {
                     return;
                 };
                 let level = match &spot.pane {
@@ -182,6 +192,6 @@ impl ChartCard {
         for delta in [Vec2::new(arm, 0.0), Vec2::new(0.0, arm)] {
             painter.line_segment([centre - delta, centre + delta], ink);
         }
-        self.plus = Some(PlusButton { rect, spot });
+        self.plus.shown = Some(PlusButton { rect, spot });
     }
 }

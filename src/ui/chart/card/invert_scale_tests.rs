@@ -201,7 +201,7 @@ fn every_chart_type_draws_as_its_own_mirror_image_on_an_inverted_scale() {
             for _ in 0..3 {
                 last = harness.frame();
             }
-            let drawn = harness.card.drawn.clone().expect("a frame was drawn");
+            let drawn = harness.card.last.view.clone().expect("a frame was drawn");
             let band_top = drawn.plot.top() + drawn.top_inset;
             let band_height = drawn.plot.height() - drawn.top_inset;
             // Anything that stands on the plot's own edge sits under the header when inverted.
