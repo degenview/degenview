@@ -214,6 +214,15 @@ pub fn month_trends() -> &'static discovery::trend::TrendLoader {
     &MONTH
 }
 
+/// Learns the step the exchange counts `symbol`'s prices in, as loading its candles does: for
+/// candles that come from elsewhere than [`fetch_candles`] (a disk cache). Blocks.
+pub fn load_price_step(symbol: &VenueSymbol) {
+    // Not in unit tests: they share the published steps, and some ask for real markets' candles.
+    if !cfg!(test) {
+        price_steps::load(for_source(symbol.source()), symbol);
+    }
+}
+
 /// The candles `request` names from the provider behind its symbol's source, oldest first. A
 /// source folds finer candles for a length it lacks and answers `ErrorKind::Unsupported` when it
 /// cannot reach it, never a nearby one. A source whose API takes no time range
@@ -221,10 +230,7 @@ pub fn month_trends() -> &'static discovery::trend::TrendLoader {
 pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
     let source = request.symbol.source();
     let venue = for_source(source);
-    // Not in unit tests: they share the published steps, and some ask for real markets' candles.
-    if !cfg!(test) {
-        price_steps::load(venue, request.symbol);
-    }
+    load_price_step(request.symbol);
     // The user's own series are built whole from checked values, and may reach back before 1970,
     // which in a provider's answer is only ever a time left out.
     let fetch = |request: &CandleRequest<'_>| {

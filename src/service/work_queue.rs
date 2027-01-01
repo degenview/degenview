@@ -22,10 +22,15 @@ thread_local! {
     static SET_ASIDE: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Whether this thread is a worker set aside to wait for a provider's budget a minute. Any other
+/// Whether this thread is set aside to wait for a provider's budget a minute. Any other
 /// (the UI thread, the general workers that every provider shares) must not be held that long.
 pub fn may_wait_for_budget() -> bool {
     SET_ASIDE.get()
+}
+
+/// Sets this thread aside to wait for a budget, for good: one that a long job has to itself.
+pub fn set_this_thread_aside() {
+    SET_ASIDE.set(true);
 }
 
 /// For the threads this one starts to do its own work: run on each, it gives them this one's
