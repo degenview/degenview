@@ -10,7 +10,7 @@ impl Chart {
     /// The newest close of the chart's own market, however old. `None` while the candles drawn
     /// are another's.
     pub(in crate::workspace) fn market_close(&self) -> Option<f64> {
-        let newest = self.candles.last().filter(|_| !self.borrowed_candles)?;
+        let newest = self.candles.last().filter(|_| !self.held.borrowed)?;
         Some(newest.close)
     }
 
@@ -21,7 +21,7 @@ impl Chart {
     /// Whether the provider gave the candles too long ago to price anything, however recently
     /// they were handed over again from what is held.
     pub(in crate::workspace) fn candles_aged_out(&self, now_ms: i64) -> bool {
-        self.provided_ms.is_some_and(|provided_ms| {
+        self.held.provided_ms.is_some_and(|provided_ms| {
             chart_price::aged_out(
                 (&self.symbol, self.source),
                 provided_ms,
@@ -37,7 +37,7 @@ impl Chart {
     /// shut market with its last bars, so its chart counts only while its quote says it trades. Whether it still is the present price is judged when it is
     /// read ([`ChartObservation::is_present`]).
     pub(in crate::workspace) fn observation(&self) -> Option<ChartObservation> {
-        let timeframe = self.data_timeframe?;
+        let timeframe = self.held.timeframe?;
         let current = self.said_open
             || self
                 .source
@@ -48,7 +48,7 @@ impl Chart {
         }
         Some(ChartObservation {
             price: self.market_close()?,
-            provided_ms: self.provided_ms?,
+            provided_ms: self.held.provided_ms?,
             bar_close_ms: self.candles.last()?.close_time,
             poll_ms: self.poll_ms(),
             session: self.shown_session,
@@ -102,9 +102,9 @@ mod tests {
         let mut newest = candle(NOW - 60_000, price);
         newest.close_time = NOW + 4 * 60_000 - 1;
         chart.candles = vec![newest];
-        chart.last_data_ms = Some(provided_ms);
-        chart.provided_ms = Some(provided_ms);
-        chart.data_timeframe = Some(Timeframe::MINUTE_5);
+        chart.held.last_data_ms = Some(provided_ms);
+        chart.held.provided_ms = Some(provided_ms);
+        chart.held.timeframe = Some(Timeframe::MINUTE_5);
         chart
     }
 
@@ -230,9 +230,9 @@ mod tests {
         let mut newest = candle(now - 30_000, 61_234.5);
         newest.close_time = now + 30_000;
         btc.candles = vec![newest];
-        btc.last_data_ms = Some(now);
-        btc.provided_ms = Some(now);
-        btc.data_timeframe = Some(Timeframe::MINUTE_1);
+        btc.held.last_data_ms = Some(now);
+        btc.held.provided_ms = Some(now);
+        btc.held.timeframe = Some(Timeframe::MINUTE_1);
         workspace.charts = vec![btc];
         let quote = |last| WatchlistQuote {
             last: Some(last),
@@ -296,13 +296,13 @@ mod tests {
         assert_eq!(shut.present_price(evening), None, "the market is shut");
 
         let mut other = chart(1, 359.6, NOW - 1_000);
-        other.borrowed_candles = true;
+        other.held.borrowed = true;
         assert_eq!(other.present_price(NOW), None, "another choice's candles");
         assert_eq!(other.market_close(), None);
 
         let mut late = chart(1, 359.6, NOW - 1_000);
         late.source = DataSource::Alpaca;
-        late.data_timeframe = Some(Timeframe::DAY_1);
+        late.held.timeframe = Some(Timeframe::DAY_1);
         assert_eq!(late.present_price(NOW), None, "bars published late");
 
         // A terminal answers a shut market with its last bars: its quote has to vouch for them.
@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn a_held_answer_is_as_old_as_when_the_provider_gave_it() {
         let mut held = chart(1, 359.6, NOW - 1_000);
-        held.provided_ms = Some(NOW - 60_000);
+        held.held.provided_ms = Some(NOW - 60_000);
         assert_eq!(held.present_price(NOW), None);
         assert!(held.candles_aged_out(NOW));
     }
@@ -330,7 +330,7 @@ mod tests {
         coin.symbol = "bitcoin".into();
         assert!(!coin.candles_aged_out(NOW));
         assert!(coin.present_price(NOW).is_some());
-        coin.provided_ms = Some(NOW - 200_000);
+        coin.held.provided_ms = Some(NOW - 200_000);
         assert!(coin.candles_aged_out(NOW));
         assert_eq!(coin.present_price(NOW), None);
     }
@@ -340,11 +340,11 @@ mod tests {
         // 09:30 in New York is eleven minutes before `NOW`.
         let open = NOW - 11 * 60_000;
         let mut week = chart(1, 359.6, open - 10_000);
-        week.data_timeframe = Some(Timeframe::WEEK_1);
+        week.held.timeframe = Some(Timeframe::WEEK_1);
         week.candles[0].close_time = NOW + 3 * 86_400_000;
         assert_eq!(week.present_price(open + 10_000), None);
         // The same answer after the open is the present.
-        week.provided_ms = Some(NOW - 1_000);
+        week.held.provided_ms = Some(NOW - 1_000);
         assert!(week.present_price(NOW).is_some());
     }
 
@@ -352,7 +352,7 @@ mod tests {
     fn a_prediction_line_is_present_only_while_its_ask_is() {
         let mut line = chart(1, 0.79, NOW - 1_000);
         line.source = DataSource::Polymarket;
-        line.data_timeframe = Some(Timeframe::HOUR_1);
+        line.held.timeframe = Some(Timeframe::HOUR_1);
         // Stamped with when the ask was read.
         line.candles[0].close_time = NOW - 1_000;
         assert!(line.present_price(NOW).is_some());
@@ -366,10 +366,10 @@ mod tests {
         // Yahoo's gold is 10 minutes late: its minute bar closed 9 minutes ago by the clock.
         let mut gold = chart(1, 2_650.0, NOW - 1_000);
         gold.symbol = "GC=F".into();
-        gold.data_timeframe = Some(Timeframe::MINUTE_1);
+        gold.held.timeframe = Some(Timeframe::MINUTE_1);
         gold.candles[0].close_time = NOW - 9 * 60_000;
         assert!(gold.present_price(NOW).is_some());
-        gold.data_timeframe = Some(Timeframe::DAY_1);
+        gold.held.timeframe = Some(Timeframe::DAY_1);
         assert_eq!(gold.present_price(NOW), None, "may be the expiring month's");
     }
 }

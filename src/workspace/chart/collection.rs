@@ -104,7 +104,7 @@ impl ChartWorkspace {
                 is_line_chart: chart.source.is_line_chart(),
                 chart_type: chart.chart.effective_chart_type(chart.source),
                 loading: chart.is_loading(),
-                error: chart.error.as_ref().map(provider_message::message),
+                error: chart.load.error.as_ref().map(provider_message::message),
                 focused: focused == Some(chart.id),
                 indicators: chart.indicators,
                 pine_instances: chart

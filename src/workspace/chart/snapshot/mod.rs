@@ -1365,7 +1365,7 @@ mod tests {
         assert_eq!(taken.remaining_ms, 3_510_000, "an hour less the 90 seconds");
 
         // The capture owns it: the chart's own data going stale afterwards changes nothing.
-        rig.workspace.charts[index].last_data_ms = Some(0);
+        rig.workspace.charts[index].held.last_data_ms = Some(0);
         assert_eq!(held.countdown, Some(taken));
         assert_eq!(
             parts(&rig).countdown,
