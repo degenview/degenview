@@ -1194,9 +1194,7 @@ fn frame_with_the_bar(
             &FavoritesBarInput {
                 id: Id::unique("test-favorites-bar"),
                 items: &items,
-                active_tool: Tool::Cursor,
-                cursor: CursorMode::Cross,
-                zoom_armed: false,
+                hand: input.hand,
                 prefs,
                 area: Rect::from_min_size(pos2(WIDTH, 0.0), vec2(size.x - WIDTH, size.y)),
                 window: Rect::from_min_size(Pos2::ZERO, size),

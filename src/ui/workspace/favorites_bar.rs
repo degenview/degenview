@@ -12,9 +12,9 @@
 
 use crate::i18n::tr;
 use crate::model::drawings::favorites::{BarPrefs, Favorite, Region};
-use crate::model::{CursorMode, Tool};
 use crate::ui::drawing::tool_icon::{cursor_icon, tool_icon};
-use crate::ui::{icons, kit, shortcut, theme};
+use crate::ui::workspace::hand::Hand;
+use crate::ui::{accessibility, icons, kit, shortcut, theme};
 use eframe::egui::{
     self, Context, CursorIcon, Id, PointerButton, Pos2, Rect, Sense, Stroke, Vec2, pos2, vec2,
 };
@@ -38,11 +38,8 @@ pub struct FavoritesBarInput<'a> {
     pub id: Id,
     /// The starred tools and cursors, in the order to show them.
     pub items: &'a [Favorite],
-    /// The tool that is armed now.
-    pub active_tool: Tool,
-    /// The cursor in force, and whether Zoom In holds the pointer instead.
-    pub cursor: CursorMode,
-    pub zoom_armed: bool,
+    /// What the pointer holds: the button of it is lit.
+    pub hand: Hand,
     pub prefs: BarPrefs,
     /// The charts' area, where a bar that was never moved sits.
     pub area: Rect,
@@ -55,8 +52,7 @@ pub struct FavoritesBarInput<'a> {
 pub enum FavoritesBarAction {
     /// The button of this favorite was pressed.
     Select(Favorite),
-    /// The bar was moved and let go here.
-    /// The bar was let go here: the prefs to save.
+    /// The bar was moved and let go here: the prefs to save.
     Moved(BarPrefs),
     /// A button was dragged along the bar: put `item` right before `before`, or last when `None`.
     Reorder {
@@ -67,13 +63,19 @@ pub enum FavoritesBarAction {
     Hide,
 }
 
+/// What the frame takes on each side of the row of buttons.
+const FRAME: Vec2 = vec2(MARGIN_X + STROKE, MARGIN_Y + STROKE);
+
 /// The size of a bar holding `count` favorites.
 pub fn bar_size(count: usize) -> Vec2 {
     let buttons = count as f32 * BUTTON + count.saturating_sub(1) as f32 * SPACING;
-    vec2(
-        GRIP + SPACING + buttons + 2.0 * (MARGIN_X + STROKE),
-        BUTTON + 2.0 * (MARGIN_Y + STROKE),
-    )
+    vec2(GRIP + SPACING + buttons, BUTTON) + 2.0 * FRAME
+}
+
+/// The `index`th favorite's button in a row that starts at `row`: after the grip.
+fn button_rect(row: Pos2, index: usize) -> Rect {
+    let left = row.x + GRIP + SPACING + index as f32 * (BUTTON + SPACING);
+    Rect::from_min_size(pos2(left, row.y), Vec2::splat(BUTTON))
 }
 
 fn pair(vec: Vec2) -> [f32; 2] {
@@ -147,17 +149,6 @@ fn tooltip(item: Favorite) -> String {
     }
 }
 
-/// Whether the button of `item` is lit: its tool is armed, or its cursor is the one in force and
-/// no tool or Zoom In holds the pointer.
-fn is_lit(item: Favorite, input: &FavoritesBarInput) -> bool {
-    match item {
-        Favorite::Tool(tool) => input.active_tool == tool,
-        Favorite::Cursor(mode) => {
-            input.active_tool == Tool::Cursor && !input.zoom_armed && input.cursor == mode
-        }
-    }
-}
-
 /// The grip being dragged: where the bar is, and the last frame that moved it.
 #[derive(Clone, Copy)]
 struct Drag {
@@ -221,7 +212,13 @@ pub fn show(ctx: &Context, input: &FavoritesBarInput) -> Vec<FavoritesBarAction>
                 .stroke(Stroke::new(STROKE, theme::border()))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::ZERO;
-                    bar_body(ui, input, live.is_some(), drag_id, position, &mut actions);
+                    let bar = Bar {
+                        input,
+                        position,
+                        moving: live.is_some(),
+                        drag_id,
+                    };
+                    bar.show(ui, &mut actions);
                 });
         });
     // The selected drawing's toolbar stays on top of the bar, whichever of the two was shown or
@@ -233,98 +230,142 @@ pub fn show(ctx: &Context, input: &FavoritesBarInput) -> Vec<FavoritesBarAction>
     actions
 }
 
-fn bar_body(
-    ui: &mut egui::Ui,
-    input: &FavoritesBarInput,
-    dragging: bool,
-    drag_id: Id,
+/// One frame of the bar being drawn.
+struct Bar<'a> {
+    input: &'a FavoritesBarInput<'a>,
+    /// Where the bar's top-left corner is.
     position: Pos2,
-    actions: &mut Vec<FavoritesBarAction>,
-) {
-    let count = input.items.len();
-    let inner = bar_size(count) - 2.0 * vec2(MARGIN_X + STROKE, MARGIN_Y + STROKE);
-    let (row, _) = ui.allocate_exact_size(inner, Sense::hover());
-    let mut responses: Vec<egui::Response> = Vec::with_capacity(count + 1);
+    /// The grip is being dragged.
+    moving: bool,
+    drag_id: Id,
+}
 
-    let grip_rect = Rect::from_min_size(row.min, vec2(GRIP, BUTTON));
-    // A press that does not move is a click, which is what a right-click needs to open the menu.
-    let grip = ui
-        .interact(grip_rect, input.id.with("grip"), Sense::click_and_drag())
-        .on_hover_cursor(if dragging {
-            CursorIcon::Grabbing
+impl Bar<'_> {
+    fn show(&self, ui: &mut egui::Ui, actions: &mut Vec<FavoritesBarAction>) {
+        let inner = bar_size(self.input.items.len()) - 2.0 * FRAME;
+        let (row, _) = ui.allocate_exact_size(inner, Sense::hover());
+        let mut responses = vec![self.grip(ui, row, actions)];
+        responses.extend(self.buttons(ui, row, actions));
+        self.hide_menu(ui, &responses, actions);
+    }
+
+    /// The handle at the bar's left end that moves it.
+    fn grip(
+        &self,
+        ui: &egui::Ui,
+        row: Rect,
+        actions: &mut Vec<FavoritesBarAction>,
+    ) -> egui::Response {
+        let input = self.input;
+        let rect = Rect::from_min_size(row.min, vec2(GRIP, BUTTON));
+        // A press that does not move is a click, which is what a right-click needs to open the menu.
+        let grip = ui
+            .interact(rect, input.id.with("grip"), Sense::click_and_drag())
+            .on_hover_cursor(if self.moving {
+                CursorIcon::Grabbing
+            } else {
+                CursorIcon::Grab
+            });
+        let grip = accessibility::label(grip, tr!("Move favorites toolbar"));
+        if grip.drag_started_by(PointerButton::Primary) {
+            // The drag starts once the pointer has moved a little: take that distance with it.
+            let (pressed_at, now) = ui
+                .ctx()
+                .input(|input| (input.pointer.press_origin(), input.pointer.interact_pos()));
+            let travelled = pressed_at
+                .zip(now)
+                .map_or(Vec2::ZERO, |(from, to)| to - from);
+            let at = clamped(self.position + travelled, input);
+            keep_drag(ui.ctx(), self.drag_id, at);
+        }
+        if grip.drag_stopped_by(PointerButton::Primary) {
+            ui.ctx().data_mut(|data| data.remove::<Drag>(self.drag_id));
+            actions.push(FavoritesBarAction::Moved(input.prefs.moved_to(
+                pair(self.position.to_vec2()),
+                region(input.window),
+                pair(bar_size(input.items.len())),
+            )));
+        }
+        let color = if grip.hovered() || self.moving {
+            theme::text_primary()
         } else {
-            CursorIcon::Grab
-        });
-    let grip = crate::ui::accessibility::label(grip, tr!("Move favorites toolbar"));
-    if grip.drag_started_by(PointerButton::Primary) {
-        // The drag starts once the pointer has moved a little: take that distance with it.
-        let (pressed_at, now) = ui
+            theme::text_tertiary()
+        };
+        for column in [-2.5, 2.5] {
+            for line in [-5.0, 0.0, 5.0] {
+                ui.painter()
+                    .circle_filled(rect.center() + vec2(column, line), 1.3, color);
+            }
+        }
+        grip
+    }
+
+    /// The favorites' buttons, and the one of them that is being dragged along the bar.
+    fn buttons(
+        &self,
+        ui: &egui::Ui,
+        row: Rect,
+        actions: &mut Vec<FavoritesBarAction>,
+    ) -> Vec<egui::Response> {
+        let items = self.input.items;
+        // egui says which button is being dragged, so nothing about that drag is kept here.
+        let reordering = ui
             .ctx()
-            .input(|input| (input.pointer.press_origin(), input.pointer.interact_pos()));
-        let travelled = pressed_at
-            .zip(now)
-            .map_or(Vec2::ZERO, |(from, to)| to - from);
-        keep_drag(ui.ctx(), drag_id, clamped(position + travelled, input));
-    }
-    if grip.drag_stopped_by(PointerButton::Primary) {
-        ui.ctx().data_mut(|data| data.remove::<Drag>(drag_id));
-        actions.push(FavoritesBarAction::Moved(input.prefs.moved_to(
-            pair(position.to_vec2()),
-            region(input.window),
-            pair(bar_size(count)),
-        )));
-    }
-    let grip_color = if grip.hovered() || dragging {
-        theme::text_primary()
-    } else {
-        theme::text_tertiary()
-    };
-    for column in [-2.5, 2.5] {
-        for line in [-5.0, 0.0, 5.0] {
-            ui.painter()
-                .circle_filled(grip_rect.center() + vec2(column, line), 1.3, grip_color);
+            .dragged_id()
+            .is_some_and(|id| items.iter().any(|item| self.button_id(*item) == id));
+        // A drag of the grip or of a button puts the hover feedback of the others away.
+        let quiet = self.moving || reordering;
+        let rects: Vec<Rect> = (0..items.len())
+            .map(|index| button_rect(row.min, index))
+            .collect();
+        // The button held in a drag, and whether it is let go in this frame.
+        let mut held: Option<(usize, bool)> = None;
+        let mut responses = Vec::with_capacity(items.len());
+        for (index, (item, rect)) in items.iter().copied().zip(&rects).enumerate() {
+            let response = self.button(ui, *rect, item, quiet);
+            let dropped = response.drag_stopped_by(PointerButton::Primary);
+            if dropped || response.dragged_by(PointerButton::Primary) {
+                held = Some((index, dropped));
+            }
+            if response.clicked() {
+                actions.push(FavoritesBarAction::Select(item));
+            }
+            responses.push(response);
         }
+        if let Some((source, dropped)) = held {
+            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+            let pointer = ui.input(|input| input.pointer.latest_pos());
+            if let Some(slot) = pointer.and_then(|at| drop_slot(&rects, row, source, at)) {
+                if dropped {
+                    actions.push(FavoritesBarAction::Reorder {
+                        item: items[source],
+                        before: items.get(slot).copied(),
+                    });
+                } else {
+                    paint_insertion_line(ui, &rects, slot);
+                }
+            }
+        }
+        responses
     }
-    responses.push(grip);
 
-    // egui says which button is being dragged, so nothing about that drag is kept here.
-    let button_id = |item: Favorite| input.id.with(("favorite", item));
-    let reordering = ui
-        .ctx()
-        .dragged_id()
-        .is_some_and(|id| input.items.iter().any(|item| button_id(*item) == id));
-    let mut rects: Vec<Rect> = Vec::with_capacity(count);
-    // The button held in a drag, and whether it is let go in this frame.
-    let mut held: Option<(usize, bool)> = None;
+    fn button_id(&self, item: Favorite) -> Id {
+        self.input.id.with(("favorite", item))
+    }
 
-    for (index, item) in input.items.iter().copied().enumerate() {
-        let left = row.left() + GRIP + SPACING + index as f32 * (BUTTON + SPACING);
-        let rect = Rect::from_min_size(pos2(left, row.top()), Vec2::splat(BUTTON));
-        rects.push(rect);
+    fn button(&self, ui: &egui::Ui, rect: Rect, item: Favorite, quiet: bool) -> egui::Response {
         // A press that does not move is still a click.
-        let mut response = ui.interact(rect, button_id(item), Sense::click_and_drag());
-        let dropped = response.drag_stopped_by(PointerButton::Primary);
-        if dropped || response.dragged_by(PointerButton::Primary) {
-            held = Some((index, dropped));
-        }
-        if !dragging && !reordering {
+        let mut response = ui.interact(rect, self.button_id(item), Sense::click_and_drag());
+        if !quiet {
             response = response
                 .on_hover_cursor(CursorIcon::PointingHand)
                 .on_hover_text(tooltip(item));
         }
-        let active = is_lit(item, input);
-        let response = crate::ui::accessibility::selected_as(
-            response,
-            egui::Role::Button,
-            label(item),
-            active,
-        );
-        if active {
+        let lit = self.input.hand.holds(item);
+        let response = accessibility::selected_as(response, egui::Role::Button, label(item), lit);
+        if lit || (response.hovered() && !quiet) {
             ui.painter()
-                .rect_filled(rect, 6.0, theme::selected_tint(true));
-        } else if response.hovered() && !dragging && !reordering {
-            ui.painter()
-                .rect_filled(rect, 6.0, theme::selected_tint(false));
+                .rect_filled(rect, 6.0, theme::selected_tint(lit));
         }
         if response.has_focus() {
             ui.painter().rect_stroke(
@@ -340,50 +381,40 @@ fn bar_body(
             icon(item),
             theme::text_primary(),
         );
-        if response.clicked() {
-            actions.push(FavoritesBarAction::Select(item));
-        }
-        responses.push(response);
+        response
     }
 
-    if let Some((source, dropped)) = held {
-        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-        let pointer = ui.input(|input| input.pointer.latest_pos());
-        if let Some(slot) = pointer.and_then(|at| drop_slot(&rects, row, source, at)) {
-            if dropped {
-                actions.push(FavoritesBarAction::Reorder {
-                    item: input.items[source],
-                    before: input.items.get(slot).copied(),
-                });
+    /// The menu of a right-click, which lands on a button or the grip, whichever is under the
+    /// pointer.
+    fn hide_menu(
+        &self,
+        ui: &mut egui::Ui,
+        responses: &[egui::Response],
+        actions: &mut Vec<FavoritesBarAction>,
+    ) {
+        let rows = [(hide_label(), None)];
+        for response in responses {
+            kit::fitted_context_menu(ui, response, &rows, |ui| {
+                if kit::menu_item(ui, icons::Icon::EyeSlash, hide_label(), true, false) {
+                    actions.push(FavoritesBarAction::Hide);
+                    ui.close();
+                }
+            });
+        }
+        // Which menu is open, for the next frame's Escape to reach before the charts do.
+        let open = responses
+            .iter()
+            .map(egui::Popup::default_response_id)
+            .find(|popup| egui::Popup::is_id_open(ui.ctx(), *popup));
+        let slot = open_menu_slot(self.input.id);
+        ui.ctx().data_mut(|data| {
+            if let Some(popup) = open {
+                data.insert_temp(slot, popup);
             } else {
-                paint_insertion_line(ui, &rects, slot);
-            }
-        }
-    }
-
-    // A right-click lands on a button or the grip, whichever is under the pointer.
-    let rows = [(hide_label(), None)];
-    for response in &responses {
-        kit::fitted_context_menu(ui, response, &rows, |ui| {
-            if kit::menu_item(ui, icons::Icon::EyeSlash, hide_label(), true, false) {
-                actions.push(FavoritesBarAction::Hide);
-                ui.close();
+                data.remove::<Id>(slot);
             }
         });
     }
-    // Which menu is open, for the next frame's Escape to reach before the charts do.
-    let open = responses
-        .iter()
-        .map(egui::Popup::default_response_id)
-        .find(|popup| egui::Popup::is_id_open(ui.ctx(), *popup));
-    let slot = open_menu_slot(input.id);
-    ui.ctx().data_mut(|data| {
-        if let Some(popup) = open {
-            data.insert_temp(slot, popup);
-        } else {
-            data.remove::<Id>(slot);
-        }
-    });
 }
 
 /// The gap between the buttons that the one at `source` goes into when it is let go at `pointer`
@@ -443,6 +474,7 @@ fn hide_label() -> &'static str {
 mod tests {
     use super::*;
     use crate::model::drawings::favorites::BarPlacement;
+    use crate::model::{CursorMode, Tool};
     use crate::ui::render_tests::{Screen, gallery_dir};
 
     const AREA: Rect = Rect {
@@ -465,9 +497,11 @@ mod tests {
         FavoritesBarInput {
             id: Id::unique("test-bar"),
             items: &TOOLS,
-            active_tool,
-            cursor: CursorMode::Cross,
-            zoom_armed: false,
+            hand: Hand {
+                tool: active_tool,
+                zoom_armed: false,
+                cursor: CursorMode::Cross,
+            },
             prefs,
             area: AREA,
             window: WINDOW,
@@ -476,14 +510,10 @@ mod tests {
 
     /// The centre of the grip (`None`) or of a tool's button, for a bar at `at`.
     fn center(at: Pos2, tool: Option<usize>) -> Pos2 {
-        let top = at.y + STROKE + MARGIN_Y + BUTTON / 2.0;
-        let left = at.x + STROKE + MARGIN_X;
+        let row = at + FRAME;
         match tool {
-            None => pos2(left + GRIP / 2.0, top),
-            Some(index) => pos2(
-                left + GRIP + SPACING + index as f32 * (BUTTON + SPACING) + BUTTON / 2.0,
-                top,
-            ),
+            None => Rect::from_min_size(row, vec2(GRIP, BUTTON)).center(),
+            Some(index) => button_rect(row, index).center(),
         }
     }
 
@@ -549,41 +579,6 @@ mod tests {
             self.button(at, egui::PointerButton::Primary, true, input);
             self.button(at, egui::PointerButton::Primary, false, input)
         }
-    }
-
-    #[test]
-    fn a_cursor_button_lights_while_that_cursor_is_in_force_and_no_tool_or_zoom_holds_the_pointer()
-    {
-        const MIXED: [Favorite; 3] = [
-            Favorite::Cursor(CursorMode::Dot),
-            Favorite::Tool(Tool::Brush),
-            Favorite::Cursor(CursorMode::Eraser),
-        ];
-        let lit = |cursor, active_tool, zoom_armed| {
-            let input = FavoritesBarInput {
-                items: &MIXED,
-                cursor,
-                active_tool,
-                zoom_armed,
-                ..input(BarPrefs::default(), Tool::Cursor)
-            };
-            MIXED.map(|item| is_lit(item, &input))
-        };
-        assert_eq!(
-            lit(CursorMode::Dot, Tool::Cursor, false),
-            [true, false, false]
-        );
-        assert_eq!(
-            lit(CursorMode::Eraser, Tool::Cursor, false),
-            [false, false, true]
-        );
-        assert_eq!(lit(CursorMode::Cross, Tool::Cursor, false), [false; 3]);
-        // A tool in hand lights its own button and puts every cursor's out.
-        assert_eq!(
-            lit(CursorMode::Cross, Tool::Brush, false),
-            [false, true, false]
-        );
-        assert_eq!(lit(CursorMode::Dot, Tool::Cursor, true), [false; 3]);
     }
 
     #[test]
@@ -1151,9 +1146,11 @@ mod tests {
             let input = FavoritesBarInput {
                 id: Id::unique("gallery-bar"),
                 items,
-                active_tool: active,
-                cursor: CursorMode::Dot,
-                zoom_armed: false,
+                hand: Hand {
+                    tool: active,
+                    zoom_armed: false,
+                    cursor: CursorMode::Dot,
+                },
                 prefs: BarPrefs::default(),
                 area: Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 200.0)),
                 window: Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 200.0)),
