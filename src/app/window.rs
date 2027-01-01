@@ -3,9 +3,7 @@ use super::DegenViewApp;
 use super::alert::SharedFxRates;
 use super::commands::ActionQueue;
 use super::mcp::McpQuestions;
-use super::now_ms;
 use super::session::SessionSaveError;
-use super::settings_window::settings_viewport_id;
 use super::tabs::SharedTabs;
 use super::tabs::TabContent;
 use super::tabs::show_tab;
@@ -13,28 +11,23 @@ use crate::host::alert::AlertHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
-use crate::host::settings::SettingsHostAction;
 use crate::host::setup::{Outcome, SetupAssistant};
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::window::TabWindowHost;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
-use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
 use crate::model::tab::saved_window::WindowState;
 use crate::model::tab::windows::WindowId;
 use crate::native_bridge;
-use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::ui::alert::banner::SharedAlertBanner;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
-use crate::ui::settings::mcp::McpSettingsInput;
-use crate::ui::settings::window::{self, SettingsSection};
+use crate::ui::settings::window::SettingsSection;
 use crate::ui::shortcut;
 use crate::ui::theme;
 use crate::ui::window::tab_bar::{self, TabBar, TabView, WindowChoice};
 use crate::ui::window::update_sheet;
-use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -514,211 +507,6 @@ impl DegenViewApp {
             if shown.open_settings {
                 app_actions.push(AppAction::OpenSettings(SettingsSection::Ai.into()));
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
-            }
-        });
-    }
-
-    pub(super) fn sync_settings_viewport(&self, ctx: &egui::Context) {
-        if !self
-            .settings_host
-            .lock()
-            .map(|host| host.is_open())
-            .unwrap_or(false)
-        {
-            return;
-        }
-        let host = Arc::clone(&self.settings_host);
-        let mcp_host = Arc::clone(self.mcp.host());
-        let alert_host = Arc::clone(self.alerts.host());
-        let pine_host = Arc::clone(&self.pine_host);
-        let store = Arc::clone(&self.store);
-        let registration = self.alerts.registration().clone();
-        let app_actions = self.actions.clone();
-        let updates = self.updates.clone();
-        let sync = self.sync.clone();
-        let mcp_questions = self.mcp.questions().clone();
-        let doji = self.mcp.doji().clone();
-        let trading_hub = Arc::clone(&self.trading_hub);
-        let builder = crate::ui::window::chrome::branded(
-            egui::ViewportBuilder::default()
-                .with_title(tr!("Settings"))
-                .with_inner_size(window::WINDOW_SIZE)
-                .with_min_inner_size(window::MIN_SIZE),
-        );
-        ctx.show_viewport_deferred(settings_viewport_id(), builder, move |ui, _class| {
-            if ui.input(|input| input.viewport().close_requested()) {
-                if let Ok(mut host) = host.lock() {
-                    host.set_open(false);
-                }
-                // The viewport id is reused when Settings opens again.
-                updates.close_review_in(settings_viewport_id());
-                return;
-            }
-            // Read before the store is locked, and told of a switch after it is let go: the
-            // assistant keeps its source in the store.
-            let engine = doji.engine();
-            if let Ok(mut host) = host.lock() {
-                let store = lock(&store);
-                let (notifications, health, alerts) = {
-                    let alert = lock(&alert_host);
-                    (
-                        alert.settings().clone(),
-                        alert.health().clone(),
-                        alert.snapshot().alerts.clone(),
-                    )
-                };
-                let subscriptions = store.pine_subscriptions_cached();
-                // How many price and script alerts post to an endpoint, for the delete
-                // confirmation.
-                let reference_count = |id| {
-                    alerts
-                        .iter()
-                        .filter(|alert| alert.webhook_endpoint_ids.contains(&id))
-                        .count()
-                        + subscriptions
-                            .iter()
-                            .filter(|subscription| subscription.webhook_endpoint_ids.contains(&id))
-                            .count()
-                };
-                let now = now_ms();
-                // The MCP host is only read here (no store access), so holding the store
-                // lock above cannot deadlock; its changes are queued and applied per frame.
-                let mcp = {
-                    let mcp = lock(&mcp_host);
-                    (
-                        mcp.status(),
-                        mcp.settings().clone(),
-                        mcp.clients(),
-                        mcp.global_permissions(),
-                        mcp.fresh_token().cloned(),
-                        mcp.load_error().map(str::to_owned),
-                        mcp.notice().map(str::to_owned),
-                        mcp.can_reset(),
-                        mcp.activity(),
-                        mcp.activity_unreadable(),
-                        mcp.tls_fingerprint().map(str::to_owned),
-                    )
-                };
-                let mcp_input = McpSettingsInput {
-                    status: &mcp.0,
-                    settings: &mcp.1,
-                    clients: &mcp.2,
-                    global: &mcp.3,
-                    fresh_token: mcp
-                        .4
-                        .as_ref()
-                        .map(|fresh| (fresh.client_name.as_str(), fresh.token.as_str())),
-                    load_error: mcp.5.as_deref(),
-                    can_reset: mcp.7,
-                    notice: mcp.6.as_deref(),
-                    activity: &mcp.8,
-                    activity_unreadable: mcp.9,
-                    tls_fingerprint: mcp.10.as_deref(),
-                    now_ms: now,
-                    utc_offset: crate::model::timezone::effective_offset_secs,
-                };
-                let ctx = ui.ctx().clone();
-                let actions = host.show(
-                    &ctx,
-                    |state, forms, input| window::show(ui, state, forms, input),
-                    &store,
-                    &notifications,
-                    &health,
-                    mcp_input,
-                    engine,
-                    &updates,
-                    &sync,
-                    &trading_hub,
-                    now,
-                    &reference_count,
-                );
-                // A question from an MCP client is answered where the user is looking.
-                if ui.input(|input| input.viewport().focused == Some(true)) {
-                    mcp_questions.show(ui.ctx(), false);
-                }
-                for action in actions {
-                    match action {
-                        SettingsHostAction::Mcp(action) => {
-                            if let Ok(mut mcp) = mcp_host.lock() {
-                                mcp.queue(action);
-                            }
-                            ui.ctx().request_repaint();
-                        }
-                        SettingsHostAction::UpdateNotifications(settings) => {
-                            let _ = store.enqueue_alert_command(&AlertRuntimeCommand::new(
-                                AlertRuntimeCommandPayload::UpdateSettings(settings),
-                                now,
-                            ));
-                        }
-                        SettingsHostAction::QuitForUpdate => {
-                            // Through the same question as ⌘Q: edited scripts are asked
-                            // about before the app goes.
-                            app_actions.push(AppAction::Quit);
-                            ui.ctx().request_repaint();
-                        }
-                        SettingsHostAction::OpenSetupAssistant => {
-                            app_actions.push(AppAction::OpenSetupAssistant);
-                            ui.ctx().request_repaint();
-                        }
-                        SettingsHostAction::Restart => {
-                            app_actions.push(AppAction::Restart);
-                            ui.ctx().request_repaint();
-                        }
-                        SettingsHostAction::ApplyGraphics(prefs) => {
-                            app_actions.push(AppAction::ApplyGraphics(prefs));
-                            // The surface is applied in the root's `logic`, which Settings'
-                            // own repaint does not run.
-                            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
-                        }
-                        SettingsHostAction::OpenLoginItems => {
-                            BackgroundAlertService::open_login_items();
-                        }
-                        SettingsHostAction::OpenNotificationSettings => {
-                            crate::platform::open_notification_settings();
-                        }
-                        SettingsHostAction::RetryRegistration => {
-                            registration.retry(now);
-                        }
-                        SettingsHostAction::EndpointDeleted(id) => {
-                            // Alerts stop pointing at a webhook that no longer exists.
-                            for alert in alerts
-                                .iter()
-                                .filter(|alert| alert.webhook_endpoint_ids.contains(&id))
-                            {
-                                let mut updated = alert.clone();
-                                updated
-                                    .webhook_endpoint_ids
-                                    .retain(|endpoint| *endpoint != id);
-                                let _ = store.enqueue_alert_command(&AlertRuntimeCommand::new(
-                                    AlertRuntimeCommandPayload::Save {
-                                        alert: Box::new(updated),
-                                        baseline: None,
-                                    },
-                                    now,
-                                ));
-                            }
-                            if subscriptions
-                                .iter()
-                                .any(|subscription| subscription.webhook_endpoint_ids.contains(&id))
-                            {
-                                for mut subscription in store.pine_subscriptions() {
-                                    if subscription.webhook_endpoint_ids.contains(&id)
-                                        && let Some(revision) =
-                                            subscription.snapshot.as_ref().map(|s| s.revision)
-                                    {
-                                        subscription
-                                            .webhook_endpoint_ids
-                                            .retain(|endpoint| *endpoint != id);
-                                        let _ = store.update_pine_alert(&subscription, revision);
-                                    }
-                                }
-                                if let Ok(mut pine) = pine_host.lock() {
-                                    pine.reload(&store);
-                                }
-                            }
-                        }
-                    }
-                }
             }
         });
     }

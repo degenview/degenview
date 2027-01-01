@@ -339,7 +339,7 @@ impl UpdateHost {
     }
 
     /// Switches channel, saves the choice and looks again. `store` is the one the caller already
-    /// holds (Settings draws under its lock). An update only the old channel offers is dropped; the
+    /// holds (Settings applies its changes under its lock). An update only the old channel offers is dropped; the
     /// new check brings back whatever the new one offers. Never downgrades: a release older than
     /// the running build is not an update on any channel.
     pub fn set_channel(&self, store: &Store, ctx: &egui::Context, channel: Channel) {

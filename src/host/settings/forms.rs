@@ -3,7 +3,7 @@
 //! is applied here whichever view it came from.
 //!
 //! Lock order: the store first, then the forms. `with` never takes the store, so a view drawing
-//! under the store's lock (Settings does) can draw a form; `inputs` and `apply` take the store as an
+//! under the store's lock can draw a form; `inputs` and `apply` take the store as an
 //! argument and are called with it already held.
 
 use crate::i18n::tr;

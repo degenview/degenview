@@ -110,7 +110,7 @@ impl SnapshotHost {
     }
 
     /// Applies `change` and saves the result. `held` is the store when the caller already has it
-    /// locked (the Settings window draws under that lock): locking it again would wait for itself
+    /// locked (the Settings window applies its changes under that lock): locking it again would wait for itself
     /// forever, so it is written through directly. `None` locks the host's own store.
     pub fn update(
         &self,

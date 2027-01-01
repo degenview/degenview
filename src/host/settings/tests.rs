@@ -1,7 +1,9 @@
 use super::*;
-use crate::model::webhook::WebhookHttpMethod;
+use crate::model::webhook::{WebhookEndpoint, WebhookHttpMethod};
 use crate::service::work_queue::{JOB_DEADLINE, wait_until};
-use crate::ui::webhook::settings::WebhookTestState;
+use crate::ui::settings::snapshots::{SnapshotsAction, SnapshotsState};
+use crate::ui::webhook::settings::{WebhookSettingsAction, WebhookSettingsState, WebhookTestState};
+use std::sync::mpsc;
 
 #[test]
 fn a_test_runs_off_the_ui_thread_and_its_result_lands_later() {
@@ -17,27 +19,26 @@ fn a_test_runs_off_the_ui_thread_and_its_result_lands_later() {
         created_at_ms: 0,
         updated_at_ms: 0,
     };
-    let mut host = SettingsHost::default();
-    let mut out = Vec::new();
-    host.apply_webhook(
+    let mut page = WebhooksPage::default();
+    let mut state = WebhookSettingsState::default();
+    page.apply(
         WebhookSettingsAction::Test {
-            endpoint: Box::new(endpoint.clone()),
+            endpoint: Box::new(endpoint),
             message: "{}".into(),
         },
         &store,
-        std::slice::from_ref(&endpoint),
+        &mut state,
         0,
-        &mut out,
     );
-    assert_eq!(host.tests.len(), 1, "the request is in flight, not awaited");
+    assert_eq!(page.tests.len(), 1, "the request is in flight, not awaited");
 
     let ctx = egui::Context::default();
     wait_until("the webhook test never ended", || {
-        host.collect_test_results(&ctx);
-        host.tests.is_empty()
+        page.collect_test_results(&ctx, &mut state);
+        page.tests.is_empty()
     });
     assert!(matches!(
-        host.state.webhooks.test_state(7),
+        state.test_state(7),
         WebhookTestState::Failed { .. }
     ));
 }
@@ -49,58 +50,44 @@ fn saving_an_endpoint_drops_what_was_tested_before() {
     store
         .replace_webhook_endpoints(std::slice::from_ref(&endpoint))
         .unwrap();
-    let mut host = SettingsHost::default();
-    let test = |host: &mut SettingsHost| {
-        host.apply_webhook(
-            WebhookSettingsAction::Test {
-                endpoint: Box::new(endpoint.clone()),
-                message: "{}".into(),
-            },
-            &store,
-            std::slice::from_ref(&endpoint),
-            0,
-            &mut Vec::new(),
-        );
+    let mut page = WebhooksPage::default();
+    let mut state = WebhookSettingsState::default();
+    let test = |page: &mut WebhooksPage, state: &mut WebhookSettingsState| {
+        let action = WebhookSettingsAction::Test {
+            endpoint: Box::new(endpoint.clone()),
+            message: "{}".into(),
+        };
+        page.apply(action, &store, state, 0);
     };
-    let save = |host: &mut SettingsHost| {
-        host.save(
-            crate::ui::webhook::editor::WebhookEditorResult {
-                id: Some(endpoint.id),
-                name: "Hook".into(),
-                description: String::new(),
-                url: "https://example.com/new".into(),
-                method: WebhookHttpMethod::Post,
-                headers: Vec::new(),
-                secret: String::new(),
-                is_enabled: true,
-            },
-            &store,
-            std::slice::from_ref(&endpoint),
-            1,
-        );
+    let save = |page: &mut WebhooksPage, state: &mut WebhookSettingsState| {
+        let edited = crate::ui::webhook::editor::WebhookEditorResult {
+            id: Some(endpoint.id),
+            name: "Hook".into(),
+            description: String::new(),
+            url: "https://example.com/new".into(),
+            method: WebhookHttpMethod::Post,
+            headers: Vec::new(),
+            secret: String::new(),
+            is_enabled: true,
+        };
+        page.apply(WebhookSettingsAction::Save(edited), &store, state, 1);
     };
 
     // In flight.
-    test(&mut host);
-    save(&mut host);
-    assert!(host.tests.is_empty());
+    test(&mut page, &mut state);
+    save(&mut page, &mut state);
+    assert!(page.tests.is_empty());
 
     // Finished.
-    test(&mut host);
+    test(&mut page, &mut state);
     let ctx = egui::Context::default();
     wait_until("the webhook test never ended", || {
-        host.collect_test_results(&ctx);
-        host.tests.is_empty()
+        page.collect_test_results(&ctx, &mut state);
+        page.tests.is_empty()
     });
-    assert_ne!(
-        host.state.webhooks.test_state(endpoint.id),
-        WebhookTestState::NotTested
-    );
-    save(&mut host);
-    assert_eq!(
-        host.state.webhooks.test_state(endpoint.id),
-        WebhookTestState::NotTested
-    );
+    assert_ne!(state.test_state(endpoint.id), WebhookTestState::NotTested);
+    save(&mut page, &mut state);
+    assert_eq!(state.test_state(endpoint.id), WebhookTestState::NotTested);
 }
 
 #[test]
@@ -121,20 +108,18 @@ fn failed_delete_keeps_the_secret_and_reference_action() {
          BEGIN SELECT RAISE(ABORT, 'delete failed'); END;",
         )
         .expect("trigger");
-    let mut host = SettingsHost::default();
-    host.secrets
+    let mut page = WebhooksPage::default();
+    page.secrets
         .set_secret(endpoint.id, "secret")
         .expect("secret");
-    let mut actions = Vec::new();
-    host.apply_webhook(
+    let deleted = page.apply(
         WebhookSettingsAction::Delete(endpoint.id),
         &store,
-        std::slice::from_ref(&endpoint),
+        &mut WebhookSettingsState::default(),
         1_000,
-        &mut actions,
     );
-    assert!(actions.is_empty());
-    assert!(host.secrets.has_secret(endpoint.id));
+    assert_eq!(deleted, None);
+    assert!(page.secrets.has_secret(endpoint.id));
     assert_eq!(store.webhook_endpoints(), vec![endpoint]);
     drop(store);
     let _ = std::fs::remove_file(path);
@@ -175,8 +160,8 @@ fn building_the_host_leaves_the_editors_theme_alone() {
     );
 }
 
-/// The Settings window draws with the store locked, and every change on the Snapshots page
-/// is saved from there: saving must use that lock, not wait for it (which never ends).
+/// What was changed in Settings is applied with the store locked, and every change on the
+/// Snapshots page is saved from there: saving must use that lock, not wait for it (which never ends).
 #[test]
 fn a_snapshot_setting_changed_in_settings_is_saved_without_locking_the_store_twice() {
     use crate::model::chart::snapshot::{SELF_HOSTED, SnapshotPrefs, SnapshotScale};
@@ -184,17 +169,12 @@ fn a_snapshot_setting_changed_in_settings_is_saved_without_locking_the_store_twi
         Store::open_in_memory().expect("a store"),
     ));
     let snapshots = crate::host::snapshot::SnapshotHost::load(shared.clone());
-    let mut host = SettingsHost::new(
-        Default::default(),
-        snapshots.clone(),
-        Default::default(),
-        Default::default(),
-        Default::default(),
-    );
+    let page = SnapshotsPage::new(snapshots.clone());
     let (done, finished) = mpsc::channel();
     let worker_store = shared.clone();
     std::thread::spawn(move || {
         let store = worker_store.lock().expect("the store");
+        let mut state = SnapshotsState::default();
         for action in [
             SnapshotsAction::IncludeTrading(true),
             SnapshotsAction::Scale(SnapshotScale::X1),
@@ -209,9 +189,9 @@ fn a_snapshot_setting_changed_in_settings_is_saved_without_locking_the_store_twi
             },
             SnapshotsAction::ForgetConsent,
         ] {
-            host.apply_snapshots(action, &store);
+            page.apply(action, &store, &mut state);
         }
-        let _ = done.send(host.state.snapshots.status.take());
+        let _ = done.send(state.status.take());
     });
     let status = finished
         .recv_timeout(JOB_DEADLINE)
@@ -237,86 +217,80 @@ fn a_snapshot_setting_changed_in_settings_is_saved_without_locking_the_store_twi
     assert_eq!(saved, prefs);
 }
 
+/// The hosts and the values that the app hands the window, over `store`.
+fn surroundings(store: &SharedStore) -> (SettingsServices, SettingsSnapshot) {
+    use std::sync::Mutex;
+    let paper = crate::host::paper::PaperHost::load(store.clone());
+    let exchange = degenview_brokers::coinbase::fake::CoinbaseExchange::start();
+    let brokers = crate::host::broker::BrokerHost::new(
+        Arc::new(degenview_brokers::MemorySecretStore::new()),
+        Arc::new(crate::host::broker::store_journal(store.clone())),
+        Some(store.clone()),
+        crate::host::broker::test_support::env(&exchange),
+        crate::host::broker::test_support::runtime,
+    );
+    let services = SettingsServices {
+        updates: UpdateHost::new(),
+        sync: SyncHost::new(
+            store.clone(),
+            None,
+            None,
+            std::env::temp_dir().join("degenview-settings-window-test"),
+            Arc::new(|| {}),
+        ),
+        trading_hub: TradingHub::new(brokers, Arc::new(Mutex::new(paper)), Some(store.clone())),
+    };
+    let snapshot = SettingsSnapshot {
+        notifications: Default::default(),
+        health: Default::default(),
+        webhook_uses: Default::default(),
+        mcp: McpView {
+            status: crate::mcp::state::McpStatus::Disabled,
+            settings: Default::default(),
+            clients: Vec::new(),
+            global: crate::model::mcp::PermissionSet::read_only(),
+            fresh_token: None,
+            load_error: None,
+            can_reset: false,
+            notice: None,
+            activity: Default::default(),
+            activity_unreadable: 0,
+            tls_fingerprint: None,
+        },
+        doji: None,
+        now_ms: 10_000,
+    };
+    (services, snapshot)
+}
+
+fn shared_store() -> SharedStore {
+    Arc::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("a store"),
+    ))
+}
+
 /// MCP requests run, and the alert service reports, on the main window's frames: with the pointer
 /// still, these two pages would keep showing what was true when it last moved.
 #[test]
 fn the_notifications_and_mcp_pages_draw_again_with_no_input() {
-    use crate::mcp::state::McpStatus;
-    use crate::model::mcp::{McpSettings, PermissionSet};
     use crate::ui::render_tests::Screen;
-    use crate::ui::settings::mcp::McpSettingsInput;
-    use crate::ui::settings::window::SettingsSection;
-    use std::sync::Mutex;
 
-    let shared: crate::store::SharedStore =
-        Arc::new(Mutex::new(Store::open_in_memory().expect("a store")));
-    let paper = Arc::new(Mutex::new(crate::host::paper::PaperHost::load(
-        shared.clone(),
-    )));
-    let exchange = degenview_brokers::coinbase::fake::CoinbaseExchange::start();
-    let brokers = crate::host::broker::BrokerHost::new(
-        Arc::new(degenview_brokers::MemorySecretStore::new()),
-        Arc::new(crate::host::broker::store_journal(shared.clone())),
-        Some(shared.clone()),
-        crate::host::broker::test_support::env(&exchange),
-        crate::host::broker::test_support::runtime,
-    );
-    let hub = crate::host::trading::TradingHub::new(brokers, paper, Some(shared.clone()));
-    let updates = crate::host::update::UpdateHost::new();
-    let sync = crate::host::sync::SyncHost::new(
-        shared.clone(),
-        None,
-        None,
-        std::env::temp_dir().join("degenview-settings-redraw-test"),
-        Arc::new(|| {}),
-    );
-    let (status, mcp_settings) = (McpStatus::Disabled, McpSettings::default());
-    let global = PermissionSet::read_only();
-
+    let store = shared_store();
+    let (services, snapshot) = surroundings(&store);
     for section in [SettingsSection::Notifications, SettingsSection::Mcp] {
-        let mut host = SettingsHost::new(
-            Default::default(),
-            crate::host::snapshot::SnapshotHost::load(shared.clone()),
-            Default::default(),
-            Default::default(),
-            Default::default(),
-        );
-        host.set_open(true);
-        host.state.section = section;
-        let store = shared.lock().expect("the store");
+        let mut host = SettingsHost::default();
+        host.open_page(SettingsPage::Section(section));
         let mut screen = Screen::new(egui::vec2(880.0, 600.0));
         let mut delay = Duration::ZERO;
         // A context repaints its first frames at once whatever is asked.
         for _ in 0..10 {
             let output = screen.run(Vec::new(), |ui| {
-                let mcp = McpSettingsInput {
-                    status: &status,
-                    settings: &mcp_settings,
-                    clients: &[],
-                    global: &global,
-                    fresh_token: None,
-                    load_error: None,
-                    can_reset: false,
-                    notice: None,
-                    activity: &[],
-                    activity_unreadable: 0,
-                    now_ms: 10_000,
-                    utc_offset: |_| 0,
-                    tls_fingerprint: None,
-                };
                 host.show(
                     &ui.ctx().clone(),
-                    |_, _, _| Vec::new(),
                     &store,
-                    &Default::default(),
-                    &Default::default(),
-                    mcp,
-                    None,
-                    &updates,
-                    &sync,
-                    &hub,
-                    10_000,
-                    &|_| 0,
+                    &services,
+                    &snapshot,
+                    |_, _, _| Vec::new(),
                 );
             });
             delay = output.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
@@ -326,6 +300,53 @@ fn the_notifications_and_mcp_pages_draw_again_with_no_input() {
             "{section:?}: {delay:?}"
         );
     }
+}
+
+/// A page may call a service that takes the store itself, which would never end if the window held
+/// it while drawing. What the page asks for is then applied to what is stored by that time.
+#[test]
+fn every_page_draws_with_the_store_free_and_its_changes_reach_it_after() {
+    let store = shared_store();
+    let (services, snapshot) = surroundings(&store);
+    let ctx = egui::Context::default();
+    let endpoint = WebhookEndpoint::new("Hook", "https://example.com/hook", 0);
+    let mut host = SettingsHost::default();
+    for section in SettingsSection::ALL {
+        host.open_page(SettingsPage::Section(section));
+        let asked = host.show(&ctx, &store, &services, &snapshot, |_, _, _| {
+            let store = store.try_lock().expect("the store is free while drawing");
+            store
+                .replace_webhook_endpoints(std::slice::from_ref(&endpoint))
+                .expect("saved meanwhile");
+            vec![
+                SettingsAction::OpenLoginItems,
+                SettingsAction::Webhook(WebhookSettingsAction::Delete(endpoint.id)),
+            ]
+        });
+        assert_eq!(
+            asked,
+            [
+                SettingsHostAction::OpenLoginItems,
+                SettingsHostAction::EndpointDeleted(endpoint.id)
+            ],
+            "{section:?}: in the order they were asked for"
+        );
+        assert_eq!(lock(&store).webhook_endpoints(), []);
+    }
+}
+
+#[test]
+fn a_closed_window_draws_nothing() {
+    let store = shared_store();
+    let (services, snapshot) = surroundings(&store);
+    let asked = SettingsHost::default().show(
+        &egui::Context::default(),
+        &store,
+        &services,
+        &snapshot,
+        |_, _, _| unreachable!("the window is closed"),
+    );
+    assert_eq!(asked, []);
 }
 
 mod shared_forms {
@@ -392,14 +413,4 @@ mod shared_forms {
             Some("Saved conversations cleared.")
         );
     }
-}
-
-#[test]
-fn the_terminal_is_not_asked_again_while_a_question_waits() {
-    assert!(check_is_due(None, Duration::ZERO));
-    let (answer, receiver) = std::sync::mpsc::channel();
-    let mut last = (std::time::Instant::now(), Pending::from_receiver(receiver));
-    assert!(!check_is_due(Some(&mut last), Duration::ZERO));
-    answer.send(()).unwrap();
-    assert!(check_is_due(Some(&mut last), Duration::ZERO));
 }

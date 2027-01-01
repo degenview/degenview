@@ -126,7 +126,7 @@ fn a_key_is_checked_then_saved_then_connected_and_disconnect_removes_it() {
     assert!(matches!(host.connection(ID), Connection::NotConfigured));
 }
 
-/// The Settings window is drawn while the shared store is locked. Connecting from it must not wait
+/// Something else may hold the shared store while Settings draws. Connecting from it must not wait
 /// for that lock on the interface thread: it did, and the whole application froze.
 #[test]
 fn connecting_while_the_caller_holds_the_store_does_not_wait_for_it() {
@@ -148,7 +148,7 @@ fn connecting_while_the_caller_holds_the_store_does_not_wait_for_it() {
     wait_for("the connection to go live", || is_live(&host));
 }
 
-/// Changing a trading choice on the Settings page also happens under the store's lock.
+/// Nor must changing a trading choice on the Settings page.
 #[test]
 fn changing_choices_while_the_caller_holds_the_store_does_not_wait_for_it() {
     let exchange = CoinbaseExchange::start();

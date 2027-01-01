@@ -239,7 +239,7 @@ impl PaperHost {
     }
 
     /// Applies the choices and saves them through `store`, which the caller already holds (the
-    /// Settings page draws under its lock). They apply even when the save fails.
+    /// Settings window applies its changes under its lock). They apply even when the save fails.
     pub fn set_prefs(&mut self, store: &Store, prefs: PaperPrefs) -> rusqlite::Result<()> {
         self.prefs = prefs;
         store.set_setting(PREFS_KEY, &prefs)
