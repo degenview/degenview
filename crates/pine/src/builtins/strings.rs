@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 
 use super::decimal_pattern::{DecimalPattern, Gathered};
-use super::number_format;
+use super::number_format::{self, MAX_STRING_LENGTH};
 use super::regex_lite::Regex;
 use crate::runtime::value::RuntimeValue;
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -88,6 +88,10 @@ pub fn call(
             }),
         "str.replace_all" => match (text(1), text(2)) {
             (Some(target), Some(replacement)) if !target.is_empty() => {
+                let matches = subject.matches(target).count();
+                let kept = subject.chars().count() - matches * target.chars().count();
+                let added = matches.saturating_mul(replacement.chars().count());
+                check_length(kept.saturating_add(added), range)?;
                 RuntimeValue::String(subject.replace(target, replacement))
             }
             _ => RuntimeValue::String(subject.to_owned()),
@@ -104,7 +108,7 @@ pub fn call(
                 return Ok(RuntimeValue::Na);
             };
             let separator = text(2).unwrap_or("");
-            RuntimeValue::String(vec![subject; count as usize].join(separator))
+            RuntimeValue::String(repeat(subject, count, separator, range)?)
         }
         "str.tonumber" => subject
             .trim()
@@ -124,6 +128,49 @@ pub fn call(
             ));
         }
     })
+}
+
+/// `count` copies of `subject` with `separator` between them, measured before it is built.
+fn repeat(
+    subject: &str,
+    count: i64,
+    separator: &str,
+    range: SourceRange,
+) -> Result<String, Diagnostic> {
+    let count = usize::try_from(count).unwrap_or(usize::MAX);
+    let length = count
+        .saturating_mul(subject.chars().count())
+        .saturating_add(
+            count
+                .saturating_sub(1)
+                .saturating_mul(separator.chars().count()),
+        );
+    check_length(length, range)?;
+    // Nothing to write, however high the count.
+    if length == 0 {
+        return Ok(String::new());
+    }
+    let mut text = subject.to_owned();
+    text.push_str(&format!("{separator}{subject}").repeat(count - 1));
+    Ok(text)
+}
+
+/// Stops the script before it builds a string of `length` characters past TradingView's limit.
+fn check_length(length: usize, range: SourceRange) -> Result<(), Diagnostic> {
+    if length > MAX_STRING_LENGTH {
+        return Err(too_long(range));
+    }
+    Ok(())
+}
+
+/// The diagnostic of a string past [`MAX_STRING_LENGTH`].
+pub fn too_long(range: SourceRange) -> Diagnostic {
+    Diagnostic::error(
+        "PINE4043",
+        DiagnosticCategory::Runtime,
+        format!("String is too long, max allowed length is {MAX_STRING_LENGTH}."),
+        range,
+    )
 }
 
 fn substring(
@@ -434,6 +481,43 @@ mod tests {
         assert_eq!(run("str.tonumber", &[s(" 12.5 ")]), Float(12.5));
         assert_eq!(run("str.tonumber", &[s("abc")]), Na);
         assert_eq!(run("str.tonumber", &[s("")]), Na);
+    }
+
+    #[test]
+    fn repeat_and_replace_all_stop_at_the_string_limit() {
+        let length = |values: &[RuntimeValue], name: &str| {
+            run(name, values)
+                .text_value()
+                .map(|text| text.chars().count())
+        };
+        let stops = |values: &[RuntimeValue], name: &str| {
+            let error = call(name, values, SourceRange::ZERO).expect_err("over the limit");
+            assert_eq!(error.code, "PINE4043", "{name}");
+        };
+
+        assert_eq!(length(&[s("a"), Int(40_960)], "str.repeat"), Some(40_960));
+        stops(&[s("a"), Int(40_961)], "str.repeat");
+        // Characters are counted, not bytes.
+        assert_eq!(length(&[s("é"), Int(40_960)], "str.repeat"), Some(40_960));
+        // Separators count: one fewer than the repeats.
+        assert_eq!(
+            length(&[s("a"), Int(20_480), s(",")], "str.repeat"),
+            Some(40_959)
+        );
+        stops(&[s("a"), Int(20_481), s(",")], "str.repeat");
+        stops(&[s(""), Int(40_962), s(",")], "str.repeat");
+        // A count no memory could hold is refused, or writes nothing when there is nothing.
+        stops(&[s("a"), Int(i64::MAX)], "str.repeat");
+        stops(&[s("ab"), Int(i64::MAX), s("-")], "str.repeat");
+        assert_eq!(run("str.repeat", &[s(""), Int(i64::MAX)]), s(""));
+        assert_eq!(run("str.repeat", &[s("a"), Int(0), s(",")]), s(""));
+        assert_eq!(run("str.repeat", &[s("a"), Int(1), s(",")]), s("a"));
+        assert_eq!(run("str.repeat", &[s("a"), Int(-1), s(",")]), Na);
+
+        let grown = [s(&"a".repeat(4_096)), s("a"), s("0123456789")];
+        assert_eq!(length(&grown, "str.replace_all"), Some(40_960));
+        let grown = [s(&"a".repeat(4_097)), s("a"), s("0123456789")];
+        stops(&grown, "str.replace_all");
     }
 
     #[test]

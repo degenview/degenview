@@ -422,17 +422,7 @@ impl Session {
                             },
                         );
                         let text = text.map_err(|message| strings::format_error(message, range))?;
-                        text.ok_or_else(|| {
-                            Diagnostic::error(
-                                "PINE4043",
-                                DiagnosticCategory::Runtime,
-                                format!(
-                                    "String is too long, max allowed length is {}.",
-                                    number_format::MAX_STRING_LENGTH
-                                ),
-                                range,
-                            )
-                        })?
+                        text.ok_or_else(|| strings::too_long(range))?
                     }
                     _ => number_format::format(&v, pattern.as_deref(), self.mintick)
                         .map_err(|message| strings::format_error(message, range))?,
