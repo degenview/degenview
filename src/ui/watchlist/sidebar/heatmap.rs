@@ -11,8 +11,8 @@ use crate::model::watchlist::{Watchlist, WatchlistInstrument, WatchlistSymbolDis
 use crate::ui::accessibility;
 use crate::ui::kit::{self, size};
 use crate::ui::theme;
-use crate::ui::watchlist::rows;
 use crate::ui::watchlist::style::{self, LEADING_INSET, SCROLL_BAR, TRAILING_INSET};
+use crate::ui::watchlist::{names, rows};
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Color32, Galley, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 use std::collections::HashMap;
@@ -80,15 +80,15 @@ fn about_lines(list: &Watchlist) -> HashMap<EntryId, String> {
     let mut named: HashMap<String, usize> = HashMap::new();
     for item in list.instruments() {
         *named
-            .entry(rows::ticker_name(item).into_owned())
+            .entry(names::ticker_name(item).into_owned())
             .or_default() += 1;
     }
     list.instruments()
         .filter(|item| {
-            rows::contract(item).is_some() || named[rows::ticker_name(item).as_ref()] > 1
+            names::contract(item).is_some() || named[names::ticker_name(item).as_ref()] > 1
         })
         .map(|item| {
-            let line = rows::subtitle(item, WatchlistSymbolDisplay::CompanyName);
+            let line = names::subtitle(item, WatchlistSymbolDisplay::CompanyName);
             (item.id, line)
         })
         .collect()
@@ -152,7 +152,7 @@ fn face(
         kit::galley_centred(ui, text, size, weight, ink, room, rows)
     };
     // A prediction market is told from the next by the end of its question.
-    let name = line(&rows::ticker_name(item), size::BODY, kit::SEMIBOLD, 3);
+    let name = line(&names::ticker_name(item), size::BODY, kit::SEMIBOLD, 3);
     let delayed = item.card.is_none() && source.data_delay(&item.instrument.symbol).is_some();
     let badge = kit::delay_badge_size(ui);
     let under_badge = delayed && name.size().x / 2.0 > width / 2.0 - badge.x - BADGE_INSET;
@@ -296,7 +296,7 @@ fn tile(
         kit::paint_delay_badge(ui, &painter, at.x, at.y + badge.y / 2.0);
     }
 
-    let response = accessibility::label(response, rows::spoken_name(item));
+    let response = accessibility::label(response, names::spoken_name(item));
     response.on_hover_text(match face.note {
         Some(note) => note,
         None => hover_text(item, face.quote.as_ref()),

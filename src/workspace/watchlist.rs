@@ -311,7 +311,7 @@ impl ChartWorkspace {
                         self.alerts.request(AlertRequest::market(AlertAsset::new(
                             item.instrument.clone(),
                             item.instrument
-                                .short_name(&crate::ui::watchlist::rows::icon_base_symbol(&item)),
+                                .short_name(&crate::ui::watchlist::names::icon_base_symbol(&item)),
                             item.shown_name().to_owned(),
                         )));
                     }

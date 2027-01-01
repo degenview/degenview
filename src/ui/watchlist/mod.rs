@@ -2,6 +2,7 @@
 
 #[cfg(test)]
 mod gallery;
+pub mod names;
 pub mod rows;
 pub mod sidebar;
 pub mod style;

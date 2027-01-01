@@ -12,7 +12,7 @@ use crate::ui::fundamentals::summary;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
-use crate::ui::watchlist::{rows, style};
+use crate::ui::watchlist::{names, rows, style};
 use degenview_market_core::market::quote::ExtendedQuote;
 use degenview_market_core::market::trend::DayVolume;
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Vec2};
@@ -365,7 +365,7 @@ pub(super) fn detail_panel(
         );
         text_right = pill.left() - 8.0;
     }
-    let short = item.instrument.short_name(&rows::icon_base_symbol(item));
+    let short = item.instrument.short_name(&names::icon_base_symbol(item));
     let title = kit::galley(
         ui,
         &short,
