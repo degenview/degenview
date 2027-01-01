@@ -20,10 +20,16 @@ use subtle::ConstantTimeEq;
 pub const TOKEN_PREFIX: &str = "dvmcp_";
 const TOKEN_BYTES: usize = 32;
 
-pub fn generate_token() -> Result<String, String> {
+/// The system gave no random bytes to make a token of.
+#[derive(Debug, thiserror::Error)]
+#[error("{}", tr!("no secure random source: {error}", error = error))]
+pub struct NoRandomSource {
+    error: getrandom::Error,
+}
+
+pub fn generate_token() -> Result<String, NoRandomSource> {
     let mut bytes = [0u8; TOKEN_BYTES];
-    getrandom::fill(&mut bytes)
-        .map_err(|error| tr!("no secure random source: {error}", error = error))?;
+    getrandom::fill(&mut bytes).map_err(|error| NoRandomSource { error })?;
     Ok(format!("{TOKEN_PREFIX}{}", hex(&bytes)))
 }
 

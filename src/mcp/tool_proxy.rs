@@ -53,7 +53,7 @@ pub struct ToolProxy {
 impl ToolProxy {
     /// Serves `tools` on a free loopback port.
     pub fn start(tools: Arc<dyn ToolHost + Send + Sync>) -> Result<Self, String> {
-        let token = generate_token()?;
+        let token = generate_token().map_err(|error| error.to_string())?;
         let listener = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0)))
             .map_err(|error| format!("Could not open a local port: {error}"))?;
         let port = listener
