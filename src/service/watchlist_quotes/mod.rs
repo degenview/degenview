@@ -32,7 +32,7 @@ use crate::service::notify::Notify;
 use crate::service::venues;
 use degenview_market::venue::streams::{QuoteStream, StreamTick};
 use degenview_market_core::{DataSource, InstrumentId};
-use engine::Engine;
+use engine::{Engine, fetch};
 use login::LoginWatch;
 use provider::LiveProvider;
 use quote_stream::QuoteSocket;
@@ -236,7 +236,7 @@ fn run(
 
         if active && now - last_round >= interval {
             last_round = now;
-            engine::poll(engine, provider.as_ref(), &now_ms);
+            fetch::poll(engine, provider.as_ref(), &now_ms);
             let formulas = lock(engine).claim_formulas(now_ms());
             for planned in formulas {
                 let (engine, provider) = (Arc::clone(engine), Arc::clone(provider));
@@ -247,7 +247,7 @@ fn run(
                 crate::service::work_queue::submit_for_market(
                     DataSource::Formula,
                     &symbol,
-                    move || engine::fetch_claimed(&engine, provider.as_ref(), &planned, &now_ms),
+                    move || fetch::fetch_claimed(&engine, provider.as_ref(), &planned, &now_ms),
                 );
             }
             // The previous closes of markets that lack one are read on each source's own lane, so a
@@ -256,7 +256,7 @@ fn run(
             for instrument in lock(engine).claim_references(asked_at) {
                 let (engine, provider) = (Arc::clone(engine), Arc::clone(provider));
                 crate::service::work_queue::submit_for(instrument.source, move || {
-                    engine::look_up_reference(&engine, provider.as_ref(), &instrument, asked_at);
+                    fetch::look_up_reference(&engine, provider.as_ref(), &instrument, asked_at);
                 });
             }
         }
