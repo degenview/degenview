@@ -82,7 +82,7 @@ impl PriceScale {
         // The plot's first and last row, which is what the scale is read at.
         let (top, bottom) = (self.top, self.top + (self.height - 1.0).max(0.0));
         let Some((mode, reference)) = self.reading() else {
-            let marks = price::marks(&PriceAxis {
+            let axis = PriceAxis {
                 top: self.price(top),
                 bottom: self.price(bottom),
                 height: self.height,
@@ -90,11 +90,12 @@ impl PriceScale {
                 decimals: None,
                 logarithmic: self.logarithmic,
                 y: &|price| self.y(price) - self.top,
-            });
+            };
+            let marks = price::marks(&axis);
             let prices: Vec<f64> = marks.iter().map(|mark| mark.value).collect();
             return AxisTicks {
                 bold: marks.iter().map(|mark| mark.bold).collect(),
-                step: tick_step(&prices),
+                step: label_step(&axis, &prices),
                 prices,
             };
         };
@@ -102,7 +103,7 @@ impl PriceScale {
         let (Some(first), Some(last)) = (shown(self.price(top)), shown(self.price(bottom))) else {
             return AxisTicks::none();
         };
-        let marks = price::marks(&PriceAxis {
+        let axis = PriceAxis {
             top: first,
             bottom: last,
             height: self.height,
@@ -114,9 +115,10 @@ impl PriceScale {
                 chart::price_scale::from_display(mode, Some(reference), value)
                     .map_or(f32::NAN, |price| self.y(price) - self.top)
             },
-        });
+        };
+        let marks = price::marks(&axis);
         let values: Vec<f64> = marks.iter().map(|mark| mark.value).collect();
-        let step = tick_step(&values);
+        let step = label_step(&axis, &values);
         let (prices, bold) = marks
             .iter()
             .filter_map(|mark| {
@@ -177,6 +179,15 @@ impl PriceScale {
         } else {
             projected
         }
+    }
+}
+
+/// The step the labels `values` of `axis` are read at: the smallest distance between two of them, and
+/// for one that stands alone the step it was found with, so it is written to the same places.
+fn label_step(axis: &PriceAxis, values: &[f64]) -> f64 {
+    match values {
+        [_, _, ..] => tick_step(values),
+        _ => price::step(axis),
     }
 }
 

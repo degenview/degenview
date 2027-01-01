@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "The numbers on the axis of a very short script pane no longer run into one another.",
+      "de": "Die Zahlen an der Achse eines sehr niedrigen Skript-Bereichs laufen nicht mehr ineinander.",
+      "es": "Los números del eje de un panel de script muy bajo ya no se superponen.",
+      "hi": "बहुत छोटे स्क्रिप्ट पेन के अक्ष पर लिखी संख्याएँ अब एक-दूसरे पर नहीं चढ़तीं।",
+      "pl": "Liczby na osi bardzo niskiego panelu skryptu nie nachodzą już na siebie.",
+      "ru": "Числа на шкале очень низкой панели скрипта больше не налезают друг на друга.",
+      "zh": "高度很小的脚本窗格中，坐标轴上的数字不再重叠。",
+      "zh-Hant": "高度很小的腳本窗格中，座標軸上的數字不再重疊。"
+    }
+  }
+]

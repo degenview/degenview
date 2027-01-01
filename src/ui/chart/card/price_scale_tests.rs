@@ -187,6 +187,29 @@ fn percent_ticks_are_round_in_percent_and_zero_sits_on_the_reference() {
 }
 
 #[test]
+fn a_price_label_alone_on_its_axis_reads_the_value_it_stands_at() {
+    use PriceScaleMode::{IndexedTo100, Logarithmic, Percent, Regular};
+    let format = ChartCard::default().appearance.price_format();
+    for (mode, (low, high), price, text) in [
+        (Regular, (1_234.2, 1_234.8), 1_234.5, "1,234.5"),
+        (Logarithmic, (1_234.2, 1_234.8), 1_234.5, "1,234.5"),
+        (Percent, (100.3, 100.7), 100.5, "+0.5%"),
+        (IndexedTo100, (100.3, 100.7), 100.5, "100.5"),
+    ] {
+        let scale = PriceScale {
+            logarithmic: mode == Logarithmic,
+            mode,
+            reference: Some(100.0),
+            ..PriceScale::linear(low, high, 0.0, 32.0)
+        };
+        let AxisTicks { prices, step, .. } = scale.axis_ticks(20.0);
+        assert_eq!(prices.len(), 1, "{mode:?}: {prices:?}");
+        assert!(close(prices[0], price), "{mode:?}: {prices:?}");
+        assert_eq!(scale.tick_label(format, prices[0], step), text, "{mode:?}");
+    }
+}
+
+#[test]
 fn indexed_ticks_read_a_hundred_at_the_reference() {
     let (card, candles) = (ChartCard::default(), series(300));
     let scale = view(&card, &candles, PriceScaleMode::IndexedTo100).scale;
