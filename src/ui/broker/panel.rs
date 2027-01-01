@@ -247,7 +247,6 @@ pub fn dialogs_only(
         state.cancel_ask = None;
         return;
     }
-    poll_flights(state);
     dialogs(ctx, state, backend);
 }
 
@@ -305,7 +304,7 @@ impl BrokerPanelState {
         open
     }
 
-    /// Asks to cancel one order (a chart's ✕), following the user's confirmation choice.
+    /// Cancels one order (the ✕ of a chart's line or of the order sheet), asking first when `confirm`.
     pub fn cancel_one(&mut self, commands: Option<&dyn BrokerCommands>, confirm: bool, id: String) {
         request_cancel(self, commands, vec![id], confirm);
     }
@@ -475,7 +474,6 @@ pub fn ui(
             state.notice = None;
         }
     }
-    poll_flights(state);
     stats_strip::show(ui, stats);
     kit::panel_divider(ui);
 
@@ -566,7 +564,12 @@ fn header(
     }
 }
 
-fn poll_flights(state: &mut BrokerPanelState) {
+/// Takes the answers to what was asked from here (a cancel, a look-up) and says them. Called every
+/// frame whether or not anything of the panel is drawn: an answer comes after its question is gone.
+pub fn poll_flights(ctx: &egui::Context, state: &mut BrokerPanelState) {
+    if !state.flights.is_empty() {
+        ctx.request_repaint_after(Duration::from_millis(120));
+    }
     let mut done = Vec::new();
     for (index, flight) in state.flights.iter_mut().enumerate() {
         let said = match flight {

@@ -19,6 +19,8 @@ pub(crate) fn gallery_dir() -> Option<PathBuf> {
 pub(crate) struct Screen {
     pub(crate) ctx: egui::Context,
     pub(crate) size: Vec2,
+    /// Whether the window is one nobody sees, for what stops while it is.
+    pub(crate) minimized: bool,
     textures: TexturesDelta,
     time: f64,
 }
@@ -31,6 +33,7 @@ impl Screen {
         Self {
             ctx,
             size,
+            minimized: false,
             textures: TexturesDelta::default(),
             time: 0.0,
         }
@@ -53,9 +56,13 @@ impl Screen {
         body: impl FnMut(&mut egui::Ui),
     ) -> egui::FullOutput {
         self.time += 0.1;
+        let info = egui::ViewportInfo {
+            minimized: self.minimized.then_some(true),
+            ..Default::default()
+        };
         let raw = egui::RawInput {
             viewport_id: viewport,
-            viewports: std::iter::once((viewport, egui::ViewportInfo::default())).collect(),
+            viewports: std::iter::once((viewport, info)).collect(),
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
             time: Some(self.time),
             events,
@@ -166,6 +173,11 @@ impl Clicker {
             .filter(|(text, _)| text == shown)
             .map(|(_, rect)| *rect)
             .collect()
+    }
+
+    /// Every button of the last frame named `name`, and whether it can be pressed.
+    pub(crate) fn buttons(&self, name: &str) -> Vec<(egui::Rect, bool)> {
+        self.nodes.buttons(name)
     }
 
     pub(crate) fn popup_open(&self) -> bool {

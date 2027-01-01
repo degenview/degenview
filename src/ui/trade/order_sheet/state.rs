@@ -12,6 +12,8 @@ use crate::model::broker::venue::TradingVenue;
 use crate::trading::backend::TradingBackend;
 use crate::trading::draft::{CancelResult, SubmitResult, TradeDraft};
 use crate::trading::model::{Binding, OrderClass};
+#[cfg(test)]
+use crate::trading::preview::Moment;
 use crate::trading::preview::PreviewSlot;
 use crate::trading::task::Task;
 use degenview_brokers::model::preview::PreviewGate;
@@ -100,13 +102,26 @@ impl SheetState {
     /// Whether the venue's preview failed (it could not be asked, or it errored).
     #[cfg(test)]
     pub(crate) fn preview_failed(&self) -> bool {
-        matches!(self.preview.gate(Instant::now()), PreviewGate::Failed(_))
+        matches!(self.preview.gate(Moment::now()), PreviewGate::Failed(_))
     }
 
     /// Asks the venue again (the "Try again" button).
     #[cfg(test)]
     pub(crate) fn retry_preview(&mut self) {
-        self.preview.retry(Instant::now());
+        self.preview.retry(Moment::now());
+    }
+
+    /// Whether the venue answered that it would refuse the order.
+    #[cfg(test)]
+    pub(crate) fn preview_refused(&self) -> bool {
+        self.preview.gate(Moment::now()) == PreviewGate::Blocked
+    }
+
+    /// Makes the venue's answer older than it is, for a test that cannot wait. False while another
+    /// one is on its way.
+    #[cfg(test)]
+    pub(crate) fn age_preview(&mut self, by: std::time::Duration) -> bool {
+        self.preview.age(by)
     }
 
     /// Whether the review dialog is open.
@@ -135,8 +150,11 @@ impl SheetState {
         open
     }
 
-    /// Closes the review dialog because what it describes is no longer there (not connected).
-    pub(super) fn drop_review(&mut self) {
+    /// The form is not on screen, because the venue is not ready or there is no market to trade: the
+    /// review closes, and what the venue said about the order is dropped. A connection that comes
+    /// back is the same one to the order's key, so an answer kept would be taken for a new one.
+    pub(super) fn put_down(&mut self) {
+        self.preview.forget_answer();
         if matches!(self.stage, Stage::Confirming(_)) {
             self.stage = Stage::Editing;
         }

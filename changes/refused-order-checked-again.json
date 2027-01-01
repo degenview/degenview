@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "An order the broker's check refused is checked again by itself for a few minutes, so a reason that has passed no longer blocks it until you type something.",
+      "de": "Eine Order, die der Broker bei der Prüfung ablehnt, wird einige Minuten lang von selbst erneut geprüft. Ein Grund, der nicht mehr besteht, blockiert sie nicht länger, bis du etwas eingibst.",
+      "es": "Una orden rechazada en la comprobación del bróker se vuelve a comprobar sola durante unos minutos, así que un motivo que ya pasó no la bloquea hasta que escribas algo.",
+      "hi": "ब्रोकर की जाँच में अस्वीकार हुआ ऑर्डर कुछ मिनट तक अपने आप फिर से जाँचा जाता है, इसलिए जो कारण अब नहीं रहा वह आपके कुछ टाइप करने तक उसे रोके नहीं रखता।",
+      "pl": "Zlecenie odrzucone przy sprawdzaniu przez brokera jest przez kilka minut samo sprawdzane ponownie, więc przyczyna, która już minęła, nie blokuje go do czasu, aż coś wpiszesz.",
+      "ru": "Ордер, отклонённый при проверке у брокера, несколько минут проверяется повторно сам, поэтому уже исчезнувшая причина не блокирует его, пока вы что-нибудь не введёте.",
+      "zh": "未通过券商检查的订单会在几分钟内自动重新检查，原因消失后无需再输入内容即可继续下单。",
+      "zh-Hant": "未通過券商檢查的委託單會在幾分鐘內自動重新檢查，原因消失後無需再輸入內容即可繼續下單。"
+    }
+  }
+]

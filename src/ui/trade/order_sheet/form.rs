@@ -1,6 +1,6 @@
 //! The order form: side, type, prices, size, options, the summary and the button.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use degenview_brokers::{Decimal, MarketRef, Side};
 use eframe::egui::{self, vec2};
@@ -13,6 +13,7 @@ use crate::trading::backend::TradingBackend;
 use crate::trading::confirm;
 use crate::trading::draft::{DraftCheck, DraftField, floor_to_increment};
 use crate::trading::model::{BackendState, MarketRules, OrderClass, VenueInfo, VenueKind};
+use crate::trading::preview::Moment;
 use crate::ui::icons::{self, Icon};
 use crate::ui::trade::fields::{self, Edit, NumberInput};
 use crate::ui::trade::figures;
@@ -38,11 +39,18 @@ pub(super) struct FormContext<'a> {
     pub replay: bool,
     /// The user asked to confirm resting (limit and stop) orders too.
     pub confirm_resting: bool,
+    /// The user asked to be asked before a single order is cancelled.
+    pub confirm_cancel: bool,
 }
 
 /// Draws the form for the order in `state`, and moves the sheet on: the venue is asked about the
-/// order, the button sends or opens the review, and answers to sends and cancels are taken.
-pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
+/// order, the button sends or opens the review, and answers to sends and cancels are taken. Answers
+/// the order whose cancel the user is to be asked about.
+pub(super) fn show(
+    ui: &mut egui::Ui,
+    state: &mut SheetState,
+    context: &FormContext,
+) -> Option<String> {
     let FormContext {
         info,
         backend,
@@ -51,8 +59,9 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         rules,
         replay,
         confirm_resting,
+        confirm_cancel,
     } = *context;
-    let now = Instant::now();
+    let now = Moment::now();
     state.draft.fit_to(&rules.caps);
     if state.snap_prices {
         state.snap_prices = false;
@@ -258,11 +267,18 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         PREVIEW_DEBOUNCE
     };
     let ready = bstate.is_ready();
+    // The sheet can be drawn while its window is hidden (another window of the app is showing).
+    let seen = ui.input(|input| input.viewport().visible() != Some(false));
+    let may_repeat = seen && !matches!(state.stage, Stage::Sending(_));
+    let complete = check.is_complete() && ready;
+    if !ready {
+        state.preview.forget_answer();
+    }
     let waiting = {
         let draft = &state.draft;
         state
             .preview
-            .sync(&key, check.is_complete() && ready, now, debounce, || {
+            .sync(&key, complete, may_repeat, now, debounce, || {
                 backend.preview(market, draft, &binding)
             })
     };
@@ -329,7 +345,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     ui.add_space(16.0);
     kit::panel_divider(ui);
     ui.add_space(8.0);
-    open_orders::show(ui, state, backend);
+    open_orders::show(ui, state, backend, confirm_cancel)
 }
 
 /// A number field with the check's complaint about `field` under it.
