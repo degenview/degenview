@@ -1,7 +1,7 @@
 //! The open script's breakpoints and watches, and the row of the store that holds every script's.
 //!
 //! They are read through [`Kept::state`] and changed through [`Kept::change`], which writes what it
-//! changed, so there is no change that is not saved.
+//! changed, so no change to a script's is left unsaved.
 
 use super::state::{DebugStates, KEY, ScriptDebugState};
 use crate::store::SharedStore;

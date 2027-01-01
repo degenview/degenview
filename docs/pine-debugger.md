@@ -239,7 +239,7 @@ and the rules between them:
 |---|---|---|
 | `kept.rs`, `state.rs` | the breakpoints and watches, and their rules (ids, order, how a line follows an edit); read through `Kept::state`, changed through `Kept::change`, which saves | the script is deleted |
 | `lines.rs` | the text the breakpoints' lines are those of, its source map, what became of each breakpoint | another script |
-| `run.rs` | the session: `Run` owns the engine's handle, the last stop and its loaded rows, the questions in flight, the hit counts, the messages and how it ended; `Phase` says where it is, with what is only known there | the next session, another script |
+| `run.rs` | the session: `Run` owns the engine's handle, the last stop and its loaded rows, the questions in flight, the hit counts, the messages and how it ended; `Phase` says where it is, with what is only known there | the next start, another script |
 | `console.rs` | the expressions typed and their answers, by line | another script |
 | `bars.rs` | the preview chart's bars cut into days, and how a bar is written and read | the bars change |
 

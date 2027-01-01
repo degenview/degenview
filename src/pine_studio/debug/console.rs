@@ -11,7 +11,7 @@ pub struct ConsoleLine {
     /// Tells it from the lines before it and the ones a full console has dropped.
     id: u64,
     pub input: String,
-    /// `None` while the script is asked.
+    /// `None` while the script is asked, and for good when the session ends before it answers.
     pub result: Option<Watched>,
 }
 
