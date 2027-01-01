@@ -107,7 +107,7 @@ impl ChartWorkspace {
         if self.tools.arm(tool) {
             self.drop_rulers();
         }
-        self.remember_group_tool(tool);
+        self.tools.prefs.remember_tool(tool);
     }
 
     /// Zoom out on the focused chart: back to the view its last zoom came from. It is an undo
@@ -132,27 +132,8 @@ impl ChartWorkspace {
         } else {
             self.tools.arm(tool);
         }
-        self.remember_group_tool(tool);
+        self.tools.prefs.remember_tool(tool);
         self.drop_rulers();
-    }
-
-    /// Remembers `tool` as the one the tile of its menu shows, when it belongs to one.
-    fn remember_group_tool(&mut self, tool: Tool) {
-        use crate::model::ToolGroup;
-        let group = tool.spec().group;
-        if ToolGroup::MENU.contains(&group) {
-            self.tools.prefs.group_tool = tool;
-        } else if ToolGroup::LINE_MENU.contains(&group) {
-            self.tools.prefs.line_tool = tool;
-        } else if ToolGroup::NOTE_MENU.contains(&group) {
-            self.tools.prefs.note_tool = tool;
-        } else if ToolGroup::PATTERN_MENU.contains(&group) {
-            self.tools.prefs.pattern_tool = tool;
-        } else if ToolGroup::FORECAST_MENU.contains(&group) {
-            self.tools.prefs.forecast_tool = tool;
-        } else if ToolGroup::FIB_MENU.contains(&group) {
-            self.tools.prefs.fib_tool = tool;
-        }
     }
 }
 

@@ -18,6 +18,7 @@ pub mod style;
 pub mod synced;
 pub mod template;
 pub mod tool;
+pub mod tool_menu;
 
 use crate::i18n::tr;
 use crate::model::annotation::image_content::{Content, ImageData};
