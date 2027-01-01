@@ -1,14 +1,17 @@
 //! The saved scripts a chart can run, as the "+" menu and the chart settings list them, and the
 //! reads of the Scripts folder the views ask for.
 //!
-//! Listing the scripts rescans the folder and compiles what changed in it, so it is done on a
-//! worker, at most every [`REFRESH`], while a menu or the Scripts page is open and asks. Every chart
-//! and the settings sheet share the list, and the last one stays up while the next is read.
+//! A scan of the folder reads every script and compiles what is new, so it is done on a worker, at
+//! most every [`REFRESH`], while a menu or the Scripts page is open and asks. It finds what was
+//! changed outside the app. What the app itself saves, stars or deletes is in the list at once
+//! ([`ScriptStore::library_since`]). Every chart and the settings sheet share the list, and the last
+//! one stays up while the folder is read.
 
 use crate::i18n::tr;
 use crate::model::pine::script::{LocalScript, ScriptType};
+use crate::service::notify::Notify;
 use crate::service::work_queue::{self, Pending};
-use crate::store::scripts::{ScriptStore, saved};
+use crate::store::scripts::ScriptStore;
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
@@ -42,85 +45,47 @@ fn runnable(mut all: Vec<LocalScript>) -> Vec<LocalScript> {
     all
 }
 
-/// What one read of the folder found, `None` if it failed.
-struct Scan {
-    scripts: Option<Vec<LocalScript>>,
-    /// How many scripts the app had met by then.
-    known: usize,
-    /// Nobody may ask for a while, so the list is as old as the read, not as its arrival.
-    at: Instant,
-}
-
-impl Scan {
-    fn of(scripts: Option<Vec<LocalScript>>) -> Self {
-        Self {
-            scripts,
-            known: saved::count(),
-            at: Instant::now(),
-        }
-    }
-}
-
 #[derive(Default)]
 struct Catalog {
     scripts: Scripts,
-    /// When the folder was last read, or could not be.
+    /// The revision of the library `scripts` are from.
+    revision: Option<u64>,
+    /// When the folder was last scanned for this list, or could not be.
     read_at: Option<Instant>,
-    /// How many scripts the app had met by then: see [`Self::is_loading`].
-    known: usize,
-    scan: Option<Pending<Scan>>,
+    /// Answers when the scan ended. What it found is in the library by then.
+    scan: Option<Pending<Instant>>,
 }
 
 impl Catalog {
-    /// Takes in a finished scan, and has `start` begin one if the list is older than [`REFRESH`].
-    fn refresh(&mut self, start: impl FnOnce() -> Pending<Scan>) {
-        if let Some(scan) = self
+    /// Takes the library if it is not the one listed, and has `scan` read the folder if the last
+    /// read is older than [`REFRESH`].
+    fn refresh(&mut self, library: &ScriptStore, scan: impl FnOnce() -> Pending<Instant>) {
+        // Nobody may have asked for a while, so the read is as old as its end, not as its arrival.
+        if let Some(at) = self
             .scan
             .as_mut()
-            .and_then(|pending| pending.poll_or(|| Scan::of(None)))
+            .and_then(|pending| pending.poll_or(Instant::now))
         {
             self.scan = None;
-            self.take(scan);
+            self.read_at = Some(at);
+        }
+        if let Some((revision, all)) = library.library_since(self.revision) {
+            self.list(all);
+            self.revision = Some(revision);
         }
         let fresh = self.read_at.is_some_and(|at| at.elapsed() < REFRESH);
         if self.scan.is_none() && !fresh {
-            self.scan = Some(start());
+            self.scan = Some(scan());
         }
     }
 
-    /// A failed read keeps the last list rather than emptying the menu.
-    fn take(&mut self, scan: Scan) {
-        if let Some(all) = scan.scripts {
-            self.scripts = Arc::new(runnable(all).into_iter().map(Arc::new).collect());
-        }
-        self.read_at = Some(scan.at);
-        self.known = scan.known;
+    fn list(&mut self, all: Vec<LocalScript>) {
+        self.scripts = Arc::new(runnable(all).into_iter().map(Arc::new).collect());
     }
 
-    /// Whether the list is empty only because the read that fills it is not done: the folder was
-    /// never read, or the app has saved a script since it was.
+    /// Whether the list is empty only because the folder is being read for the first time.
     fn is_loading(&self) -> bool {
-        self.scripts.is_empty()
-            && self.scan.is_some()
-            && (self.read_at.is_none() || self.known != saved::count())
-    }
-
-    /// Shows the script `id` with or without its star. What a running scan brings may have been
-    /// read before the star was saved, so it is not waited for.
-    fn star(&mut self, id: &str, favorite: bool) {
-        self.scan = None;
-        let all = self
-            .scripts
-            .iter()
-            .map(|script| {
-                let mut script = LocalScript::clone(script);
-                if script.id == id {
-                    script.is_favorite = favorite;
-                }
-                script
-            })
-            .collect();
-        self.take(Scan::of(Some(all)));
+        self.revision.is_none() && self.read_at.is_none() && self.scan.is_some()
     }
 }
 
@@ -132,14 +97,25 @@ fn catalog(ctx: &egui::Context) -> Arc<Mutex<Catalog>> {
     })
 }
 
-/// The saved scripts as last read. A list older than [`REFRESH`] is read again in the background,
-/// and the window that asked is drawn again with it.
+/// The saved scripts as the app knows them. If the folder was last read longer than [`REFRESH`] ago
+/// it is read again in the background, and the windows are drawn again after it.
 pub fn scripts(ctx: &egui::Context) -> Scripts {
     let catalog = catalog(ctx);
     let mut catalog = lock(&catalog);
     // A test's scripts are only the published ones, never the folder.
-    if !cfg!(test) {
-        catalog.refresh(|| work_queue::SCRIPTS.start(Some(ctx.into()), || Scan::of(read().ok())));
+    if !cfg!(test)
+        && let Some(library) = ScriptStore::default_location()
+    {
+        catalog.refresh(&library, || {
+            // Another window may have opened its list while the scan ran for this one.
+            let windows = ctx.clone();
+            let shown = Notify::new(move || crate::host::wake_all(&windows));
+            work_queue::SCRIPT_LIBRARY.start(Some(shown), || {
+                // A folder that cannot be read keeps the last list.
+                let _ = read();
+                Instant::now()
+            })
+        });
     }
     catalog.scripts.clone()
 }
@@ -149,20 +125,30 @@ pub fn is_loading(ctx: &egui::Context) -> bool {
     lock(&catalog(ctx)).is_loading()
 }
 
-/// Stars the script `id`, or takes its star away, and shows it in the list at once.
+/// Stars the script `id`, or takes its star away. [`scripts`] has it the next time it is asked.
+#[cfg_attr(not(test), allow(unused_variables))]
 pub fn set_favorite(ctx: &egui::Context, id: &str, favorite: bool) {
-    if !cfg!(test)
-        && let Some(store) = ScriptStore::default_location()
-        && store.star(id, favorite).is_err()
-    {
-        return;
+    #[cfg(not(test))]
+    if let Some(store) = ScriptStore::default_location() {
+        let _ = store.star(id, favorite);
     }
-    lock(&catalog(ctx)).star(id, favorite);
+    #[cfg(test)]
+    {
+        let mut all: Vec<LocalScript> = scripts(ctx)
+            .iter()
+            .map(|script| LocalScript::clone(script))
+            .collect();
+        for script in all.iter_mut().filter(|script| script.id == id) {
+            script.is_favorite = favorite;
+        }
+        publish(ctx, all);
+    }
 }
 
-/// Makes `all` the list [`scripts`] returns until the next read.
-pub fn publish(ctx: &egui::Context, all: Vec<LocalScript>) {
-    lock(&catalog(ctx)).take(Scan::of(Some(all)));
+/// Makes `all` the list [`scripts`] returns in a test.
+#[cfg(test)]
+pub(crate) fn publish(ctx: &egui::Context, all: Vec<LocalScript>) {
+    lock(&catalog(ctx)).list(all);
 }
 
 /// The scripts whose name contains `query` (ignoring case and surrounding spaces): names that

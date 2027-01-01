@@ -474,6 +474,10 @@ pub static SNAPSHOTS: WorkQueue = WorkQueue::new(2);
 /// deadline allows, and must not hold up the candles of other charts.
 pub static SCRIPTS: WorkQueue = WorkQueue::new(4);
 
+/// The Scripts folder is scanned for an open picker on a worker of its own: behind the runs of
+/// [`SCRIPTS`] the list would wait for the slowest chart.
+pub static SCRIPT_LIBRARY: WorkQueue = WorkQueue::new(1);
+
 /// News is asked of several feeds at once, one request a market: on workers of its own, so a long
 /// watchlist never holds up a chart's candles.
 pub static NEWS: WorkQueue = WorkQueue::new(3);

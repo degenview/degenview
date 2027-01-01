@@ -230,10 +230,8 @@ impl DegenViewApp {
         }
         background::adopt_script_favorites(&store);
         // Before the tabs are restored: their charts take the scripts as the library has them.
-        if let Some(mut scripts) = crate::store::scripts::ScriptStore::default_location()
-            && let Ok(all) = scripts.all_scripts()
-        {
-            crate::host::pine::script_catalog::publish(&creation.egui_ctx, all);
+        if let Some(mut scripts) = crate::store::scripts::ScriptStore::default_location() {
+            let _ = scripts.all_scripts();
         }
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()

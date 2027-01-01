@@ -282,7 +282,8 @@ Read [chart overlays](../chart-overlays.md) first.
   `pineLogs.prefs`).
 - Saved scripts reach a chart two ways, both via `host::pine::script_catalog` (saved indicators/strategies
   by name, re-read on a worker at most every 2 s, only while a menu or the Scripts page is open, the
-  last list staying up meanwhile; never call `ScriptStore::all_scripts` from a view):
+  last list staying up meanwhile; what the app saves, stars or deletes is listed at once, from
+  `ScriptStore::library_since`; never call `ScriptStore::all_scripts` from a view):
   - Toolbar Indicators picker (card header has no "+") reports `Action::AddScript`; workspace
     applies it with `add_script`, one undo step.
   - Chart settings Scripts page: a switch per saved script. First switch-on adds an instance; after

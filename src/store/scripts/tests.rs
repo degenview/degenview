@@ -418,6 +418,32 @@ fn a_loaded_chart_is_offered_the_newest_text_that_compiles() {
     let _ = fs::remove_dir_all(root);
 }
 
+/// Every store publishes the library after a change or a scan, and its own copy of it may be older
+/// than a save made through another.
+#[test]
+fn a_store_that_has_not_rescanned_never_takes_back_a_save_made_elsewhere() {
+    let (mut studio, root) = temp_store("stale-publish");
+    let mut script = |name: &str| {
+        studio
+            .create(name, ScriptType::Indicator, None, true)
+            .unwrap()
+            .id
+    };
+    let (edited, deleted) = (script("Edited"), script("Deleted"));
+    let mut agent = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
+    agent.all_scripts().unwrap();
+    let source = "//@version=6\nindicator(\"new\")\nplot(open)\n";
+    studio.save(&edited, source).unwrap();
+    studio.delete(&deleted).unwrap();
+
+    agent
+        .create("Another", ScriptType::Indicator, None, true)
+        .unwrap();
+    assert_eq!(saved::current(&edited).unwrap().source, source);
+    assert_eq!(saved::current(&deleted), None);
+    let _ = fs::remove_dir_all(root);
+}
+
 /// The chart's list of scripts is read on a worker while Pine Studio creates one on the UI thread.
 #[test]
 fn a_scan_on_another_thread_never_gives_a_new_script_another_id() {

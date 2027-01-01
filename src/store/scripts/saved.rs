@@ -74,11 +74,6 @@ pub(super) fn forget(id: &str) {
     lock(&CURRENT).remove(id);
 }
 
-/// How many scripts a chart could run the app has met, in a read or a save, and not deleted.
-pub fn count() -> usize {
-    lock(&CURRENT).len()
-}
-
 /// The script a chart loaded now should run, if the library has one that compiles.
 pub fn current(id: &str) -> Option<SavedScript> {
     lock(&CURRENT).get(id)?.runnable.clone()
