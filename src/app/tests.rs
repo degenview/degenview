@@ -1,6 +1,7 @@
 use super::session::{
     PersistedSession, PersistedSpecialTab, PersistedSpecialTabKind, PersistedTab,
 };
+use super::tabs::{TabContent, TabSlot};
 use super::window::set_window_title;
 use super::*;
 use crate::workspace::PersistedChart;
@@ -134,4 +135,49 @@ fn old_chart_tab_shape_and_portfolio_tab_both_decode() {
             kind: PersistedSpecialTabKind::Portfolio,
         })
     );
+}
+
+/// Adding a script from the Pine Studio once locked its chart tab a second time to ask for the
+/// tab's id, which never ended: the app hung on any script with `confirm = true` inputs.
+#[test]
+fn a_script_that_waits_for_clicks_names_the_tab_to_show() {
+    use crate::host::tab::window::Placement;
+    use crate::model::pine::command::NewScript;
+    use crate::service::work_queue::JOB_DEADLINE;
+    use crate::workspace::ChartWorkspace;
+    use degenview_market_core::InstrumentId;
+
+    const ASKS: &str = "//@version=6\nindicator(\"Level\", overlay = true)\n\
+                        level = input.price(0, \"Level\", confirm = true)\nplot(close)\n";
+    let (done, added) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("a store"),
+        ));
+        let book = WatchlistQuoteBook::default();
+        let mut workspace = ChartWorkspace::empty(
+            7,
+            Timeframe::DAY_1,
+            Arc::new(Mutex::new(WatchlistStore::new(store.clone()))),
+            book.clone(),
+            WatchlistQuoteCoordinator::new(book, Arc::new(|| {})),
+            store,
+        );
+        let market = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        workspace.add_chart_for(&market, &egui::Context::default());
+        let tabs = TabState::restore(
+            vec![TabSlot::new(TabContent::Chart(Box::new(workspace)))],
+            8,
+            Placement::for_work_area(None),
+            Default::default(),
+            Default::default(),
+        );
+        let plain = "//@version=6\nindicator(\"Plain\")\nplot(close)\n";
+        let _ = done.send([
+            tabs.add_script(NewScript::new(None, "Plain", plain)),
+            tabs.add_script(NewScript::new(None, "Level", ASKS)),
+        ]);
+    });
+    let shown = added.recv_timeout(JOB_DEADLINE).expect("the tab is free");
+    assert_eq!(shown, [None, Some(7)]);
 }

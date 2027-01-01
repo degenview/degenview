@@ -437,7 +437,7 @@ impl TabState {
                 && let TabContent::Chart(workspace) = &mut *content
             {
                 let outcome = workspace.add_script_on_focused(script);
-                return matches!(outcome, AddOutcome::AwaitingInputs(_)).then(|| tab.id());
+                return matches!(outcome, AddOutcome::AwaitingInputs(_)).then(|| workspace.id());
             }
         }
         None
