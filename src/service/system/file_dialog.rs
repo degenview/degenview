@@ -8,6 +8,48 @@ use std::path::PathBuf;
 #[cfg(not(any(target_os = "linux", windows)))]
 use std::process::Command;
 
+/// Why no file was chosen, read or written, in words for the person who asked for it.
+#[derive(Debug, thiserror::Error)]
+pub enum FileDialogError {
+    /// `osascript` could not be started.
+    #[cfg(not(any(target_os = "linux", windows)))]
+    #[error("{}", tr!("Could not open the file dialog: {error}", error = error))]
+    Open {
+        #[source]
+        error: std::io::Error,
+    },
+    /// The panel ended with something other than a choice or a cancel.
+    #[cfg(not(any(target_os = "linux", windows)))]
+    #[error("{}", tr!("The file dialog failed: {message}", message = message))]
+    Failed {
+        /// What `osascript` said.
+        message: String,
+    },
+    #[error("{}", tr!("Could not read {path}: {error}", path = path.display(), error = error))]
+    Read {
+        path: PathBuf,
+        #[source]
+        error: std::io::Error,
+    },
+    #[error("{}", tr!(
+        "{path} is {size} KB, which is too large to be what was asked for (the limit is {limit} KB).",
+        path = path.display(),
+        size = bytes / 1024,
+        limit = limit / 1024
+    ))]
+    TooLarge {
+        path: PathBuf,
+        bytes: u64,
+        limit: usize,
+    },
+    #[error("{}", tr!("Could not write {path}: {error}", path = path.display(), error = error))]
+    Write {
+        path: PathBuf,
+        #[source]
+        error: std::io::Error,
+    },
+}
+
 #[cfg(any(not(any(target_os = "linux", windows)), test))]
 /// A string as an AppleScript literal.
 pub fn applescript_string(text: &str) -> String {
@@ -110,12 +152,12 @@ mod panel {
 }
 
 #[cfg(not(any(target_os = "linux", windows)))]
-fn run(script: &str) -> Result<Option<PathBuf>, String> {
+fn run(script: &str) -> Result<Option<PathBuf>, FileDialogError> {
     let output = Command::new("osascript")
         .arg("-e")
         .arg(script)
         .output()
-        .map_err(|error| tr!("Could not open the file dialog: {error}", error = error))?;
+        .map_err(|error| FileDialogError::Open { error })?;
     if output.status.success() {
         return Ok(parse_path(&String::from_utf8_lossy(&output.stdout)));
     }
@@ -124,15 +166,14 @@ fn run(script: &str) -> Result<Option<PathBuf>, String> {
     if message.contains("-128") {
         Ok(None)
     } else {
-        Err(tr!(
-            "The file dialog failed: {message}",
-            message = message.trim()
-        ))
+        Err(FileDialogError::Failed {
+            message: message.trim().to_owned(),
+        })
     }
 }
 
 /// Asks for a CSV or text file to read.
-pub fn choose_csv(prompt: &str) -> Result<Option<PathBuf>, String> {
+pub fn choose_csv(prompt: &str) -> Result<Option<PathBuf>, FileDialogError> {
     #[cfg(any(target_os = "linux", windows))]
     {
         Ok(panel::open(prompt, "CSV or text", &CSV_EXTENSIONS))
@@ -147,7 +188,7 @@ pub fn choose_csv(prompt: &str) -> Result<Option<PathBuf>, String> {
 }
 
 /// Asks for a file of data to read.
-pub fn choose_data(prompt: &str) -> Result<Option<PathBuf>, String> {
+pub fn choose_data(prompt: &str) -> Result<Option<PathBuf>, FileDialogError> {
     #[cfg(any(target_os = "linux", windows))]
     {
         Ok(panel::open(prompt, "Data", &DATA_EXTENSIONS))
@@ -159,7 +200,7 @@ pub fn choose_data(prompt: &str) -> Result<Option<PathBuf>, String> {
 }
 
 /// Asks for a database file, which may be named anything.
-pub fn choose_database(prompt: &str) -> Result<Option<PathBuf>, String> {
+pub fn choose_database(prompt: &str) -> Result<Option<PathBuf>, FileDialogError> {
     #[cfg(any(target_os = "linux", windows))]
     {
         Ok(panel::any(prompt))
@@ -171,7 +212,7 @@ pub fn choose_database(prompt: &str) -> Result<Option<PathBuf>, String> {
 }
 
 /// Asks for a JSON file to read.
-pub fn choose_json(prompt: &str) -> Result<Option<PathBuf>, String> {
+pub fn choose_json(prompt: &str) -> Result<Option<PathBuf>, FileDialogError> {
     #[cfg(any(target_os = "linux", windows))]
     {
         Ok(panel::open(prompt, "JSON", &JSON_EXTENSIONS))
@@ -183,7 +224,7 @@ pub fn choose_json(prompt: &str) -> Result<Option<PathBuf>, String> {
 }
 
 /// Asks for any one file: the user attaches it to a message and it is read only if it is text.
-pub fn choose_any(prompt: &str) -> Result<Option<PathBuf>, String> {
+pub fn choose_any(prompt: &str) -> Result<Option<PathBuf>, FileDialogError> {
     #[cfg(any(target_os = "linux", windows))]
     {
         Ok(panel::any(prompt))
@@ -195,7 +236,7 @@ pub fn choose_any(prompt: &str) -> Result<Option<PathBuf>, String> {
 }
 
 /// Asks for a PNG or JPEG picture to read.
-pub fn choose_image(prompt: &str) -> Result<Option<PathBuf>, String> {
+pub fn choose_image(prompt: &str) -> Result<Option<PathBuf>, FileDialogError> {
     #[cfg(any(target_os = "linux", windows))]
     {
         Ok(panel::open(prompt, "Pictures", &IMAGE_EXTENSIONS))
@@ -207,7 +248,10 @@ pub fn choose_image(prompt: &str) -> Result<Option<PathBuf>, String> {
 }
 
 /// Asks where to save a file.
-pub fn choose_save_path(prompt: &str, default_name: &str) -> Result<Option<PathBuf>, String> {
+pub fn choose_save_path(
+    prompt: &str,
+    default_name: &str,
+) -> Result<Option<PathBuf>, FileDialogError> {
     #[cfg(any(target_os = "linux", windows))]
     {
         Ok(panel::save(prompt, default_name))
@@ -219,7 +263,7 @@ pub fn choose_save_path(prompt: &str, default_name: &str) -> Result<Option<PathB
 }
 
 /// Asks for a folder to write several files into.
-pub fn choose_folder(prompt: &str) -> Result<Option<PathBuf>, String> {
+pub fn choose_folder(prompt: &str) -> Result<Option<PathBuf>, FileDialogError> {
     #[cfg(any(target_os = "linux", windows))]
     {
         Ok(panel::folder(prompt))
@@ -231,46 +275,36 @@ pub fn choose_folder(prompt: &str) -> Result<Option<PathBuf>, String> {
 }
 
 /// Reads a chosen file as UTF-8 text.
-pub fn read_text(path: &std::path::Path) -> Result<String, String> {
-    std::fs::read_to_string(path).map_err(|error| {
-        tr!(
-            "Could not read {path}: {error}",
-            path = path.display(),
-            error = error
-        )
+pub fn read_text(path: &std::path::Path) -> Result<String, FileDialogError> {
+    std::fs::read_to_string(path).map_err(|error| FileDialogError::Read {
+        path: path.to_path_buf(),
+        error,
     })
 }
 
 /// Reads a chosen file as UTF-8 text, refusing one longer than `limit` bytes without reading it.
-pub fn read_text_up_to(path: &std::path::Path, limit: usize) -> Result<String, String> {
+pub fn read_text_up_to(path: &std::path::Path, limit: usize) -> Result<String, FileDialogError> {
     let length = std::fs::metadata(path)
-        .map_err(|error| {
-            tr!(
-                "Could not read {path}: {error}",
-                path = path.display(),
-                error = error
-            )
+        .map_err(|error| FileDialogError::Read {
+            path: path.to_path_buf(),
+            error,
         })?
         .len();
     if length > limit as u64 {
-        return Err(tr!(
-            "{path} is {size} KB, which is too large to be what was asked for (the limit is {limit} KB).",
-            path = path.display(),
-            size = length / 1024,
-            limit = limit / 1024
-        ));
+        return Err(FileDialogError::TooLarge {
+            path: path.to_path_buf(),
+            bytes: length,
+            limit,
+        });
     }
     read_text(path)
 }
 
 /// Writes `text` to `path`.
-pub fn write_text(path: &std::path::Path, text: &str) -> Result<(), String> {
-    std::fs::write(path, text).map_err(|error| {
-        tr!(
-            "Could not write {path}: {error}",
-            path = path.display(),
-            error = error
-        )
+pub fn write_text(path: &std::path::Path, text: &str) -> Result<(), FileDialogError> {
+    std::fs::write(path, text).map_err(|error| FileDialogError::Write {
+        path: path.to_path_buf(),
+        error,
     })
 }
 

@@ -243,9 +243,11 @@ impl PortfolioImportFlow {
     fn read_file_job(ctx: &egui::Context, prompt: &'static str) -> Pending<FileResult> {
         work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {
             match file_dialog::choose_csv(prompt) {
-                Ok(Some(path)) => file_dialog::read_text(&path).map(Some),
+                Ok(Some(path)) => file_dialog::read_text(&path)
+                    .map(Some)
+                    .map_err(|error| error.to_string()),
                 Ok(None) => Ok(None),
-                Err(message) => Err(message),
+                Err(error) => Err(error.to_string()),
             }
         })
     }
@@ -279,9 +281,11 @@ impl PortfolioImportFlow {
         let default_name = default_name.to_owned();
         let job = work_queue::SNAPSHOTS.start(Some(ctx.into()), move || {
             match file_dialog::choose_save_path(tr!("Export"), &default_name) {
-                Ok(Some(path)) => file_dialog::write_text(&path, &text).map(|()| Some(path)),
+                Ok(Some(path)) => file_dialog::write_text(&path, &text)
+                    .map(|()| Some(path))
+                    .map_err(|error| error.to_string()),
                 Ok(None) => Ok(None),
-                Err(message) => Err(message),
+                Err(error) => Err(error.to_string()),
             }
         });
         self.jobs.push(Job::Export(job));

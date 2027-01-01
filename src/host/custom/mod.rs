@@ -352,7 +352,7 @@ impl DataSourcesHost {
         }
         let prompt = tr!("Choose a database file");
         let panel = on_thread(ctx, "data-setup", move || {
-            Panel::Database(file_dialog::choose_database(prompt))
+            Panel::Database(file_dialog::choose_database(prompt).map_err(|error| error.to_string()))
         });
         match panel {
             Ok(panel) => {
@@ -374,6 +374,7 @@ impl DataSourcesHost {
         let panel = on_thread(ctx, "data-setup", move || {
             Panel::Opened(
                 file_dialog::choose_json(prompt)
+                    .map_err(|error| error.to_string())
                     .and_then(|chosen| chosen.as_deref().map(read_setup).transpose())
                     .map(|setup| setup.map(Box::new)),
             )
@@ -403,12 +404,12 @@ impl DataSourcesHost {
         let prompt = tr!("Export the setup");
         self.panel = on_thread(ctx, "data-setup", move || {
             Panel::Saved(
-                file_dialog::choose_save_path(prompt, &format!("{name}-setup.json")).and_then(
-                    |chosen| match chosen {
+                file_dialog::choose_save_path(prompt, &format!("{name}-setup.json"))
+                    .and_then(|chosen| match chosen {
                         Some(path) => file_dialog::write_text(&path, &text),
                         None => Ok(()),
-                    },
-                ),
+                    })
+                    .map_err(|error| error.to_string()),
             )
         })
         .ok();
@@ -425,10 +426,12 @@ impl DataSourcesHost {
         let prompt = tr!("Choose a data file");
         let looking = on_thread(ctx, "data-look", move || match path {
             Some(path) => look_at(&path),
-            None => file_dialog::choose_data(prompt).and_then(|chosen| match chosen {
-                Some(path) => look_at(&path),
-                None => Ok(None),
-            }),
+            None => file_dialog::choose_data(prompt)
+                .map_err(|error| error.to_string())
+                .and_then(|chosen| match chosen {
+                    Some(path) => look_at(&path),
+                    None => Ok(None),
+                }),
         });
         match looking {
             Ok(looking) => {
@@ -474,7 +477,8 @@ fn finished<T>(ctx: &egui::Context, waiting: &mut Option<Receiver<T>>) -> Option
 }
 
 fn read_setup(path: &Path) -> Result<Setup, String> {
-    let text = file_dialog::read_text_up_to(path, SETUP_BYTES)?;
+    let text =
+        file_dialog::read_text_up_to(path, SETUP_BYTES).map_err(|error| error.to_string())?;
     Setup::parse(&text).map_err(|error| match error {
         SetupError::Newer(_) => {
             tr!("This setup was saved by a newer version of DegenView.").to_owned()

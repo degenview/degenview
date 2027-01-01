@@ -202,7 +202,7 @@ fn a_font_is_checked_for_letters_before_the_editor_is_given_it() {
             .to_vec(),
         index: 0,
     };
-    assert_eq!(check_outlines(&hack), Ok(()), "a real font with outlines");
+    check_outlines(&hack).expect("a real font with outlines");
     // A file that is not a font, a truncated one, and one whose tables say nothing.
     for bytes in [
         b"not a font".to_vec(),
@@ -210,7 +210,10 @@ fn a_font_is_checked_for_letters_before_the_editor_is_given_it() {
         font(&Spec::regular("Synthetic Mono"), 0),
     ] {
         let broken = LoadedFont { bytes, index: 0 };
-        assert!(check_outlines(&broken).is_err());
+        assert!(matches!(
+            check_outlines(&broken),
+            Err(FontError::Unreadable | FontError::NoOutlines)
+        ));
     }
     // A face that is not in the file.
     let missing = LoadedFont {
@@ -423,6 +426,6 @@ fn this_machine_s_fonts_all_draw_letters() {
     );
     for entry in &entries {
         let font = read_font(entry).unwrap();
-        assert_eq!(check_outlines(&font), Ok(()), "{}", entry.family);
+        assert!(check_outlines(&font).is_ok(), "{}", entry.family);
     }
 }

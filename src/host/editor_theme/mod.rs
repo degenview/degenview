@@ -22,8 +22,8 @@ use crate::model::editor_theme::{
     ThemeError, ThemeId, ThemeSelection, ThemeSource, Typography, TypographyOverride, lay_over,
     new_user_id, note_arrivals,
 };
-use crate::service::editor_theme::files;
-use crate::service::editor_theme::fonts::{FontCatalog, check_outlines, read_font};
+use crate::service::editor_theme::files::{self, ThemeFileError};
+use crate::service::editor_theme::fonts::{FontCatalog, FontError, check_outlines, read_font};
 use crate::service::notify::Notify;
 use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
@@ -54,12 +54,38 @@ pub enum FontStatus {
     Failed(String, String),
 }
 
-type FontReply = (String, Result<Arc<egui::FontData>, String>);
+type FontReply = (String, Result<Arc<egui::FontData>, FontError>);
 
 /// A theme file being chosen and read: its text, `None` when the person cancels.
-pub type FileRead = Pending<Result<Option<String>, String>>;
+pub type FileRead = Pending<Result<Option<String>, ThemeFileError>>;
 /// A theme file being saved: where it went, `None` when the person cancels.
-pub type FileSave = Pending<Result<Option<PathBuf>, String>>;
+pub type FileSave = Pending<Result<Option<PathBuf>, ThemeFileError>>;
+
+/// Why a change to the custom themes, the editor's or the app's, was refused.
+#[derive(Debug, thiserror::Error)]
+pub enum ThemeChangeError {
+    /// A stored theme could not be read, so none is changed: saving would drop it. Holds the
+    /// store's own account of it, which Settings shows all the while.
+    #[error("{0}")]
+    Unwritable(String),
+    #[error("{}", .0.message())]
+    Theme(ThemeError),
+}
+
+impl From<ThemeError> for ThemeChangeError {
+    fn from(error: ThemeError) -> Self {
+        Self::Theme(error)
+    }
+}
+
+/// Why no theme was made of a file's text.
+#[derive(Debug, thiserror::Error)]
+pub enum ThemeImportError {
+    #[error("{}", .0.message())]
+    File(codec::ImportError),
+    #[error(transparent)]
+    Change(#[from] ThemeChangeError),
+}
 
 /// What the store held when it was last read or written. Where this Mac's state differs from it,
 /// it has a change to save.
@@ -297,7 +323,7 @@ impl Inner {
             .name("font-read".into())
             .spawn(move || {
                 let result = read_font(&entry)
-                    .map_err(|error| error.to_string())
+                    .map_err(FontError::from)
                     .and_then(|font| check_outlines(&font).map(|()| font))
                     .map(|font| {
                         let mut data = egui::FontData::from_owned(font.bytes);
@@ -349,7 +375,7 @@ impl Inner {
                 }
                 Err(error) => {
                     self.use_bundled();
-                    self.font = FontStatus::Failed(family, error);
+                    self.font = FontStatus::Failed(family, error.to_string());
                 }
             }
             changed = true;
@@ -365,9 +391,9 @@ impl Inner {
         changed
     }
 
-    fn writable(&self) -> Result<(), String> {
+    fn writable(&self) -> Result<(), ThemeChangeError> {
         match &self.themes_unwritable {
-            Some(why) => Err(why.clone()),
+            Some(why) => Err(ThemeChangeError::Unwritable(why.clone())),
             None => Ok(()),
         }
     }
@@ -614,16 +640,16 @@ impl EditorThemeHost {
     fn edit<R>(
         &self,
         change: impl FnOnce(&mut Inner) -> Result<R, ThemeError>,
-    ) -> Result<R, String> {
+    ) -> Result<R, ThemeChangeError> {
         let mut inner = self.lock();
         inner.writable()?;
-        let result = change(&mut inner).map_err(ThemeError::message)?;
+        let result = change(&mut inner)?;
         inner.changed();
         Ok(result)
     }
 
     /// Makes a theme from `source` and wears it.
-    pub fn create(&self, name: &str, source: ThemeSource) -> Result<ThemeId, String> {
+    pub fn create(&self, name: &str, source: ThemeSource) -> Result<ThemeId, ThemeChangeError> {
         self.edit(|inner| {
             let id = inner.book.create(new_user_id(), name, source, now_ms())?;
             inner.prefs.selected = ThemeSelection::Custom(id);
@@ -632,7 +658,7 @@ impl EditorThemeHost {
     }
 
     /// A copy of `source`, to customise. It is worn.
-    pub fn duplicate(&self, source: ThemeSource) -> Result<ThemeId, String> {
+    pub fn duplicate(&self, source: ThemeSource) -> Result<ThemeId, ThemeChangeError> {
         self.edit(|inner| {
             let id = inner.book.duplicate(new_user_id(), source, now_ms())?;
             inner.prefs.selected = ThemeSelection::Custom(id);
@@ -640,12 +666,12 @@ impl EditorThemeHost {
         })
     }
 
-    pub fn rename(&self, id: ThemeId, name: &str) -> Result<(), String> {
+    pub fn rename(&self, id: ThemeId, name: &str) -> Result<(), ThemeChangeError> {
         self.edit(|inner| inner.book.rename(id, name, now_ms()))
     }
 
     /// Deletes a theme. If it was worn, the editor goes back to following the app.
-    pub fn delete(&self, id: ThemeId) -> Result<(), String> {
+    pub fn delete(&self, id: ThemeId) -> Result<(), ThemeChangeError> {
         self.edit(|inner| {
             inner.book.delete(id)?;
             if inner.prefs.selected == ThemeSelection::Custom(id) {
@@ -655,15 +681,20 @@ impl EditorThemeHost {
         })
     }
 
-    pub fn set_color(&self, id: ThemeId, key: ColorKey, color: Rgba) -> Result<(), String> {
+    pub fn set_color(
+        &self,
+        id: ThemeId,
+        key: ColorKey,
+        color: Rgba,
+    ) -> Result<(), ThemeChangeError> {
         self.edit(|inner| inner.book.set_color(id, key, color, now_ms()))
     }
 
-    pub fn reset_colors(&self, id: ThemeId, keys: &[ColorKey]) -> Result<(), String> {
+    pub fn reset_colors(&self, id: ThemeId, keys: &[ColorKey]) -> Result<(), ThemeChangeError> {
         self.edit(|inner| inner.book.reset_colors(id, keys, now_ms()))
     }
 
-    pub fn reset_all(&self, id: ThemeId) -> Result<(), String> {
+    pub fn reset_all(&self, id: ThemeId) -> Result<(), ThemeChangeError> {
         self.edit(|inner| inner.book.reset_all(id, now_ms()))
     }
 
@@ -671,17 +702,17 @@ impl EditorThemeHost {
         &self,
         id: ThemeId,
         typography: TypographyOverride,
-    ) -> Result<(), String> {
+    ) -> Result<(), ThemeChangeError> {
         self.edit(|inner| inner.book.set_typography(id, typography, now_ms()))
     }
 
     /// Puts a theme back as it was, for "Reset Changes".
-    pub fn restore(&self, previous: EditorTheme) -> Result<(), String> {
+    pub fn restore(&self, previous: EditorTheme) -> Result<(), ThemeChangeError> {
         self.edit(|inner| inner.book.restore(previous))
     }
 
     /// The text of a theme file for a built-in or custom theme, and a name for the file.
-    pub fn export(&self, source: ThemeSource) -> Result<(String, String), String> {
+    pub fn export(&self, source: ThemeSource) -> Result<(String, String), ThemeChangeError> {
         let inner = self.lock();
         let theme = match source {
             ThemeSource::BuiltIn(built_in) => EditorTheme {
@@ -695,11 +726,7 @@ impl EditorThemeHost {
                 updated_at: 0,
                 extra: Default::default(),
             },
-            ThemeSource::Custom(id) => inner
-                .book
-                .get(id)
-                .cloned()
-                .ok_or_else(|| ThemeError::Missing.message())?,
+            ThemeSource::Custom(id) => inner.book.get(id).cloned().ok_or(ThemeError::Missing)?,
         };
         Ok((file_stem(&theme.name), codec::export(&theme)))
     }
@@ -716,7 +743,7 @@ impl EditorThemeHost {
     /// Asks where to save `source` as a theme file and writes it, on a worker that may wait as
     /// long as the person does. Returns the file's stem and the job, whose answer is the path it
     /// was written to (`None` when the person cancels).
-    pub fn save_file(&self, source: ThemeSource) -> Result<(String, FileSave), String> {
+    pub fn save_file(&self, source: ThemeSource) -> Result<(String, FileSave), ThemeChangeError> {
         let (stem, text) = self.export(source)?;
         let ctx = self.lock().ctx.clone();
         let name = stem.clone();
@@ -728,9 +755,9 @@ impl EditorThemeHost {
 
     /// Reads a theme file and wears the theme it makes. A file never replaces a theme: its name
     /// is made free and it gets an id of its own.
-    pub fn import(&self, text: &str) -> Result<Imported, String> {
-        let read = codec::import(text).map_err(|error| error.message())?;
-        self.edit(|inner| {
+    pub fn import(&self, text: &str) -> Result<Imported, ThemeImportError> {
+        let read = codec::import(text).map_err(ThemeImportError::File)?;
+        let imported = self.edit(|inner| {
             let id = inner.book.import(new_user_id(), read.theme, now_ms())?;
             inner.prefs.selected = ThemeSelection::Custom(id);
             let name = inner
@@ -743,7 +770,8 @@ impl EditorThemeHost {
                 name,
                 skipped: read.skipped,
             })
-        })
+        })?;
+        Ok(imported)
     }
 }
 

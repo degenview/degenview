@@ -110,7 +110,7 @@ pub fn choose_destination(name: &str) -> Result<Option<PathBuf>, ExportError> {
     if crate::platform::has_file_dialogs() {
         let chosen =
             crate::service::system::file_dialog::choose_save_path(tr!("Save chart image"), name)
-                .map_err(ExportError::Dialog)?;
+                .map_err(|error| ExportError::Dialog(error.to_string()))?;
         Ok(
             chosen.map(|path| match path.file_name().and_then(|n| n.to_str()) {
                 Some(file) => path.with_file_name(chart::snapshot::with_png_extension(file)),
