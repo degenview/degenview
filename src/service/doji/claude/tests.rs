@@ -1,18 +1,20 @@
 use super::*;
-use std::os::unix::fs::PermissionsExt;
+use crate::service::test_program;
 
-/// A stand-in for `claude`: a script that reads one line of input, then prints `lines`.
-fn fake(name: &str, lines: &[&str]) -> (PathBuf, PathBuf) {
+/// A stand-in for `claude` that does what `script` says, and the folder to start it in.
+fn stand_in(name: &str, script: &str) -> (PathBuf, PathBuf) {
     let dir = std::env::temp_dir().join(format!("doji-claude-test-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("claude");
-    let mut script = String::from("#!/bin/sh\nread first\n");
+    (test_program::running(script, &dir), dir)
+}
+
+/// A stand-in that reads one line of input, then prints `lines`.
+fn fake(name: &str, lines: &[&str]) -> (PathBuf, PathBuf) {
+    let mut script = String::from("read first\n");
     for line in lines {
         script.push_str(&format!("printf '%s\\n' '{line}'\n"));
     }
-    std::fs::write(&path, script).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    (path, dir)
+    stand_in(name, &script)
 }
 
 fn start(path: PathBuf, dir: PathBuf) -> Chat {
@@ -101,11 +103,7 @@ fn an_error_result_is_the_models_words() {
 
 #[test]
 fn stopping_kills_the_process() {
-    let dir = std::env::temp_dir().join(format!("doji-claude-test-stop-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("claude");
-    std::fs::write(&path, "#!/bin/sh\nread first\nsleep 30\n").unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (path, dir) = stand_in("stop", "read first\nsleep 30\n");
     let mut chat = start(path, dir);
     let cancel = AtomicBool::new(true);
     let result = chat.turn("hello", &cancel, &mut |_| {});
@@ -115,11 +113,7 @@ fn stopping_kills_the_process() {
 
 #[test]
 fn stopping_is_heard_while_the_process_is_not_reading() {
-    let dir = std::env::temp_dir().join(format!("doji-claude-test-deaf-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("claude");
-    std::fs::write(&path, "#!/bin/sh\nexec sleep 30\n").unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (path, dir) = stand_in("deaf", "exec sleep 30\n");
     let mut chat = start(path, dir);
     let cancel = Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();

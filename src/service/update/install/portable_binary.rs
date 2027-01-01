@@ -453,22 +453,6 @@ mod tests {
     use super::*;
     use std::fs;
 
-    /// Runs `start` again while Linux says "Text file busy": another test thread forked while the
-    /// file this one just wrote was still open for writing, and the kernel refuses to execute it
-    /// until that copy of the descriptor closes. Harmless and brief.
-    fn retry_busy<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
-        const ETXTBSY: i32 = 26;
-        for _ in 0..50 {
-            match start() {
-                Err(error) if error.raw_os_error() == Some(ETXTBSY) => {
-                    std::thread::sleep(std::time::Duration::from_millis(50));
-                }
-                other => return other,
-            }
-        }
-        start()
-    }
-
     fn env(pairs: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
         pairs
             .iter()
@@ -646,27 +630,18 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_relaunch_inherits_the_environment_only_where_asked() {
-        use std::os::unix::fs::PermissionsExt;
-
         let root = scratch("relaunch-env");
-        let script = root.join("degenview");
-        fs::write(&script, "#!/bin/sh\nprintf %s \"${HOME-unset}\"\n").unwrap();
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
-        let run = |inherit: bool| {
-            let output = retry_busy(|| {
-                let environment = if inherit {
-                    Environment::Inherit
-                } else {
-                    Environment::Only(Vec::new())
-                };
-                relaunch_command(&script, 1, environment).output()
-            })
-            .unwrap();
+        let program = crate::service::test_program::running("printf %s \"${HOME-unset}\"\n", &root);
+        let run = |environment: Environment| {
+            let output = relaunch_command(&program, 1, environment)
+                .current_dir(&root)
+                .output()
+                .unwrap();
             String::from_utf8_lossy(&output.stdout).into_owned()
         };
         let home = std::env::var("HOME").unwrap();
-        assert_eq!(run(true), home);
-        assert_eq!(run(false), "unset");
+        assert_eq!(run(Environment::Inherit), home);
+        assert_eq!(run(Environment::Only(Vec::new())), "unset");
         let _ = fs::remove_dir_all(root);
     }
 
