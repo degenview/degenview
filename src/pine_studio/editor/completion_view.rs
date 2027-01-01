@@ -7,7 +7,9 @@ use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
 use crate::ui::chart::price_text::on_color;
 use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::{shortcut, theme};
-use eframe::egui::{self, Align2, Event, FontId, Id, Key, Margin, Rect, Sense, Stroke, Ui, Vec2};
+use eframe::egui::{
+    self, Align2, Event, FontId, Id, Key, Margin, Pos2, Rect, Sense, Stroke, Ui, Vec2,
+};
 
 /// Suggestion rows visible at once; longer lists scroll.
 pub(super) const COMPLETION_ROWS: usize = 10;
@@ -43,7 +45,8 @@ impl Suggestions {
         self.explicit = false;
     }
 
-    /// Shows `next`, with the highlighted row kept while the rows are the same.
+    /// Shows `next`. The highlighted row is kept while the rows are the same; other rows start at
+    /// the first, and the list scrolls back to it.
     fn replace(&mut self, next: completion::Completion) {
         self.list = Some(match self.list.take() {
             Some(old) if old.completion.items == next.items => CompletionView {
@@ -150,138 +153,120 @@ pub(super) fn update_completion(
     code: &EditorFont,
     edited: bool,
 ) -> bool {
-    let scale = code.chrome_scale();
-    let row_height = COMPLETION_ROW_HEIGHT * scale;
-    let list_width = COMPLETION_WIDTH * scale;
-    let ctx = ui.ctx().clone();
+    refresh(ui.ctx(), state, edited);
+    let (Some(view), Some(caret)) = (state.suggestions.list.as_mut(), state.placement.caret) else {
+        return false;
+    };
+    let style = ListStyle::new(look, code);
+    let clicked = draw_list(ui.ctx(), view, &style, caret, state.placement.text);
+    view.scroll_to_selected = false;
+    let Some(row) = clicked else {
+        return false;
+    };
+    view.selected = row;
+    accept_completion(ui.ctx(), state)
+}
+
+/// Works out which suggestions there are for the text and caret as they stand.
+fn refresh(ctx: &egui::Context, state: &mut EditorState, edited: bool) {
     if !state.carets.extra.is_empty() {
         // Suggestions follow one caret.
         state.suggestions.dismiss();
-        return false;
+        return;
     }
-    let focused = ctx.memory(|memory| memory.has_focus(state.id));
-    let caret = cursor::bare_caret(&ctx, state.id);
+    let caret = cursor::bare_caret(ctx, state.id);
+    let suggestions = &mut state.suggestions;
     if edited {
-        state.suggestions.wanted = true;
-    } else if caret != state.suggestions.last_caret && !state.suggestions.explicit {
+        suggestions.wanted = true;
+    } else if caret != suggestions.last_caret && !suggestions.explicit {
         // The caret moved on its own (click, arrows): the suggestions no longer apply.
-        state.suggestions.wanted = false;
+        suggestions.wanted = false;
     }
-    state.suggestions.last_caret = caret;
-    if state.placement.caret_hidden() {
-        // Scrolled away: nothing to draw, and Enter or Tab must not take an invisible row.
-        state.suggestions.list = None;
-        return false;
-    }
-    let Some(caret) = caret.filter(|_| focused && state.suggestions.wanted) else {
-        state.suggestions.list = None;
-        return false;
-    };
-    let analysis = state.analysis();
-    let explicit = state.suggestions.explicit;
-    match completion::complete_with(&state.source, caret, explicit, &analysis.symbols) {
+    suggestions.last_caret = caret;
+    // Scrolled away: nothing to draw, and Enter or Tab must not take an invisible row.
+    let usable = suggestions.wanted
+        && !state.placement.caret_hidden()
+        && ctx.memory(|memory| memory.has_focus(state.id));
+    let explicit = suggestions.explicit;
+    let next = caret.filter(|_| usable).and_then(|caret| {
+        let analysis = state.analysis();
+        completion::complete_with(&state.source, caret, explicit, &analysis.symbols)
+    });
+    match next {
         Some(next) => state.suggestions.replace(next),
         None => state.suggestions.list = None,
     }
-    let (Some(view), Some(caret_rect)) = (state.suggestions.list.as_ref(), state.placement.caret)
-    else {
-        return false;
-    };
-    let mut clicked = None;
-    let selected = view.selected;
-    let scroll_to_selected = view.scroll_to_selected;
-    let visible_height = view.completion.items.len().min(COMPLETION_ROWS) as f32 * row_height;
-    // Under the caret, or over it when the list would run out of the editor (onto the panel
-    // below) and there is room above.
-    let list_height = visible_height + 10.0;
-    let below = caret_rect.bottom() + 4.0;
-    let mut position = egui::pos2(caret_rect.left(), below);
-    if let Some(visible) = state.placement.text {
-        let above = caret_rect.top() - 4.0 - list_height;
-        if below + list_height > visible.bottom() && above >= visible.top() {
+}
+
+/// The sizes and colours of the list's rows.
+struct ListStyle<'a> {
+    look: &'a Appearance,
+    code: &'a EditorFont,
+    scale: f32,
+    row: Vec2,
+}
+
+impl<'a> ListStyle<'a> {
+    fn new(look: &'a Appearance, code: &'a EditorFont) -> Self {
+        let scale = code.chrome_scale();
+        Self {
+            look,
+            code,
+            scale,
+            row: Vec2::new(COMPLETION_WIDTH, COMPLETION_ROW_HEIGHT) * scale,
+        }
+    }
+}
+
+/// Under the caret, or over it when the list would run out of the editor (onto the panel below)
+/// and there is room above.
+fn list_position(caret: Rect, visible: Option<Rect>, size: Vec2) -> Pos2 {
+    let below = caret.bottom() + 4.0;
+    let mut position = egui::pos2(caret.left(), below);
+    if let Some(visible) = visible {
+        let above = caret.top() - 4.0 - size.y;
+        if below + size.y > visible.bottom() && above >= visible.top() {
             position.y = above;
         }
-        position.x = position
-            .x
-            .min(visible.right() - (list_width + 10.0))
-            .max(visible.left());
+        position.x = position.x.min(visible.right() - size.x).max(visible.left());
     }
+    position
+}
+
+/// Draws the list. Returns the row that was clicked.
+fn draw_list(
+    ctx: &egui::Context,
+    view: &CompletionView,
+    style: &ListStyle<'_>,
+    caret: Rect,
+    visible: Option<Rect>,
+) -> Option<usize> {
+    let height = view.completion.items.len().min(COMPLETION_ROWS) as f32 * style.row.y;
+    // What the frame puts around the rows: its margin and border, both sides.
+    let size = Vec2::new(style.row.x + 10.0, height + 10.0);
+    let mut clicked = None;
     egui::Area::new(Id::unique("script-completion"))
         .order(egui::Order::Foreground)
-        .fixed_pos(position)
-        .show(&ctx, |ui| {
+        .fixed_pos(list_position(caret, visible, size))
+        .show(ctx, |ui| {
             egui::Frame::new()
-                .fill(look.surface(SurfaceColor::PopupBackground))
+                .fill(style.look.surface(SurfaceColor::PopupBackground))
                 .stroke(Stroke::new(1.0, theme::separator()))
                 .corner_radius(6.0)
                 .inner_margin(Margin::same(4))
                 .show(ui, |ui| {
-                    ui.set_width(list_width);
+                    ui.set_width(style.row.x);
                     egui::ScrollArea::vertical()
-                        .min_scrolled_height(visible_height)
-                        .max_height(visible_height)
+                        .min_scrolled_height(height)
+                        .max_height(height)
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             for (index, item) in view.completion.items.iter().enumerate() {
-                                let (rect, response) = ui.allocate_exact_size(
-                                    Vec2::new(list_width, row_height),
-                                    Sense::click(),
-                                );
-                                let on = index == selected;
-                                if on {
-                                    ui.painter().rect_filled(
-                                        rect,
-                                        4.0,
-                                        look.surface(SurfaceColor::PopupSelection),
-                                    );
-                                    if scroll_to_selected {
-                                        ui.scroll_to_rect(rect, None);
-                                    }
-                                } else if response.hovered() {
-                                    ui.painter().rect_filled(rect, 4.0, theme::ink(14));
+                                let on = index == view.selected;
+                                let response = draw_row(ui, item, on, style);
+                                if on && view.scroll_to_selected {
+                                    ui.scroll_to_rect(response.rect, None);
                                 }
-                                let strong = on_color(look.surface(SurfaceColor::PopupSelection));
-                                let ink = if on {
-                                    strong
-                                } else {
-                                    look.role(SyntaxRole::Default)
-                                };
-                                let dim = if on {
-                                    strong.gamma_multiply(0.8)
-                                } else {
-                                    look.surface(SurfaceColor::LineNumber)
-                                };
-                                let badge = Rect::from_center_size(
-                                    egui::pos2(rect.min.x + 14.0, rect.center().y),
-                                    Vec2::splat(16.0),
-                                );
-                                ui.painter().rect_stroke(
-                                    badge,
-                                    3.0,
-                                    Stroke::new(1.0, dim),
-                                    egui::StrokeKind::Inside,
-                                );
-                                ui.painter().text(
-                                    badge.center(),
-                                    Align2::CENTER_CENTER,
-                                    item.kind.badge().to_ascii_uppercase(),
-                                    code.at(ui.ctx(), 10.0 * scale),
-                                    dim,
-                                );
-                                ui.painter().text(
-                                    egui::pos2(rect.min.x + 30.0, rect.center().y),
-                                    Align2::LEFT_CENTER,
-                                    &item.label,
-                                    code.at(ui.ctx(), 12.0 * scale),
-                                    ink,
-                                );
-                                ui.painter().text(
-                                    egui::pos2(rect.max.x - 8.0, rect.center().y),
-                                    Align2::RIGHT_CENTER,
-                                    item.kind.detail(),
-                                    FontId::proportional(11.0),
-                                    dim,
-                                );
                                 if response.clicked() {
                                     clicked = Some(index);
                                 }
@@ -289,16 +274,61 @@ pub(super) fn update_completion(
                         });
                 });
         });
-    if let Some(view) = state.suggestions.list.as_mut() {
-        view.scroll_to_selected = false;
+    clicked
+}
+
+/// One suggestion: its kind's letter, its name and what kind it is. `on` is the highlighted one.
+fn draw_row(
+    ui: &mut Ui,
+    item: &completion::Item,
+    on: bool,
+    style: &ListStyle<'_>,
+) -> egui::Response {
+    let ListStyle {
+        look, code, scale, ..
+    } = style;
+    let (rect, response) = ui.allocate_exact_size(style.row, Sense::click());
+    let highlight = look.surface(SurfaceColor::PopupSelection);
+    if on {
+        ui.painter().rect_filled(rect, 4.0, highlight);
+    } else if response.hovered() {
+        ui.painter().rect_filled(rect, 4.0, theme::ink(14));
     }
-    match clicked {
-        Some(index) => {
-            if let Some(view) = state.suggestions.list.as_mut() {
-                view.selected = index;
-            }
-            accept_completion(&ctx, state)
-        }
-        None => false,
-    }
+    let (ink, dim) = if on {
+        let strong = on_color(highlight);
+        (strong, strong.gamma_multiply(0.8))
+    } else {
+        (
+            look.role(SyntaxRole::Default),
+            look.surface(SurfaceColor::LineNumber),
+        )
+    };
+    let badge = Rect::from_center_size(
+        egui::pos2(rect.min.x + 14.0, rect.center().y),
+        Vec2::splat(16.0),
+    );
+    ui.painter()
+        .rect_stroke(badge, 3.0, Stroke::new(1.0, dim), egui::StrokeKind::Inside);
+    ui.painter().text(
+        badge.center(),
+        Align2::CENTER_CENTER,
+        item.kind.badge().to_ascii_uppercase(),
+        code.at(ui.ctx(), 10.0 * scale),
+        dim,
+    );
+    ui.painter().text(
+        egui::pos2(rect.min.x + 30.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        &item.label,
+        code.at(ui.ctx(), 12.0 * scale),
+        ink,
+    );
+    ui.painter().text(
+        egui::pos2(rect.max.x - 8.0, rect.center().y),
+        Align2::RIGHT_CENTER,
+        item.kind.detail(),
+        FontId::proportional(11.0),
+        dim,
+    );
+    response
 }
