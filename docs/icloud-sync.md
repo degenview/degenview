@@ -67,7 +67,7 @@ SettingsPage ← SyncView ← SyncHost (app thread: apply, actions)   ──mpsc
   (`src/sync/record/project/`): alert runtime fields, per-Mac layout fields and snapshot consent are
   dropped, drawings are split out of layouts. That equality is what makes the alert engine's
   once-a-second rewrite and the apply of a remote change queue nothing.
-* **Core** (`src/sync/engine/core.rs`) has no threads or network. It stages due outbox entries in bounded
+* **Core** (`src/sync/engine/core/`) has no threads or network. It stages due outbox entries in bounded
   batches tagged with the account they belong to, clears an entry only when the cloud accepted
   that exact `seq`, retries with backoff per failure kind (honouring server retry-after), and
   saves the engine checkpoint only after a fetched batch was applied.
