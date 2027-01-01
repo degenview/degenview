@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::mpsc;
 
 fn names<'a>(found: &[&'a Arc<LocalScript>]) -> Vec<&'a str> {
     found.iter().map(|script| script.name.as_str()).collect()
@@ -43,21 +44,16 @@ fn a_match_is_a_case_blind_substring_with_prefixes_first() {
     assert!(matching(list.iter(), "macd").is_empty());
 }
 
-static QUEUE: work_queue::WorkQueue = work_queue::WorkQueue::new(1);
-
-/// A scan that ended at `at`, already finished.
+/// A scan that ended at `at`.
 fn ended(at: Instant) -> Pending<Instant> {
-    QUEUE.start(None, move || at)
+    let (sender, receiver) = mpsc::channel();
+    sender.send(at).expect("the receiver is here");
+    Pending::from_receiver(receiver)
 }
 
-/// Refreshes until the running scan is taken in, starting none.
-fn take_in(catalog: &mut Catalog, library: &ScriptStore) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while catalog.scan.is_some() {
-        assert!(Instant::now() < deadline, "the scan is taken in");
-        catalog.refresh(library, || unreachable!("one scan at a time"));
-        std::thread::yield_now();
-    }
+/// A time a list read then is fresh for, however slow the machine that runs the test.
+fn just_now() -> Instant {
+    Instant::now() + Duration::from_secs(600)
 }
 
 fn shown(catalog: &Catalog) -> Vec<&str> {
@@ -91,8 +87,7 @@ fn what_the_app_changes_is_listed_without_reading_the_folder() {
     let (mut studio, view, root) = library("changes");
     let mut catalog = Catalog::default();
     let alpha = create(&mut studio, "Alpha");
-    // Long enough for no second scan to be due while the test runs.
-    catalog.read_at = Some(Instant::now() + Duration::from_secs(600));
+    catalog.read_at = Some(just_now());
     let refreshed = |catalog: &mut Catalog| {
         catalog.refresh(&view, || unreachable!("the folder was just read"));
     };
@@ -124,21 +119,16 @@ fn the_last_list_stays_while_the_folder_is_read() {
     let (mut studio, mut other, root) = library("scan");
     let mut catalog = Catalog::default();
     create(&mut studio, "Alpha");
-    let (release, held) = std::sync::mpsc::channel::<()>();
-    catalog.refresh(&other, || {
-        QUEUE.start(None, move || {
-            let _ = held.recv();
-            Instant::now()
-        })
-    });
+    let (finish, scan) = mpsc::channel();
+    catalog.refresh(&other, || Pending::from_receiver(scan));
     assert_eq!(shown(&catalog), ["Alpha"]);
     assert!(!catalog.is_loading());
     catalog.refresh(&other, || unreachable!("a second scan beside the first"));
 
     std::fs::write(root.join("Scripts/Beta.pine"), SOURCE).expect("written outside the app");
     other.all_scripts().expect("scanned");
-    release.send(()).expect("the scan waits");
-    take_in(&mut catalog, &other);
+    finish.send(just_now()).expect("the scan is waited for");
+    catalog.refresh(&other, || unreachable!("the folder was just read"));
     assert_eq!(shown(&catalog), ["Alpha", "Beta"]);
     let _ = std::fs::remove_dir_all(root);
 }
@@ -150,16 +140,12 @@ fn a_scan_is_as_old_as_its_end_when_it_is_taken_in() {
         scan: Some(ended(Instant::now() - REFRESH)),
         ..Catalog::default()
     };
-    let deadline = Instant::now() + Duration::from_secs(10);
     let mut again = false;
-    while !again {
-        assert!(Instant::now() < deadline, "the folder is read again");
-        catalog.refresh(&view, || {
-            again = true;
-            ended(Instant::now())
-        });
-        std::thread::yield_now();
-    }
+    catalog.refresh(&view, || {
+        again = true;
+        ended(just_now())
+    });
+    assert!(again, "the folder is read again");
 }
 
 #[test]
@@ -168,11 +154,11 @@ fn a_list_is_loading_only_until_the_folder_was_first_read() {
     let (_, view, _) = library("unread");
     let mut catalog = Catalog::default();
     assert!(!catalog.is_loading(), "nothing is being read");
-    catalog.refresh(&view, || ended(Instant::now()));
+    catalog.refresh(&view, || ended(just_now()));
     assert!(catalog.is_loading());
-    take_in(&mut catalog, &view);
+    catalog.refresh(&view, || unreachable!("the folder was just read"));
     assert!(!catalog.is_loading());
     catalog.read_at = Some(Instant::now() - REFRESH);
-    catalog.refresh(&view, || ended(Instant::now()));
+    catalog.refresh(&view, || ended(just_now()));
     assert!(!catalog.is_loading(), "an empty list does not blink");
 }

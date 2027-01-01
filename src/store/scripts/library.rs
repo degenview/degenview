@@ -1,6 +1,6 @@
 //! Each Scripts folder as the app last knew it. Several [`ScriptStore`](super::ScriptStore)s are
 //! open over one folder, each with a copy from its own last scan; what one reads or changes is put
-//! here, under the lock on the folder, so this is never older than any of them.
+//! here, under the lock on the folder, so a scan that began before a change never undoes it.
 
 use crate::model::pine::script::{LocalScript, ScriptId};
 use degenview_market_core::lock::lock;

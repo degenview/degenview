@@ -480,8 +480,8 @@ impl ScriptStore {
         self.write_star(id, favorite, Some(fresh))
     }
 
-    /// [`Self::set_favorite`] without reading the folder, which a view may not wait for. A script
-    /// that has no record is a `MissingScript`.
+    /// [`Self::set_favorite`] without a scan of its own, for a view. It waits for one that is
+    /// running. A script that has no record is a `MissingScript`.
     pub fn star(&self, id: &str, favorite: bool) -> Result<()> {
         self.write_star(id, favorite, None)
     }
