@@ -109,6 +109,9 @@ those colours writes.
     from 1 minute to 1 month (0 differences), and ten price ranges (`price_axis/tests.rs`).
     Not verified: seconds charts' weights, pre- and post-market bars, a 12-hour clock, and
     TradingView's fade when labels change.
+  - *A script pane's axis* follows the same rules (`scripts::pane_marks`), but a pane is short: where
+    they leave fewer than two labels, the labels may stand 1.25 font sizes apart, a line of text and
+    never less. A pane too short for two at that distance has one, written to the places of its step.
 - **Pane separators.** The line above each script pane: on/off, colour, thickness, style. Shown
   only when the chart has a pane; with none, the row says so. The line is also the handle that
   resizes the pane below it (see Panes).

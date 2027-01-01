@@ -175,7 +175,6 @@ pub use plot_map::PlotMap;
 pub use plus_button::{PlusButton, PlusSpot};
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use press_claim::PressClaim;
-use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
 use scripts::{
     draw_script_pane, own_scale, pane_labels, pane_price_format, pane_tag_label,

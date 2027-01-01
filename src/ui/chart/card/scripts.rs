@@ -7,6 +7,7 @@ use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::value_format::ValueFormat;
 use crate::model::pine::command::ScriptCommand;
+use degenview_chart_core::axis::price::{self, PriceAxis, PriceMark};
 use degenview_pine::outputs::{MarkerLocation, YLocation};
 
 impl ChartCard {
@@ -494,17 +495,14 @@ pub(super) fn pane_format(pine: &VisualOutput) -> ValueFormat {
     ValueFormat::declared(pine.format.as_deref(), pine.precision, PriceFormat::AUTO)
 }
 
-/// Where a script pane has labels: `gap` points apart, as on the price axis. A pane is short, so where
-/// that leaves fewer than two they may stand closer, down to half of it, which is a line of their
-/// text: any closer and they would run into one another. A pane too short for two keeps one.
-pub(super) fn pane_marks(
-    (low, high): (f64, f64),
-    height: f32,
-    gap: f32,
-) -> Vec<degenview_chart_core::axis::price::PriceMark> {
+/// Where a script pane has labels, and the step they are read at: `gap` points apart, as on the price
+/// axis. A pane is short, so where that leaves fewer than two they may stand closer, down to half of
+/// it, which is a line of their text: any closer and they would run into one another. A pane too
+/// short for two keeps one: the middle one of the first finer step that has any on the screen.
+pub(super) fn pane_marks((low, high): (f64, f64), height: f32, gap: f32) -> (Vec<PriceMark>, f64) {
     let y = |value: f64| (f64::from(height) * (high - value) / (high - low)) as f32;
     let at_least = |min_gap: f32| {
-        degenview_chart_core::axis::price::marks(&degenview_chart_core::axis::price::PriceAxis {
+        let axis = PriceAxis {
             top: high,
             bottom: low,
             height,
@@ -512,20 +510,24 @@ pub(super) fn pane_marks(
             decimals: None,
             logarithmic: false,
             y: &y,
-        })
+        };
+        (price::marks(&axis), price::step(&axis))
     };
-    let marks = at_least(gap);
-    if marks.len() >= 2 {
-        return marks;
+    for gap in [gap, gap / 2.0] {
+        let labels = at_least(gap);
+        if labels.0.len() >= 2 {
+            return labels;
+        }
     }
-    let closer = at_least(gap / 2.0);
-    if !closer.is_empty() {
-        return closer;
-    }
-    // No round value stands in it at that distance: the middle one of the next finer.
-    let finer = at_least(gap / 4.0);
-    finer.get(finer.len() / 2).copied().into_iter().collect()
+    (1..=MAX_HALVINGS)
+        .map(|halvings| at_least(gap / 2f32.powi(halvings)))
+        .find_map(|(marks, step)| Some((vec![*marks.get(marks.len() / 2)?], step)))
+        .unwrap_or_default()
 }
+
+/// How often [`pane_marks`] halves the distance before it leaves a pane without a label: enough for
+/// the largest text in a plot of two points. Only a range that cannot be labelled gets that far.
+const MAX_HALVINGS: i32 = 6;
 
 /// The value labels a script pane writes on its axis, with the value each stands at and whether it
 /// is bold. The painter and the axis width both read this, so the axis is as wide as the labels it
@@ -540,9 +542,7 @@ pub(super) fn pane_labels(
     style: &CanvasStyle,
 ) -> Vec<(f64, String, bool)> {
     let (low, high) = pane_range(pine, visible, shown, plot_height, slot, zoom);
-    let marks = pane_marks((low, high), plot_height, style.price_label_gap());
-    let ticks: Vec<f64> = marks.iter().map(|mark| mark.value).collect();
-    let step = tick_step(&ticks);
+    let (marks, step) = pane_marks((low, high), plot_height, style.price_label_gap());
     let format = pane_format(pine);
     marks
         .into_iter()

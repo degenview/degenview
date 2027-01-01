@@ -47,21 +47,36 @@ pub struct PriceMark {
     pub bold: bool,
 }
 
-/// The labelled prices of `axis`, from the highest down, and which are bold.
-pub fn marks(axis: &PriceAxis) -> Vec<PriceMark> {
+/// The range of `axis`, highest first, and what its steps are made from; `None` when it cannot be
+/// labelled.
+fn measured(axis: &PriceAxis) -> Option<(f64, f64, Spacing)> {
     let (high, low) = (axis.top.max(axis.bottom), axis.top.min(axis.bottom));
     if !(high.is_finite() && low.is_finite())
         || high == low
         || !(axis.height > 0.0 && axis.min_gap > 0.0)
     {
-        return Vec::new();
+        return None;
     }
-    let base = Base::new(axis.decimals);
     let spacing = Spacing {
         height: f64::from(axis.height),
         min_gap: f64::from(axis.min_gap),
-        base,
+        base: Base::new(axis.decimals),
     };
+    Some((high, low, spacing))
+}
+
+/// The step between the labels of a linear `axis`, also where only one of them is on the screen; on
+/// a logarithmic one, the step under its highest label. 0 when it cannot be labelled.
+pub fn step(axis: &PriceAxis) -> f64 {
+    measured(axis).map_or(0.0, |(high, low, spacing)| spacing.step(high, low, 0.0))
+}
+
+/// The labelled prices of `axis`, from the highest down, and which are bold.
+pub fn marks(axis: &PriceAxis) -> Vec<PriceMark> {
+    let Some((high, low, spacing)) = measured(axis) else {
+        return Vec::new();
+    };
+    let base = spacing.base;
     let mut step = spacing.step(high, low, 0.0);
     let mut offset = high % step;
     if offset < 0.0 {

@@ -2,10 +2,11 @@
 //! The chart drawn headlessly with different canvases: what reaches the painter, where, and that
 //! the canvas never touches the data, the bars or a script's run.
 
+use super::price_scale::tick_step;
 use super::*;
 use crate::model::chart::canvas::{
-    BackgroundMode, ButtonVisibility, COLLAPSED_PANE_HEIGHT, ChartMargins, ScaleTextSize,
-    WatermarkMode,
+    BackgroundMode, ButtonVisibility, COLLAPSED_PANE_HEIGHT, ChartMargins, MIN_PANE_HEIGHT,
+    ScaleTextSize, WatermarkMode,
 };
 use crate::model::chart::context::Target;
 use crate::model::chart::kind::LineDash;
@@ -664,16 +665,22 @@ fn an_axis_through_zero_or_below_it_has_distinct_labels() {
 
 #[test]
 fn a_short_panes_labels_never_run_into_one_another() {
-    use crate::model::chart::canvas::MIN_PANE_HEIGHT;
-    use crate::ui::chart::card::scripts::pane_marks;
+    use super::scripts::{pane_marks, pane_plot};
+    // From the least height that shows values to a pane with room to spare.
+    let least = COLLAPSED_PANE_HEIGHT + 1.0;
+    let heights = [least, 32.0, 40.0, MIN_PANE_HEIGHT, 75.0, 90.0, 300.0];
+    let plot_of = |pane: f32| {
+        let pane = Rect::from_min_size(Pos2::ZERO, vec2(100.0, pane));
+        pane_plot(pane, pane).height()
+    };
     let [mut one, mut closer, mut usual] = [0, 0, 0];
-    for size in [10.0_f32, 12.0, 16.0] {
+    for size in ScaleTextSize::ALL.map(ScaleTextSize::points) {
         let gap = degenview_chart_core::axis::price::min_gap(size);
-        for height in [MIN_PANE_HEIGHT, 60.0, 75.0, 90.0, 300.0] {
+        for height in heights.map(plot_of) {
             for tenth in 0..400 {
                 let low = -7.3 + f64::from(tenth) * 0.13;
                 let high = low + 1.0 + f64::from(tenth) * 0.37;
-                let marks = pane_marks((low, high), height, gap);
+                let (marks, step) = pane_marks((low, high), height, gap);
                 assert!(!marks.is_empty(), "{size} {height} {low}..{high}");
                 let point = (high - low) / f64::from(height);
                 let nearest = marks
@@ -681,6 +688,8 @@ fn a_short_panes_labels_never_run_into_one_another() {
                     .map(|pair| ((pair[1].value - pair[0].value).abs() / point) as f32)
                     .fold(f32::INFINITY, f32::min);
                 assert!(nearest >= size, "{size} {height} {low}..{high}: {nearest}");
+                let steps = marks[0].value / step;
+                assert!((steps - steps.round()).abs() < 1e-6, "{marks:?} by {step}");
                 match marks.len() {
                     1 => one += 1,
                     _ if nearest < gap => closer += 1,
@@ -691,6 +700,28 @@ fn a_short_panes_labels_never_run_into_one_another() {
     }
     // Each of the three was met: one label, two closer than usual, and the axis' own distance.
     assert!(one > 0 && closer > 0 && usual > 0, "{one} {closer} {usual}");
+}
+
+#[test]
+fn the_only_label_of_a_short_pane_reads_the_value_it_stands_at() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.card.appearance_mut().canvas.scales.text_size = ScaleTextSize::Pt18;
+    let source = "//@version=6\nindicator(\"Short\")\nplot(bar_index % 2 == 0 ? 1234.2 : 1234.8)\n";
+    let id = harness.card.add_pine_instance(None, "Short", source);
+    wait_for_run(&mut harness, id);
+    for instance in &mut harness.card.instances {
+        instance.pane.share = Some(0.01);
+    }
+    let (drawn, _) = harness.draw();
+    let (heights, line) = pane_heights(&harness);
+    assert_eq!(heights.panes, [MIN_PANE_HEIGHT]);
+    let labels: Vec<&str> = drawn
+        .texts
+        .iter()
+        .filter(|(at, ..)| at.x > SIZE.x - 90.0 && at.y > line)
+        .map(|(_, text, _)| text.as_str())
+        .collect();
+    assert_eq!(labels, ["1,234.5"]);
 }
 
 #[test]
