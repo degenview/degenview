@@ -6,9 +6,10 @@ cards are a separate surface: see [portfolio cards](portfolio-cards.md).
 
 ## Where things live
 
-- `ui/portfolio/tab/mod.rs`: the tab (`PortfolioTab::ui`), the section bar, the centred
-  column (`capped`), and the figures handed to the views; `ui/portfolio/tab/import.rs`: the import
-  and export sheets.
+- `ui/portfolio/tab/mod.rs`: the tab (`PortfolioTab::ui`), the centred column (`capped`), and the
+  order of a frame (see "One frame"). `tab/figures.rs`: the feeds and the figures they give;
+  `tab/pages.rs`: the section bar and the four sections; `tab/sheets.rs`: which sheets are open and
+  what their answers do to the ledger; `tab/import.rs`: the import and export sheets.
 - `host/portfolio/mod.rs`: `PortfolioHost`, the ledger, its saved preferences and history rebuilds;
   `host/portfolio/import_flow.rs`: the import and export work (file dialogs, parsing, matching, the
   ledger write) the sheets drive.
@@ -18,9 +19,33 @@ cards are a separate surface: see [portfolio cards](portfolio-cards.md).
 - `ui/portfolio/history_notice.rs`: the "Incomplete" badge and the sentences about what a value
   history leaves out; `model/portfolio/gaps.rs`: the marks behind it; `service/portfolio/daily.rs`:
   an asset's daily candles and why they could not be had.
-- `ui/portfolio/holdings.rs`, `ui/portfolio/transactions.rs`, `ui/portfolio/grid.rs`: the tables.
+- `ui/portfolio/holdings/` (the page, its `band` and its `row`), `ui/portfolio/transactions.rs`,
+  `ui/portfolio/grid.rs`: the tables.
+- `ui/portfolio/charts/`: the value history and the allocation, and the line, fill and arc
+  the hero and the grid cards draw theirs with; `ui/portfolio/text_stack.rs`: lines of text one
+  over the other, such as a ticker over its name.
+- `ui/portfolio/sheets/`: New Portfolio (`create`) and Manage Portfolios (`manage`).
 - `ui/portfolio/empty.rs`: the pictures and introductions for a page or panel with nothing in it.
-- `ui/portfolio/gallery_tests.rs`: hand-run galleries of the pages (see "Looking at it").
+- `ui/portfolio/gallery_tests.rs`, `state_gallery_tests.rs`: hand-run galleries of the pages and
+  sheets, the second in their rarer states (see "Looking at it"); `click_tests.rs` and
+  `tab/flow_tests.rs`: the sheets and the whole tab clicked through over a ledger in memory.
+
+## One frame
+
+`PortfolioTab::ui` computes first and draws after:
+
+1. `Sources::gather` drives the quote feed and the history for the portfolios in view and returns a
+   `PageFigures`: transactions, holdings, closed positions, totals, histories and how the prices
+   stand. What follows from the ledger and the quotes alone is `PageFigures::new`, which touches no
+   feed and no window and is tested with made-up data.
+2. `Pages::show` draws the open section from it. `Pages` holds the state of all
+   four, so the Overview can open the Transactions of one asset; anything else a section wants
+   comes back as a `PageRequest` (edit this transaction, open this asset, save this sort).
+3. The tab hands the requests to `Sheets`, or to the host for the sort. The asset detail is drawn
+   with the page, since it shows the same figures; the other sheets follow, lowest first.
+
+The figures are worked out again every frame, also when nothing changed, except for the assets a
+history leaves out (`UnpricedMemo`) and the intraday replay.
 
 ## Revaluation is throttled
 
@@ -332,14 +357,14 @@ labels with `fit_menu`.
 
 ## New Portfolio
 
-`portfolio_sheets::show_create`: the picker kit's header art, a name field, and a grid of base-currency
+`portfolio::sheets::show_create`: the picker kit's header art, a name field, and a grid of base-currency
 tiles with no accent colour (the chosen tile is the one in full ink with a check). A name another
 portfolio already has shows a warning and disables Create Portfolio (and Return), since the
 ledger would refuse it; the warning line is reserved, so the sheet never changes height.
 
 ## Manage Portfolios
 
-`portfolio_sheets::show_manage`. The sheet opens with the picker kit's header art and uses no accent
+`portfolio::sheets::show_manage`. The sheet opens with the picker kit's header art and uses no accent
 colour. Each portfolio is a fixed 68 pt card: a grip of dots (drag to reorder, a line shows where
 the row lands), its base currency on a tile, its name (click to rename in place) over what it
 holds, then a green Viewing pill or a grey Archived one, Duplicate and Delete. A rename that

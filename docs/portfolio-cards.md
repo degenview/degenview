@@ -24,6 +24,8 @@ same card when kind and portfolio match; adding one that exists focuses it. The 
 - `service/portfolio/performers.rs`: `PerformerFeed`, start prices from hourly (ranges up to 36 h)
   or daily candles, cached in memory (5 min fresh, 1 min retry after a failure).
 - `ui/portfolio/cards/`: `mod.rs` (header, controls, states, shared painting) and one file per kind.
+  A card's `paint` returns `Err(Instead)` when it has nothing to draw; `body` paints the loading or
+  the empty state for all of them. Lines, fills and arcs come from `ui/portfolio/charts/`.
   Geometry that can be tested without a window (`bars`, `layout`, `visible_rows`, `plot_rect`) is
   pure and has unit tests.
 

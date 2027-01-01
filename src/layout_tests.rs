@@ -770,7 +770,45 @@ const FORBIDDEN_PATHS: &[(&str, &[&str], &str)] = &[
     ("graphics", &["degenview_market"], VENUES_ARE_THE_SERVICES),
     ("model", &["degenview_market"], VENUES_ARE_THE_SERVICES),
     ("store", &["degenview_market"], VENUES_ARE_THE_SERVICES),
+    (
+        "ui/portfolio/cards",
+        &["crate", "host"],
+        THE_TAB_ASKS_THE_HOST,
+    ),
+    (
+        "ui/portfolio/charts",
+        &["crate", "host"],
+        THE_TAB_ASKS_THE_HOST,
+    ),
+    (
+        "ui/portfolio/holdings",
+        &["crate", "host"],
+        THE_TAB_ASKS_THE_HOST,
+    ),
+    (
+        "ui/portfolio/overview",
+        &["crate", "host"],
+        THE_TAB_ASKS_THE_HOST,
+    ),
+    (
+        "ui/portfolio/sheets",
+        &["crate", "host"],
+        THE_TAB_ASKS_THE_HOST,
+    ),
+    (
+        "ui/portfolio/statistics",
+        &["crate", "host"],
+        THE_TAB_ASKS_THE_HOST,
+    ),
+    (
+        "ui/portfolio/transactions",
+        &["crate", "host"],
+        THE_TAB_ASKS_THE_HOST,
+    ),
 ];
+
+/// Why a section of the Portfolio page may not name the hosts.
+const THE_TAB_ASKS_THE_HOST: &str = "draw the figures given and return an action: `ui::portfolio::tab` gathers the figures and tells the host";
 
 /// Why a layer below the service may not name the venues.
 const VENUES_ARE_THE_SERVICES: &str = "the venues are the services' to know: take the market's pure types from `degenview_market_core`";
