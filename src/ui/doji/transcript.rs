@@ -140,8 +140,18 @@ pub(super) fn pinned(
                         host.set_disclosed();
                         state.focus_box = true;
                     }
-                    for question in pending.iter().filter(|view| view.in_app) {
-                        if let Some(answer) = approval_card(ui, question) {
+                    let questions: Vec<&PendingView> =
+                        pending.iter().filter(|view| view.in_app).collect();
+                    // By what is asked: a card that goes moves the next one under the pointer.
+                    let asked: Vec<u64> = questions.iter().map(|view| view.id).collect();
+                    let asked = Id::unique("doji-questions").with(asked);
+                    let is_ready = !questions.is_empty()
+                        && kit::dialog::takes_answers(
+                            ui.ctx(),
+                            kit::sheet::window_id(ui.ctx(), asked),
+                        );
+                    for question in questions {
+                        if let Some(answer) = approval_card(ui, question, is_ready) {
                             output.answer = Some(answer);
                         }
                     }
@@ -907,8 +917,9 @@ fn suggestion(ui: &mut Ui, icon: Icon, text: &str) -> bool {
         .clicked()
 }
 
-/// A question Doji's tools raised, answered where it was asked.
-fn approval_card(ui: &mut Ui, view: &PendingView) -> Option<Answer> {
+/// A question Doji's tools raised, answered where it was asked. It can be allowed once it
+/// `is_ready`, and denied at once.
+fn approval_card(ui: &mut Ui, view: &PendingView, is_ready: bool) -> Option<Answer> {
     ui.ctx()
         .request_repaint_after(std::time::Duration::from_secs(1));
     let mut answer = None;
@@ -948,7 +959,7 @@ fn approval_card(ui: &mut Ui, view: &PendingView) -> Option<Answer> {
                 if kit::sheet_button(ui, tr!("Deny"), false, true).clicked() {
                     answer = Some(Answer::Deny(view.id));
                 }
-                if kit::sheet_button(ui, tr!("Allow Once"), true, true).clicked() {
+                if kit::sheet_button(ui, tr!("Allow Once"), true, true).clicked() && is_ready {
                     answer = Some(Answer::Allow(view.id));
                 }
             });

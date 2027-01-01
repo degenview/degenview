@@ -43,8 +43,8 @@ const BUTTON_PADDING: f32 = 18.0;
 const BUTTON_GAP: f32 = 8.0;
 /// Between the text and the buttons.
 const FOOTER_GAP: f32 = 24.0;
-/// How long (seconds) nothing may be pressed before a dialog that opened takes an answer other than
-/// no: longer than the pause between the clicks of a double click.
+/// How long (seconds) nothing may be pressed before a question that was asked takes an answer other
+/// than no: longer than the pause between the clicks of a double click.
 const QUIET: f64 = 0.4;
 
 /// What a dialog says and offers.
@@ -135,9 +135,11 @@ fn width_in(ctx: &egui::Context) -> f32 {
     WIDTH.min(ctx.content_rect().width() - (f32::from(MARGIN) + EDGE) * 2.0)
 }
 
-/// What is remembered of an open dialog, for [`takes_answers`].
+/// What is remembered of an open question, for [`takes_answers`].
 #[derive(Clone, Copy)]
 struct Opened {
+    /// The frame it was first drawn in.
+    first: u64,
     /// The last frame it was drawn in: a dialog that was not drawn in the one before is a new one.
     frame: u64,
     /// Since when nothing is held down.
@@ -145,11 +147,18 @@ struct Opened {
     ready: bool,
 }
 
-/// Whether the dialog `id` has been open and left alone long enough for its action to be pressed.
-/// Every press starts the wait over, so clicking on and on never gets through. Call it once a frame
-/// while the dialog is drawn.
-fn takes_answers(ctx: &egui::Context, id: Id) -> bool {
-    let key = id.with("opened");
+/// Where [`takes_answers`] keeps the [`Opened`] of `id`.
+fn opened_key(id: Id) -> Id {
+    id.with("opened")
+}
+
+/// Whether the question `id` has been on the screen and left alone long enough for its action to be
+/// pressed. Every press starts the wait over, so clicking on and on never gets through. Call it once
+/// a frame while the question is drawn. A question drawn without [`show`] asks this too, with an id
+/// that changes when another question takes its place; `id` is of one window ([`kit::sheet::window_id`]),
+/// since each counts its own frames.
+pub(in crate::ui) fn takes_answers(ctx: &egui::Context, id: Id) -> bool {
+    let key = opened_key(id);
     let frame = ctx.cumulative_frame_nr();
     let (now, is_held) = ctx.input(|input| {
         let keys = [egui::Key::Enter, egui::Key::Space];
@@ -164,18 +173,23 @@ fn takes_answers(ctx: &egui::Context, id: Id) -> bool {
         .data(|data| data.get_temp::<Opened>(key))
         .filter(|opened| frame <= opened.frame + 1)
         .unwrap_or(Opened {
+            first: frame,
             frame,
             quiet_since: now,
             ready: false,
         });
     opened.frame = frame;
     if !opened.ready {
-        if is_held {
+        // A frame's time is when it began, so the first one's says nothing of when the question could
+        // be seen: that frame may have taken long. The wait is counted from the one after it.
+        if is_held || frame <= opened.first + 1 {
             opened.quiet_since = now;
         }
         let left = opened.quiet_since + QUIET - now;
         opened.ready = left <= 0.0;
-        if !opened.ready {
+        if frame == opened.first {
+            ctx.request_repaint();
+        } else if !opened.ready {
             // Drawn again in time for the next press to find the button ready.
             ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
         }
@@ -204,7 +218,8 @@ pub fn show(
     let ring = kit::focus::start_on(ctx, id, first.filter(|_| !spec.focus_body));
     ignore_held_presses(ctx);
     // By window: frames are counted for each, and one dialog can be open in two.
-    let is_ready = takes_answers(ctx, kit::sheet::window_id(ctx, id));
+    let wait_id = kit::sheet::window_id(ctx, id);
+    let is_ready = takes_answers(ctx, wait_id);
 
     let mut outcome = None;
     let width = width_in(ctx);
@@ -354,6 +369,10 @@ pub fn show(
     };
     if outcome.is_none() && is_closed {
         outcome = Some(Outcome::Dismissed);
+    }
+    if outcome.is_some() {
+        // What is asked next under the same id is another question, with a wait of its own.
+        ctx.data_mut(|data| data.remove::<Opened>(opened_key(wait_id)));
     }
     outcome
 }

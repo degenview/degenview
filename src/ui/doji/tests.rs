@@ -531,7 +531,8 @@ fn a_question_of_the_tools_is_asked_in_the_window_and_answered_there() {
             *answer.lock().unwrap() = Some(given);
         }
     };
-    for _ in 0..3 {
+    // On the screen for long enough to be read.
+    for _ in 0..8 {
         clicker.frame(Vec::new(), &mut body);
     }
     let words = clicker.words();
@@ -544,6 +545,56 @@ fn a_question_of_the_tools_is_asked_in_the_window_and_answered_there() {
     clicker.click_text("Allow Once", &mut body);
     drop(body);
     assert_eq!(*answer.lock().unwrap(), Some(Answer::Allow(7)));
+}
+
+/// Two questions are two cards. Once the lower one is answered the other stands where it was, and the
+/// second click of a double click must not allow that one too.
+#[test]
+fn a_double_click_allows_one_question_and_not_the_next_that_takes_its_place() {
+    let mut f = fixture();
+    let mut screen = Screen::new(SCREEN);
+    let mut open = vec![pending(7, true), pending(8, true)];
+    let mut answers = Vec::new();
+    let mut run = |open: &mut Vec<PendingView>, events: Vec<egui::Event>| {
+        let mut asked = Output::default();
+        let drawn = frame(&mut screen, &mut f, events, open, &mut asked);
+        if let Some(answer) = asked.answer {
+            let (Answer::Allow(id) | Answer::Deny(id)) = answer;
+            open.retain(|view| view.id != id);
+            answers.push(answer);
+        }
+        (drawn, answers.clone())
+    };
+    for _ in 0..8 {
+        run(&mut open, Vec::new());
+    }
+    let lowest = |drawn: &egui::FullOutput| {
+        crate::ui::render_tests::painted_texts(drawn)
+            .into_iter()
+            .filter(|text| text.galley.text() == "Allow Once")
+            .map(|text| text.visual_bounding_rect())
+            .max_by(|one, other| one.top().total_cmp(&other.top()))
+            .expect("a question")
+    };
+    let at = lowest(&run(&mut open, Vec::new()).0).center();
+    let moved = || egui::Event::PointerMoved(at);
+    run(&mut open, vec![moved(), press(at, true)]);
+    let one = vec![Answer::Allow(8)];
+    assert_eq!(run(&mut open, vec![press(at, false)]).1, one);
+    // The panel takes the height of the one card left.
+    for _ in 0..2 {
+        run(&mut open, Vec::new());
+    }
+    let moved_to = lowest(&run(&mut open, Vec::new()).0);
+    assert!(moved_to.contains(at), "{moved_to:?} is not at {at:?}");
+    run(&mut open, vec![press(at, true)]);
+    assert_eq!(run(&mut open, vec![press(at, false)]).1, one);
+    for _ in 0..8 {
+        run(&mut open, Vec::new());
+    }
+    run(&mut open, vec![press(at, true)]);
+    let both = vec![Answer::Allow(8), Answer::Allow(7)];
+    assert_eq!(run(&mut open, vec![press(at, false)]).1, both);
 }
 
 #[test]

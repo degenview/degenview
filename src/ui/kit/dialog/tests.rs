@@ -227,6 +227,36 @@ fn the_click_that_opened_a_dialog_never_answers_it_however_often_it_is_repeated(
     }
 }
 
+/// A question asked under the id of the one just answered, in the very next frame, is a new one.
+#[test]
+fn a_question_right_after_another_waits_for_itself() {
+    let dialog = spec();
+    let mut rig = Rig::new();
+    rig.settle(&dialog);
+    let at = rig.rect("accept").center();
+    assert_eq!(rig.click(at, &dialog), Some(Outcome::Accepted));
+    assert_eq!(rig.click(at, &dialog), None, "the next one, unread");
+    rig.settle(&dialog);
+    assert_eq!(rig.click(at, &dialog), Some(Outcome::Accepted));
+}
+
+/// The frame that opens a dialog can take long, and nobody has seen the dialog while it does.
+#[test]
+fn a_slow_opening_frame_is_not_time_to_read() {
+    let dialog = spec();
+    let mut rig = Rig::new();
+    rig.settle(&dialog);
+    let at = rig.rect("accept").center();
+    for _ in 0..3 {
+        rig.frame(Vec::new(), None);
+    }
+    rig.frame(Vec::new(), Some(&dialog));
+    rig.time += 2.0;
+    assert_eq!(rig.click(at, &dialog), None);
+    rig.settle(&dialog);
+    assert_eq!(rig.click(at, &dialog), Some(Outcome::Accepted));
+}
+
 /// The same dialog open in two windows of the app, which count their frames apart: each waits for
 /// itself, and neither keeps the other from being answered.
 #[test]

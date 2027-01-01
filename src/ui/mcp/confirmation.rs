@@ -60,7 +60,9 @@ pub fn show(ctx: &egui::Context, pending: &[PendingView]) -> Option<Answer> {
     ctx.request_repaint_after(Duration::from_secs(1));
     let outcome = kit::alert(
         ctx,
-        Id::unique("mcp-confirmation"),
+        // By question: when one is answered or runs out, the next takes its place at once, and neither
+        // the click nor the focus meant for the first may answer it.
+        Id::unique("mcp-confirmation").with(view.id),
         &kit::Alert {
             icon: Icon::LockFill,
             tint: kit::ORANGE,
@@ -159,8 +161,10 @@ mod tests {
             });
             output.textures_delta.clear();
         };
-        run(Vec::new(), 0.0);
-        run(Vec::new(), 0.1);
+        // Open for long enough to be read.
+        for step in 0..8 {
+            run(Vec::new(), f64::from(step) * 0.1);
+        }
         for (index, key) in keys.iter().enumerate() {
             let press = |pressed| egui::Event::Key {
                 key: *key,
@@ -169,7 +173,7 @@ mod tests {
                 repeat: false,
                 modifiers: egui::Modifiers::NONE,
             };
-            let time = 0.2 + index as f64 * 0.2;
+            let time = 0.8 + index as f64 * 0.2;
             run(vec![press(true)], time);
             run(vec![press(false)], time + 0.1);
         }
@@ -213,5 +217,54 @@ mod tests {
             answer_after(&open, &[egui::Key::Tab, egui::Key::Tab, egui::Key::Enter]),
             Some(Answer::Allow(7))
         );
+    }
+
+    /// The next question stands where the last one did, its buttons under the pointer: a click meant
+    /// for the one before never answers it, whether that one was answered or ran out.
+    #[test]
+    fn a_question_that_takes_the_place_of_another_is_not_answered_by_a_click_meant_for_that_one() {
+        use crate::ui::render_tests::Clicker;
+        let first = [view(7, Operation::DeleteAlert, "BTC/USDT")];
+        let next = [view(8, Operation::DeleteAlert, "BTC/USDT")];
+        for is_answered in [true, false] {
+            let mut clicker = Clicker::new(vec2(700.0, 700.0));
+            let mut answers = Vec::new();
+            let mut ask = |clicker: &mut Clicker, pending: &[PendingView], events, count| {
+                for _ in 0..count {
+                    clicker.frame(Vec::clone(&events), &mut |ui| {
+                        answers.extend(show(ui.ctx(), pending));
+                    });
+                }
+                answers.clone()
+            };
+            ask(&mut clicker, &first, Vec::new(), 8);
+            let at = clicker.rects_of("Allow Once")[0].center();
+            let click = |pressed| {
+                vec![
+                    egui::Event::PointerMoved(at),
+                    egui::Event::PointerButton {
+                        pos: at,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ]
+            };
+            let mut expected = Vec::new();
+            if is_answered {
+                ask(&mut clicker, &first, click(true), 1);
+                expected.push(Answer::Allow(7));
+                assert_eq!(ask(&mut clicker, &first, click(false), 1), expected);
+            }
+            ask(&mut clicker, &next, Vec::new(), 2);
+            assert!(clicker.rects_of("Allow Once")[0].contains(at));
+            ask(&mut clicker, &next, click(true), 1);
+            assert_eq!(ask(&mut clicker, &next, click(false), 1), expected);
+            // Read, it is answered.
+            ask(&mut clicker, &next, Vec::new(), 8);
+            ask(&mut clicker, &next, click(true), 1);
+            expected.push(Answer::Allow(8));
+            assert_eq!(ask(&mut clicker, &next, click(false), 1), expected);
+        }
     }
 }
