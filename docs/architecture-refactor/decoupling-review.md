@@ -119,10 +119,12 @@ In order of how much each one blocks a crate split or invites bugs:
 4. **`workspace/` channels to `Pending`.** The nine hand-built channels (candles, older pages,
    overlays, snapshots, link previews, pictures) go through `start_for`. This touches the candle
    paths, so it needs a GUI pass on a release build.
-5. **Typed errors in `service` and `sync`.** Replace `Result<_, String>` in `sync::record::scripts`
-   (the `ScriptSink` trait), `sync::record::validate`, `service::keychain::secret_service`,
-   `service::update::archive` and `portable_binary` with per-module `thiserror` enums. The text
-   stays the same at the edge where it is shown.
+5. **Typed errors in `service` and `sync`.** Done for the updater (`service::update`,
+   `host::update`), the MCP transport, `sync::record` (with the `ScriptSink` trait), the file dialogs
+   and the theme hosts: one `thiserror` enum per module, worded in its `#[error]`. Left: replace
+   `Result<_, String>` in the other modules, `service::keychain::secret_service` first. The text stays
+   the same at the edge where it is shown. Add each module that is done to `TYPED_ERROR_MODULES` in
+   `layout_tests.rs`, which keeps it from going back.
 6. **`cfg` instead of `allow(dead_code)`** for the 19 platform cases. Each needs a Linux or Windows
    build to prove, so do them per platform with CI watching.
 7. **Mutable singletons with an owner**: the library registry, the security cache and the theme

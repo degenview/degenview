@@ -38,8 +38,11 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   `work_queue::wait_until` (or `recv_timeout(JOB_DEADLINE)`), never a fixed number of tries: every
   test shares these queues, so a job that takes no time can still wait its turn for seconds.
 - **Errors.** Each layer owns typed errors. Branch on variants and reserve string errors for
-  display at the edge. Most `thiserror` messages are display text. Market venues classify HTTP
-  statuses and response envelopes once, at the endpoint, as `ProviderError { venue, via, kind }`.
+  display at the edge. Most `thiserror` messages are display text, translated as they are shown:
+  `#[error("{}", tr!("Could not read {path}: {error}", path = path.display(), error = error))]`.
+  `layout_tests::TYPED_ERROR_MODULES` lists the modules where `Result<_, String>` is refused.
+  Market venues classify HTTP statuses and response envelopes once, at the endpoint, as
+  `ProviderError { venue, via, kind }`.
   Market errors have no `Display` or i18n dependency. Use `is_rate_limited()`, `is_transient()`
   and `ErrorKind::scope()` for decisions, and `service::provider_message::{message, quote_message}`
   for localized text in the UI and MCP. See [Market data](market-data.md#adding-a-provider).
