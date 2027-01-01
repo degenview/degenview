@@ -47,13 +47,12 @@ fn interval_ms(source: DataSource) -> i64 {
 
 /// When one of a source's markets is asked, and how it fares. A listing has its own, as a
 /// source's markets are separate APIs, which fail and back off on their own.
-#[derive(Clone)]
 pub struct ListingPace {
     backoff: Backoff,
     next_allowed_ms: i64,
     last_poll_ms: i64,
-    pub last_successful_quote_ms: Option<i64>,
-    pub last_error: Option<String>,
+    last_successful_quote_ms: Option<i64>,
+    last_error: Option<String>,
 }
 
 impl Default for ListingPace {
@@ -82,6 +81,14 @@ impl ListingPace {
     /// When it is asked again, once a failure has made it wait.
     pub fn retry_at_ms(&self) -> Option<i64> {
         (self.next_allowed_ms > 0).then_some(self.next_allowed_ms)
+    }
+
+    pub fn last_successful_quote_ms(&self) -> Option<i64> {
+        self.last_successful_quote_ms
+    }
+
+    pub fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
     }
 
     pub fn round_began(&mut self, now: i64) {

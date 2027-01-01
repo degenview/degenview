@@ -8,8 +8,11 @@
 //! alone, keeping its last prices marked stale; a symbol the provider rejects is found
 //! by splitting the batch and then left out for ten minutes.
 
+mod daily;
 mod demand;
+mod feeds;
 pub mod fetch;
+mod market;
 mod pace;
 
 #[cfg(test)]
@@ -19,17 +22,16 @@ use super::book::WatchlistQuoteBook;
 use super::provider::{QuoteProvider, Supply};
 use crate::i18n::tr;
 use crate::model::alert::AlertProviderHealth;
-use crate::model::watchlist::daily_change::{DailyChange, day_of};
-use crate::model::watchlist::quote::{Freshness, WatchlistQuote, confirmed_ms, evaluate_freshness};
-use crate::service::provider_message::quote_message;
-use degenview_market::error::{ErrorKind, ProviderError};
+use crate::model::watchlist::daily_change::DailyChange;
+use daily::{DayChange, DayReference};
+use degenview_market::error::ProviderError;
 use degenview_market::venue::quotes::{Outcome, QuoteRequest};
 use degenview_market::venue::streams::StreamTick;
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, InstrumentId, Listing, VenueSymbol};
 use demand::Demand;
-use pace::{FormulaTurn, ListingPace};
+use feeds::{Listings, Products, Sockets};
+use market::{KnownMarket, KnownMarkets, Verdict};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Clone, Debug)]
@@ -77,21 +79,6 @@ impl Default for Config {
     }
 }
 
-/// How long a look-up of a market's previous close may run before it is asked for again.
-const REFERENCE_CLAIM_MS: i64 = 120_000;
-
-/// The least time between two passes that forget idle markets.
-const PRUNE_EVERY_MS: i64 = 5_000;
-
-/// The price a market's change since 00:00 UTC is measured from, for one UTC day.
-#[derive(Clone, Copy, Debug)]
-struct DayReference {
-    day: i64,
-    /// `None` when the market gave none that day, as of `looked_up_ms`.
-    price: Option<f64>,
-    looked_up_ms: i64,
-}
-
 /// What a fetch round decided to ask one of a source's markets.
 #[derive(Clone, Debug)]
 pub struct Planned {
@@ -100,54 +87,22 @@ pub struct Planned {
     pub requests: Vec<(String, QuoteRequest)>,
 }
 
+/// Every fact has one owner, and lives as long as it: what is known of a market is in its record,
+/// which is forgotten whole once nobody asks for it (`KnownMarkets::forget_idle`); what is known
+/// of a source or listing stays.
 pub struct Engine {
     book: WatchlistQuoteBook,
     config: Config,
     demand: Demand,
-    known: HashMap<String, WatchlistQuote>,
-    /// When each price was last confirmed by its provider; what freshness is judged by.
-    received: HashMap<String, i64>,
-    /// Per listing: a source's markets are separate APIs, which fail and back off on their own.
-    sources: HashMap<Listing, ListingPace>,
-    rejected: HashMap<String, i64>,
-    chains: HashMap<String, String>,
-    unresolved_chains: HashSet<String>,
-    /// Per streamed source: the markets its shared socket carries, each with the instrument key
-    /// whose price it is.
-    stream_products: HashMap<DataSource, HashMap<VenueSymbol, String>>,
-    /// When each streamed market was first asked for, by instrument key.
-    stream_subscribed_at: HashMap<String, i64>,
-    /// The price a day ago the last tick of each streamed market gave, and when: instrument key ->
-    /// (price, time).
-    stream_references: HashMap<String, (f64, i64)>,
-    /// For markets whose ticks carry no market state: whether the last poll called each shut,
-    /// and when it answered.
-    polled_states: HashMap<String, (bool, i64)>,
-    /// The last quote polled of each market that is polled beside its socket, and when it
-    /// answered: what a tick is compared with, and completed from.
-    polls: HashMap<String, (SourceQuote, i64)>,
-    /// When each remembered market stopped being asked for (see `Config::idle_grace_ms`).
-    idle_since: HashMap<String, i64>,
-    last_prune_ms: i64,
-    /// How the provider the engine runs on gets each source's prices.
-    supplies: HashMap<Listing, Supply>,
-    /// Per source: whether its trades come from the shared trade socket, for the selected row
-    /// only, not every visible market (`QuoteStream::named_only`).
-    named_only: HashMap<DataSource, bool>,
-    /// What a crypto market's change is measured against (Settings ▸ Appearance). `known` holds
-    /// the exchange's own figures whatever this is; the book gets them measured as it says.
-    daily_change: DailyChange,
-    /// Per market: the previous daily close, for `DailyChange::PreviousClose`.
-    day_references: HashMap<String, DayReference>,
-    /// Markets whose look-up is running in the background, and when it was handed out: a look-up
-    /// the lane never ran, or that never came back, is asked again after `REFERENCE_CLAIM_MS`.
-    reference_pending: HashMap<String, i64>,
-    /// Per formula, by instrument key. A formula's markets are other providers', so it is asked
-    /// outside the round and backs off on its own.
-    formulas: HashMap<String, FormulaTurn>,
-    /// The day of its own grid each source was last published on, so that the quotes of a source
-    /// whose day has turned are shown again without waiting for a new price.
-    day_seen: HashMap<DataSource, i64>,
+    markets: KnownMarkets,
+    listings: Listings,
+    sockets: Sockets,
+    /// The network of each DEX pair it was found for, by instrument key. Kept for the session: a
+    /// pair never moves.
+    networks: HashMap<String, String>,
+    /// What a market's change is measured against. The records hold the exchange's own figures
+    /// whatever this is; the book gets them measured as it says.
+    day_change: DayChange,
 }
 
 impl Engine {
@@ -156,52 +111,19 @@ impl Engine {
             book,
             config,
             demand: Demand::default(),
-            known: HashMap::new(),
-            received: HashMap::new(),
-            sources: HashMap::new(),
-            rejected: HashMap::new(),
-            chains: HashMap::new(),
-            unresolved_chains: HashSet::new(),
-            stream_products: HashMap::new(),
-            stream_subscribed_at: HashMap::new(),
-            stream_references: HashMap::new(),
-            polled_states: HashMap::new(),
-            polls: HashMap::new(),
-            idle_since: HashMap::new(),
-            last_prune_ms: i64::MIN / 2,
-            daily_change: DailyChange::default(),
-            day_references: HashMap::new(),
-            reference_pending: HashMap::new(),
-            formulas: HashMap::new(),
-            day_seen: HashMap::new(),
-            supplies: DataSource::ALL
-                .into_iter()
-                .flat_map(|source| {
-                    [Market::Spot, Market::Perpetual].map(|market| Listing::new(source, market))
-                })
-                .map(|listing| (listing, provider.supply(listing)))
-                .collect(),
-            named_only: DataSource::ALL
-                .into_iter()
-                .map(|source| (source, provider.named_only(source)))
-                .collect(),
+            markets: KnownMarkets::default(),
+            listings: Listings::new(provider),
+            sockets: Sockets::new(provider),
+            networks: HashMap::new(),
+            day_change: DayChange::default(),
         }
-    }
-
-    fn supply(&self, listing: Listing) -> Supply {
-        self.supplies[&listing]
     }
 
     /// Reads the provider's supplies and socket shapes again, for a key saved or removed since the
     /// engine started: an Alpaca socket opens when its keys arrive and closes when they go.
     pub fn refresh_supplies(&mut self, provider: &dyn QuoteProvider, now: i64) {
-        for listing in self.supplies.keys().copied().collect::<Vec<_>>() {
-            self.supplies.insert(listing, provider.supply(listing));
-        }
-        for source in DataSource::ALL {
-            let focused = provider.named_only(source);
-            self.named_only.insert(source, focused);
-        }
+        self.listings.refresh(provider);
+        self.sockets.refresh(provider);
         self.reconcile(now);
     }
 
@@ -263,7 +185,7 @@ impl Engine {
         // The loop calls this every tick, even with nothing subscribed: the moment to
         // forget markets that nobody has asked for in a while.
         let wanted = self.wanted();
-        self.prune(&wanted, now);
+        self.forget_idle(&wanted, now);
         let expired = self.demand.expire_leases(now);
         if expired {
             self.reconcile(now);
@@ -304,20 +226,21 @@ impl Engine {
         listings
             .into_iter()
             .map(|listing| {
-                let state = self.sources.get(&listing).cloned().unwrap_or_default();
+                let pace = self.listings.pace(listing);
                 let has_data_gap = wanted.iter().any(|(key, instrument)| {
                     instrument.listing() == listing
                         && self
-                            .known
+                            .markets
                             .get(key)
+                            .and_then(KnownMarket::quote)
                             .is_none_or(|quote| !quote.freshness.is_current())
                 });
                 AlertProviderHealth {
                     source: listing.source,
                     market: listing.market,
-                    last_successful_quote_ms: state.last_successful_quote_ms,
-                    last_error: state.last_error.clone(),
-                    retry_at_ms: state.retry_at_ms(),
+                    last_successful_quote_ms: pace.last_successful_quote_ms(),
+                    last_error: pace.last_error().map(str::to_owned),
+                    retry_at_ms: pace.retry_at_ms(),
                     has_data_gap,
                 }
             })
@@ -326,35 +249,30 @@ impl Engine {
 
     /// The products the shared socket of `source` should carry, sorted.
     pub fn stream_products(&self, source: DataSource) -> Vec<VenueSymbol> {
-        let mut products: Vec<VenueSymbol> = self
-            .stream_products
-            .get(&source)
-            .map(|products| products.keys().cloned().collect())
-            .unwrap_or_default();
+        let products = self.sockets.products(source).keys();
+        let mut products: Vec<VenueSymbol> = products.cloned().collect();
         products.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         products
     }
 
     fn reconcile(&mut self, now: i64) {
         let wanted = self.wanted();
-        self.prune(&wanted, now);
+        self.forget_idle(&wanted, now);
         if wanted.is_empty() {
-            self.stream_products.clear();
+            self.sockets.carry(HashMap::new());
             return;
         }
         for (key, instrument) in &wanted {
-            if self.supply(instrument.listing()) == Supply::None && !self.known.contains_key(key) {
-                self.publish(
-                    key,
-                    WatchlistQuote::unsupported(Some(
-                        if instrument.symbol.starts_with("portfolio:") {
-                            tr!("Portfolio cards have no market quote")
-                        } else {
-                            tr!("Index charts have no market quote")
-                        }
-                        .to_owned(),
-                    )),
-                );
+            if self.listings.supply(instrument.listing()) == Supply::None
+                && !self.markets.is_heard_of(key)
+            {
+                let note = if instrument.symbol.starts_with("portfolio:") {
+                    tr!("Portfolio cards have no market quote")
+                } else {
+                    tr!("Index charts have no market quote")
+                };
+                self.markets.of(instrument).mark_unsupported(note);
+                self.publish([key], now);
             }
         }
         // Prices that aged while nothing was polling must not read as live on return.
@@ -362,95 +280,46 @@ impl Engine {
         self.sync_streams(&wanted, now);
     }
 
-    /// Forgets markets nobody has asked for during the grace period: their prices, the
-    /// moments they were confirmed, their refusals and socket bookkeeping. Without this a
-    /// long session that imports, deletes and browses many markets only ever grows, and a
-    /// market that returns hours later would show an hours-old price at once.
-    fn prune(&mut self, wanted: &BTreeMap<String, InstrumentId>, now: i64) {
-        // Reconciling and planning are frequent; forgetting is not urgent.
-        if now - self.last_prune_ms < PRUNE_EVERY_MS {
-            return;
+    fn forget_idle(&mut self, wanted: &BTreeMap<String, InstrumentId>, now: i64) {
+        let forgotten = self.markets.forget_idle(wanted, &self.config, now);
+        // The loop comes by several times a second: the book is locked only for something.
+        if !forgotten.is_empty() {
+            self.book.remove(&forgotten);
         }
-        self.last_prune_ms = now;
-        let remembered: Vec<String> = self
-            .known
-            .keys()
-            .chain(self.received.keys())
-            .chain(self.rejected.keys())
-            .chain(self.stream_subscribed_at.keys())
-            .chain(self.stream_references.keys())
-            .chain(self.polled_states.keys())
-            .chain(self.polls.keys())
-            .chain(self.unresolved_chains.iter())
-            .chain(self.day_references.keys())
-            .cloned()
-            .collect();
-        for key in &remembered {
-            if wanted.contains_key(key) {
-                self.idle_since.remove(key);
-            } else {
-                self.idle_since.entry(key.clone()).or_insert(now);
-            }
-        }
-        let expired: Vec<String> = self
-            .idle_since
-            .iter()
-            .filter(|(_, since)| now - **since > self.config.idle_grace_ms)
-            .map(|(key, _)| key.clone())
-            .collect();
-        if expired.is_empty() {
-            return;
-        }
-        for key in &expired {
-            self.idle_since.remove(key);
-            self.known.remove(key);
-            self.received.remove(key);
-            self.rejected.remove(key);
-            self.stream_subscribed_at.remove(key);
-            self.stream_references.remove(key);
-            self.polled_states.remove(key);
-            self.polls.remove(key);
-            self.unresolved_chains.remove(key);
-            self.day_references.remove(key);
-            self.formulas.remove(key);
-        }
-        self.book.remove(&expired);
     }
 
     #[cfg(test)]
     pub fn remembered_markets(&self) -> usize {
-        self.known.len()
-            + self.received.len()
-            + self.rejected.len()
-            + self.stream_subscribed_at.len()
-            + self.stream_references.len()
-            + self.polled_states.len()
-            + self.polls.len()
-            + self.unresolved_chains.len()
-            + self.day_references.len()
-            + self.idle_since.len()
+        self.markets.len()
+    }
+
+    /// Shows the book what the records of `keys` hold, with the change measured as chosen.
+    fn publish<'a>(&self, keys: impl IntoIterator<Item = &'a String>, now: i64) {
+        let quotes = keys.into_iter().filter_map(|key| {
+            let market = self.markets.get(key)?;
+            let (source, reference) = (market.source(), market.day_reference());
+            let quote = market.quote()?;
+            let shown = self.day_change.measure(source, quote, reference, now);
+            Some((key.clone(), shown))
+        });
+        self.book.apply(quotes.collect());
     }
 
     fn sync_streams(&mut self, wanted: &BTreeMap<String, InstrumentId>, now: i64) {
         let focused = self.demand.focused();
-        let mut streams: HashMap<DataSource, HashMap<VenueSymbol, String>> = HashMap::new();
+        let mut streams: HashMap<DataSource, Products> = HashMap::new();
         for (key, instrument) in wanted {
-            if self.supply(instrument.listing()) != Supply::Streamed {
+            if self.listings.supply(instrument.listing()) != Supply::Streamed {
                 continue;
             }
             // The fallback poll starts from when the market was first asked for, whether or not
             // the socket carries it this moment.
-            self.stream_subscribed_at.entry(key.clone()).or_insert(now);
+            self.markets.of(instrument).want_stream(now);
             // Option contracts are another stream, which no watchlist quote socket carries.
             if instrument.source.option(&instrument.symbol).is_some() {
                 continue;
             }
-            let named_only = self
-                .named_only
-                .get(&instrument.source)
-                .copied()
-                .unwrap_or(false);
-            if named_only && !focused.contains(key) {
+            if self.sockets.is_named_only(instrument.source) && !focused.contains(key) {
                 continue;
             }
             streams
@@ -458,7 +327,7 @@ impl Engine {
                 .or_default()
                 .insert(instrument.venue_symbol(), key.clone());
         }
-        self.stream_products = streams;
+        self.sockets.carry(streams);
     }
 
     // MARK: Planning a round
@@ -468,205 +337,114 @@ impl Engine {
         self.wanted()
             .into_iter()
             .filter(|(key, instrument)| {
-                self.supply(instrument.listing()) == Supply::Pools
-                    && !self.chains.contains_key(key)
-                    && !self.unresolved_chains.contains(key)
+                self.listings.supply(instrument.listing()) == Supply::Pools
+                    && !self.networks.contains_key(key)
+                    && !(self.markets.get(key)).is_some_and(KnownMarket::has_no_network)
             })
             .map(|(_, instrument)| instrument)
             .take(self.config.chain_lookups_per_round)
             .collect()
     }
 
-    pub fn set_chain(&mut self, instrument: &InstrumentId, chain: Option<String>) {
+    /// Records what the look-up of a pair's network found. A pair without one keeps its dash and
+    /// says why.
+    pub fn set_chain(&mut self, instrument: &InstrumentId, chain: Option<String>, now: i64) {
         let key = instrument.key();
         match chain {
             Some(chain) => {
-                self.chains.insert(key, chain);
+                self.networks.insert(key, chain);
             }
             None => {
-                // Don't ask again this session; the row keeps its dash and says why.
-                self.unresolved_chains.insert(key.clone());
-                self.publish(
-                    &key,
-                    WatchlistQuote {
-                        freshness: Freshness::Unavailable,
-                        note: Some(tr!("Couldn't find this pair's network").to_owned()),
-                        ..WatchlistQuote::default()
-                    },
-                );
+                self.markets.of(instrument).mark_no_network();
+                self.publish([&key], now);
             }
         }
     }
 
-    // MARK: Change since 00:00 UTC
+    // MARK: Change since the previous close
 
     /// Takes the choice of what a crypto market's change is measured against, and shows every
     /// price again as it says.
     pub fn set_daily_change(&mut self, choice: DailyChange, now: i64) {
-        if self.daily_change == choice {
-            return;
+        if self.day_change.choose(choice) {
+            self.publish(self.markets.heard_of().map(|(key, _)| key), now);
         }
-        self.daily_change = choice;
-        let all = self.known.clone();
-        self.book.apply(self.measured(all, now));
     }
 
-    /// Markets whose previous daily close is not known for today, to look up this round.
-    pub fn missing_references(&self, now: i64) -> Vec<InstrumentId> {
-        if self.daily_change != DailyChange::PreviousClose {
+    /// Markets whose previous daily close is not known for today, as many as one round looks up.
+    fn missing_references(&self, now: i64) -> Vec<InstrumentId> {
+        if !self.day_change.takes_references() {
             return Vec::new();
         }
         self.wanted()
             .into_iter()
             .filter(|(key, instrument)| {
-                let Some(grid) = DailyChange::day_grid(instrument.source) else {
-                    return false;
-                };
-                match self.day_references.get(key) {
-                    None => true,
-                    Some(reference) if reference.day != day_of(grid, now) => true,
-                    Some(reference) => {
-                        reference.price.is_none()
-                            && now - reference.looked_up_ms >= self.config.reference_retry_ms
-                    }
-                }
+                let held = self.markets.get(key).and_then(KnownMarket::day_reference);
+                DayReference::is_missing(instrument.source, held, &self.config, now)
             })
             .map(|(_, instrument)| instrument)
             .take(self.config.reference_lookups_per_round)
             .collect()
     }
 
-    /// [`Self::missing_references`] that no look-up is running for, handed out: the caller runs
-    /// each in the background and reports it with [`Self::set_reference`].
+    /// The markets whose previous daily close is to be looked up now, and that no look-up is
+    /// running for: the caller runs each in the background and reports it with
+    /// [`Self::set_reference`].
     pub fn claim_references(&mut self, now: i64) -> Vec<InstrumentId> {
-        self.reference_pending
-            .retain(|_, since| now - *since < REFERENCE_CLAIM_MS);
-        let pending = &self.reference_pending;
-        let due: Vec<InstrumentId> = self
-            .missing_references(now)
-            .into_iter()
-            .filter(|instrument| !pending.contains_key(&instrument.key()))
-            .collect();
-        for instrument in &due {
-            self.reference_pending.insert(instrument.key(), now);
-        }
+        self.day_change.drop_lapsed_claims(now);
+        let mut due = self.missing_references(now);
+        due.retain(|instrument| self.day_change.claim(&instrument.key(), now));
         due
     }
 
     /// Records what a look-up found (`None`: the market has not traded today, or the look-up
     /// failed) and shows the market's price measured from it.
     pub fn set_reference(&mut self, instrument: &InstrumentId, price: Option<f64>, now: i64) {
-        let Some(grid) = DailyChange::day_grid(instrument.source) else {
+        let Some(found) = DayReference::found(instrument.source, price, now) else {
             return;
         };
         let key = instrument.key();
-        self.reference_pending.remove(&key);
-        self.day_references.insert(
-            key.clone(),
-            DayReference {
-                day: day_of(grid, now),
-                price,
-                looked_up_ms: now,
-            },
-        );
-        if let Some(quote) = self.known.get(&key) {
-            let updates = HashMap::from([(key, quote.clone())]);
-            self.book.apply(self.measured(updates, now));
-        }
-    }
-
-    /// `quotes` as the book shows them: with `DailyChange::PreviousClose`, a crypto or forex
-    /// market's change is measured from its previous daily close, once that is known for today.
-    /// Until then it keeps the exchange's own rolling figure rather than going blank.
-    fn measured(
-        &self,
-        mut quotes: HashMap<String, WatchlistQuote>,
-        now: i64,
-    ) -> HashMap<String, WatchlistQuote> {
-        if self.daily_change != DailyChange::PreviousClose {
-            return quotes;
-        }
-        for (key, quote) in &mut quotes {
-            let Some(grid) = self.source_of(key).and_then(DailyChange::day_grid) else {
-                continue;
-            };
-            let previous = self
-                .day_references
-                .get(key)
-                .filter(|reference| reference.day == day_of(grid, now))
-                .and_then(|reference| reference.price);
-            if let Some(previous) = previous {
-                *quote = quote.since_previous_close(previous);
-            }
-        }
-        quotes
+        self.day_change.claim_ended(&key);
+        self.markets.of(instrument).set_day_reference(found);
+        self.publish([&key], now);
     }
 
     /// Shows a source's quotes again, measured against today's reference, once its day has turned:
     /// a market that is quiet at the turn has no price to republish them with.
     fn turn_days(&mut self, now: i64) {
-        let mut turned: HashSet<DataSource> = HashSet::new();
-        for key in self.known.keys() {
-            let Some(source) = self.source_of(key) else {
-                continue;
-            };
-            let Some(grid) = DailyChange::day_grid(source) else {
-                continue;
-            };
-            let day = day_of(grid, now);
-            if self.day_seen.get(&source) != Some(&day) {
-                turned.insert(source);
-            }
-        }
-        for source in &turned {
-            if let Some(grid) = DailyChange::day_grid(*source) {
-                self.day_seen.insert(*source, day_of(grid, now));
-            }
-        }
+        let sources = self.markets.heard_of().map(|(_, market)| market.source());
+        let turned = self.day_change.turned(&sources.collect(), now);
         if turned.is_empty() {
             return;
         }
-        let quotes: HashMap<String, WatchlistQuote> = self
-            .known
-            .iter()
-            .filter(|(key, _)| {
-                self.source_of(key)
-                    .is_some_and(|source| turned.contains(&source))
-            })
-            .map(|(key, quote)| (key.clone(), quote.clone()))
-            .collect();
-        self.book.apply(self.measured(quotes, now));
+        let quotes = self.markets.heard_of();
+        let of_turned = quotes.filter(|(_, market)| turned.contains(&market.source()));
+        self.publish(of_turned.map(|(key, _)| key), now);
     }
 
     /// Whether to poll `instrument` now.
     fn is_polled(&self, key: &str, instrument: &InstrumentId, now: i64) -> bool {
-        if self.rejected.get(key).is_some_and(|until| *until > now) {
+        let market = self.markets.get(key);
+        if market.is_some_and(|market| market.is_rejected(now)) {
             return false;
         }
-        match self.supply(instrument.listing()) {
+        match self.listings.supply(instrument.listing()) {
             Supply::None => false,
             // Ticks don't stand in for these sources' quotes
             // ([`DataSource::polls_beside_its_stream`]).
             Supply::Streamed if instrument.source.polls_beside_its_stream() => true,
             Supply::Streamed => {
-                // The socket supplies prices; REST fills a product it has not answered, and
-                // refreshes one it has gone quiet on, so a thin market's price never ages.
-                if let Some(last) = self.received.get(key) {
-                    return now - last >= self.config.stream_refresh_ms;
-                }
-                self.stream_subscribed_at
-                    .get(key)
-                    .is_some_and(|since| now - since >= self.config.stream_fallback_delay_ms)
+                market.is_some_and(|market| market.is_quiet_on_its_socket(&self.config, now))
             }
-            Supply::Pools => self.chains.contains_key(key),
+            Supply::Pools => self.networks.contains_key(key),
             Supply::Polled => true,
         }
     }
 
     /// The formulas that are due, handed out in up to two batches: the caller asks each in the
-    /// background with [`fetch::fetch_claimed`], as their markets' providers may keep a request waiting
-    /// for seconds, and no other price waits with it. Those with a market whose host spaces its
-    /// requests are apart from the rest.
+    /// background with [`fetch::fetch_claimed`], as their markets' providers may keep a request
+    /// waiting for seconds, and no other price waits with it. Those with a market whose host
+    /// spaces its requests are apart from the rest.
     pub fn claim_formulas(&mut self, now: i64) -> Vec<Planned> {
         let wanted = self.wanted();
         let mut batches: BTreeMap<bool, Planned> = BTreeMap::new();
@@ -674,7 +452,7 @@ impl Engine {
             if instrument.source != DataSource::Formula || !self.is_polled(key, instrument, now) {
                 continue;
             }
-            if !self.formulas.entry(key.clone()).or_default().claim(now) {
+            if !self.markets.of(instrument).claim_formula(now) {
                 continue;
             }
             let request = QuoteRequest {
@@ -697,7 +475,7 @@ impl Engine {
     /// One round: every due listing but the formulas' gets one batched request.
     pub fn plan(&mut self, now: i64) -> Vec<Planned> {
         let wanted = self.wanted();
-        self.prune(&wanted, now);
+        self.forget_idle(&wanted, now);
         self.age_quotes(now);
         self.turn_days(now);
         let mut by_listing: BTreeMap<(u8, bool), Planned> = BTreeMap::new();
@@ -708,7 +486,7 @@ impl Engine {
             let listing = instrument.listing();
             let request = QuoteRequest {
                 symbol: instrument.venue_symbol(),
-                chain: self.chains.get(key).cloned(),
+                chain: self.networks.get(key).cloned(),
             };
             by_listing
                 .entry(listing_order(listing))
@@ -721,7 +499,7 @@ impl Engine {
         }
         let mut plan = Vec::new();
         for mut planned in by_listing.into_values() {
-            let pace = self.sources.entry(planned.listing).or_default();
+            let pace = self.listings.pace_mut(planned.listing);
             if pace.is_due(planned.listing.source, now) {
                 pace.round_began(now);
                 plan.push(planned);
@@ -730,11 +508,13 @@ impl Engine {
             // A market nobody has asked about yet is asked at once, alone, rather than after
             // its source's interval (a minute for the crypto market caps); the source's own
             // rounds keep their time.
-            planned
-                .requests
-                .retain(|(key, _)| !self.known.contains_key(key));
-            if !planned.requests.is_empty() && pace.is_allowed(now) {
-                plan.push(planned);
+            if pace.is_allowed(now) {
+                planned
+                    .requests
+                    .retain(|(key, _)| !self.markets.is_heard_of(key));
+                if !planned.requests.is_empty() {
+                    plan.push(planned);
+                }
             }
         }
         plan
@@ -742,10 +522,9 @@ impl Engine {
 
     // MARK: Applying results
 
+    /// Takes in the answer to what was `planned`.
     pub fn apply(&mut self, planned: &Planned, outcome: &Outcome, now: i64) {
-        let source = planned.listing.source;
-        let mut updates: HashMap<String, WatchlistQuote> = HashMap::new();
-
+        let listing = planned.listing;
         // Why each failed symbol failed; the first reason wins.
         let mut failed: HashMap<&str, &ProviderError> = HashMap::new();
         for (symbols, failure) in &outcome.failed {
@@ -753,198 +532,49 @@ impl Engine {
                 failed.entry(symbol.as_str()).or_insert(failure);
             }
         }
-        let source_answered = !outcome.quotes.is_empty() || outcome.complete;
-        let pace = self.sources.entry(planned.listing).or_default();
+        let answered = !outcome.quotes.is_empty() || outcome.complete;
+        self.pace_round(listing, outcome, answered, now);
+
+        let streamed = self.listings.supply(listing) == Supply::Streamed;
+        for (key, request) in &planned.requests {
+            let symbol = request.symbol.as_str();
+            let failure = failed.get(symbol).copied();
+            let verdict = match (outcome.quotes.get(symbol), failure) {
+                (Some(quote), _) => Verdict::Priced(quote),
+                (None, Some(failure)) => Verdict::Failed(failure),
+                // A symbol is only called bad when its neighbours answered.
+                (None, None) if answered && outcome.rejected.contains(symbol) => Verdict::Unknown,
+                (None, None) => Verdict::Silent,
+            };
+            let market = self.markets.entry(key, &request.symbol);
+            market.formula_answered(failure, &self.config, now);
+            market.take_answer(verdict, streamed, &self.config, now);
+        }
+        self.publish(planned.requests.iter().map(|(key, _)| key), now);
+    }
+
+    /// What the answer to a round says of when `listing` is asked next.
+    fn pace_round(&mut self, listing: Listing, outcome: &Outcome, answered: bool, now: i64) {
+        let pace = self.listings.pace_mut(listing);
         if outcome.provisional {
             pace.round_was_provisional();
         }
         match outcome.worst_failure() {
-            Some(failure) if source == DataSource::Formula => pace.note(failure),
+            Some(failure) if listing.source == DataSource::Formula => pace.note(failure),
             Some(failure) => pace.round_failed(failure, &self.config, now),
-            None => pace.round_succeeded(source_answered),
+            None => pace.round_succeeded(answered),
         }
         if !outcome.quotes.is_empty() {
             pace.priced(now);
         }
-
-        for (key, request) in &planned.requests {
-            if let Some(turn) = self.formulas.get_mut(key) {
-                let failure = failed.get(request.symbol.as_str()).copied();
-                turn.answered(failure, &self.config, now);
-            }
-            // A tick may only take the state this round answers.
-            self.polled_states.remove(key);
-            if let Some(quote) = outcome.quotes.get(request.symbol.as_str()) {
-                let quote = self.with_stream_reference(planned.listing, key, quote.clone(), now);
-                let mut row =
-                    WatchlistQuote::from_source((request.symbol.as_str(), source), &quote, now);
-                if quote.trade_time_unknown {
-                    row.timestamp_ms = self.traded_by(key, &quote);
-                }
-                updates.insert(key.clone(), row);
-                if source.polls_beside_its_stream() {
-                    self.polls.insert(key.clone(), (quote.clone(), now));
-                }
-                self.received.insert(key.clone(), now);
-                self.rejected.remove(key);
-                if source.ticks_lack_market_state() {
-                    self.polled_states
-                        .insert(key.clone(), (quote.market_closed, now));
-                }
-            } else if let Some(failure) = failed.get(request.symbol.as_str()) {
-                updates.insert(
-                    key.clone(),
-                    match failure.kind {
-                        ErrorKind::MissingKey => {
-                            WatchlistQuote::unsupported(Some(quote_message(failure)))
-                        }
-                        _ => self.fallback(key, Some(quote_message(failure))),
-                    },
-                );
-            } else if source_answered && outcome.rejected.contains(request.symbol.as_str()) {
-                self.rejected
-                    .insert(key.clone(), now + self.config.rejected_retry_ms);
-                updates.insert(
-                    key.clone(),
-                    WatchlistQuote {
-                        freshness: Freshness::Unavailable,
-                        note: Some(tr!("The provider doesn't know this market").to_owned()),
-                        ..WatchlistQuote::default()
-                    },
-                );
-            } else {
-                updates.insert(
-                    key.clone(),
-                    self.fallback(key, Some(tr!("The provider returned no quote").to_owned())),
-                );
-            }
-        }
-        for (key, quote) in &updates {
-            self.known.insert(key.clone(), quote.clone());
-        }
-        self.book.apply(self.measured(updates, now));
-    }
-
-    /// A time by which `polled`'s price had traded, for an answer that does not give one: that of
-    /// the same price already shown, else the poll before it where the price has moved since.
-    fn traded_by(&self, key: &str, polled: &SourceQuote) -> Option<i64> {
-        let shown = self
-            .known
-            .get(key)
-            .filter(|shown| shown.last == Some(polled.price))
-            .and_then(|shown| shown.timestamp_ms);
-        shown.or_else(|| {
-            let (before, _) = self.polls.get(key)?;
-            before.timestamp_ms.filter(|_| before.price != polled.price)
-        })
-    }
-
-    /// A tick set against the last poll of its market; `None` for one the poll already saw,
-    /// which was queued while it ran and would roll the row back.
-    fn since_poll(
-        &self,
-        source: DataSource,
-        key: &str,
-        mut tick: SourceQuote,
-        now: i64,
-    ) -> Option<SourceQuote> {
-        let Some((poll, answered)) = self.polls.get(key) else {
-            return Some(tick);
-        };
-        if let (Some(traded), Some(polled)) = (tick.timestamp_ms, poll.timestamp_ms)
-            && traded < polled
-        {
-            return None;
-        }
-        if source.ticks_are_bare_trades() && now - answered <= self.config.stream_reference_ms {
-            tick.previous_day_price = poll.previous_day_price;
-            tick.volume_24h = poll.volume_24h;
-            tick.volume_kind = poll.volume_kind;
-            // A trade is no word on the extended hours: keep the poll's price for them, or the
-            // row would drop the price it was showing after hours — but only while it still
-            // holds. The first regular trade of a new session must drop yesterday's, or the row
-            // would keep showing yesterday's close as its own after the open.
-            tick.extended = poll.extended.filter(|extended| extended.holds_at(now));
-        }
-        Some(tick)
-    }
-
-    /// `quote` of a streamed market with the price a day ago its last tick gave, when REST gives
-    /// none and that tick is recent enough to still say what a day ago was.
-    fn with_stream_reference(
-        &self,
-        listing: Listing,
-        key: &str,
-        quote: SourceQuote,
-        now: i64,
-    ) -> SourceQuote {
-        if quote.previous_day_price.is_some()
-            || self.supply(listing) != Supply::Streamed
-            // Its ticks only repeat what its polls read, and may be a day older.
-            || listing.source.polls_beside_its_stream()
-        {
-            return quote;
-        }
-        let reference = self
-            .stream_references
-            .get(key)
-            .filter(|(_, taken)| now - taken <= self.config.stream_reference_ms)
-            .map(|(price, _)| *price);
-        SourceQuote {
-            previous_day_price: reference,
-            ..quote
-        }
-    }
-
-    /// The last known price, marked stale; or an unavailable quote if there never was one.
-    fn fallback(&self, key: &str, note: Option<String>) -> WatchlistQuote {
-        match self.known.get(key) {
-            Some(last) if last.last.is_some() => last.with_freshness(Freshness::Stale),
-            _ => WatchlistQuote {
-                freshness: Freshness::Unavailable,
-                note,
-                ..WatchlistQuote::default()
-            },
-        }
-    }
-
-    fn publish(&mut self, key: &str, quote: WatchlistQuote) {
-        self.known.insert(key.to_owned(), quote.clone());
-        self.book.apply(HashMap::from([(key.to_owned(), quote)]));
     }
 
     /// Downgrades prices whose window has passed since they were stamped.
     pub fn age_quotes(&mut self, now: i64) {
-        let mut updates = HashMap::new();
-        for (key, quote) in &self.known {
-            if !quote.freshness.is_current() {
-                continue;
-            }
-            let (Some(confirmed), Some(source)) = (self.received.get(key), self.source_of(key))
-            else {
-                continue;
-            };
-            let confirmed = confirmed_ms(source, quote.timestamp_ms, *confirmed);
-            let symbol = key.split_once(':').map_or("", |(_, symbol)| symbol);
-            if evaluate_freshness((symbol, source), confirmed, now) == Freshness::Stale {
-                updates.insert(key.clone(), quote.with_freshness(Freshness::Stale));
-            }
+        let aged = self.markets.age(now);
+        if !aged.is_empty() {
+            self.publish(&aged, now);
         }
-        if updates.is_empty() {
-            return;
-        }
-        for (key, quote) in &updates {
-            self.known.insert(key.clone(), quote.clone());
-        }
-        self.book.apply(self.measured(updates, now));
-    }
-
-    /// The source behind an instrument key (`SLUG:SYMBOL`).
-    fn source_of(&self, key: &str) -> Option<DataSource> {
-        let slug = key.split(':').next()?;
-        DataSource::ALL
-            .into_iter()
-            .find(|source| source.watchlist_slug() == slug)
     }
 
     // MARK: Ticks
@@ -952,54 +582,29 @@ impl Engine {
     /// Publishes the latest tick of each product; the coordinator drains its channel on a
     /// short interval, so a busy feed becomes a few updates a second.
     pub fn receive_ticks(&mut self, ticks: Vec<StreamTick>, now: i64) {
-        let mut latest: HashMap<String, WatchlistQuote> = HashMap::new();
+        let mut ticked: HashSet<String> = HashSet::new();
         let mut heard: HashSet<DataSource> = HashSet::new();
         for tick in ticks {
-            let Some(key) = self.stream_products.get(&tick.source).and_then(|products| {
-                products.get(&VenueSymbol::new(tick.source, &tick.product_id))
-            }) else {
+            let symbol = VenueSymbol::new(tick.source, &tick.product_id);
+            let Some(key) = self.sockets.products(tick.source).get(&symbol) else {
                 continue;
             };
-            let Some(mut quote) = self.since_poll(tick.source, key, tick.quote, now) else {
-                continue;
-            };
-            if tick.source.ticks_lack_market_state() {
-                // Until a recent poll says how the market stands, a tick is not shown: a price
-                // taken for an open market's may fill a paper order.
-                let Some((shut, _)) = self
-                    .polled_states
-                    .get(key)
-                    .filter(|(_, at)| now - at <= self.config.stream_refresh_ms)
-                else {
-                    continue;
-                };
-                quote.market_closed = *shut;
+            let market = self.markets.entry(key, &symbol);
+            if market.take_tick(&tick.product_id, tick.quote, &self.config, now) {
+                ticked.insert(key.clone());
+                heard.insert(tick.source);
             }
-            if let Some(reference) = quote.previous_day_price {
-                self.stream_references.insert(key.clone(), (reference, now));
-            }
-            latest.insert(
-                key.clone(),
-                WatchlistQuote::from_source((&tick.product_id, tick.source), &quote, now),
-            );
-            heard.insert(tick.source);
-        }
-        if latest.is_empty() {
-            return;
-        }
-        for (key, quote) in &latest {
-            self.received.insert(key.clone(), now);
-            self.known.insert(key.clone(), quote.clone());
         }
         for source in heard {
             // Polls say how a source polled beside its socket fares: a tick is no answer to
             // them, and ends no backoff.
-            if source.polls_beside_its_stream() {
-                continue;
+            if !source.polls_beside_its_stream() {
+                self.listings.pace_mut(source.into()).ticked(now);
             }
-            self.sources.entry(source.into()).or_default().ticked(now);
         }
-        self.book.apply(self.measured(latest, now));
+        if !ticked.is_empty() {
+            self.publish(&ticked, now);
+        }
     }
 }
 
@@ -1022,15 +627,18 @@ fn source_order(source: DataSource) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::super::provider::LiveProvider;
+    use super::daily::REFERENCE_CLAIM_MS;
     use super::fetch::{ISOLATION_BUDGET, fetch_claimed, look_up_reference, poll};
     use super::*;
     use crate::model::watchlist::quote::{ChangeBasis, Freshness, refresh_interval_secs};
+    use crate::service::provider_message::quote_message;
+    use degenview_market::error::ErrorKind;
     use degenview_market::ports::fakes::Rig;
     use degenview_market::ports::http;
     use degenview_market::venues::Venues;
     use degenview_market_core::calendar::parse_iso8601;
     use degenview_market_core::lock::lock;
-    use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+    use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession, SourceQuote};
     use std::sync::{Arc, Mutex};
 
     /// Answers from a table and records every call. What a source can do, and how many markets
@@ -1349,6 +957,44 @@ mod tests {
         let times = |symbol: &str| asked.iter().filter(|asked| *asked == symbol).count();
         assert_eq!(times(&fine.symbol), 8);
         assert!(times(&broken.symbol) < 5, "{}", times(&broken.symbol));
+    }
+
+    #[test]
+    fn a_formula_never_answered_is_forgotten_once_its_request_counts_as_lost() {
+        let (engine, _book, _provider) = setup();
+        let formula = id(DataSource::Formula, "BINANCE:ETHUSDT/BINANCE:BTCUSDT");
+        lock(&engine).update(1, vec![formula], true, T0);
+        assert_eq!(lock(&engine).claim_formulas(T0).len(), 1);
+        lock(&engine).release(1, T0 + 1_000);
+        // Its answer may still come, and its time to be forgotten starts after that.
+        lock(&engine).expire_leases(T0 + 590_000);
+        lock(&engine).expire_leases(T0 + 610_000);
+        assert_eq!(lock(&engine).remembered_markets(), 1);
+        let grace = Config::default().idle_grace_ms;
+        lock(&engine).expire_leases(T0 + 610_000 + grace + 1);
+        assert_eq!(lock(&engine).remembered_markets(), 0);
+    }
+
+    #[test]
+    fn a_formula_asked_again_after_a_lost_request_keeps_its_answer() {
+        let (engine, book, provider) = setup();
+        let formula = id(DataSource::Formula, "BINANCE:ETHUSDT/BINANCE:BTCUSDT");
+        provider.price(&formula.symbol, 0.5);
+        lock(&engine).update(1, vec![formula.clone()], true, T0);
+        assert_eq!(lock(&engine).claim_formulas(T0).len(), 1);
+        lock(&engine).release(1, T0 + 1_000);
+        let idle = T0 + 610_000;
+        lock(&engine).expire_leases(idle);
+
+        // Back for a moment, between two looks for idle markets, just before it is forgotten.
+        let back = idle + Config::default().idle_grace_ms - 1_000;
+        lock(&engine).expire_leases(back - 1);
+        lock(&engine).update(1, vec![formula.clone()], true, back);
+        let planned = lock(&engine).claim_formulas(back).remove(0);
+        fetch_claimed(&engine, provider.as_ref(), &planned, &|| back);
+        lock(&engine).release(1, back + 1);
+        lock(&engine).expire_leases(back + 10_000);
+        assert_eq!(last(&book, &formula), Some(0.5));
     }
 
     #[test]
@@ -2008,10 +1654,7 @@ mod tests {
         }
         // 1,000 markets passed through; only those of the last grace period remain.
         let remembered = lock(&engine).remembered_markets();
-        assert!(
-            remembered < 4 * 150,
-            "{remembered} entries retained for 1,000 markets"
-        );
+        assert!(remembered <= 200, "{remembered} markets retained of 1,000");
         lock(&engine).update(1, Vec::new(), true, now);
         lock(&engine).expire_leases(now + 2 * grace);
         assert_eq!(lock(&engine).remembered_markets(), 0);

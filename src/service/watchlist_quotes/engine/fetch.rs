@@ -17,7 +17,7 @@ pub(super) const ISOLATION_BUDGET: usize = 64;
 /// Fetches a batch in provider-sized pages. When the provider rejects a page outright,
 /// halves it until the bad symbols are found, so one delisted market does not blank the
 /// list. A rate limit stops the round's remaining requests at once.
-pub fn fetch(provider: &dyn QuoteProvider, listing: Listing, requests: &[QuoteRequest]) -> Outcome {
+fn fetch(provider: &dyn QuoteProvider, listing: Listing, requests: &[QuoteRequest]) -> Outcome {
     let mut budget = ISOLATION_BUDGET;
     let mut merged = Outcome::default();
     let mut limited: Option<ProviderError> = None;
@@ -141,7 +141,7 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
     let missing = lock(engine).missing_chains();
     for instrument in missing {
         let chain = provider.resolve_chain(instrument.source, &instrument.symbol);
-        lock(engine).set_chain(&instrument, chain);
+        lock(engine).set_chain(&instrument, chain, now());
     }
 
     fetch_round(engine, provider, now);
