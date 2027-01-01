@@ -57,7 +57,7 @@ fn holding_still_shows_the_tooltip_and_letting_go_drops_it() {
     let mut harness = hovering();
     press(&mut harness);
     assert_eq!(
-        harness.card.hold,
+        harness.card.hold.phase,
         Hold::Waiting {
             origin: plot_point(),
             since: harness.clock
@@ -72,7 +72,7 @@ fn holding_still_shows_the_tooltip_and_letting_go_drops_it() {
         "the press is the tooltip's"
     );
     release(&mut harness);
-    assert_eq!(harness.card.hold, Hold::Idle);
+    assert_eq!(harness.card.hold.phase, Hold::Idle);
     assert!(!harness.card.values_hold_claims_drag());
 }
 
@@ -82,11 +82,11 @@ fn a_press_that_moves_is_a_drag_and_never_the_tooltip() {
     press(&mut harness);
     harness.pointer = Some(plot_point() + Vec2::new(40.0, 0.0));
     harness.frame();
-    assert_eq!(harness.card.hold, Hold::Spent);
+    assert_eq!(harness.card.hold.phase, Hold::Spent);
     wait(&mut harness, LONG * 3.0);
     assert!(!harness.card.shows_values_tooltip());
     release(&mut harness);
-    assert_eq!(harness.card.hold, Hold::Idle);
+    assert_eq!(harness.card.hold.phase, Hold::Idle);
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn with_the_option_off_nothing_shows() {
     harness.card.set_values_tooltip(false);
     press(&mut harness);
     wait(&mut harness, LONG * 2.0);
-    assert_eq!(harness.card.hold, Hold::Idle, "never even waits");
+    assert_eq!(harness.card.hold.phase, Hold::Idle, "never even waits");
     assert!(!harness.card.shows_values_tooltip());
 }
 

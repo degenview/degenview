@@ -4,8 +4,6 @@
 //! the change's sign; on a line or area it is green or red by the close against the one before.
 //! On a chart of several outcomes it is the leading one's, as the header's price is.
 
-use super::frame::{FrameData, FrameLayout};
-use super::view::View;
 use super::*;
 
 /// What one bar moved from the close before it.
@@ -53,32 +51,23 @@ impl BarChange {
 }
 
 impl ChartCard {
-    /// The index in `bars` of the bar in view under the crosshair.
+    /// The index, among all the bars, of the bar in view under the crosshair.
     pub(super) fn crosshair_bar(
         &self,
-        crosshair: Option<&CrosshairInfo>,
+        scene: &Scene,
+        crosshair: &CrosshairInfo,
         chart_id: u64,
-        market: (&str, DataSource),
-        plot: Rect,
-        view: &View,
-        bars: &[Kline],
     ) -> Option<usize> {
-        let slots = view.geometry(plot, bars.len()).slots();
-        let x = self.crosshair_column(crosshair?, chart_id, market, plot, slots, bars)?;
-        let index = usize::try_from(view.slots(plot).at(x).floor() as isize).ok()?;
+        let (slots, view) = (&scene.slots, scene.view);
+        let x = self.crosshair_column(scene, crosshair, chart_id)?;
+        let index = usize::try_from(slots.at(x).floor() as isize).ok()?;
         (index >= view.start && index < view.end).then_some(index)
     }
 
     /// What the header of this live frame names: the change of the bar at `hovered`, else of the
     /// last one.
-    pub(super) fn header_change(
-        &self,
-        painter: &egui::Painter,
-        data: &FrameData,
-        layout: &FrameLayout,
-        view: &View,
-        hovered: Option<usize>,
-    ) -> Option<BarChange> {
+    pub(super) fn header_change(&self, scene: &Scene, hovered: Option<usize>) -> Option<BarChange> {
+        let (painter, data, layout, view) = (scene.painter, scene.data, scene.layout, scene.view);
         let bars = data.bars;
         let style = &layout.style;
         // The header stands on the top of the backdrop.
@@ -201,7 +190,7 @@ mod tests {
         let mut harness = Harness::new(ChartCanvas::default());
         let named = |harness: &mut Harness| {
             harness.draw();
-            let change = harness.card.bar_change.expect("a change");
+            let change = harness.card.last.bar_change.expect("a change");
             (change.price, change.price - change.amount)
         };
         let closes: Vec<f64> = harness.candles.iter().map(|bar| bar.close).collect();
@@ -249,7 +238,7 @@ mod tests {
 
     fn drawn(harness: &mut Harness) -> BarChange {
         harness.draw();
-        harness.card.bar_change.expect("a change")
+        harness.card.last.bar_change.expect("a change")
     }
 
     #[test]

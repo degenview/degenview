@@ -69,7 +69,7 @@ impl ChartCard {
         before: HorizontalViewport,
         candles: &[Kline],
     ) {
-        let Some(drawn) = &self.drawn else { return };
+        let Some(drawn) = &self.last.view else { return };
         let from = From {
             prices: PriceRange::new(drawn.minimum, drawn.maximum),
             logarithmic: drawn.logarithmic,
@@ -105,7 +105,7 @@ impl ChartCard {
             },
             from_prices: from.prices,
             from_logarithmic: from.logarithmic,
-            from_axis_width: self.axis_width,
+            from_axis_width: self.last.axis_width,
         });
     }
 

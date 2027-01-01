@@ -36,13 +36,32 @@ const LETTER_SIZE: f32 = 10.0;
 /// The dashes of the line under a pointed marker.
 const DASH: f32 = 4.0;
 
-/// What the pointer did with the markers this frame.
+/// What a chart knows of its market's events, handed in by the workspace each frame, and the state
+/// of their markers.
+#[derive(Default)]
+pub(super) struct EventState {
+    /// The dividends and splits of the stock shown.
+    pub(super) actions: Option<Arc<CorporateActions>>,
+    /// The stock's company and filings, and the results releases worked out from them once.
+    company: Option<Arc<CompanyFilings>>,
+    results: Vec<ResultsRelease>,
+    /// The economic releases of every economy, and the economies this market's chart marks.
+    releases: Option<Arc<Vec<EconomicEvent>>>,
+    countries: Vec<&'static str>,
+    /// The newest story about the market, where this chart marks it.
+    story: Option<Article>,
+    /// The marker a click pinned open. View state, not saved.
+    pub(super) pin: Option<MarkerKey>,
+    /// Where the markers were at the last frame: a press there is a marker's, not the chart's.
+    pub(super) hits: Vec<Rect>,
+    press: super::PressClaim,
+    /// What the popovers asked for, until the workspace takes it.
+    pub(super) requests: EventRequests,
+}
+
+/// What a marker's popover or menu asked the workspace for.
 #[derive(Debug, Default)]
-pub(super) struct PointerOutcome {
-    /// The marker pinned open from now on.
-    pub pinned: Option<MarkerKey>,
-    /// Where the markers are: next frame's presses there are theirs.
-    pub hits: Vec<Rect>,
+pub(super) struct EventRequests {
     /// The place in the Financials window a popover's button asked for.
     pub financials: Option<Place>,
     /// A marker's menu asked for the Events page of the settings.
@@ -51,6 +70,27 @@ pub(super) struct PointerOutcome {
     pub calendar: Option<i64>,
     /// The news marker's popover asked for the news panel.
     pub news: Option<NewsRequest>,
+}
+
+impl EventRequests {
+    /// Adds what `newer` asks for; the newer of two requests of a kind stands.
+    pub(super) fn add(&mut self, newer: Self) {
+        self.financials = newer.financials.or(self.financials.take());
+        self.settings |= newer.settings;
+        self.calendar = newer.calendar.or(self.calendar);
+        self.news = newer.news.or(self.news.take());
+    }
+}
+
+/// What the pointer did with the markers this frame.
+#[derive(Debug, Default)]
+pub(super) struct PointerOutcome {
+    /// The marker pinned open from now on.
+    pub pinned: Option<MarkerKey>,
+    /// Where the markers are: next frame's presses there are theirs.
+    pub hits: Vec<Rect>,
+    /// What a popover or a menu asked the workspace for.
+    pub requests: EventRequests,
     /// What a marker's menu left marked.
     pub shown: Option<EventMarkers>,
 }
@@ -94,16 +134,16 @@ impl ChartCard {
         actions: Option<Arc<CorporateActions>>,
         company: Option<Arc<CompanyFilings>>,
     ) {
-        self.actions = actions;
-        let same = match (&self.company, &company) {
+        self.events.actions = actions;
+        let same = match (&self.events.company, &company) {
             (Some(held), Some(given)) => Arc::ptr_eq(held, given),
             (held, given) => held.is_none() && given.is_none(),
         };
         if !same {
-            self.results = company
+            self.events.results = company
                 .as_deref()
                 .map_or_else(Vec::new, CompanyFilings::results);
-            self.company = company;
+            self.events.company = company;
         }
     }
 
@@ -114,41 +154,41 @@ impl ChartCard {
         releases: Option<Arc<Vec<EconomicEvent>>>,
         countries: Vec<&'static str>,
     ) {
-        self.releases = releases;
-        self.release_countries = countries;
+        self.events.releases = releases;
+        self.events.countries = countries;
     }
 
     /// Hands the card the newest story about its market, if a chart marks one. The workspace
     /// sets it each frame.
     pub fn set_latest_news(&mut self, story: Option<&Article>) {
         // Set each frame: a story is copied only when it is another one.
-        if self.latest_news.as_ref() != story {
-            self.latest_news = story.cloned();
+        if self.events.story.as_ref() != story {
+            self.events.story = story.cloned();
         }
     }
 
     /// What the news marker asked for, once.
     pub fn take_news_request(&mut self) -> Option<NewsRequest> {
-        self.news_requested.take()
+        self.events.requests.news.take()
     }
 
     pub(super) fn latest_news(&self) -> Option<&Article> {
-        self.latest_news.as_ref()
+        self.events.story.as_ref()
     }
 
     /// Whether a marker's menu asked for the Events page since this was last read.
     pub fn take_events_settings_request(&mut self) -> bool {
-        std::mem::take(&mut self.events_settings_requested)
+        std::mem::take(&mut self.events.requests.settings)
     }
 
     /// The day a popover asked to see the calendar at, once.
     pub fn take_calendar_request(&mut self) -> Option<i64> {
-        self.calendar_requested.take()
+        self.events.requests.calendar.take()
     }
 
     /// The releases held, for the popover of a marker.
     pub(super) fn known_releases(&self) -> &[EconomicEvent] {
-        self.releases.as_deref().map_or(&[], Vec::as_slice)
+        self.events.releases.as_deref().map_or(&[], Vec::as_slice)
     }
 
     /// The moment the chart stands at: now, or where a replay has come to.
@@ -158,7 +198,7 @@ impl ChartCard {
 
     /// The place a popover asked the Financials window for since this was last read.
     pub fn take_financials_request(&mut self) -> Option<Place> {
-        self.financials_requested.take()
+        self.events.requests.financials.take()
     }
 
     /// Whether a press on a marker is the marker's. Not while anything else uses the press: an
@@ -182,7 +222,7 @@ impl ChartCard {
 
     /// Whether the pointer is a marker's, by where they were at the last frame.
     pub(super) fn marker_has_pointer(&mut self, ctx: &egui::Context) -> bool {
-        self.marker_press.holds(ctx, &self.event_hits)
+        self.events.press.holds(ctx, &self.events.hits)
     }
 
     /// What the popovers read from.
@@ -193,8 +233,8 @@ impl ChartCard {
     ) -> event_popover::Known<'a> {
         event_popover::Known {
             symbol,
-            actions: self.actions.as_deref(),
-            company: self.company.as_deref(),
+            actions: self.events.actions.as_deref(),
+            company: self.events.company.as_deref(),
             results: releases,
         }
     }
@@ -204,11 +244,12 @@ impl ChartCard {
     /// What markers number their events by, so popovers must read the same list.
     pub(super) fn releases(&self, data: &FrameData) -> Cow<'_, [ResultsRelease]> {
         let Some(known) = self.replay_clock(data) else {
-            return Cow::Borrowed(&self.results);
+            return Cow::Borrowed(&self.events.results);
         };
         let public =
             |filing: &Option<Filing>| filing.clone().filter(|filing| filing.accepted_ms <= known);
-        self.results
+        self.events
+            .results
             .iter()
             .filter_map(|release| {
                 let announcement = public(&release.announcement);
@@ -242,7 +283,7 @@ impl ChartCard {
         let ahead = by_price.is_none();
         let releases = events::releases(
             self.known_releases(),
-            &self.release_countries,
+            &self.events.countries,
             self.appearance
                 .canvas
                 .events
@@ -250,7 +291,7 @@ impl ChartCard {
             self.now(data),
         );
         let positioned = events::events(
-            self.actions.as_deref(),
+            self.events.actions.as_deref(),
             &self.releases(data),
             self.appearance.canvas.events,
         )
@@ -258,18 +299,16 @@ impl ChartCard {
         .chain(releases)
         // A replay stands before the story was written.
         .chain(
-            self.latest_news
+            self.events
+                .story
                 .as_ref()
-                .filter(|_| {
-                    self.appearance.canvas.events.latest_news && self.series_cutoff.is_none()
-                })
+                .filter(|_| self.appearance.canvas.events.latest_news && !self.replay.cuts())
                 .map(|story| events::news(story.published_ms)),
         )
         .filter_map(|event| {
             // A replay has not reached what lies past its newest bar, but a release was on the
             // calendar before it came: TradingView marks it too.
-            let future =
-                ahead && (event.kind == EventKind::Economic || self.series_cutoff.is_none());
+            let future = ahead && (event.kind == EventKind::Economic || !self.replay.cuts());
             let calendar = if matches!(event.kind, EventKind::Economic | EventKind::News) {
                 release
             } else {
@@ -335,7 +374,8 @@ impl ChartCard {
         let release = self.known_releases().get(only.index);
         release
             .and_then(|release| {
-                self.release_countries
+                self.events
+                    .countries
                     .iter()
                     .find(|country| **country == release.country)
             })
@@ -345,7 +385,7 @@ impl ChartCard {
     /// The moment a replay has reached: when the newest bar it shows stopped trading, so that a
     /// release after that is not yet known. `None` when live.
     fn replay_clock(&self, data: &FrameData) -> Option<i64> {
-        let candle = self.series_cutoff.and_then(|_| data.candles.last())?;
+        let candle = self.replay.cutoff.and_then(|_| data.candles.last())?;
         let grid = self.grid(data.symbol, data.source);
         Some(match self.timeframe {
             Some(timeframe) => Calendar { grid, timeframe }.traded_until(candle),
@@ -375,7 +415,7 @@ impl ChartCard {
         background: egui::Color32,
     ) {
         for placed in markers {
-            let open = self.event_pin.is_some() && placed.marker.key() == self.event_pin;
+            let open = self.events.pin.is_some() && placed.marker.key() == self.events.pin;
             paint_marker(painter, placed, background, open);
         }
     }
@@ -606,7 +646,7 @@ pub(super) fn pointer(
             outcome.pinned = None;
         }
         if let (Some(action), Some(story)) = (action, story) {
-            outcome.news = Some(match action {
+            outcome.requests.news = Some(match action {
                 news_popover::Action::Open => NewsRequest::Open(Box::new(story.clone())),
                 news_popover::Action::SeeAll => NewsRequest::SeeAll,
             });
@@ -631,7 +671,7 @@ pub(super) fn pointer(
                 outcome.pinned = None;
             }
             if let Some(release_popover::Action::SeeAll(day)) = action {
-                outcome.calendar = Some(day);
+                outcome.requests.calendar = Some(day);
                 // The panel takes over; the popover has done its job.
                 outcome.pinned = None;
             }
@@ -664,7 +704,7 @@ pub(super) fn pointer(
         outcome.pinned = None;
     }
     if more.is_some() {
-        outcome.financials = more;
+        outcome.requests.financials = more;
         // The window takes over; the popover has done its job.
         outcome.pinned = None;
     }
@@ -690,7 +730,7 @@ fn marker_menu(
         };
         kit::fitted_context_menu(ui, response, &[(settings, None), (hide, None)], |ui| {
             if kit::menu_item(ui, Icon::Gear, settings, true, false) {
-                outcome.settings = true;
+                outcome.requests.settings = true;
                 outcome.pinned = None;
                 ui.close();
             }

@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use super::ChartCard;
 use super::scripts::PaneAxis;
+use crate::model::chart::synthetic::Construction;
 use crate::model::chart::viewport::{
     BarAxis, BarWidths, ChartViewport, HorizontalViewport, PanGesture, PriceRange, VerticalViewport,
 };
@@ -111,6 +112,22 @@ impl BarsSeen {
             Some((bars.len() - index) as i64 - self.count as i64)
         }
     }
+}
+
+/// The series the viewport's offset counts in, as the last frame drew it.
+#[derive(Default)]
+pub(super) struct BarsDrawn {
+    /// Its bars: how far the newest one has moved since is how far a view that does not show it
+    /// has to move to stay on the same bars.
+    pub(super) seen: Option<BarsSeen>,
+    /// How many bars the newest end has moved by since this card began, whatever the view showed:
+    /// up as bars arrive, down as a replay cuts them. What a stored view is translated by (see
+    /// [`zoom_rect::ViewStep`](super::zoom_rect::ViewStep)).
+    pub(super) arrivals: i64,
+    /// Which series the offset counts in; moves when that changes meaning.
+    pub(super) epoch: u64,
+    /// The construction last drawn, to notice one being edited.
+    pub(super) construction: Option<Construction>,
 }
 
 /// What a press that became a drag is doing.
@@ -253,10 +270,13 @@ impl ChartCard {
     /// start picked in history stays where it was picked; where that would leave the whole series
     /// left of the plot, the view goes to the newest bar instead.
     pub(super) fn keep_view_on_its_bars(&mut self, bars: &[Kline]) {
-        let moved = self.bars_seen.and_then(|seen| seen.newest_moved(bars));
+        let moved = self
+            .bars_drawn
+            .seen
+            .and_then(|seen| seen.newest_moved(bars));
         if let Some(moved) = moved.filter(|moved| *moved != 0) {
             // Counted for every view, shown or stored: a stored one is translated by it.
-            self.arrivals += moved;
+            self.bars_drawn.arrivals += moved;
             if !self.viewport.horizontal.shows_newest(self.reserved_slots()) {
                 let moved = moved as f64;
                 self.viewport.horizontal.right_offset += moved;
@@ -272,7 +292,7 @@ impl ChartCard {
                 }
             }
         }
-        self.bars_seen = BarsSeen::of(bars);
+        self.bars_drawn.seen = BarsSeen::of(bars);
     }
 
     /// The wheel zooms the bars about the right edge; Ctrl/⌘ with the wheel, and a pinch, zoom
@@ -607,7 +627,7 @@ impl ChartCard {
             }
             NavAction::Reset => self.reset_view(),
             NavAction::ScrollToLatest => self.scroll_to_latest(),
-            NavAction::GoTo => self.go_to_requested = true,
+            NavAction::GoTo => self.go_to.requested = true,
         }
         self.viewport.horizontal.clamp(axis);
     }

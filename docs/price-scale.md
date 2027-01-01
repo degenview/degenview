@@ -182,7 +182,7 @@ write-back (which is what templates snapshot): it returns `ChartSettingsAction::
 the workspace sets it through the same `set_scale_mode`. The row, the corner menu and the shortcuts
 therefore always agree, and a template or "apply to all" never carries the mode.
 
-While the corner menu is open it owns the keyboard (`ChartCard::body_inner`): the drawing layer is
+While the corner menu is open it owns the keyboard (`keep_keys_for_menus` in `card/body.rs`): the drawing layer is
 told its keys are blocked, and `scale_menu::close_on_escape` spends Escape (egui's popup closes on
 an Escape without taking it, so it would otherwise also end a draft, disarm a tool or deselect a
 drawing behind the menu). `price_scale_tests` drives this through a real card with a tool armed and
@@ -206,8 +206,8 @@ keyboard layout, so an Option chord also matches by the key's position (`Event::
 reproduced.
 
 The button is live-only: `paint_snapshot` never draws it, and `snapshot_tests` checks that the
-image is the same with or without it. It is painted from `LiveOverlays::finish`, reports through
-`OverlayResults` / `ChartCard::take_scale_request`, and the card never edits workspace state.
+image is the same with or without it. It is painted from `LiveOverlays::corner_menus`, reports through
+`Outcome` / `ChartCard::take_scale_request`, and the card never edits workspace state.
 
 ## Persistence and older builds
 

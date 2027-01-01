@@ -7,7 +7,7 @@
 //!
 //! Lines sit on the chart's own price scale, like the paper-trading markers, so they stay on
 //! their level through zooms and axis drags. Pure view: it reports the clicks and the drop, the
-//! workspace acts. Which pills are open is the card's (`ChartCard::alert_open`), so a snapshot
+//! workspace acts. Which pills are open is the card's (`AlertTags::open`), so a snapshot
 //! shows what the chart shows.
 
 use crate::i18n::tr;

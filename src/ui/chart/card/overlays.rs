@@ -14,6 +14,7 @@
 //! were over when the replayed bar was, on that market's own grid.
 
 use super::indicator_hit::Targets;
+use super::scene::Scene;
 use super::source_order::{Source, Stack};
 use super::{ChartCard, View};
 use crate::model::PriceFormat;
@@ -254,7 +255,7 @@ impl ChartCard {
     /// The candles of `overlay`'s market that may be seen: all of them live, in a replay those
     /// that were over by its moment.
     fn shown_candles<'f>(&self, overlay: &ChartOverlay, feed: &'f OverlayFeed) -> &'f [Kline] {
-        let Some(end) = self.replay_end else {
+        let Some(end) = self.replay.end else {
             return &feed.candles;
         };
         let timeframe = self.feed_timeframe();
@@ -404,32 +405,25 @@ impl ChartCard {
         &'a self,
         stack: &mut Stack<'a>,
         frame: &'a OverlayFrame,
-        view: &'a View,
-        x_for: &'a dyn Fn(usize) -> f32,
+        scene: &'a Scene,
     ) {
         for line in frame.lines.iter().filter(|line| line.drawn()) {
             stack.push(
                 Source::Compared(line.overlay.id),
                 Targets::LINES,
-                move |painter| Self::paint_overlay_line(painter, line, view, x_for),
+                move |painter| Self::paint_overlay_line(painter, line, scene),
             );
         }
     }
 
-    fn paint_overlay_line(
-        painter: &Painter,
-        line: &OverlayLine,
-        view: &View,
-        x_for: &dyn Fn(usize) -> f32,
-    ) {
-        // `x_for` takes an index among the bars in view, as the values here are.
+    fn paint_overlay_line(painter: &Painter, line: &OverlayLine, scene: &Scene) {
         let points: Vec<Option<Pos2>> = line
             .values
             .iter()
             .enumerate()
             .map(|(index, value)| {
-                let y = line.y((*value)?, &view.scale)?;
-                Some(Pos2::new(x_for(index), y))
+                let y = line.y((*value)?, &scene.view.scale)?;
+                Some(Pos2::new(scene.x(index), y))
             })
             .collect();
         let stroke = Stroke::new(line.overlay.width, line.color());

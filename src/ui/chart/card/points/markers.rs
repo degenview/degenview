@@ -18,12 +18,12 @@ pub(super) struct Surface {
 impl ChartCard {
     pub(super) fn paint_point(
         &self,
-        painter: &egui::Painter,
+        scene: &Scene,
         surface: &Surface,
         projection: &Projection,
-        layout: &frame::FrameLayout,
         point: PointValue,
     ) {
+        let (painter, layout) = (scene.painter, scene.layout);
         let rect = surface.rect;
         let x = point.time_ms.map(|time_ms| projection.x(time_ms));
         let y = point.price.map(|price| surface.scale.y(price));
@@ -59,15 +59,7 @@ impl ChartCard {
         if let Some((x, time_ms)) = x.zip(point.time_ms)
             && rect.x_range().contains(x)
         {
-            self.paint_time_tag(
-                painter,
-                layout.plot,
-                layout.rect,
-                x,
-                projection.times.open_of(time_ms),
-                &layout.style,
-                layout.grid,
-            );
+            self.paint_time_tag(scene, x, projection.times.open_of(time_ms));
         }
         if let Some((y, price)) = y.zip(point.price)
             && rect.y_range().contains(y)

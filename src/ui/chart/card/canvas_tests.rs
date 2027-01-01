@@ -911,7 +911,7 @@ fn a_place_past_the_newest_bar_is_the_same_time_to_the_axis_the_sync_and_a_drawi
 fn hover_crosshair_snaps_to_candles_when_drawing_with_magnet_or_command() {
     let mut harness = zoomed(100, 0.0);
     harness.draw();
-    let view = harness.card.drawn.clone().expect("drawn view");
+    let view = harness.card.last.view.clone().expect("drawn view");
     let scale = view.scale();
     let plot_top = view.plot.top() + view.top_inset;
     let slot = (view.start..view.end)
@@ -1477,7 +1477,7 @@ fn the_degenview_mark_stands_in_the_price_charts_bottom_left_corner_over_the_bar
     assert_eq!(marks.len(), 1, "one mark");
     let drawn = gather(&shapes);
     let at = brand_marks(&drawn)[0];
-    let body = harness.card.body_rect;
+    let body = harness.card.last.body;
     assert!(
         at.x < body.left() + 120.0 && at.y > body.center().y && at.y < body.bottom(),
         "{at:?} in {body:?}"
@@ -1531,7 +1531,7 @@ fn the_navigation_group_follows_the_degenview_mark_into_the_lowest_pane() {
         panic!("one mark");
     };
     let (heights, _) = pane_heights(&harness);
-    let last_top = harness.card.body_rect.bottom() - heights.panes.last().copied().expect("panes");
+    let last_top = harness.card.last.body.bottom() - heights.panes.last().copied().expect("panes");
     let pill = drawn
         .rects
         .iter()
@@ -1558,9 +1558,9 @@ fn the_degenview_mark_moves_to_the_lowest_pane_when_scripts_have_panes() {
     assert_eq!(marks.len(), 1, "one mark, not one per pane");
     let (heights, _) = pane_heights(&harness);
     let last = heights.panes.last().copied().expect("two panes");
-    let last_top = harness.card.body_rect.bottom() - last;
+    let last_top = harness.card.last.body.bottom() - last;
     assert!(
-        marks[0].y > last_top && marks[0].y < harness.card.body_rect.bottom(),
+        marks[0].y > last_top && marks[0].y < harness.card.last.body.bottom(),
         "{:?} not in the last pane from {last_top}",
         marks[0]
     );
@@ -1907,7 +1907,7 @@ fn each_cursor_keeps_only_its_own_parts_of_the_crosshair() {
             .filter(|(_, stroke)| stroke.color == line)
             .count();
         // The plus button wears the tags' colour and comes and goes with them.
-        let button = harness.card.plus.as_ref().map(|plus| plus.rect);
+        let button = harness.card.plus.shown.as_ref().map(|plus| plus.rect);
         assert_eq!(button.is_some(), tags, "{mode:?} plus button");
         let drawn_tags = drawn
             .rects
@@ -2046,7 +2046,7 @@ fn the_navigation_buttons_follow_their_visibility() {
         }
         let (shapes, _) = harness.frame();
         // The group is a rounded pill with a border, in the middle of the plot's foot.
-        let body = harness.card.body_rect;
+        let body = harness.card.last.body;
         shapes.iter().any(|clipped| {
             matches!(&clipped.shape, Shape::Rect(rect)
                 if rect.rect.width() > 100.0 && rect.rect.width() < 140.0
@@ -2637,7 +2637,7 @@ fn levels_of(levels: &std::collections::BTreeMap<i32, (u64, f64)>, id: u64) -> V
 fn a_hidden_scripts_pane_keeps_the_scale_its_drawings_stand_on() {
     let mut harness = two_panes();
     let before = pane_levels(&mut harness);
-    let hidden = *harness.card.pane_ids.first().expect("a pane");
+    let hidden = *harness.card.panes.ids.first().expect("a pane");
     harness.card.set_pine_visible(hidden, false);
     harness.draw();
     let after = pane_levels(&mut harness);
@@ -2668,7 +2668,7 @@ fn a_hidden_scripts_pane_keeps_the_scale_its_drawings_stand_on() {
 #[test]
 fn a_pane_without_an_output_stands_on_its_remembered_scale_and_one_with_an_output_on_its_own() {
     let harness = two_panes();
-    let [first, second] = [harness.card.pane_ids[0], harness.card.pane_ids[1]];
+    let [first, second] = [harness.card.panes.ids[0], harness.card.panes.ids[1]];
     let none = |id: u64| (Arc::<VisualOutput>::default(), VisualOrder::Script, id);
     let held = harness
         .card
@@ -2681,12 +2681,13 @@ fn a_pane_without_an_output_stands_on_its_remembered_scale_and_one_with_an_outpu
     // The scripts' own outputs, as the frame hands them over, are not held.
     let own: Vec<_> = harness
         .card
-        .pane_ids
+        .panes
+        .ids
         .clone()
         .into_iter()
         .map(|id| {
             (
-                Arc::clone(&harness.card.pane_scales[&id]),
+                Arc::clone(&harness.card.panes.scales[&id]),
                 VisualOrder::Script,
                 id,
             )
@@ -2955,7 +2956,7 @@ fn a_bundled_indicator_gets_the_placement_it_declares() {
 #[test]
 fn pane_buttons_move_collapse_maximize_and_remove_the_right_script() {
     let mut harness = with_panes(ChartCanvas::default());
-    let ids = harness.card.pane_ids.clone();
+    let ids = harness.card.panes.ids.clone();
     assert_eq!(ids.len(), 2);
     let names = |card: &ChartCard| -> Vec<String> {
         card.pine_instances()
@@ -2992,14 +2993,14 @@ fn pane_buttons_move_collapse_maximize_and_remove_the_right_script() {
         "a collapsed script still runs and keeps its pane"
     );
     harness.pane_button(ids[1], PaneAction::ToggleMaximize);
-    assert_eq!(harness.card.maximized_pane, Some(ids[1]));
+    assert_eq!(harness.card.panes.maximized, Some(ids[1]));
     assert!(
         !harness.card.pine_instances()[1].pane.collapsed,
         "maximizing expands"
     );
     harness.draw();
     harness.pane_button(ids[1], PaneAction::ToggleMaximize);
-    assert_eq!(harness.card.maximized_pane, None);
+    assert_eq!(harness.card.panes.maximized, None);
 
     harness.pane_button(ids[0], PaneAction::Remove);
     assert_eq!(
@@ -3030,7 +3031,7 @@ fn pane_heights(harness: &Harness) -> (chart::canvas::PaneHeights, f32) {
         .iter()
         .map(|instance| chart::canvas::PaneSpec::of(instance.id, instance.pane))
         .collect();
-    let area = harness.card.body_rect;
+    let area = harness.card.last.body;
     let heights = chart::canvas::split_panes(area.height(), &specs, None, 0.0);
     let line = area.top() + heights.main;
     (heights, line)
@@ -3041,7 +3042,7 @@ fn dragging_the_line_above_a_pane_resizes_it_and_the_height_stays() {
     let mut harness = with_panes(ChartCanvas::default());
     harness.draw();
     let (before, line) = pane_heights(&harness);
-    let x = harness.card.body_rect.center().x;
+    let x = harness.card.last.body.center().x;
     drag_pointer(&mut harness, Pos2::new(x, line), Pos2::new(x, line - 40.0));
     let (after, _) = pane_heights(&harness);
     assert!(
@@ -3054,7 +3055,10 @@ fn dragging_the_line_above_a_pane_resizes_it_and_the_height_stays() {
     );
     assert!(after.main < before.main, "the main chart gave the height");
     assert!(harness.card.pine_instances()[0].pane.share.is_some());
-    assert!(harness.card.pane_drag.is_none(), "letting go ends the drag");
+    assert!(
+        harness.card.panes.drag.is_none(),
+        "letting go ends the drag"
+    );
     // The saved height is what the next frames draw.
     harness.draw();
     assert_eq!(pane_heights(&harness).0, after);
@@ -3066,7 +3070,7 @@ fn the_line_keeps_its_resize_pointer_and_its_drag_under_the_zoom_tool() {
     harness.card.set_zoom_armed(true);
     harness.draw();
     let (before, line) = pane_heights(&harness);
-    let x = harness.card.body_rect.center().x;
+    let x = harness.card.last.body.center().x;
     // Just above the line: still the main plot, where the zoom tool shows its own pointer.
     let on = Pos2::new(x, line - 2.0);
     harness.pointer = Some(on);
@@ -3098,7 +3102,7 @@ fn select_portion_and_a_pick_of_bars_own_the_line_too() {
         let mut harness = with_panes(ChartCanvas::default());
         harness.draw();
         let (before, line) = pane_heights(&harness);
-        let x = harness.card.body_rect.center().x;
+        let x = harness.card.last.body.center().x;
         if pick {
             harness.picking = true;
         } else {
@@ -3133,7 +3137,7 @@ fn a_press_beside_the_line_leaves_the_panes_alone() {
     let mut harness = with_panes(ChartCanvas::default());
     harness.draw();
     let (_, line) = pane_heights(&harness);
-    let x = harness.card.body_rect.center().x;
+    let x = harness.card.last.body.center().x;
     drag_pointer(
         &mut harness,
         Pos2::new(x, line - 40.0),
@@ -3153,22 +3157,22 @@ fn a_drag_ends_when_the_panes_change_under_it() {
     let mut harness = with_panes(ChartCanvas::default());
     harness.draw();
     let (_, line) = pane_heights(&harness);
-    let x = harness.card.body_rect.center().x;
+    let x = harness.card.last.body.center().x;
     harness.pointer = Some(Pos2::new(x, line));
     harness.frame();
     harness.button = Some(true);
     harness.frame();
     harness.pointer = Some(Pos2::new(x, line - 20.0));
     harness.frame();
-    assert!(harness.card.pane_drag.is_some());
-    let ids = harness.card.pane_ids.clone();
+    assert!(harness.card.panes.drag.is_some());
+    let ids = harness.card.panes.ids.clone();
     // The pane below the held line goes away mid-drag; the rest must keep their own heights.
     harness.pane_button(ids[1], PaneAction::Remove);
     harness.pointer = Some(Pos2::new(x, line - 60.0));
     for _ in 0..3 {
         harness.frame();
     }
-    assert!(harness.card.pane_drag.is_none());
+    assert!(harness.card.panes.drag.is_none());
     harness.button = Some(false);
     harness.frame();
     let shares: Vec<_> = harness
@@ -3189,7 +3193,7 @@ fn a_drag_ends_when_the_panes_change_under_it() {
 #[test]
 fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_legend_row() {
     let mut harness = with_panes(ChartCanvas::default());
-    let ids = harness.card.pane_ids.clone();
+    let ids = harness.card.panes.ids.clone();
     // The first maximized leaves the second a strip at the bottom of the chart.
     harness.pane_button(ids[0], PaneAction::ToggleMaximize);
     let (drawn, pointer) = harness.draw();
@@ -3218,7 +3222,7 @@ fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_legend_row() {
 #[test]
 fn a_maximized_pane_leaves_the_time_axis_and_a_vanished_one_restores_the_chart() {
     let mut harness = with_panes(ChartCanvas::default());
-    let ids = harness.card.pane_ids.clone();
+    let ids = harness.card.panes.ids.clone();
     harness.pane_button(ids[0], PaneAction::ToggleMaximize);
     let (drawn, pointer) = harness.draw();
     let rect = pointer.rect.expect("chart");
@@ -3237,7 +3241,7 @@ fn a_maximized_pane_leaves_the_time_axis_and_a_vanished_one_restores_the_chart()
     harness.pane_button(ids[0], PaneAction::Remove);
     harness.draw();
     assert_eq!(
-        harness.card.maximized_pane, None,
+        harness.card.panes.maximized, None,
         "nothing is left maximized"
     );
     let (restored, _) = harness.draw();
@@ -3672,6 +3676,27 @@ fn frame_with_crosshair(harness: &mut Harness, at: Pos2) {
         let (_, pointer) = harness.frame();
         harness.crosshair = pointer.crosshair(1);
     }
+}
+
+/// A mark hung off the bars stretches its pane to their prices: of the bars in view alone.
+#[test]
+fn the_plus_button_is_level_with_the_pointer_in_a_pane_scaled_to_the_bars_in_view() {
+    let mut harness = zoomed(40, 0.0);
+    let id = harness.card.add_pine_instance(
+        None,
+        "Marks",
+        "//@version=6\nindicator(\"Marks\")\nplotshape(true, location = location.abovebar)\n",
+    );
+    wait_for_run(&mut harness, id);
+    harness.draw();
+    let plot = harness.card.probe.as_ref().expect("plot").plot;
+    let at = Pos2::new(plot.center().x, plot.bottom() + 60.0);
+    frame_with_crosshair(&mut harness, at);
+    let button = harness.card.plus.shown.as_ref().expect("a button").rect;
+    assert!(
+        (button.center().y - at.y).abs() <= 1.0,
+        "{button:?} at {at:?}"
+    );
 }
 
 #[test]

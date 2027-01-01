@@ -1,6 +1,7 @@
 //! What a frame shows: the slice of the bars in view, the price range it is scaled to, and the
 //! plot area under the header.
 
+use super::scripts::PaneInput;
 use super::*;
 use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::viewport::zoom::{self, Selection, Slots};
@@ -21,6 +22,16 @@ impl Clocks {
     pub(super) fn bars(self) -> Option<Calendar> {
         self.bars
     }
+}
+
+/// The bars a projection places things in time by.
+#[derive(Clone, Copy)]
+pub(super) struct Timeline<'a> {
+    /// What the chart draws.
+    pub(super) bars: &'a [Kline],
+    /// The market's own candles.
+    pub(super) market: &'a [Kline],
+    pub(super) clocks: Clocks,
 }
 
 /// The geometry of the last frame, as a test needs it to aim a pointer.
@@ -240,53 +251,47 @@ impl View {
         }
     }
 
+    /// Where times and prices lie on the price plot.
     pub(super) fn projection<'a>(
         &'a self,
         plot: Rect,
-        bars: &'a [Kline],
-        market: &'a [Kline],
         format: PriceFormat,
-        clocks: Clocks,
-        ctx: &egui::Context,
-    ) -> Projection<'a> {
-        self.projection_on(None, plot, &self.scale, format, bars, market, clocks, ctx)
-    }
-
-    /// Where this view lies on one plot: the price plot (`pane` is `None`, `scale` the view's own)
-    /// or a script pane's, whose `scale` is the pane's own value scale.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn projection_on<'a>(
-        &'a self,
-        pane: Option<u64>,
-        plot: Rect,
-        scale: &'a PriceScale,
-        format: PriceFormat,
-        bars: &'a [Kline],
-        market: &'a [Kline],
-        clocks: Clocks,
+        time: Timeline<'a>,
         ctx: &egui::Context,
     ) -> Projection<'a> {
         Projection {
-            pane,
+            pane: None,
             plot,
-            header_bottom: scale.top,
+            header_bottom: self.scale.top,
             pixels_per_point: ctx.pixels_per_point(),
             measure: TextMeasure::new(ctx),
             format,
-            // A script pane's values are not the market's prices, so no contract sizes them.
-            point_value: if pane.is_none() {
-                self.point_value
-            } else {
-                1.0
-            },
-            scale,
-            times: TimeIndex::new(bars, clocks.bars),
-            market,
-            market_clock: clocks.market,
+            point_value: self.point_value,
+            scale: &self.scale,
+            times: TimeIndex::new(time.bars, time.clocks.bars),
+            market: time.market,
+            market_clock: time.clocks.market,
             start: self.start,
             slot_width: self.slot_width,
             lead: self.lead,
             widths: self.widths.clone(),
+        }
+    }
+
+    /// Where times and values lie on a script pane, which has a value scale of its own.
+    pub(super) fn projection_on<'a>(
+        &'a self,
+        pane: &'a PaneInput,
+        time: Timeline<'a>,
+        ctx: &egui::Context,
+    ) -> Projection<'a> {
+        Projection {
+            pane: Some(pane.id),
+            header_bottom: pane.scale.top,
+            // A script pane's values are not the market's prices, so no contract sizes them.
+            point_value: 1.0,
+            scale: &pane.scale,
+            ..self.projection(pane.area, pane.format, time, ctx)
         }
     }
 }
@@ -304,7 +309,8 @@ impl ChartCard {
     /// that are told the type they draw.
     pub(super) fn bar_widths(&self, bars: &[Kline]) -> Option<Arc<BarWidths>> {
         let chart_type = self.appearance.style.chart_type;
-        self.market_volume
+        self.market
+            .has_volume
             .then(|| self.weigh(bars, chart_type))
             .flatten()
     }
@@ -541,7 +547,7 @@ impl ChartCard {
             lead: window.lead,
             widths,
             reserved: framing.reserved,
-            point_value: self.money_point_value,
+            point_value: self.market.money_point_value,
             visible: VisibleBars::from_window(window, candles.len()),
         })
     }
@@ -641,7 +647,7 @@ impl ChartCard {
         self.viewport.reset();
         self.reset_pane_scales();
         self.gesture = None;
-        self.bars_seen = None;
+        self.bars_drawn.seen = None;
         self.forget_zoom_history();
     }
 
@@ -649,7 +655,9 @@ impl ChartCard {
     /// the shortcut): linked charts follow it, as they follow the Reset button. A market or
     /// timeframe change is not the user's navigation and calls `reset_view` itself.
     pub fn reset_view_for_user(&mut self) {
-        self.scroll_from.get_or_insert(self.viewport.horizontal);
+        self.sync
+            .scrolled_from
+            .get_or_insert(self.viewport.horizontal);
         self.reset_view();
     }
 
@@ -664,7 +672,9 @@ impl ChartCard {
     /// [`Self::scroll_to_latest`] as the user asks for it outside the chart's own draw (the
     /// shortcut): linked charts follow it, as they follow [`Self::reset_view_for_user`].
     pub fn scroll_to_latest_for_user(&mut self) {
-        self.scroll_from.get_or_insert(self.viewport.horizontal);
+        self.sync
+            .scrolled_from
+            .get_or_insert(self.viewport.horizontal);
         self.scroll_to_latest();
     }
 
@@ -678,8 +688,8 @@ impl ChartCard {
     pub fn abort_drawing(&mut self) {
         self.layer.abandon();
         self.demo.clear();
-        self.event_pin = None;
-        self.event_hits.clear();
+        self.events.pin = None;
+        self.events.hits.clear();
     }
 
     /// Whether the price axis follows the bars on screen (no range placed by dragging).
@@ -713,7 +723,7 @@ impl ChartCard {
     pub fn toggle_price_autoscale(&mut self) {
         if !self.prices_fit_screen() {
             self.reset_price_scale();
-        } else if let Some(shown) = self.drawn.as_ref() {
+        } else if let Some(shown) = self.last.view.as_ref() {
             self.viewport.vertical.manual = Some(PriceRange::new(shown.minimum, shown.maximum));
         }
     }

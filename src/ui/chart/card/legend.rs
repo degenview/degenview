@@ -13,6 +13,22 @@ use std::time::Instant;
 /// How far under a pane's top edge its row starts, where the pane has that room to spare.
 const PANE_INSET: f32 = 4.0;
 
+/// The indicator legend as the card keeps it between frames.
+#[derive(Default)]
+pub(super) struct LegendState {
+    /// Folded away by its toggle.
+    pub(super) collapsed: bool,
+    /// Where it took the pointer last frame.
+    pub(super) covered: Vec<Rect>,
+    pub(super) press: PressClaim,
+    #[cfg(test)]
+    pub(super) toggle: Option<Rect>,
+    /// The menu a row asked for: an indicator's, or the status line's.
+    pub(super) menu: Option<(Option<IndicatorKey>, Pos2)>,
+    /// The script whose settings are up.
+    pub(super) configuring: Option<u64>,
+}
+
 impl ChartCard {
     /// The colours the legend takes from the chart it labels.
     pub(super) fn legend_look(&self, data: &FrameData, style: &CanvasStyle) -> Look {
@@ -127,7 +143,7 @@ impl ChartCard {
         }
         Plan {
             stacks,
-            collapsed: self.legend_collapsed,
+            collapsed: self.legend.collapsed,
         }
     }
 
@@ -205,10 +221,10 @@ impl ChartCard {
         outcome: Outcome,
         pointer: &mut ChartPointer,
     ) {
-        self.legend_covered = outcome.covered;
+        self.legend.covered = outcome.covered;
         #[cfg(test)]
         {
-            self.legend_toggle = outcome.toggle;
+            self.legend.toggle = outcome.toggle;
         }
         pointer.on_control |= self.legend_takes_pointer(ctx);
         if let Some(action) = outcome.action {
@@ -218,7 +234,7 @@ impl ChartCard {
             pointer.overlay_action = Some(Action::OpenSource(id));
         }
         if outcome.toggled {
-            self.legend_collapsed = !self.legend_collapsed;
+            self.legend.collapsed = !self.legend.collapsed;
             ctx.request_repaint();
         }
         // The menu opens from the next frame's request, as an alert tag's does.
@@ -229,7 +245,7 @@ impl ChartCard {
             .map(|(key, at)| (Some(key), at))
             .or(outcome.status_menu.map(|at| (None, at)));
         if let Some(menu) = menu {
-            self.indicator_menu = Some(menu);
+            self.legend.menu = Some(menu);
             ctx.request_repaint();
         }
     }
@@ -237,32 +253,32 @@ impl ChartCard {
     /// Whether the pointer is the legend's and not the chart's under it: resting on a row, or held
     /// down since a press on one. A drag begun on the plot stays the chart's as it crosses a row.
     pub(super) fn legend_takes_pointer(&mut self, ctx: &egui::Context) -> bool {
-        self.legend_press.holds(ctx, &self.legend_covered)
+        self.legend.press.holds(ctx, &self.legend.covered)
     }
 
     /// Whether the pointer was last frame on a row, its pill or the legend's toggle.
     pub(super) fn legend_has_pointer(&self, ctx: &egui::Context) -> bool {
         ctx.pointer_latest_pos()
-            .is_some_and(|at| self.legend_covered.iter().any(|rect| rect.contains(at)))
+            .is_some_and(|at| self.legend.covered.iter().any(|rect| rect.contains(at)))
     }
 
     /// The script whose settings popover is up, so its row keeps its buttons.
     pub fn set_configuring(&mut self, script: Option<u64>) {
-        self.configuring = script;
+        self.legend.configuring = script;
     }
 
     /// Where rows, pills and the toggle stood last frame, for tests that press their buttons.
     #[cfg(test)]
     pub fn legend_rects(&self) -> &[Rect] {
-        &self.legend_covered
+        &self.legend.covered
     }
 
     pub fn legend_collapsed(&self) -> bool {
-        self.legend_collapsed
+        self.legend.collapsed
     }
 
     pub fn set_legend_collapsed(&mut self, collapsed: bool) {
-        self.legend_collapsed = collapsed;
+        self.legend.collapsed = collapsed;
     }
 }
 

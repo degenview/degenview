@@ -21,7 +21,7 @@ pub(super) fn input(harness: &Harness, include_trading: bool) -> SnapshotInput<'
         images: None,
         hide_all_drawings: false,
         replay_active: harness.replay_active,
-        countdown: harness.card.countdown,
+        countdown: harness.card.market.countdown,
         extended: harness.card.shown_extended_quote(),
         include_trading,
         frame: SnapshotFrame::default(),
@@ -251,7 +251,7 @@ fn same_as_live(harness: &mut Harness, include_trading: bool) {
     let mut pictured = snapshot_shapes(harness, rect, include_trading);
     // The legend's folding toggle is a control, which a picture leaves out. What else lies
     // wholly inside its corner is left out of both.
-    if let Some(toggle) = harness.card.legend_toggle {
+    if let Some(toggle) = harness.card.legend.toggle {
         let toggle = toggle.expand(1.0);
         let outside =
             |shape: &ClippedShape| !toggle.contains_rect(shape.shape.visual_bounding_rect());
@@ -432,11 +432,11 @@ fn hidden_drawings_stay_hidden_and_visible_ones_are_drawn() {
 fn drawings_on_a_hidden_scripts_pane_are_in_the_picture() {
     use crate::model::chart::viewport::{ChartViewport, HorizontalViewport};
     let mut harness = with_panes(ChartCanvas::default());
-    for id in harness.card.pane_ids.clone() {
+    for id in harness.card.panes.ids.clone() {
         wait_for_run(&mut harness, id);
     }
     settled(&mut harness);
-    let hidden = harness.card.pane_ids[0];
+    let hidden = harness.card.panes.ids[0];
     harness.card.set_pine_visible(hidden, false);
     settled(&mut harness);
     let rect = Rect::from_min_size(Pos2::ZERO, SIZE);
@@ -858,8 +858,8 @@ fn taking_a_snapshot_changes_nothing_in_the_chart() {
     settled(&mut harness);
     let cached = harness.card.constructed.clone().expect("renko was built");
     let viewport = harness.card.saved_viewport();
-    let panes = harness.card.pane_ids.clone();
-    let near_oldest = harness.card.near_oldest;
+    let panes = harness.card.panes.ids.clone();
+    let near_oldest = harness.card.last.near_oldest;
     let extent = format!("{:?}", harness.card.script_extent);
     let candles = harness.candles.clone();
     for scale in SnapshotScale::ALL {
@@ -870,9 +870,9 @@ fn taking_a_snapshot_changes_nothing_in_the_chart() {
         harness.card.constructed.as_ref().expect("still built")
     ));
     assert_eq!(harness.card.saved_viewport(), viewport);
-    assert_eq!(harness.card.pane_ids, panes);
+    assert_eq!(harness.card.panes.ids, panes);
     assert_eq!(format!("{:?}", harness.card.script_extent), extent);
-    assert_eq!(harness.card.near_oldest, near_oldest);
+    assert_eq!(harness.card.last.near_oldest, near_oldest);
     assert_eq!(harness.candles, candles);
 }
 
@@ -2225,9 +2225,9 @@ plot(close, \"forced\", force_overlay = true)
             ),
         );
         wait_for_run(&mut harness, id);
-        harness.card.table_wanted = true;
+        harness.card.table.wanted = true;
         settled(&mut harness);
-        let feed = harness.card.table_feed.as_ref().expect("a table");
+        let feed = harness.card.table.feed.as_ref().expect("a table");
         let titles: Vec<&str> = feed
             .extras
             .iter()

@@ -102,20 +102,13 @@ const KEPT_SELECTIONS: usize = 6;
 const AHEAD_STEP: usize = 256;
 
 impl ChartCard {
-    /// The labels across `plot` as `view` frames `bars`, with their grid lines: one chart-wide
+    /// The labels across the plot of `scene`, with their grid lines: one chart-wide
     /// list so the grid, the labels and the axis never disagree. They run on past the newest bar
-    /// where the series has a `calendar`.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn time_labels(
-        &self,
-        painter: &egui::Painter,
-        style: &CanvasStyle,
-        bars: &[Kline],
-        view: &View,
-        plot: Rect,
-        calendar: Option<Calendar>,
-        grid: Grid,
-    ) -> Vec<TimeLabel> {
+    /// where the series has a calendar.
+    pub(super) fn time_labels(&self, scene: &Scene) -> Vec<TimeLabel> {
+        let (painter, view, bars) = (scene.painter, scene.view, scene.data.bars);
+        let (plot, style, grid) = (scene.layout.plot, &scene.layout.style, scene.layout.grid);
+        let calendar = scene.calendar();
         // Uneven slots space the labels by the narrowest a bar can be, so none overlap.
         let slot_width = match view.widths {
             None => view.slot_width,

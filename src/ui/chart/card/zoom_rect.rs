@@ -100,8 +100,8 @@ impl ChartCard {
     pub fn view_step(&self) -> ViewStep {
         ViewStep {
             viewport: self.viewport,
-            arrivals: self.arrivals,
-            epoch: self.series_epoch,
+            arrivals: self.bars_drawn.arrivals,
+            epoch: self.bars_drawn.epoch,
         }
     }
 
@@ -109,7 +109,9 @@ impl ChartCard {
     /// did not show the newest bar. Made outside a frame, so the card remembers where the view was
     /// and the next frame tells linked charts about the change.
     fn restore_step(&mut self, step: ViewStep) {
-        self.scroll_from.get_or_insert(self.viewport.horizontal);
+        self.sync
+            .scrolled_from
+            .get_or_insert(self.viewport.horizontal);
         let mut view = step.viewport;
         let reserved = if view.margin_folded {
             0
@@ -117,7 +119,8 @@ impl ChartCard {
             self.margin_slots(&self.script_extent)
         };
         if !view.horizontal.shows_newest(reserved) {
-            view.horizontal.right_offset += self.arrivals.saturating_sub(step.arrivals) as f64;
+            view.horizontal.right_offset +=
+                self.bars_drawn.arrivals.saturating_sub(step.arrivals) as f64;
         }
         self.viewport = view;
     }
@@ -126,7 +129,7 @@ impl ChartCard {
     /// stack. `None` when there is nothing to go back to.
     pub fn zoom_out(&mut self) -> Option<ViewStep> {
         let target = self.zoom.back.pop()?;
-        if target.epoch != self.series_epoch {
+        if target.epoch != self.bars_drawn.epoch {
             return None;
         }
         let left = self.view_step();
@@ -139,7 +142,7 @@ impl ChartCard {
     /// it holds. `None` when the step belongs to a series the chart no longer shows: nothing
     /// changes.
     pub fn apply_view(&mut self, step: ViewStep, direction: ViewMove) -> Option<ViewStep> {
-        if step.epoch != self.series_epoch {
+        if step.epoch != self.bars_drawn.epoch {
             return None;
         }
         let replaced = self.view_step();
@@ -163,8 +166,8 @@ impl ChartCard {
     /// The bars the offset counts have changed their meaning (another price-based type or
     /// construction): every stored view of the old ones is stale, here and on the undo stack.
     pub(super) fn new_series(&mut self) {
-        self.series_epoch += 1;
-        self.pin_prices = false;
+        self.bars_drawn.epoch += 1;
+        self.go_to.pin_prices = false;
         self.forget_zoom_history();
     }
 

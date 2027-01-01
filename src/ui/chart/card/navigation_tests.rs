@@ -1062,14 +1062,14 @@ fn wheel_zoom_switches_the_log_fallback_with_its_window() {
     let zero = rig.probe().start + 2;
     rig.candles[zero].low = 0.0;
     rig.frames(&[]);
-    assert!(!rig.card.drawn.as_ref().unwrap().logarithmic);
+    assert!(!rig.card.last.view.as_ref().unwrap().logarithmic);
     wheel_in(&mut rig);
     assert!(rig.probe().start > zero);
-    assert!(rig.card.drawn.as_ref().unwrap().logarithmic);
+    assert!(rig.card.last.view.as_ref().unwrap().logarithmic);
     assert!(rig.card.wheel_zoom.is_none());
     wheel_out(&mut rig);
     assert!(rig.probe().start <= zero);
-    assert!(!rig.card.drawn.as_ref().unwrap().logarithmic);
+    assert!(!rig.card.last.view.as_ref().unwrap().logarithmic);
     assert!(rig.card.wheel_zoom.is_none());
 }
 

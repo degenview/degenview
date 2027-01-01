@@ -11,7 +11,6 @@ use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
 use crate::model::chart::price_scale::ScalePick;
 use crate::model::{Anchor, MagnetMode, Tool};
-use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
 use crate::ui::drawing::layer::Projection;
 use degenview_market_core::market::session::SessionMode;
@@ -101,8 +100,8 @@ impl ChartCard {
     ) -> Option<ContextRequest> {
         // Every candidate is taken, so one that is not chosen cannot open on a later frame.
         let marker = self.paper.menu.take();
-        let alert = self.alert_menu.take();
-        let indicator = self.indicator_menu.take();
+        let alert = self.alerts.menu.take();
+        let indicator = self.legend.menu.take();
         // The layer reports a plot click it did not use (no drawing, no draft to finish).
         let background = drawing.background_click.take();
         if let Some(marker) = marker {
@@ -136,7 +135,7 @@ impl ChartCard {
             return Some(plus);
         }
         if let Some(at) = background {
-            return Some(request(at, Spot::Plot, projection, scale, &self.pane_ids));
+            return Some(request(at, Spot::Plot, projection, scale, &self.panes.ids));
         }
         if !drawing.is_menu_click(response) {
             return None;
@@ -152,7 +151,7 @@ impl ChartCard {
         if answered_by_layer(spot, drawing.pane_drawing_menu) {
             return None;
         }
-        Some(request(at, spot, projection, scale, &self.pane_ids))
+        Some(request(at, spot, projection, scale, &self.panes.ids))
     }
 }
 
@@ -167,77 +166,38 @@ fn answered_by_layer(spot: Spot, on_pane_drawing: bool) -> bool {
     }
 }
 
+/// The menus in the chart's corner, and what was picked from them since the workspace last took it.
+pub(super) struct CornerMenus {
+    /// Whether the corner carries them: a script preview has none.
+    pub(super) shown: bool,
+    pub(super) scale: Option<ScalePick>,
+    pub(super) session: Option<SessionMode>,
+}
+
+impl Default for CornerMenus {
+    fn default() -> Self {
+        Self {
+            shown: true,
+            scale: None,
+            session: None,
+        }
+    }
+}
+
 impl ChartCard {
-    /// The ids of the alerts drawn as lines on this chart, for tests.
-    #[cfg(test)]
-    pub fn alert_line_ids(&self) -> Vec<u64> {
-        self.alert_lines.iter().map(|line| line.id).collect()
-    }
-
-    /// Whether every alert line this chart draws can be dragged, for tests.
-    #[cfg(test)]
-    pub fn alert_lines_editable(&self) -> bool {
-        !self.alert_lines.is_empty() && self.alert_lines.iter().all(|line| line.editable)
-    }
-
-    /// A tag dropped on `price`, as the pointer would report it, for tests.
-    #[cfg(test)]
-    pub fn queue_alert_move(&mut self, id: u64, price: f64) {
-        self.alert_moves.push(lines::AlertMove { id, price });
-    }
-
-    /// Sets the market the alert tags are dragged on: the last price, which decides the side a
-    /// moved alert then watches, the tick a drop lands on, and whether a level may be zero or
-    /// less.
-    pub fn set_alert_market(&mut self, last: Option<f64>, tick: f64, signed: bool) {
-        self.alert_market = lines::Market {
-            last,
-            tick,
-            signed,
-            ..lines::Market::default()
-        };
-    }
-
     /// Shows or hides the price-scale menu in the corner of the chart.
     pub fn set_scale_menu(&mut self, shown: bool) {
-        self.scale_menu = shown;
+        self.corner.shown = shown;
     }
 
     /// What was picked from the corner menu since the last call.
     pub fn take_scale_request(&mut self) -> Option<ScalePick> {
-        self.scale_request.take()
+        self.corner.scale.take()
     }
 
     /// The session picked from the corner menu since the last call.
     pub fn take_session_request(&mut self) -> Option<SessionMode> {
-        self.session_request.take()
-    }
-
-    /// The alert tags dropped on a new level since the last call.
-    pub fn take_alert_moves(&mut self) -> Vec<lines::AlertMove> {
-        std::mem::take(&mut self.alert_moves)
-    }
-
-    /// The alerts deleted from their pill since the last call.
-    pub fn take_alert_deletes(&mut self) -> Vec<crate::model::alert::AlertId> {
-        std::mem::take(&mut self.alert_deletes)
-    }
-
-    /// Opens or shuts the pill of alert `id`, for tests.
-    #[cfg(test)]
-    pub fn set_alert_open(&mut self, id: crate::model::alert::AlertId, open: bool) {
-        if open {
-            self.alert_open.insert(id);
-        } else {
-            self.alert_open.remove(&id);
-        }
-    }
-
-    /// Sets the price alerts this chart draws as lines.
-    pub fn set_alert_lines(&mut self, lines: Vec<crate::model::alert::line::AlertLine>) {
-        if self.alert_lines != lines {
-            self.alert_lines = lines;
-        }
+        self.corner.session.take()
     }
 }
 

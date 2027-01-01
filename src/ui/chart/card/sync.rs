@@ -9,8 +9,21 @@ use crate::model::ChartType;
 use crate::model::chart::sync::{
     BarPeriod, ChartSyncSettings, HorizontalChange, SyncHub, TimeAxis,
 };
+use crate::model::chart::viewport::HorizontalViewport;
 use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::{DataSource, Kline};
+
+/// What the card keeps to tell the linked charts how the user moved this one.
+#[derive(Default)]
+pub(super) struct SyncState {
+    /// The horizontal viewport as this frame's input found it, to tell what the user changed.
+    pub(super) baseline: Option<HorizontalViewport>,
+    /// What the user's navigation changed this frame, for the workspace to hand to linked charts.
+    pub(super) change: Option<HorizontalChange>,
+    /// Where the view was before a scroll the workspace made outside a frame, until the next frame
+    /// measures the change for linked charts.
+    pub(super) scrolled_from: Option<HorizontalViewport>,
+}
 
 impl ChartCard {
     /// Whether this chart takes part in linked navigation.
@@ -133,7 +146,7 @@ impl ChartCard {
         if !self.takes_part_in_sync(source) {
             return false;
         }
-        if self.scroll_from.is_some() {
+        if self.sync.scrolled_from.is_some() {
             hub.supersede(id);
             return false;
         }
@@ -167,20 +180,25 @@ impl ChartCard {
     /// Remembers the viewport as the frame's input starts from, once live bars have been
     /// accounted for: a bar arriving is not navigation.
     pub(super) fn begin_sync_frame(&mut self) {
-        self.sync_baseline = Some(self.scroll_from.take().unwrap_or(self.viewport.horizontal));
+        self.sync.baseline = Some(
+            self.sync
+                .scrolled_from
+                .take()
+                .unwrap_or(self.viewport.horizontal),
+        );
     }
 
     /// What the user's navigation did to the horizontal viewport this frame, if anything the
     /// other charts share. Called after the body is drawn; the vertical viewport is not looked at.
     pub(super) fn end_sync_frame(&mut self, market: (&str, DataSource), candles: &[Kline]) {
         let (_, source) = market;
-        self.sync_change = None;
-        let Some(before) = self.sync_baseline.take() else {
+        self.sync.change = None;
+        let Some(before) = self.sync.baseline.take() else {
             return;
         };
         if self.takes_part_in_sync(source) {
             let widths = self.bar_widths(candles);
-            self.sync_change = HorizontalChange::between(
+            self.sync.change = HorizontalChange::between(
                 &before,
                 &self.viewport.horizontal,
                 &self
@@ -199,7 +217,7 @@ impl ChartCard {
         id: u64,
         settings: ChartSyncSettings,
     ) -> bool {
-        let change = self.sync_change.take();
+        let change = self.sync.change.take();
         match change.filter(|_| settings.is_linked()) {
             Some(change) => {
                 if self.wheel_zoom.is_some() {
@@ -219,12 +237,12 @@ impl ChartCard {
     ///
     /// [`publish_sync`]: Self::publish_sync
     pub fn link_change(&self) -> Option<HorizontalChange> {
-        self.sync_change
+        self.sync.change
     }
 
     /// The horizontal viewport, for tests and diagnostics.
     #[cfg(test)]
-    pub fn horizontal(&self) -> crate::model::chart::viewport::HorizontalViewport {
+    pub fn horizontal(&self) -> HorizontalViewport {
         self.viewport.horizontal
     }
 }

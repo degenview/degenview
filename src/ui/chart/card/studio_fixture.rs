@@ -79,12 +79,12 @@ if barstate.islast
         format!(
             "{:?} {:?} {:?} {} {:?} {:?} {:?}",
             card.saved_viewport(),
-            card.pane_ids,
+            card.panes.ids,
             card.script_extent,
-            card.near_oldest,
+            card.last.near_oldest,
             card.constructed.as_ref().map(Arc::as_ptr),
             card.snapshot_size(),
-            card.alert_lines,
+            card.alerts.lines,
         )
     }
 

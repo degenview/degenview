@@ -284,7 +284,7 @@ the choices below are inferred.
   yellow on dark and a deeper amber on light (`alert_color`), where yellow is too pale for a thin
   dashed line. The bin deletes the alert at once (`WorkspaceAction::DeleteAlert`, as the
   menu's Delete does), and turns red under the pointer.
-- Which pills are open is `ChartCard::alert_open`: card state, never saved, never in a template.
+- Which pills are open is `AlertTags::open` (`card/alerts.rs`): card state, never saved, never in a template.
   Every alert starts shut, also after a restart. It is read by the snapshot painter too, so a
   snapshot shows the chart as it is. The view only reports `Shown::toggled` and `Shown::deleted`;
   the card flips its set, and the workspace turns deletes into actions.

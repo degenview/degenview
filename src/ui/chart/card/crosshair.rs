@@ -3,7 +3,6 @@
 use super::*;
 use crate::i18n::{tr, tr_c};
 use crate::model::app_theme::AppColor;
-use crate::model::chart::viewport::zoom::Slots;
 use crate::ui::chart::time_tag;
 use degenview_market_core::market::bucket::{Calendar, Grid};
 
@@ -22,47 +21,33 @@ impl ChartCard {
     /// that does not reach the instant on screen has none.
     pub(super) fn crosshair_column(
         &self,
+        scene: &Scene,
         crosshair: &CrosshairInfo,
         chart_id: u64,
-        market: (&str, DataSource),
-        plot: Rect,
-        slots: Slots,
-        bars: &[Kline],
     ) -> Option<f32> {
+        let (plot, slots) = (scene.layout.plot, &scene.slots);
         if crosshair.owner_id == chart_id {
             let pointer = plot.left() + plot.width() * crosshair.x_fraction as f32;
             return Some(slots.middle_under(pointer, (plot.left(), plot.right())));
         }
-        let slot = self.shared_slot(market, bars, crosshair.time?)?;
+        let slot = self.shared_slot(scene.market(), scene.data.bars, crosshair.time?)?;
         let x = slots.centre(slot);
         plot.x_range().contains(x).then_some(x)
     }
 
     /// The crosshair on this chart: the lines, their tags and the rings on the bar under them.
-    /// `column` is [`Self::crosshair_column`]'s answer; without one only the horizontal line is
-    /// drawn, as the price needs no time. Returns the bar under the column, among `candles`.
-    #[allow(clippy::too_many_arguments)]
+    /// Without a column ([`Self::crosshair_column`]) only the horizontal line is drawn, as the price
+    /// needs no time. Returns the bar under the column, among those in view.
     pub(super) fn draw_crosshair(
         &self,
-        painter: &egui::Painter,
-        plot: Rect,
-        rect: Rect,
-        pane_rects: &[Rect],
-        pane_specs: &[PaneSpec],
-        pane_outputs: &[(u64, &Arc<VisualOutput>)],
-        visible: VisibleBars,
+        scene: &Scene,
         crosshair: &CrosshairInfo,
         chart_id: u64,
-        column: Option<f32>,
-        scale: &PriceScale,
-        candles: &[Kline],
-        slot_width: f32,
-        slots: &Slots,
-        start: usize,
-        style: &CanvasStyle,
-        main_visible: bool,
         info: &CrosshairBars,
     ) -> Option<usize> {
+        let (painter, layout, candles) = (scene.painter, scene.layout, scene.shown);
+        let (plot, rect, style) = (layout.plot, layout.rect, &layout.style);
+        let column = self.crosshair_column(scene, crosshair, chart_id);
         let line = style.crosshair;
         let caps = self.cursor.caps();
         let asked = self
@@ -76,8 +61,8 @@ impl ChartCard {
         let answering = asked.and_then(|pick| {
             let (area, bounds) = match pick.pane {
                 Some(id) => {
-                    let index = self.pane_ids.iter().position(|pane| *pane == id)?;
-                    (Area::Pane(index), *pane_rects.get(index)?)
+                    let index = self.panes.ids.iter().position(|pane| *pane == id)?;
+                    (Area::Pane(index), *layout.pane_rects.get(index)?)
                 }
                 None => (Area::Plot, plot),
             };
@@ -89,10 +74,10 @@ impl ChartCard {
         // Vertical line — every chart with a column draws it there, through the price chart and
         // on through each script pane under it.
         if let Some(x) = column {
-            if caps.lines && vertical_in(Area::Plot) && main_visible && !crosshair.frozen {
+            if caps.lines && vertical_in(Area::Plot) && layout.main_visible && !crosshair.frozen {
                 canvas::vertical(painter, x, (plot.top(), plot.bottom()), line);
             }
-            for (index, pane) in pane_rects.iter().enumerate() {
+            for (index, pane) in layout.pane_rects.iter().enumerate() {
                 if caps.lines
                     && !crosshair.frozen
                     && vertical_in(Area::Pane(index))
@@ -114,20 +99,7 @@ impl ChartCard {
             .filter(|level| {
                 matches!(level, HoverLevel::Price(_)) || crosshair.owner_id == chart_id
             })
-            .and_then(|level| {
-                self.level_on_screen(
-                    level,
-                    plot,
-                    pane_rects,
-                    pane_specs,
-                    pane_outputs,
-                    visible,
-                    candles,
-                    slot_width,
-                    scale,
-                    main_visible,
-                )
-            })
+            .and_then(|level| self.level_on_screen(scene, level))
             .filter(|(area, ..)| {
                 !matches!(answering, Some((on, axes)) if on == *area && axes.price().is_none())
             });
@@ -143,7 +115,7 @@ impl ChartCard {
         // Everything below stands on the column.
         let x = column?;
         // An index among the bars shown, as `candles` are.
-        let raw_index = slots.at(x).floor() as isize - start as isize;
+        let raw_index = scene.slots.at(x).floor() as isize - scene.view.start as isize;
         let bar = usize::try_from(raw_index)
             .ok()
             .and_then(|index| candles.get(index).map(|candle| (index, candle)));
@@ -160,7 +132,7 @@ impl ChartCard {
             && asked.is_none_or(|pick| pick.axes.time().is_some())
             && !crosshair.frozen
         {
-            self.paint_time_tag(painter, plot, rect, x, time_ms, style, info.grid);
+            self.paint_time_tag(scene, x, time_ms);
         }
         let (index, candle) = bar?;
 
@@ -177,7 +149,7 @@ impl ChartCard {
             } else {
                 self.appearance.style.value_source().value(candle)
             };
-            let centre = Pos2::new(slots.centre((start + index) as f64), scale.y(value));
+            let centre = Pos2::new(scene.x(index), scene.view.scale.y(value));
             if plot.contains(centre) {
                 painter.circle(
                     centre,
@@ -192,69 +164,48 @@ impl ChartCard {
 
     /// Where `level` lies on this chart, with the text its tag carries; `None` when it is out of
     /// sight.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn level_on_screen(
         &self,
+        scene: &Scene,
         level: HoverLevel,
-        plot: Rect,
-        pane_rects: &[Rect],
-        pane_specs: &[PaneSpec],
-        pane_outputs: &[(u64, &Arc<VisualOutput>)],
-        visible: VisibleBars,
-        candles: &[Kline],
-        slot_width: f32,
-        scale: &PriceScale,
-        main_visible: bool,
     ) -> Option<(Area, f32, String)> {
+        let layout = scene.layout;
         match level {
             HoverLevel::Price(price) => {
+                let scale = &scene.view.scale;
                 let y = scale.y(price);
-                (main_visible && plot.y_range().contains(y)).then(|| {
+                (layout.main_visible && layout.plot.y_range().contains(y)).then(|| {
                     let label = scale.tag_label(self.price_format(), price);
                     (Area::Plot, y, label)
                 })
             }
             HoverLevel::Pane { id, value } => {
-                let index = pane_outputs.iter().position(|(pane, _)| *pane == id)?;
-                let pane = *pane_rects.get(index)?;
-                let scale = readable_pane_scale(
-                    pane_outputs[index].1,
-                    visible,
-                    candles,
-                    plot,
-                    pane,
-                    slot_width,
-                    pane_specs.get(index)?.zoom,
-                )?;
-                let y = scale.y(value);
-                pane.y_range().contains(y).then(|| {
-                    let label = pane_tag_label(pane_outputs[index].1, &scale, value);
+                let index = layout
+                    .pane_outputs
+                    .iter()
+                    .position(|(pane, _)| *pane == id)?;
+                let pane = scene.readable_pane(index)?;
+                let y = pane.scale.y(value);
+                pane.rect.y_range().contains(y).then(|| {
+                    let pine = layout.pane_outputs[index].1;
+                    let label = pane_tag_label(pine, &pane.scale, value);
                     (Area::Pane(index), y, label)
                 })
             }
         }
     }
 
-    /// The time `time_ms` on the time axis, at `x`. `rect` is the chart above its script panes.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn paint_time_tag(
-        &self,
-        painter: &egui::Painter,
-        plot: Rect,
-        rect: Rect,
-        x: f32,
-        time_ms: i64,
-        style: &CanvasStyle,
-        grid: Grid,
-    ) {
+    /// The time `time_ms` on the time axis, at `x`.
+    pub(super) fn paint_time_tag(&self, scene: &Scene, x: f32, time_ms: i64) {
+        let layout = scene.layout;
         time_tag::paint(
-            painter,
-            plot,
-            rect,
+            scene.painter,
+            layout.plot,
+            layout.rect,
             x,
-            time_tag::text(time_ms, self.timeframe, grid, moment_format::active()),
+            self.time_text(time_ms, layout.grid),
             theme::color(AppColor::ChartCrosshairTag),
-            style,
+            &layout.style,
         );
     }
 

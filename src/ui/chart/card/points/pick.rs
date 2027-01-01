@@ -66,56 +66,40 @@ impl ChartCard {
     /// Where the asked point is read: the scale of the script's own pane, or of the price chart.
     /// `None` while that is not on screen (hidden or folded): nothing else may stand in for it,
     /// since a level read on another scale is another number.
-    fn pick_surface(&self, layout: &frame::FrameLayout, view: &View) -> Option<Surface> {
+    fn pick_surface(&self, scene: &Scene) -> Option<Surface> {
         let pick = self.setup.pick.as_ref()?;
+        let layout = scene.layout;
         match pick.pane {
             Some(id) => {
                 let index = layout
                     .pane_outputs
                     .iter()
                     .position(|(pane, _)| *pane == id)?;
-                let rect = *layout.pane_rects.get(index)?;
-                let output = layout.pane_outputs[index].1;
                 // A time needs no scale; a price is never read off a placeholder one.
-                let priceless = pick.axes.price().is_some()
-                    && !crate::ui::pine::geometry::pane_has_scale(
-                        output,
-                        view.visible,
-                        &layout.bars[view.start..view.end],
-                    );
-                if !scripts::shows_values(rect) || priceless {
+                let priceless = pick.axes.price().is_some() && !scene.pane_has_values(index);
+                if !scripts::shows_values(layout.pane_rects[index]) || priceless {
                     return None;
                 }
-                let plot = scripts::pane_plot(layout.plot, rect);
-                let scale = scripts::pane_scale(
-                    layout.pane_outputs[index].1,
-                    view.visible,
-                    &layout.bars[view.start..view.end],
-                    plot,
-                    view.slot_width,
-                    layout.pane_specs.get(index)?.zoom,
-                );
-                Some(Surface { rect: plot, scale })
+                let (rect, scale) = scene.pane_surface(index);
+                Some(Surface { rect, scale })
             }
             None => layout.main_visible.then(|| Surface {
                 rect: self.below_header(layout.plot),
-                scale: view.scale.clone(),
+                scale: scene.view.scale.clone(),
             }),
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(in crate::ui::chart::card) fn handle_point_pick(
         &mut self,
         ui: &mut egui::Ui,
         response: &Response,
-        painter: &egui::Painter,
-        layout: &frame::FrameLayout,
-        view: &View,
+        scene: &Scene,
         projection: &Projection,
         magnet: MagnetMode,
         chart_id: u64,
     ) {
+        let (painter, layout) = (scene.painter, scene.layout);
         let Some(pick) = self.setup.pick.clone() else {
             return;
         };
@@ -128,17 +112,17 @@ impl ChartCard {
         if let Some(text) = &pick.prompt
             && prompt::show(ui, chart_id, chart, text)
         {
-            self.setup_events.push(SetupEvent::PromptClosed);
+            self.points.answers.push(SetupEvent::PromptClosed);
         }
         if pick.pane.is_none() {
             paint_pane_hint(painter, layout, &pick);
         }
-        let Some(surface) = self.pick_surface(layout, view) else {
+        let Some(surface) = self.pick_surface(scene) else {
             return;
         };
         for point in &pick.picked {
             // A point is drawn where it was read: a price from the price chart stays there.
-            self.paint_point(painter, &surface, projection, layout, *point);
+            self.paint_point(scene, &surface, projection, *point);
         }
         // A finger leaves the screen with its tap: the click has a place, though nothing hovers.
         let over = if response.clicked() {
@@ -165,7 +149,7 @@ impl ChartCard {
             self.price_format().picked(surface.scale.price(at.y))
         };
         if price.is_finite() {
-            self.setup_events.push(SetupEvent::Picked {
+            self.points.answers.push(SetupEvent::Picked {
                 time_ms: anchor.time_ms,
                 price,
             });

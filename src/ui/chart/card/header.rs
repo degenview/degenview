@@ -10,10 +10,54 @@ const TITLE_ROW: f32 = 2.0 * header_buttons::TITLE_LINE;
 /// How far the star's own margins eat into the row's gaps, on each side of it.
 const STAR_TUCK: f32 = 3.0;
 
+/// How the header was last drawn. Cells: the header only reads the card.
+#[derive(Default)]
+pub(super) struct HeaderState {
+    /// Whether it needed a second row.
+    pub(super) wraps: std::cell::Cell<bool>,
+    /// Where its buttons stood; it is drawn over the plot.
+    pub(super) controls: std::cell::RefCell<Vec<Rect>>,
+}
+
+/// What the title block is drawn from.
+struct Title<'a> {
+    symbol: &'a str,
+    source: DataSource,
+    /// The room its rows have.
+    width: f32,
+    ink: Color32,
+    /// The ink of its pills' words.
+    notice_ink: Color32,
+    /// Says that the chart is replaying.
+    replaying: bool,
+    /// The extended session to name.
+    session: Option<ExtendedSession>,
+    /// The bar's change, longest text first, and its colour.
+    change: Option<(Vec<String>, Color32)>,
+}
+
+/// The words of the title row that fit it.
+struct TitleText {
+    name: String,
+    /// The most the name may take; a longer one is cut short.
+    name_room: f32,
+    context: Option<String>,
+    delay: Option<(DelayMark, Delay)>,
+    change: Option<(String, Color32)>,
+}
+
+/// What the title says of a market that is late.
+struct Delay {
+    /// By how much; nothing for a series that has gone quiet.
+    by: Option<std::time::Duration>,
+    words: String,
+    widths: DelayWidths,
+}
+
 impl ChartCard {
     /// How high the header stands: a second row only where the last one drawn needed it.
     pub fn header_height(&self) -> f32 {
-        if self.header_wraps.get() {
+        if self.header.wraps.get() {
             HEADER_TWO_ROWS
         } else {
             HEADER_HEIGHT
@@ -36,14 +80,11 @@ impl ChartCard {
         drag_id: u64,
     ) {
         let header_width = ui.available_width();
-        let mut controls = self.header_controls.borrow_mut();
+        let mut controls = self.header.controls.borrow_mut();
         controls.clear();
-        // The body sets the card's own copy; the header is drawn from the market it is given.
-        let places = source.quoted_decimals(symbol);
         // The right end holds the cross and little else. A chart alone in its tab has none, except
         // a CoinMarketCap gauge, which nothing else would remove.
         let closable = self.closable || source == DataSource::CoinMarketCap;
-        let corner_end = header_buttons::corner_reach(closable);
         let paper_price = if self.paper.trading_enabled {
             candles
                 .last()
@@ -51,9 +92,59 @@ impl ChartCard {
         } else {
             None
         };
+        let reserved = self.right_end_width(ui, closable, paper_price.as_deref());
+        let title_block_width = (header_width - reserved).max(96.0);
+        // What the title is painted on.
+        let fill = CanvasStyle::resolve(&self.appearance.canvas).fill.head();
+        let ink = theme::text_on(fill);
+        let title = Title {
+            symbol,
+            source,
+            width: title_block_width - 18.0,
+            ink,
+            notice_ink: theme::dimmed_on(ink, fill, 0.7),
+            replaying: replaying && header_width >= 430.0,
+            session: self
+                .shown_extended_quote()
+                .map(|extended| extended.session)
+                .filter(|_| header_width >= 360.0),
+            change: self.change_texts(symbol, source),
+        };
+        ui.allocate_ui_with_layout(
+            Vec2::new(ui.available_width(), self.header_height()),
+            // Top-aligned: what shares the title line is placed on it, however tall the header is.
+            egui::Layout::left_to_right(egui::Align::Min),
+            |ui| {
+                if !self.preview {
+                    controls.push(self.drag_handle(ui, drag_id));
+                }
+                ui.vertical(|ui| {
+                    ui.set_width(title.width);
+                    ui.spacing_mut().item_spacing.y = -3.0;
+                    let row = Vec2::new(title.width, TITLE_ROW);
+                    let along = egui::Layout::left_to_right(egui::Align::Center);
+                    let change_fits = ui
+                        .allocate_ui_with_layout(row, along, |ui| {
+                            let watchlists = (is_favorite, watchlists);
+                            self.title_row(ui, &title, watchlists, action, &mut controls)
+                        })
+                        .inner;
+                    self.second_row(ui, &title, candles, change_fits);
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    self.right_end(ui, closable, paper_price.as_deref(), action, &mut controls);
+                });
+            },
+        );
+    }
+
+    /// What the cross and the trade pills take of the header's right end, with the gaps around
+    /// them.
+    fn right_end_width(&self, ui: &egui::Ui, closable: bool, paper_price: Option<&str>) -> f32 {
+        let corner_end = header_buttons::corner_reach(closable);
         let live_pills = self.live.pills_visible();
-        let reserved = 108.0
-            + paper_price.as_deref().map_or(0.0, |price_text| {
+        108.0
+            + paper_price.map_or(0.0, |price_text| {
                 chart_trading::quick_trade_width(ui, price_text) + 8.0
             })
             + if live_pills {
@@ -72,324 +163,328 @@ impl ChartCard {
                 (self.axis_clearance() - corner_end).max(0.0)
             } else {
                 0.0
-            };
-        let title_block_width = (header_width - reserved).max(96.0);
-        // What the title is painted on.
-        let fill = CanvasStyle::resolve(&self.appearance.canvas).fill.head();
-        let ink = theme::text_on(fill);
-        let notice_ink = theme::dimmed_on(ink, fill, 0.7);
-        let title_content_width = title_block_width - 18.0;
-        let show_replay_badge = replaying && header_width >= 430.0;
-        let session_badge = self
-            .shown_extended_quote()
-            .map(|extended| extended.session)
-            .filter(|_| header_width >= 360.0);
-        // The bar's change, longest first: price and percent where a price difference means
-        // something, and the percent alone where it does not or the room is too tight.
-        let change = self
-            .bar_change
-            .filter(|_| self.appearance.canvas.status_line.bar_change);
-        let priced = !source.is_prediction_market() && source != DataSource::CoinMarketCap;
-        let texts = |change: BarChange| {
-            priced
-                .then(|| {
-                    let pinned = self.appearance.price_format();
-                    change.text(Some(PriceFormat {
-                        decimals: pinned.decimals.or(places),
-                        in_units: source.quoted_in_units(symbol),
-                        ..pinned
-                    }))
-                })
-                .into_iter()
-                .chain([change.text(None)])
-                .collect::<Vec<_>>()
-        };
-        let mut inline_change = None;
-        ui.allocate_ui_with_layout(
-            Vec2::new(ui.available_width(), self.header_height()),
-            // Top-aligned: what shares the title line is placed on it, however tall the header is.
-            egui::Layout::left_to_right(egui::Align::Min),
-            |ui| {
-                if !self.preview {
-                    controls.push(self.drag_handle(ui, drag_id));
-                }
-                ui.vertical(|ui| {
-                    ui.set_width(title_content_width);
-                    ui.spacing_mut().item_spacing.y = -3.0;
-                    let row = Vec2::new(title_content_width, TITLE_ROW);
-                    let along = egui::Layout::left_to_right(egui::Align::Center);
-                    ui.allocate_ui_with_layout(row, along, |ui| {
-                        ui.set_min_height(TITLE_ROW);
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        let (icon_rect, icon_response) =
-                            ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
-                        crate::ui::kit::chart_icon_with_label(
-                            ui,
-                            icon_rect,
-                            symbol,
-                            self.title.as_deref().unwrap_or(symbol),
-                            source,
-                            true,
-                        );
-                        controls.push(icon_response.rect);
-                        if icon_response.settings_tip(source, self.preview).clicked() {
-                            action.settings_requested = source != DataSource::CoinMarketCap;
-                        }
-                        // The star keeps its place however narrow the card: the words make room.
-                        let star_width = if self.preview {
-                            0.0
-                        } else {
-                            ui.spacing().item_spacing.x + header_buttons::SIZE - 2.0 * STAR_TUCK
-                        };
-                        let title_max_width = (title_content_width
-                            - 26.0
-                            - star_width
-                            - if show_replay_badge { 72.0 } else { 0.0 }
-                            - if session_badge.is_some() { 104.0 } else { 0.0 })
-                        .max(20.0);
-                        // What follows the name is dropped step by step (exchange, then
-                        // timeframe) before the name itself is cut short to make room.
-                        let name = self.header_name(symbol, source);
-                        let measure = |ui: &egui::Ui, text: &str, size: f32| {
-                            ui.painter()
-                                .layout_no_wrap(
-                                    text.to_owned(),
-                                    egui::FontId::proportional(size),
-                                    theme::text_primary(),
-                                )
-                                .size()
-                                .x
-                        };
-                        let name_width = measure(ui, &name, 13.0);
-                        let gap = ui.spacing().item_spacing.x;
-                        // The dot is a label of its own, so each part costs a gap.
-                        let dot_width = measure(ui, "·", 12.0) + gap;
-                        let mut contexts = self.header_contexts(source);
-                        // A context costs its dot too.
-                        let context_widths: Vec<f32> = contexts
-                            .iter()
-                            .map(|context| gap + dot_width + measure(ui, context, 12.0))
-                            .collect();
-                        // A late price, or one of the user's series gone quiet, which has no
-                        // letter of its own and is always said in words.
-                        let delayed = self.shown_delay(symbol, source);
-                        let late = delayed.is_some() || self.shown_stale();
-                        let delay = late.then(|| {
-                            let words = delayed.map_or_else(
-                                || tr!("Stale").to_owned(),
-                                crate::model::labels::data_delay,
-                            );
-                            let word_width = gap + crate::ui::kit::title_pill_size(ui, &words).x;
-                            let widths = DelayWidths {
-                                words: word_width,
-                                badge: delayed.map_or(word_width, |_| {
-                                    gap + crate::ui::kit::delay_badge_size(ui).x
-                                }),
-                            };
-                            (delayed, words, widths)
-                        });
-                        let fit = fit_title(
-                            title_max_width - name_width,
-                            &context_widths,
-                            delay.as_ref().map(|(_, _, widths)| *widths),
-                        );
-                        let context = fit.context.map(|index| contexts.swap_remove(index));
-                        let delay_width = match (fit.delay, &delay) {
-                            (Some(DelayMark::Words), Some((_, _, widths))) => widths.words,
-                            (Some(DelayMark::Badge), Some((_, _, widths))) => widths.badge,
-                            _ => 0.0,
-                        };
-                        // The bar's change follows the title where the row holds all of it, and
-                        // else wraps under it, as TradingView's legend does.
-                        let before_change = name_width
-                            + fit.context.map_or(0.0, |index| context_widths[index])
-                            + delay_width;
-                        if let Some(change) = change
-                            && let Some(text) = texts(change).into_iter().next()
-                            && before_change + gap + measure(ui, &text, 12.0) <= title_max_width
-                        {
-                            inline_change = Some((text, change.color));
-                        }
-                        // With nothing but the badge after it, the name leaves it its room.
-                        let name_max_width =
-                            if context.is_some() || fit.delay == Some(DelayMark::Words) {
-                                name_width + 4.0
-                            } else {
-                                (title_max_width - delay_width).max(20.0)
-                            };
-                        let name_response = ui
-                            .scope(|ui| {
-                                ui.set_max_width(name_max_width);
-                                ui.add(
-                                    egui::Label::new(
-                                        egui::RichText::new(name).size(13.0).color(ink),
-                                    )
-                                    .truncate()
-                                    .sense(Sense::click()),
-                                )
-                            })
-                            .inner;
-                        controls.push(name_response.rect);
-                        if name_response.settings_tip(source, self.preview).clicked() {
-                            action.settings_requested = source != DataSource::CoinMarketCap;
-                        }
-                        if let Some(context) = context {
-                            ui.label(
-                                egui::RichText::new("·")
-                                    .size(12.0)
-                                    .color(theme::text_secondary()),
-                            );
-                            ui.label(
-                                egui::RichText::new(context)
-                                    .size(12.0)
-                                    .color(theme::text_secondary()),
-                            );
-                        }
-                        if !self.preview {
-                            ui.add_space(-STAR_TUCK);
-                            let tip = if is_favorite {
-                                tr!("Remove from watchlist")
-                            } else {
-                                tr!("Add to watchlist")
-                            };
-                            let star =
-                                header_buttons::star(ui, is_favorite, ink, tip, watchlists, action);
-                            controls.push(star.rect);
-                            ui.add_space(-STAR_TUCK);
-                        }
-                        match (fit.delay, delay) {
-                            (Some(DelayMark::Badge), Some((Some(delayed), _, _))) => {
-                                crate::ui::kit::delay_badge(ui, delayed);
-                            }
-                            (Some(_), Some((delayed, words, _))) => {
-                                crate::ui::kit::title_pill(
-                                    ui,
-                                    crate::ui::icons::Icon::Clock,
-                                    crate::ui::kit::Tone::Warning.dot(),
-                                    &words,
-                                    notice_ink,
-                                )
-                                .on_hover_text(match delayed {
-                                    Some(_) => tr!("Data is delayed"),
-                                    None => tr!("No new data for longer than expected"),
-                                });
-                            }
-                            _ => {}
-                        }
-                        if show_replay_badge {
-                            crate::ui::kit::title_pill(
-                                ui,
-                                crate::ui::icons::Icon::ClockArrow,
-                                theme::REPLAY,
-                                tr!("Replay"),
-                                notice_ink,
-                            )
-                            .on_hover_text(tr!("Historical replay"));
-                        }
-                        if let Some(session) = session_badge {
-                            session_pill(ui, session, notice_ink);
-                        }
-                        if let Some((text, color)) = &inline_change {
-                            ui.label(egui::RichText::new(text).size(12.0).color(*color));
-                        }
-                    });
-                    // A second row only for what the first has no room for: the change, or the
-                    // value of an index series, written on its 0–100 scale. A gauge card writes
-                    // its reading itself.
-                    let index = candles
-                        .last()
-                        .filter(|_| {
-                            source == DataSource::CoinMarketCap
-                                && !body::draws_gauge(symbol, source)
-                        })
-                        .map(|last| format!("{:.0} / 100", last.close));
-                    let wrapped = change
-                        .filter(|_| inline_change.is_none())
-                        .and_then(|change| {
-                            let fits = |text: &String| {
-                                ui.painter()
-                                    .layout_no_wrap(
-                                        text.clone(),
-                                        egui::FontId::proportional(11.0),
-                                        change.color,
-                                    )
-                                    .size()
-                                    .x
-                                    <= title_content_width
-                            };
-                            texts(change)
-                                .into_iter()
-                                .find(fits)
-                                .map(|text| (text, change.color))
-                        });
-                    self.header_wraps.set(index.is_some() || wrapped.is_some());
-                    if self.header_wraps.get() {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            if let Some(index) = index {
-                                ui.label(
-                                    egui::RichText::new(index)
-                                        .size(11.0)
-                                        .color(theme::text_secondary()),
-                                );
-                            }
-                            if let Some((text, color)) = wrapped {
-                                ui.label(egui::RichText::new(text).color(color).size(11.0));
-                            }
-                        });
-                    }
-                });
+            }
+    }
 
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if let Some(cross) = header_buttons::corner(ui, closable) {
-                        controls.push(cross.rect);
-                        action.remove_requested |= cross.clicked();
-                    }
-                    if paper_price.is_some() || self.live.pills_visible() {
-                        // The header is drawn over the plot, so the pills would cover the price
-                        // axis: move them left until they end a gap before it.
-                        let used = ui.max_rect().right() - ui.cursor().max.x;
-                        let missing = self.axis_clearance() - used;
-                        if missing > 0.0 {
-                            ui.add_space(missing);
-                        }
-                    }
-                    if let Some(price_text) = &paper_price
-                        && let Some(side) = pills_on_title_line(
-                            ui,
-                            chart_trading::quick_trade_width(ui, price_text),
-                            &mut controls,
-                            |ui| chart_trading::quick_trade_buttons(ui, price_text),
-                        )
-                    {
-                        action.quick_trade = Some(side);
-                    }
-                    if let Some(entry) = self.live.order_entry
-                        // Live pills: the broker's own bid and ask, never the chart's last price.
-                        && let Some(side) = pills_on_title_line(
-                            ui,
-                            crate::ui::broker::chart_trading::quick_trade_width(
-                                ui,
-                                self.live.bid.as_deref(),
-                                self.live.ask.as_deref(),
-                            ),
-                            &mut controls,
-                            |ui| {
-                                crate::ui::broker::chart_trading::quick_trade_buttons(
-                                    ui,
-                                    &self.live.broker_name,
-                                    self.live.bid.as_deref(),
-                                    self.live.ask.as_deref(),
-                                    entry,
-                                )
-                            },
-                        )
-                    {
-                        action.live_trade = Some(side);
-                    }
-                });
-            },
+    /// The bar's change as the header may write it, longest first, and its colour: price and
+    /// percent where a price difference means something, and the percent alone where it does not
+    /// or the room is too tight.
+    fn change_texts(&self, symbol: &str, source: DataSource) -> Option<(Vec<String>, Color32)> {
+        let change = self
+            .last
+            .bar_change
+            .filter(|_| self.appearance.canvas.status_line.bar_change)?;
+        let mut texts = Vec::new();
+        if !source.is_prediction_market() && source != DataSource::CoinMarketCap {
+            let pinned = self.appearance.price_format();
+            texts.push(change.text(Some(PriceFormat {
+                // The body sets the card's own copy; the header is drawn from the market it is
+                // given.
+                decimals: pinned.decimals.or(source.quoted_decimals(symbol)),
+                in_units: source.quoted_in_units(symbol),
+                ..pinned
+            })));
+        }
+        texts.push(change.text(None));
+        Some((texts, change.color))
+    }
+
+    /// The market's icon and name, and on their line whatever of the rest there is room for.
+    /// Returns whether the bar's change is there too.
+    fn title_row(
+        &self,
+        ui: &mut egui::Ui,
+        title: &Title,
+        (is_favorite, watchlists): (bool, &[WatchlistMembership]),
+        action: &mut ChartCardAction,
+        controls: &mut Vec<Rect>,
+    ) -> bool {
+        let (symbol, source) = (title.symbol, title.source);
+        ui.set_min_height(TITLE_ROW);
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let (icon_rect, icon_response) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
+        crate::ui::kit::chart_icon_with_label(
+            ui,
+            icon_rect,
+            symbol,
+            self.title.as_deref().unwrap_or(symbol),
+            source,
+            true,
         );
+        controls.push(icon_response.rect);
+        if icon_response.settings_tip(source, self.preview).clicked() {
+            action.settings_requested = source != DataSource::CoinMarketCap;
+        }
+        let text = self.title_text(ui, title);
+        let name_response = ui
+            .scope(|ui| {
+                ui.set_max_width(text.name_room);
+                ui.add(
+                    egui::Label::new(egui::RichText::new(&text.name).size(13.0).color(title.ink))
+                        .truncate()
+                        .sense(Sense::click()),
+                )
+            })
+            .inner;
+        controls.push(name_response.rect);
+        if name_response.settings_tip(source, self.preview).clicked() {
+            action.settings_requested = source != DataSource::CoinMarketCap;
+        }
+        if let Some(context) = &text.context {
+            ui.label(
+                egui::RichText::new("·")
+                    .size(12.0)
+                    .color(theme::text_secondary()),
+            );
+            ui.label(
+                egui::RichText::new(context)
+                    .size(12.0)
+                    .color(theme::text_secondary()),
+            );
+        }
+        if !self.preview {
+            ui.add_space(-STAR_TUCK);
+            let tip = if is_favorite {
+                tr!("Remove from watchlist")
+            } else {
+                tr!("Add to watchlist")
+            };
+            let star = header_buttons::star(ui, is_favorite, title.ink, tip, watchlists, action);
+            controls.push(star.rect);
+            ui.add_space(-STAR_TUCK);
+        }
+        match &text.delay {
+            Some((DelayMark::Badge, Delay { by: Some(by), .. })) => {
+                crate::ui::kit::delay_badge(ui, *by);
+            }
+            Some((_, delay)) => {
+                crate::ui::kit::title_pill(
+                    ui,
+                    crate::ui::icons::Icon::Clock,
+                    crate::ui::kit::Tone::Warning.dot(),
+                    &delay.words,
+                    title.notice_ink,
+                )
+                .on_hover_text(match delay.by {
+                    Some(_) => tr!("Data is delayed"),
+                    None => tr!("No new data for longer than expected"),
+                });
+            }
+            None => {}
+        }
+        if title.replaying {
+            crate::ui::kit::title_pill(
+                ui,
+                crate::ui::icons::Icon::ClockArrow,
+                theme::REPLAY,
+                tr!("Replay"),
+                title.notice_ink,
+            )
+            .on_hover_text(tr!("Historical replay"));
+        }
+        if let Some(session) = title.session {
+            session_pill(ui, session, title.notice_ink);
+        }
+        if let Some((change, color)) = &text.change {
+            ui.label(egui::RichText::new(change).size(12.0).color(*color));
+        }
+        text.change.is_some()
+    }
+
+    /// Fits the words of the title row into the room it has.
+    fn title_text(&self, ui: &egui::Ui, title: &Title) -> TitleText {
+        let (symbol, source) = (title.symbol, title.source);
+        // The star keeps its place however narrow the card: the words make room.
+        let star_width = if self.preview {
+            0.0
+        } else {
+            ui.spacing().item_spacing.x + header_buttons::SIZE - 2.0 * STAR_TUCK
+        };
+        let title_max_width = (title.width
+            - 26.0
+            - star_width
+            - if title.replaying { 72.0 } else { 0.0 }
+            - if title.session.is_some() { 104.0 } else { 0.0 })
+        .max(20.0);
+        // What follows the name is dropped step by step (exchange, then
+        // timeframe) before the name itself is cut short to make room.
+        let name = self.header_name(symbol, source);
+        let measure = |text: &str, size: f32| {
+            ui.painter()
+                .layout_no_wrap(
+                    text.to_owned(),
+                    egui::FontId::proportional(size),
+                    theme::text_primary(),
+                )
+                .size()
+                .x
+        };
+        let name_width = measure(&name, 13.0);
+        let gap = ui.spacing().item_spacing.x;
+        // The dot is a label of its own, so each part costs a gap.
+        let dot_width = measure("·", 12.0) + gap;
+        let mut contexts = self.header_contexts(source);
+        // A context costs its dot too.
+        let context_widths: Vec<f32> = contexts
+            .iter()
+            .map(|context| gap + dot_width + measure(context, 12.0))
+            .collect();
+        let delay = self.delay(ui, symbol, source);
+        let fit = fit_title(
+            title_max_width - name_width,
+            &context_widths,
+            delay.as_ref().map(|delay| delay.widths),
+        );
+        let context = fit.context.map(|index| contexts.swap_remove(index));
+        let delay = fit.delay.zip(delay);
+        let delay_width = match &delay {
+            Some((DelayMark::Words, delay)) => delay.widths.words,
+            Some((DelayMark::Badge, delay)) => delay.widths.badge,
+            None => 0.0,
+        };
+        // The bar's change follows the title where the row holds all of it, and else wraps under
+        // it, as TradingView's legend does.
+        let before_change =
+            name_width + fit.context.map_or(0.0, |index| context_widths[index]) + delay_width;
+        let change = title
+            .change
+            .as_ref()
+            .and_then(|(texts, color)| Some((texts.first()?.clone(), *color)))
+            .filter(|(text, _)| before_change + gap + measure(text, 12.0) <= title_max_width);
+        // With nothing but the badge after it, the name leaves it its room.
+        let name_room = if context.is_some() || fit.delay == Some(DelayMark::Words) {
+            name_width + 4.0
+        } else {
+            (title_max_width - delay_width).max(20.0)
+        };
+        TitleText {
+            name,
+            name_room,
+            context,
+            delay,
+            change,
+        }
+    }
+
+    /// A late price, or one of the user's series gone quiet, which has no letter of its own and
+    /// is always said in words.
+    fn delay(&self, ui: &egui::Ui, symbol: &str, source: DataSource) -> Option<Delay> {
+        let by = self.shown_delay(symbol, source);
+        if by.is_none() && !self.shown_stale() {
+            return None;
+        }
+        let words = by.map_or_else(|| tr!("Stale").to_owned(), crate::model::labels::data_delay);
+        let gap = ui.spacing().item_spacing.x;
+        let word_width = gap + crate::ui::kit::title_pill_size(ui, &words).x;
+        let badge = by.map_or(word_width, |_| gap + crate::ui::kit::delay_badge_size(ui).x);
+        Some(Delay {
+            by,
+            words,
+            widths: DelayWidths {
+                words: word_width,
+                badge,
+            },
+        })
+    }
+
+    /// A second row only for what the first has no room for: the change, or the value of an index
+    /// series, written on its 0–100 scale. A gauge card writes its reading itself.
+    fn second_row(&self, ui: &mut egui::Ui, title: &Title, candles: &[Kline], change_shown: bool) {
+        let index = candles
+            .last()
+            .filter(|_| {
+                title.source == DataSource::CoinMarketCap
+                    && !body::draws_gauge(title.symbol, title.source)
+            })
+            .map(|last| format!("{:.0} / 100", last.close));
+        let wrapped = title
+            .change
+            .as_ref()
+            .filter(|_| !change_shown)
+            .and_then(|(texts, color)| {
+                let fits = |text: &&String| {
+                    ui.painter()
+                        .layout_no_wrap((*text).clone(), egui::FontId::proportional(11.0), *color)
+                        .size()
+                        .x
+                        <= title.width
+                };
+                texts.iter().find(fits).map(|text| (text, *color))
+            });
+        self.header.wraps.set(index.is_some() || wrapped.is_some());
+        if !self.header.wraps.get() {
+            return;
+        }
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            if let Some(index) = index {
+                ui.label(
+                    egui::RichText::new(index)
+                        .size(11.0)
+                        .color(theme::text_secondary()),
+                );
+            }
+            if let Some((text, color)) = wrapped {
+                ui.label(egui::RichText::new(text).color(color).size(11.0));
+            }
+        });
+    }
+
+    /// The header's right end, from the corner inwards: the cross, then the trade pills.
+    fn right_end(
+        &self,
+        ui: &mut egui::Ui,
+        closable: bool,
+        paper_price: Option<&str>,
+        action: &mut ChartCardAction,
+        controls: &mut Vec<Rect>,
+    ) {
+        if let Some(cross) = header_buttons::corner(ui, closable) {
+            controls.push(cross.rect);
+            action.remove_requested |= cross.clicked();
+        }
+        if paper_price.is_some() || self.live.pills_visible() {
+            // The header is drawn over the plot, so the pills would cover the price
+            // axis: move them left until they end a gap before it.
+            let used = ui.max_rect().right() - ui.cursor().max.x;
+            let missing = self.axis_clearance() - used;
+            if missing > 0.0 {
+                ui.add_space(missing);
+            }
+        }
+        if let Some(price_text) = paper_price
+            && let Some(side) = pills_on_title_line(
+                ui,
+                chart_trading::quick_trade_width(ui, price_text),
+                controls,
+                |ui| chart_trading::quick_trade_buttons(ui, price_text),
+            )
+        {
+            action.quick_trade = Some(side);
+        }
+        if let Some(entry) = self.live.order_entry
+            // Live pills: the broker's own bid and ask, never the chart's last price.
+            && let Some(side) = pills_on_title_line(
+                ui,
+                crate::ui::broker::chart_trading::quick_trade_width(
+                    ui,
+                    self.live.bid.as_deref(),
+                    self.live.ask.as_deref(),
+                ),
+                controls,
+                |ui| {
+                    crate::ui::broker::chart_trading::quick_trade_buttons(
+                        ui,
+                        &self.live.broker_name,
+                        self.live.bid.as_deref(),
+                        self.live.ask.as_deref(),
+                        entry,
+                    )
+                },
+            )
+        {
+            action.live_trade = Some(side);
+        }
     }
 }
 
@@ -419,17 +514,17 @@ impl ChartCard {
     /// Where the header's buttons stood last frame, for tests that hover them.
     #[cfg(test)]
     pub fn header_control_rects(&self) -> Vec<Rect> {
-        self.header_controls.borrow().clone()
+        self.header.controls.borrow().clone()
     }
 
     /// Whether the pointer is on a button over the plot, other than the legend's and the overlay
     /// card's, which answer for themselves.
     pub(super) fn control_has_pointer(&self, ctx: &egui::Context) -> bool {
         ctx.pointer_latest_pos().is_some_and(|at| {
-            let header = self.header_controls.borrow();
+            let header = self.header.controls.borrow();
             header
                 .iter()
-                .chain(&self.plot_controls)
+                .chain(&self.last.plot_controls)
                 .any(|rect| rect.contains(at))
         })
     }
@@ -437,8 +532,8 @@ impl ChartCard {
     /// How far from the header's right edge the trade pills must end: the price axis the header is
     /// drawn over, and a gap. Zero before a plot has been drawn, which leaves the pills at the corner.
     fn axis_clearance(&self) -> f32 {
-        if self.axis_width > 0.0 {
-            self.axis_width + AXIS_GAP
+        if self.last.axis_width > 0.0 {
+            self.last.axis_width + AXIS_GAP
         } else {
             0.0
         }
