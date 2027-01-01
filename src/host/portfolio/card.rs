@@ -18,15 +18,15 @@ use crate::model::portfolio::{Portfolio, PortfolioAsset, PortfolioLedgerSnapshot
 use crate::service::portfolio::history::{IntradayFeed, IntradayRequest};
 use crate::service::portfolio::performers::{MoveRequest, PerformerFeed};
 use crate::service::portfolio::quotes::PortfolioQuoteFeed;
+use crate::service::watchlist_quotes::QuoteOwner;
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// Quote-demand owners for cards, clear of tab ids, `alert_editor::quote_owner` and the alert
-/// runtime's own.
-static NEXT_OWNER: AtomicU64 = AtomicU64::new(1 << 61);
+/// Numbers the cards, each a quote-demand owner of its own.
+static NEXT_CARD: AtomicU64 = AtomicU64::new(0);
 
 /// What every workspace needs to show portfolio cards; cheap to clone.
 #[derive(Clone)]
@@ -60,7 +60,7 @@ impl PortfolioCardEnv {
 
     pub fn runtime(&self) -> CardRuntime {
         CardRuntime {
-            owner: NEXT_OWNER.fetch_add(1, Ordering::Relaxed),
+            owner: QuoteOwner::PortfolioCard(NEXT_CARD.fetch_add(1, Ordering::Relaxed)).id(),
             feed: self.quotes.sibling(),
             intraday: IntradayFeed::default(),
         }

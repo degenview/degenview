@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Paper orders are now watched and filled whichever tab is in front, with or without a chart of their market. Before, they stood still while that chart was hidden.",
+      "de": "Paper-Trading-Orders werden jetzt überwacht und ausgeführt, egal welcher Tab vorne ist, mit oder ohne Chart ihres Markts. Bisher ruhten sie, solange dieser Chart verborgen war.",
+      "es": "Las órdenes de trading simulado ahora se vigilan y se ejecutan sea cual sea la pestaña que esté delante, con o sin un gráfico de su mercado. Antes se quedaban paradas mientras ese gráfico estaba oculto.",
+      "hi": "पेपर ट्रेडिंग के ऑर्डर पर अब नज़र रखी जाती है और वे पूरे होते हैं, चाहे कोई भी टैब सामने हो और उनके मार्केट का चार्ट खुला हो या नहीं। पहले उस चार्ट के छिपे रहने पर वे रुके रहते थे।",
+      "pl": "Zlecenia w handlu symulowanym są teraz śledzone i realizowane bez względu na to, która zakładka jest na wierzchu, z wykresem ich rynku lub bez niego. Wcześniej stały w miejscu, gdy ten wykres był ukryty.",
+      "ru": "Ордера в демо-торговле теперь отслеживаются и исполняются независимо от того, какая вкладка открыта и есть ли график их рынка. Раньше они стояли на месте, пока этот график был скрыт.",
+      "zh": "现在无论哪个标签页在前台、是否打开其市场的图表，模拟交易的订单都会被持续跟踪并成交。以前，只要该图表被隐藏，订单就会停滞。",
+      "zh-Hant": "現在無論哪個分頁在前景、是否開啟其市場的圖表，模擬交易的委託單都會持續受到追蹤並成交。以前，只要該圖表被隱藏，委託單就會停滯。"
+    }
+  }
+]

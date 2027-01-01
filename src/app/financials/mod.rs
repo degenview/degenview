@@ -5,7 +5,7 @@ use crate::clock::now_ms;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::i18n::tr;
 use crate::model::chart::events::new_york;
-use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
+use crate::service::watchlist_quotes::{QuoteOwner, WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::ui::fundamentals::financials::{self, FinancialsState, Input, Place};
 use degenview_fundamentals::{Part, Priority};
 use degenview_market_core::InstrumentId;
@@ -13,8 +13,7 @@ use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 
-/// The quote-demand owner of this window, clear of the tabs', sidebars' and alerts'.
-const QUOTE_OWNER: u64 = 1 << 59;
+const QUOTE_OWNER: u64 = QuoteOwner::Financials.id();
 
 /// Asks for `instrument`'s quote while the window draws, and for its next frame: the quote's lease
 /// lapses unless the window keeps drawing.

@@ -33,6 +33,7 @@ use crate::i18n::{tr, tr_n};
 use crate::model::portfolio::Portfolio;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::quote::WatchlistQuote;
+use crate::service::watchlist_quotes::QuoteOwner;
 use crate::service::{self};
 use crate::store::SharedStore;
 use crate::ui::icons::Icon;
@@ -216,16 +217,15 @@ pub struct Env<'a> {
     pub in_list: &'a [InstrumentId],
 }
 
-/// The quote-demand owner of the picker in tab `tab`: clear of the sidebar's (the tab id), the
-/// alert sheet's (`1 << 62`) and the alert runtime's.
+/// The quote-demand owner of the picker in tab `tab`.
 pub fn quote_owner(tab: u64) -> u64 {
-    (1 << 61) + tab
+    QuoteOwner::SymbolPicker(tab).id()
 }
 
 /// A quote-demand owner for each picker that prices a script's market: it has no tab of its own.
 fn next_script_quote_owner() -> u64 {
-    static NEXT: AtomicU64 = AtomicU64::new(1 << 56);
-    NEXT.fetch_add(1, Ordering::Relaxed)
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    QuoteOwner::ScriptPicker(NEXT.fetch_add(1, Ordering::Relaxed)).id()
 }
 
 pub struct SymbolPicker {

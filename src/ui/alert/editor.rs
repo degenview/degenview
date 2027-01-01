@@ -11,7 +11,7 @@ use crate::model::alert::{
 };
 use crate::model::webhook::WebhookEndpoint;
 use crate::service::sound::{Sounder, SystemSounder};
-use crate::service::watchlist_quotes::WatchlistQuoteBook;
+use crate::service::watchlist_quotes::{QuoteOwner, WatchlistQuoteBook};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, SEMIBOLD, size};
 use crate::ui::{theme, webhook::picker};
@@ -49,14 +49,13 @@ impl PriceAlertEditorState {
 
 // MARK: View
 
-/// Quote-demand owner for a sheet open in tab `tab`, clear of the tab ids the watchlist
-/// sidebars use and of the alert runtime's own owner.
+/// Quote-demand owner for a sheet open in tab `tab`.
 pub fn quote_owner(tab: u64) -> u64 {
-    (1 << 62) + tab
+    QuoteOwner::AlertSheet(tab).id()
 }
 
 /// Quote-demand owner for the sheet the Alerts window hosts (Edit).
-pub const ALERTS_WINDOW_QUOTE_OWNER: u64 = u64::MAX - 2;
+pub const ALERTS_WINDOW_QUOTE_OWNER: u64 = QuoteOwner::AlertsWindow.id();
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PriceAlertEditorOutcome {

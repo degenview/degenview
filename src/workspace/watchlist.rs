@@ -9,6 +9,7 @@ use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{EntryId, WatchlistError, WatchlistInstrument, WatchlistNotice};
 use crate::service::notify::Notify;
 use crate::service::system::file_dialog;
+use crate::service::watchlist_quotes::QuoteOwner;
 use crate::service::work_queue::{self, Pending};
 use crate::ui::fundamentals::financials::Place;
 use crate::ui::watchlist::sidebar::{
@@ -250,12 +251,13 @@ impl ChartWorkspace {
             (actions, selected)
         };
         // Only the rows on screen ask for prices, not every list in the library.
+        let owner = QuoteOwner::Tab(self.id).id();
         self.quote_coordinator.set_sidebar_demand(
-            self.id,
+            owner,
             self.watchlist_pane.sidebar.quote_demand().to_vec(),
             true,
         );
-        self.quote_coordinator.set_sidebar_focus(self.id, selected);
+        self.quote_coordinator.set_sidebar_focus(owner, selected);
         let repaint = Notify::from(ctx);
         let arrived: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.notify());
         crate::service::month_trends().request(
@@ -272,9 +274,10 @@ impl ChartWorkspace {
     /// Closing the sidebar stops its quote demand at once; a background tab or a covered
     /// window never reaches here and is covered by the demand's lease.
     pub(super) fn suspend_watchlist_demand(&self) {
+        let owner = QuoteOwner::Tab(self.id).id();
         self.quote_coordinator
-            .set_sidebar_demand(self.id, Vec::new(), false);
-        self.quote_coordinator.set_sidebar_focus(self.id, None);
+            .set_sidebar_demand(owner, Vec::new(), false);
+        self.quote_coordinator.set_sidebar_focus(owner, None);
     }
 
     fn apply_watchlist_actions(&mut self, actions: Vec<WatchlistAction>, ctx: &egui::Context) {

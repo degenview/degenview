@@ -1,14 +1,13 @@
 //! The extended-hours price of the workspace's stock charts, from the watchlist quote book.
 
 use super::super::*;
+use crate::service::watchlist_quotes::QuoteOwner;
 use degenview_market_core::market::quote::ExtendedQuote;
 use degenview_market_core::market::session;
 
-/// The quote-demand owner of workspace `workspace_id`'s stock charts: clear of the sidebar's (the
-/// tab id) and of the market states (`1 << 57`), the paper pricing (`1 << 60`), the symbol picker
-/// (`1 << 61`) and the alert sheet (`1 << 62`).
+/// The quote-demand owner of workspace `workspace_id`'s stock charts.
 pub(in crate::workspace) fn extended_quote_owner(workspace_id: u64) -> u64 {
-    (1 << 58) + workspace_id
+    QuoteOwner::ExtendedHours(workspace_id).id()
 }
 
 impl ChartWorkspace {
