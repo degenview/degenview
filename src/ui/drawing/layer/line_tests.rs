@@ -221,7 +221,10 @@ fn a_crossline_is_two_lines_through_one_handle() {
 #[test]
 fn a_trend_angle_is_read_from_its_left_end() {
     let screen = built(Tool::TrendAngle, &[at(3, 110.0), at(1, 100.0)]);
-    let mark = screen.angle.expect("an angle mark");
+    let mark = screen
+        .line()
+        .and_then(|line| line.angle)
+        .expect("an angle mark");
     assert!(
         near(mark.origin, pos2(150.0, 200.0)),
         "left end: {:?}",
@@ -561,7 +564,10 @@ fn a_regression_is_fitted_to_the_bars_between_its_anchors() {
         near(upper[0], base[0]),
         "no deviation, so the bands lie on the line"
     );
-    let readout = screen.readout.as_ref().expect("Pearson's R");
+    let readout = screen
+        .line()
+        .and_then(|line| line.readout.as_ref())
+        .expect("Pearson's R");
     assert_eq!(readout.text, "Pearson's R: 1.00");
     // The handles are on the line at the anchors' bars.
     assert!(near(screen.handles[0].pos, pos2(50.0, 200.0)));
@@ -619,7 +625,7 @@ fn a_regression_over_one_bar_has_nothing_to_fit() {
         Tool::RegressionTrend.default_style(),
         &rising(),
     );
-    assert!(screen.styled.is_empty() && screen.readout.is_none());
+    assert!(screen.styled.is_empty() && screen.line().is_none());
     assert_eq!(screen.handles.len(), 2, "still there to be moved");
 }
 

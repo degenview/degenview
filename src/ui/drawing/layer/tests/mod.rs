@@ -1236,7 +1236,7 @@ fn body_point(screen: &Screen, avoid: Option<Rect>) -> Pos2 {
         return point;
     }
     // A table's borders resize its rows and columns: its body is the inside of a cell.
-    if !screen.dividers.is_empty() {
+    if screen.table().is_some() {
         let rect = screen.hit[0];
         for (fx, fy) in [(0.3, 0.3), (0.5, 0.5), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7)] {
             let point = rect.min + rect.size() * vec2(fx, fy);
@@ -2799,7 +2799,7 @@ fn the_text_of_a_shape_is_still_edited_in_the_dialog_not_in_place() {
         rig.settle();
         assert!(!rig.last().edits_text_in_place(), "{tool:?}");
         assert!(
-            rig.layer.text_boxes.is_empty(),
+            rig.layer.painted.values().all(|words| words.text.is_none()),
             "{tool:?} offers no invitation"
         );
         let id = rig.last().id();
@@ -2833,7 +2833,7 @@ fn text_that_scrolled_out_of_the_plot_is_not_clickable_where_it_was() {
     rig.scale.minimum += 400.0;
     rig.scale.maximum += 400.0;
     rig.settle();
-    assert!(!rig.layer.text_boxes.contains_key(&id));
+    assert!(rig.layer.text_box(id).is_none());
     rig.click(place);
     assert!(!rig.layer.is_editing_text());
 }
@@ -2887,7 +2887,7 @@ fn line_awaiting_text() -> (Rig, u64) {
 
 /// Where the text place of drawing `id` is, as the painter last laid it out.
 fn text_place(rig: &Rig, id: u64) -> Pos2 {
-    rig.layer.text_boxes.get(&id).expect("a text place").center
+    rig.layer.text_box(id).expect("a text place").center
 }
 
 /// Types `text` into the editor that is open and presses Return.
@@ -3038,7 +3038,7 @@ fn a_locked_line_offers_no_text_and_a_drawing_that_cannot_hold_text_none() {
     rig.tool = Tool::Cursor;
     rig.selected = vec![rig.last().id()];
     rig.settle();
-    assert!(rig.layer.text_boxes.is_empty());
+    assert!(rig.layer.painted.values().all(|words| words.text.is_none()));
     assert!(!rig.last().edits_text_in_place());
 }
 

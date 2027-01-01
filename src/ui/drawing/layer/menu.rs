@@ -124,7 +124,7 @@ impl DrawingLayer {
             && matches!(drawing.geometry(), Some(Geometry::Table(_)))
             && let Some((row, column)) = self
                 .screen(drawing, proj)
-                .and_then(|screen| screen.grid.as_ref()?.cell_at(point))
+                .and_then(|screen| screen.table()?.grid.cell_at(point))
         {
             self.table_cell = Some((hit.id, row, column));
         }

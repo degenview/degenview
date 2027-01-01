@@ -7,6 +7,7 @@
 //! gesture); its [`Caps`](crate::model::Caps) say which style controls it has. Nothing below
 //! branches on the tool for pointer handling.
 
+mod arrow_shapes;
 mod content;
 mod draw;
 mod edit;
@@ -14,9 +15,11 @@ mod erase;
 mod fib_shapes;
 #[cfg(test)]
 mod fib_tests;
+mod figure_shapes;
 mod forecast_shapes;
 #[cfg(test)]
 mod forecast_tests;
+mod freehand_shapes;
 mod gann_shapes;
 #[cfg(test)]
 mod gann_tests;
@@ -549,11 +552,8 @@ pub(in crate::ui) struct DrawingLayer {
     /// The pane (`None`: the price plot) a gesture, measurement or sweep began on: it stays on
     /// that pane until it ends, wherever the pointer goes.
     engaged: Option<Option<u64>>,
-    /// Where each drawing's text was laid out last frame, for finding it with a click.
-    text_boxes: HashMap<u64, draw::TextBox>,
-    /// Where each drawing's labels and statistics were last painted. They pick the drawing too,
-    /// and like its text only the painter can size them.
-    plates: HashMap<u64, Vec<Rect>>,
+    /// Where each drawing's text and labels were last painted, for finding them with a click.
+    painted: HashMap<u64, draw::Painted>,
     /// The axis tags of the drawings painted this frame, for the frame's label pass.
     tags: Vec<(Option<u64>, shape::Tag)>,
     /// What the selected drawing covers of the axes, as painted this frame.
@@ -1484,7 +1484,7 @@ impl DrawingLayer {
         let on_note = was_open
             && self
                 .screen(pin, proj)
-                .and_then(|screen| screen.popup.as_ref().map(|popup| popup.rect))
+                .and_then(|screen| screen.popup().map(|popup| popup.rect))
                 .is_some_and(|rect| rect.contains(point));
         self.open_notes.clear();
         if was_open == on_note {

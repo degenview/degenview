@@ -5,13 +5,19 @@
 
 use super::Projection;
 use super::draw::TEXT_PAD;
-use super::edit::Part;
-use super::shape::{HandleSpot, Popup, Screen, Styled, TextPlace};
+use super::edit::{BoxHandle, Part};
+use super::shape::{
+    CardDraw, HandleSpot, NoteParts, Own, PictureDraw, Popup, Screen, Styled, TextPlace,
+    box_handles,
+};
 use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::{Anchor, AnnotationKind, Geometry, LeaderKind};
+use crate::ui::chart::series;
+use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::geometry::annotation as shapes;
 use eframe::egui::{Pos2, Vec2, pos2, vec2};
+use std::sync::Arc;
 
 /// What an empty box measures, so it still has a size to see and to click.
 const PLACEHOLDER: &str = "Text";
@@ -50,32 +56,16 @@ pub(super) fn project(
     screen.finish(6.0)
 }
 
-fn anchor_handle(pos: Pos2) -> HandleSpot {
-    HandleSpot {
-        part: Part::Anchor(0),
-        pos,
-        control: false,
-        side: false,
-    }
-}
-
 /// The handle that moves a label: the second anchor, by the pointer's travel.
 fn label_handle(pos: Pos2) -> HandleSpot {
-    HandleSpot {
-        part: Part::Label,
-        pos,
-        control: true,
-        side: false,
-    }
+    HandleSpot::control(Part::Label, pos)
 }
 
 /// The handle that drags a box's width, on the middle of its right edge.
 fn width_handle(rect: eframe::egui::Rect) -> HandleSpot {
     HandleSpot {
-        part: Part::Width,
-        pos: rect.right_center(),
-        control: true,
         side: true,
+        ..HandleSpot::control(Part::Width, rect.right_center())
     }
 }
 
@@ -134,7 +124,7 @@ fn text_box(style: &DrawingStyle, text: &str, proj: &Projection, at: Pos2) -> Sc
     let size = dimensions(proj, text, style, wrapping(style));
     let rect = eframe::egui::Rect::from_min_size(at, size);
     let mut screen = boxed(shapes::bubble(rect, BOX_CORNER, None, 0.0), rect);
-    screen.handles = vec![anchor_handle(at), width_handle(rect)];
+    screen.handles = vec![HandleSpot::anchor(0, at), width_handle(rect)];
     screen
 }
 
@@ -144,7 +134,7 @@ fn comment(style: &DrawingStyle, text: &str, proj: &Projection, at: Pos2) -> Scr
     let rect = shapes::comment_rect(at, size);
     let outline = shapes::bubble(rect, BUBBLE_CORNER, Some(at), shapes::COMMENT_TAIL);
     let mut screen = boxed(outline, rect);
-    screen.handles = vec![anchor_handle(at), width_handle(rect)];
+    screen.handles = vec![HandleSpot::anchor(0, at), width_handle(rect)];
     screen
 }
 
@@ -157,8 +147,11 @@ fn price_label(style: &DrawingStyle, proj: &Projection, at: Pos2, stored: Anchor
     let rect = shapes::price_label_rect(at, size);
     let outline = shapes::bubble(rect, TAG_CORNER, Some(at), shapes::PRICE_LABEL_TAIL);
     let mut screen = boxed(outline, rect);
-    screen.heading = Some(price);
-    screen.handles = vec![anchor_handle(at)];
+    screen.own = Own::Note(NoteParts {
+        heading: Some(price),
+        ..NoteParts::default()
+    });
+    screen.handles = vec![HandleSpot::anchor(0, at)];
     screen
 }
 
@@ -228,8 +221,11 @@ fn leader(
             screen
         }
     };
-    screen.heading = heading;
-    screen.handles = vec![anchor_handle(at), label_handle(rect.center_top())];
+    screen.own = Own::Note(NoteParts {
+        heading,
+        ..NoteParts::default()
+    });
+    screen.handles = vec![HandleSpot::anchor(0, at), label_handle(rect.center_top())];
     // Dragging the width turns wrapping on, so a box that does not wrap has the handle too.
     if kind != LeaderKind::PriceNote {
         screen.handles.push(width_handle(rect));
@@ -267,11 +263,14 @@ fn signpost(style: &DrawingStyle, text: &str, proj: &Projection, at: Pos2, label
     });
     if style.emoji_shown {
         screen.discs.push((at, marker, style.emoji_fill));
-        screen.glyph = Some((at, style.emoji.glyph(), marker * 1.35));
+        screen.own = Own::Note(NoteParts {
+            glyph: Some((at, style.emoji.glyph(), marker * 1.35)),
+            ..NoteParts::default()
+        });
     } else {
         screen.discs.push((at, marker, style.fill.color));
     }
-    screen.handles = vec![anchor_handle(at), label_handle(rect.left_center())];
+    screen.handles = vec![HandleSpot::anchor(0, at), label_handle(rect.left_center())];
     screen
 }
 
@@ -288,13 +287,13 @@ pub(super) fn picture(
     );
     let mut screen = Screen::empty();
     screen.hit.push(rect);
-    screen.picture = Some(super::shape::PictureDraw {
+    screen.own = Own::Picture(PictureDraw {
         rect,
         asset: image.asset.clone(),
         name: image.name.clone(),
         opacity: image.clamped_opacity(),
     });
-    screen.handles = super::shape::box_handles(rect);
+    screen.handles = box_handles(rect);
     screen.finish(6.0)
 }
 
@@ -312,7 +311,7 @@ pub(super) fn card(
         eframe::egui::Rect::from_min_size(at, eframe::egui::vec2(card.size[0], card.size[1]));
     let mut screen = Screen::empty();
     screen.hit.push(rect);
-    screen.card = Some(super::shape::CardDraw {
+    screen.own = Own::Card(CardDraw {
         rect,
         card: card.clone(),
     });
@@ -333,13 +332,8 @@ pub(super) fn card(
         }
     }
     screen.handles = vec![
-        anchor_handle(at),
-        HandleSpot {
-            part: Part::Box(super::edit::BoxHandle::BottomRight),
-            pos: rect.right_bottom(),
-            control: false,
-            side: false,
-        },
+        HandleSpot::anchor(0, at),
+        HandleSpot::new(Part::Box(BoxHandle::BottomRight), rect.right_bottom()),
     ];
     screen.finish(6.0)
 }
@@ -378,7 +372,7 @@ fn flag(at: Pos2) -> Screen {
     let mut screen = Screen::empty();
     screen.lines.push(pole.to_vec());
     screen.solids.push(flag);
-    screen.handles = vec![anchor_handle(at)];
+    screen.handles = vec![HandleSpot::anchor(0, at)];
     screen
 }
 
@@ -397,14 +391,21 @@ fn pin(style: &DrawingStyle, text: &str, proj: &Projection, at: Pos2) -> Screen 
     } else {
         pos2(at.x, at.y + 1.0)
     };
+    let outline = shapes::bubble(rect, BUBBLE_CORNER, Some(tip), shapes::PIN_NOTE_TAIL);
+    let background = series::color(style.fill.color);
+    let mesh = (style.fill.enabled).then(|| Arc::new(geo::fill_mesh(&outline, background)));
     let mut screen = Screen::empty();
     screen.solids.push(drop);
-    screen.studs.push((head, STUD));
-    screen.popup = Some(Popup {
-        rect,
-        outline: shapes::bubble(rect, BUBBLE_CORNER, Some(tip), shapes::PIN_NOTE_TAIL),
+    screen.own = Own::Note(NoteParts {
+        stud: Some((head, STUD)),
+        popup: Some(Popup {
+            rect,
+            outline,
+            mesh,
+        }),
+        ..NoteParts::default()
     });
     screen.text = Some(TextPlace::Inside(rect));
-    screen.handles = vec![anchor_handle(at)];
+    screen.handles = vec![HandleSpot::anchor(0, at)];
     screen
 }

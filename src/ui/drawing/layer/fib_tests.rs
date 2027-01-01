@@ -704,11 +704,11 @@ fn a_time_zones_lines_are_labelled_with_their_multiple_beside_them() {
 fn a_time_zones_background_is_off_until_asked_for() {
     let anchors = [at(1, 100.0), at(2, 100.0)];
     let plain = built(Tool::FibTimeZone, &anchors);
-    assert!(plain.band_meshes.is_empty());
+    assert!(plain.meshes.bands.is_empty());
     let mut style = Tool::FibTimeZone.default_style();
     style.fill.enabled = true;
     let filled = built_on(Tool::FibTimeZone, &anchors, style, false);
-    assert!(!filled.band_meshes.is_empty());
+    assert!(!filled.meshes.bands.is_empty());
 }
 
 #[test]

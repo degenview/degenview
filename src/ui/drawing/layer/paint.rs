@@ -146,8 +146,7 @@ impl DrawingLayer {
             live.extend(edit.currents.iter().map(Drawing::id));
         }
         self.cache.retain(|(id, _), _| live.contains(id));
-        self.text_boxes.retain(|id, _| live.contains(id));
-        self.plates.retain(|id, _| live.contains(id));
+        self.painted.retain(|id, _| live.contains(id));
         self.textures.end();
     }
 
@@ -200,8 +199,7 @@ impl DrawingLayer {
         for stored in drawings.iter() {
             if !frame.shows(stored) {
                 if stored.pane() == proj.pane {
-                    self.text_boxes.remove(&stored.id());
-                    self.plates.remove(&stored.id());
+                    self.painted.remove(&stored.id());
                 }
                 continue;
             }
@@ -480,8 +478,7 @@ impl DrawingLayer {
                 let own = drawing.pane() == proj.pane;
                 let Some(screen) = screen.filter(|screen| screen.shows_on(proj.plot)) else {
                     if !draft && own {
-                        self.text_boxes.remove(&drawing.id());
-                        self.plates.remove(&drawing.id());
+                        self.painted.remove(&drawing.id());
                     }
                     return;
                 };
@@ -513,8 +510,7 @@ impl DrawingLayer {
                 } else {
                     draw::TextMode::Text
                 };
-                let mut plates = Vec::new();
-                let text_box = draw::paint(
+                let words = draw::paint(
                     painter,
                     &screen,
                     drawing,
@@ -535,18 +531,9 @@ impl DrawingLayer {
                             .filter(|part| matches!(part, Part::Column(_) | Part::Row(_))),
                     },
                     &mut self.textures,
-                    &mut plates,
                 );
                 if !draft && own {
-                    self.plates.insert(drawing.id(), plates);
-                    match text_box {
-                        Some(found) => {
-                            self.text_boxes.insert(drawing.id(), found);
-                        }
-                        None => {
-                            self.text_boxes.remove(&drawing.id());
-                        }
-                    }
+                    self.painted.insert(drawing.id(), words);
                 }
                 // Hovered and selected drawings show their handles, over the script's plots on a
                 // pane.

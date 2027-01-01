@@ -3,7 +3,9 @@
 
 use super::edit::{BoxHandle, Part};
 use super::shape::Screen;
-use super::{CacheEntry, DIVIDER_REACH, DrawingFrame, DrawingLayer, Gesture, Projection, shape};
+use super::{
+    CacheEntry, DIVIDER_REACH, DrawingFrame, DrawingLayer, Gesture, Projection, draw, shape,
+};
 use crate::model::{Anchor, Drawing, Tool};
 use crate::ui::drawing::render::{self, HANDLE_REACH, HIT_TOLERANCE, RulerCorner, RulerPart};
 use eframe::egui::{self, CursorIcon, Pos2, Rect};
@@ -176,15 +178,16 @@ impl DrawingLayer {
         }
     }
 
+    /// Where the text of the drawing `id` was last painted.
+    pub(super) fn text_box(&self, id: u64) -> Option<draw::TextBox> {
+        self.painted.get(&id)?.text
+    }
+
     /// Whether `pointer` is on a label or the text painted for the drawing `id`.
     fn words_at(&self, id: u64, pointer: Pos2) -> bool {
-        self.plates
+        self.painted
             .get(&id)
-            .is_some_and(|plates| plates.iter().any(|plate| plate.contains(pointer)))
-            || self
-                .text_boxes
-                .get(&id)
-                .is_some_and(|text| text.contains(pointer, 0.0))
+            .is_some_and(|words| words.contains(pointer))
     }
 
     /// The pointer over `part` of `drawing`: a handle that goes one way only shows that way.

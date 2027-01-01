@@ -9,9 +9,10 @@
 
 use super::Part;
 use super::Projection;
+use super::arrow_shapes::with_heads;
 use super::shape::{
-    Candle, CandleLook, ColorBox, LabelLook, LabelPlace, PivotLabel, Screen, Styled, Tag,
-    vertex_handles, with_heads,
+    Candle, CandleLook, ColorBox, LabelLook, LabelPlace, Own, PivotLabel, Screen, Styled, Tag,
+    vertex_handles,
 };
 use crate::format::group_thousands;
 use crate::i18n::tr;
@@ -574,6 +575,7 @@ fn bars_pattern(
     let first = proj.times.index_of(pattern.at.time_ms);
     let color = style.stroke.color;
     let mut path: Vec<Pos2> = Vec::new();
+    let mut candles = Vec::new();
     for (index, bar) in pattern.shown().iter().enumerate() {
         let x = proj.x_at_index(first + index as f64);
         let slot = proj.width_at(first + index as f64);
@@ -600,7 +602,7 @@ fn bars_pattern(
             },
             _ => CandleLook::Stick { color },
         };
-        screen.candles.push(Candle {
+        candles.push(Candle {
             x,
             open,
             high,
@@ -618,6 +620,7 @@ fn bars_pattern(
     if path.len() >= 2 {
         screen.lines.push(path);
     }
+    screen.own = Own::Candles(candles);
     Some(screen)
 }
 
@@ -661,7 +664,7 @@ fn ghost_feed(
         )
         .unwrap_or(0.005 * base)
     };
-    let candles = forecast::ghost::candles(
+    let run = forecast::ghost::candles(
         earlier.price,
         later.price,
         count,
@@ -669,7 +672,8 @@ fn ghost_feed(
         f64::from(options.variance) / 100.0,
         seed,
     );
-    for (index, candle) in candles.iter().enumerate() {
+    let mut candles = Vec::with_capacity(run.len());
+    for (index, candle) in run.iter().enumerate() {
         let x = proj.x_at_index(from + (index + 1) as f64);
         let slot = proj.width_at(from + (index + 1) as f64);
         let half = series::candle_half_width(slot);
@@ -683,7 +687,7 @@ fn ghost_feed(
             proj.scale.y(candle.close),
         ];
         let up = candle.close >= candle.open;
-        screen.candles.push(Candle {
+        candles.push(Candle {
             x,
             open,
             high,
@@ -706,6 +710,7 @@ fn ghost_feed(
             pos2(x + half, high.max(low)),
         ));
     }
+    screen.own = Own::Candles(candles);
     Some(screen)
 }
 

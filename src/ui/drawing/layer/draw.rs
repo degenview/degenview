@@ -1,15 +1,17 @@
-//! Painting a drawing's screen shape: fill, middle line, strokes, glyphs, text, statistics and
+//! Painting a drawing's screen shape: fill, strokes, glyphs, text, statistics and
 //! handles. Colours come from the drawing's own style; nothing here reads the theme except the
 //! neutral plates behind labels and the handle faces.
 
 use super::Projection;
 use super::edit::Part;
-use super::shape::{LabelLook, LabelPlace, PivotLabel, Screen, TextPlace};
+use super::shape::{
+    CardDraw, Ink, LabelLook, LabelPlace, Own, PictureDraw, PivotLabel, Screen, Styled, TextPlace,
+};
 use crate::i18n::tr;
 use crate::model::Drawing;
 use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::{
-    DrawingStyle, HorizontalAlign, TextOrientation, TextStyle, VerticalAlign,
+    DrawingStyle, HorizontalAlign, StatsPosition, TextOrientation, TextStyle, VerticalAlign,
 };
 use crate::ui::chart::canvas::{Backdrop, CanvasStyle};
 use crate::ui::chart::canvas::{dash_pattern, dashed};
@@ -391,79 +393,6 @@ fn label_card(
     Some(rect)
 }
 
-/// The arrow's statistics and price labels.
-fn draw_arrow_extras(
-    painter: &Painter,
-    screen: &Screen,
-    drawing: &Drawing,
-    style: &DrawingStyle,
-    proj: &Projection,
-    selected: bool,
-    plates: &mut Vec<Rect>,
-) {
-    let Some((start, end)) = screen.arrow else {
-        return;
-    };
-    let accent = series::color(style.stroke.color);
-    let anchors = drawing.anchors();
-    let [first, second] = [anchors[0], anchors[1]];
-    if style.price_labels {
-        for (point, other, anchor) in [(start, end, first), (end, start, second)] {
-            let away = (point - other).normalized();
-            let direction = if away.x.is_finite() {
-                away
-            } else {
-                vec2(1.0, 0.0)
-            };
-            let at = point + direction * 8.0;
-            let align = if direction.x >= 0.0 {
-                Align2::LEFT_CENTER
-            } else {
-                Align2::RIGHT_CENTER
-            };
-            plates.extend(label_card(
-                painter,
-                at,
-                align,
-                &[proj.format.format(anchor.price)],
-                accent,
-            ));
-        }
-    }
-    if style.stats.any() && (selected || style.stats.always_show) {
-        let bars = proj.times.bars_between(first.time_ms, second.time_ms);
-        let periods =
-            (proj.times.index_of(second.time_ms) - proj.times.index_of(first.time_ms)) as i64;
-        let readout = ArrowReadout::new(
-            first.price,
-            second.price,
-            bars,
-            periods,
-            (second.time_ms - first.time_ms) / 1000,
-            start,
-            end,
-        );
-        let lines = readout.lines(&style.stats, proj.format);
-        let at = match style.stats.position {
-            crate::model::drawings::style::StatsPosition::Left => start,
-            crate::model::drawings::style::StatsPosition::Center => start.lerp(end, 0.5),
-            crate::model::drawings::style::StatsPosition::Right => end,
-        };
-        // Beside the line, on the side away from the text, so the two never collide.
-        let offset = if end.y <= start.y {
-            vec2(0.0, 14.0)
-        } else {
-            vec2(0.0, -14.0)
-        };
-        let align = if end.y <= start.y {
-            Align2::CENTER_TOP
-        } else {
-            Align2::CENTER_BOTTOM
-        };
-        plates.extend(label_card(painter, at + offset, align, &lines, accent));
-    }
-}
-
 /// The textures of the pictures being painted, kept between frames so a picture is uploaded once
 /// however often the chart is panned, and dropped when nothing shows it any more.
 #[derive(Default)]
@@ -576,6 +505,29 @@ pub(super) fn draw_picture(
         .galley(at, galley, theme::text_secondary());
 }
 
+/// Where a drawing's words were last painted: they pick the drawing too, and only the painter can
+/// size them.
+#[derive(Default)]
+pub(super) struct Painted {
+    /// Its text, in its text place.
+    pub text: Option<TextBox>,
+    /// Its labels and statistics.
+    pub plates: Vec<Rect>,
+}
+
+impl Painted {
+    pub(super) fn contains(&self, point: Pos2) -> bool {
+        self.plates.iter().any(|plate| plate.contains(point))
+            || self.text.is_some_and(|text| text.contains(point, 0.0))
+    }
+
+    /// Whether `area` has a point of any of it.
+    pub(super) fn meets(&self, area: Rect) -> bool {
+        self.plates.iter().any(|plate| plate.intersects(area))
+            || self.text.is_some_and(|text| text.meets(area))
+    }
+}
+
 /// Paints one projected drawing. `painter` is already clipped to the plot.
 pub(super) fn paint(
     painter: &Painter,
@@ -584,342 +536,433 @@ pub(super) fn paint(
     proj: &Projection,
     emphasis: Emphasis,
     textures: &mut Textures,
-    plates: &mut Vec<Rect>,
-) -> Option<TextBox> {
-    let style = drawing.style()?;
-    let color = series::color(style.stroke.color);
-    let width = style.stroke.width;
+) -> Painted {
+    let Some(style) = drawing.style() else {
+        return Painted::default();
+    };
+    let canvas = Canvas {
+        painter,
+        screen,
+        drawing,
+        style,
+        proj,
+        emphasis,
+        color: series::color(style.stroke.color),
+    };
+    match &screen.own {
+        Own::Picture(picture) => canvas.picture(picture, textures),
+        Own::Card(card) => canvas.card(card, textures),
+        Own::Freehand(ink) => canvas.freehand(ink),
+        _ => return canvas.figure(),
+    }
+    Painted::default()
+}
 
-    if let Some(picture) = &screen.picture {
+/// One drawing being painted: what every step of it reads.
+struct Canvas<'a> {
+    painter: &'a Painter,
+    screen: &'a Screen,
+    drawing: &'a Drawing,
+    style: &'a DrawingStyle,
+    proj: &'a Projection<'a>,
+    emphasis: Emphasis,
+    /// The colour of its stroke.
+    color: Color32,
+}
+
+impl Canvas<'_> {
+    fn picture(&self, picture: &PictureDraw, textures: &mut Textures) {
         draw_picture(
-            painter,
+            self.painter,
             textures,
             picture.rect,
             &picture.asset,
             &picture.name,
             picture.opacity,
         );
-        if emphasis.emphasized && !emphasis.selected {
-            painter.rect_stroke(
-                picture.rect,
-                0.0,
-                Stroke::new(1.0, theme::with_alpha_byte(crate::ui::kit::ACCENT, 160)),
-                StrokeKind::Outside,
-            );
-        } else if emphasis.selected {
-            painter.rect_stroke(
-                picture.rect,
-                0.0,
-                Stroke::new(1.0, crate::ui::kit::ACCENT),
-                StrokeKind::Outside,
-            );
-        }
-        return None;
+        self.content_frame(picture.rect, 0.0);
     }
 
-    if let Some(card) = &screen.card {
+    fn card(&self, card: &CardDraw, textures: &mut Textures) {
         let avatar = card
             .card
             .meta
             .as_ref()
             .and_then(|meta| meta.avatar.as_deref())
-            .and_then(|asset| textures.get(painter, asset));
+            .and_then(|asset| textures.get(self.painter, asset));
         // The line to the post's candle goes under the card, so it meets the card's edge.
-        for styled in &screen.styled {
-            stroke_path(
-                painter,
-                &styled.path,
-                false,
-                Stroke::new(styled.width, series::color(styled.color)),
-                styled.dash,
-            );
+        for styled in &self.screen.styled {
+            self.styled_line(styled, &[]);
         }
-        for (center, radius, fill) in &screen.discs {
-            painter.circle_filled(*center, *radius, series::color(*fill));
-        }
-        crate::ui::drawing::content::card::paint(painter, card.rect, &card.card, 1.0, avatar);
-        if emphasis.selected || emphasis.emphasized {
-            let alpha = if emphasis.selected { 255 } else { 160 };
-            painter.rect_stroke(
-                card.rect,
-                8.0,
-                Stroke::new(1.0, theme::with_alpha_byte(crate::ui::kit::ACCENT, alpha)),
-                StrokeKind::Outside,
-            );
-        }
-        return None;
+        self.discs();
+        crate::ui::drawing::content::card::paint(self.painter, card.rect, &card.card, 1.0, avatar);
+        self.content_frame(card.rect, 8.0);
     }
 
-    if let Some(mask) = &screen.mask {
-        let texture = screen.mask_texture.get_or_init(|| {
-            let [r, g, b, a] = style.stroke.color;
-            let pixels: Vec<Color32> = mask
-                .coverage
-                .iter()
-                .map(|coverage| {
-                    let alpha = (u32::from(a) * u32::from(*coverage) + 127) / 255;
-                    Color32::from_rgba_unmultiplied(r, g, b, alpha as u8)
-                })
-                .collect();
-            painter.ctx().load_texture(
-                "drawing-stroke",
-                egui::ColorImage::new(mask.size, pixels),
-                egui::TextureOptions::LINEAR,
-            )
-        });
-        painter.image(
-            texture.id(),
-            mask.rect(),
-            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-            Color32::WHITE,
+    /// The frame around a picture or a card that is selected, or fainter when it is hovered.
+    fn content_frame(&self, rect: Rect, corner: f32) {
+        let alpha = match self.emphasis {
+            Emphasis { selected: true, .. } => 255,
+            Emphasis {
+                emphasized: true, ..
+            } => 160,
+            _ => return,
+        };
+        self.painter.rect_stroke(
+            rect,
+            corner,
+            Stroke::new(1.0, theme::with_alpha_byte(crate::ui::kit::ACCENT, alpha)),
+            StrokeKind::Outside,
         );
-        paint_stroke_frame(painter, screen.bounds, color, emphasis);
-        return None;
-    }
-    if let Some(mesh) = &screen.stroke {
-        painter.add(Shape::mesh(mesh.clone()));
-        paint_stroke_frame(painter, screen.bounds, color, emphasis);
-        return None;
     }
 
-    for mesh in screen.band_meshes.iter().chain(&screen.shade_meshes) {
-        painter.add(Shape::mesh(mesh.clone()));
-    }
-    if let Some(mesh) = &screen.box_mesh {
-        painter.add(Shape::mesh(mesh.clone()));
-    }
-    for candle in &screen.candles {
-        paint_candle(painter, candle);
-    }
-    if let Some(mesh) = &screen.fill_mesh {
-        painter.add(Shape::mesh(mesh.clone()));
-    }
-    if emphasis.open
-        && let Some(popup) = &screen.popup
-    {
-        if let Some(mesh) = &screen.popup_mesh {
-            painter.add(Shape::mesh(mesh.clone()));
+    fn freehand(&self, ink: &Ink) {
+        match ink {
+            Ink::Mesh(mesh) => {
+                self.painter.add(Shape::mesh(mesh.clone()));
+            }
+            Ink::Mask { mask, texture } => {
+                let texture = texture.get_or_init(|| self.mask_texture(mask));
+                self.painter.image(
+                    texture.id(),
+                    mask.rect(),
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
         }
-        let border = &style.border;
-        if border.enabled {
-            stroke_path(
-                painter,
-                &popup.outline,
-                true,
-                Stroke::new(border.width, series::color(border.color)),
-                border.dash,
-            );
-        }
+        paint_stroke_frame(self.painter, self.screen.bounds, self.color, self.emphasis);
     }
-    for frame in &screen.frames {
-        let border = &style.border;
-        if border.enabled {
-            stroke_path(
-                painter,
-                frame,
-                true,
-                Stroke::new(border.width, series::color(border.color)),
-                border.dash,
-            );
-        } else if emphasis.emphasized {
-            // A box without a border still shows how far it reaches while it is hovered or
-            // selected.
-            stroke_path(
-                painter,
-                frame,
-                true,
-                Stroke::new(1.0, theme::with_alpha_byte(color, 120)),
-                LineDash::Solid,
-            );
-        }
-    }
-    if style.border.enabled {
-        let border = &style.border;
-        for rule in &screen.rules {
-            stroke_path(
-                painter,
-                rule,
-                false,
-                Stroke::new(border.width, series::color(border.color)),
-                border.dash,
-            );
-        }
-    }
-    for (cell, text) in &screen.cell_texts {
-        // A cell never spills into its neighbours.
-        let clipped = painter.with_clip_rect(cell.shrink(0.5).intersect(painter.clip_rect()));
-        draw_text(&clipped, TextPlace::Inside(*cell), text, &style.text, false);
-    }
-    if let (Some((row, column)), Some(grid)) = (emphasis.cell, &screen.grid)
-        && let Some(cell) = grid.cell_rect(row, column)
-    {
-        painter.rect_stroke(
-            cell,
-            0.0,
-            Stroke::new(2.0, crate::ui::kit::ACCENT),
-            StrokeKind::Inside,
-        );
-    }
-    if let Some(part) = emphasis.divider
-        && let Some(divider) = screen.dividers.iter().find(|divider| divider.part == part)
-    {
-        painter.line_segment(
-            [divider.a, divider.b],
-            Stroke::new(2.5, crate::ui::kit::ACCENT),
-        );
-    }
-    // The plot reaches under the chart's header, which is painted over it: a note has the room
-    // below.
-    let mut room = painter.clip_rect();
-    room.min.y = room.min.y.max(proj.header_bottom);
-    // Text and level labels are laid out before any line is stroked: a line is kept out of the
-    // room of the text that sits on it, which only the laid-out text knows.
-    let placed = layout_labels(painter, screen, style, emphasis.selected, room);
-    let shown = shown_in_place(screen, drawing, style, emphasis);
-    let on_line = shown
-        .as_ref()
-        .and_then(|shown| shown.room_on_line(painter, screen));
-    for (index, styled) in screen.styled.iter().enumerate() {
-        let rooms: Vec<lines::Turned> = on_line
-            .into_iter()
-            .chain(
-                placed
-                    .iter()
-                    .filter(|placed| screen.labels[placed.index].on_lines.contains(&index))
-                    .map(PlacedLabel::room),
-            )
+
+    fn mask_texture(&self, mask: &geo::StrokeMask) -> egui::TextureHandle {
+        let [r, g, b, a] = self.style.stroke.color;
+        let pixels: Vec<Color32> = mask
+            .coverage
+            .iter()
+            .map(|coverage| {
+                let alpha = (u32::from(a) * u32::from(*coverage) + 127) / 255;
+                Color32::from_rgba_unmultiplied(r, g, b, alpha as u8)
+            })
             .collect();
-        stroke_around(
-            painter,
-            &styled.path,
-            Stroke::new(styled.width, series::color(styled.color)),
-            styled.dash,
-            &rooms,
-        );
-    }
-    let on_line: Vec<lines::Turned> = on_line.into_iter().collect();
-    if let Some(line) = screen.middle {
-        let middle = &style.middle_line;
-        stroke_path(
-            painter,
-            &line,
-            false,
-            Stroke::new(middle.width, series::color(middle.color)),
-            middle.dash,
-        );
+        self.painter.ctx().load_texture(
+            "drawing-stroke",
+            egui::ColorImage::new(mask.size, pixels),
+            egui::TextureOptions::LINEAR,
+        )
     }
 
-    let stroke = Stroke::new(width, color);
-    for path in &screen.lines {
-        stroke_around(painter, path, stroke, style.stroke.dash, &on_line);
-    }
-    for path in &screen.outlines {
-        stroke_path(painter, path, true, stroke, style.stroke.dash);
-    }
-    for solid in &screen.solids {
-        painter.add(Shape::mesh(geo::fill_mesh(solid, color)));
-        // The outline antialiases the mesh's edge.
-        stroke_path(
-            painter,
-            solid,
-            true,
-            Stroke::new(1.0, color),
-            LineDash::Solid,
-        );
-    }
-    if let Some(dot) = screen.middle_dot {
-        painter.circle_filled(dot, (width + 2.0).max(3.0), color);
-    }
-    for (center, radius) in &screen.studs {
-        painter.circle_filled(*center, *radius, Color32::WHITE);
-    }
-    for (center, radius, fill) in &screen.discs {
-        painter.circle_filled(*center, *radius, series::color(*fill));
-    }
-    if let Some((center, glyph, size)) = screen.glyph {
-        painter.text(
-            center,
-            Align2::CENTER_CENTER,
-            glyph,
-            FontId::proportional(size),
-            Color32::WHITE,
-        );
+    /// Every other drawing, from the bottom up.
+    fn figure(&self) -> Painted {
+        let mut plates = Vec::new();
+        self.regions();
+        self.open_note();
+        self.frames();
+        self.table();
+        // Text and level labels are laid out before any line is stroked: a line is kept out of the
+        // room of the text that sits on it, which only the laid-out text knows.
+        let labels = self.layout_labels();
+        let shown = shown_in_place(self.screen, self.drawing, self.style, self.emphasis);
+        self.strokes(&labels, shown.as_ref());
+        self.marks();
+        self.guides();
+        self.line_notes(&mut plates);
+        plates.extend(draw_labels(self.painter, self.screen, self.style, &labels));
+        if let Some(ends) = self.screen.line().and_then(|line| line.ends) {
+            self.end_prices(ends, &mut plates);
+            self.statistics(ends, &mut plates);
+        }
+        Painted {
+            text: shown.and_then(|shown| self.text(&shown)),
+            plates,
+        }
     }
 
-    if emphasis.selected {
-        for guide in &screen.guides {
-            painter.add(Shape::dashed_line(
-                &[guide[0], guide[1]],
-                Stroke::new(1.0, theme::with_alpha_byte(color, 160)),
-                4.0,
-                3.0,
+    /// The filled parts, under everything.
+    fn regions(&self) {
+        let meshes = &self.screen.meshes;
+        let under = (meshes.bands.iter())
+            .chain(&meshes.shades)
+            .chain(&meshes.boxes);
+        for mesh in under {
+            self.painter.add(Shape::mesh(mesh.clone()));
+        }
+        for candle in self.screen.candles() {
+            paint_candle(self.painter, candle);
+        }
+        if let Some(mesh) = &meshes.fill {
+            self.painter.add(Shape::mesh(mesh.clone()));
+        }
+    }
+
+    /// The background and border of a note that opens from its marker.
+    fn open_note(&self) {
+        if let Some(popup) = self.screen.popup().filter(|_| self.emphasis.open) {
+            if let Some(mesh) = &popup.mesh {
+                self.painter.add(Shape::mesh(mesh.clone()));
+            }
+            self.border(&popup.outline, true);
+        }
+    }
+
+    /// `path` in the drawing's border, if it has one.
+    fn border(&self, path: &[Pos2], closed: bool) {
+        let border = &self.style.border;
+        if border.enabled {
+            let stroke = Stroke::new(border.width, series::color(border.color));
+            stroke_path(self.painter, path, closed, stroke, border.dash);
+        }
+    }
+
+    fn frames(&self) {
+        for frame in &self.screen.frames {
+            self.border(frame, true);
+            if !self.style.border.enabled && self.emphasis.emphasized {
+                // A box without a border still shows how far it reaches while it is hovered or
+                // selected.
+                let stroke = Stroke::new(1.0, theme::with_alpha_byte(self.color, 120));
+                stroke_path(self.painter, frame, true, stroke, LineDash::Solid);
+            }
+        }
+    }
+
+    /// A table's grid, its cells' texts, the selected cell and the border about to be dragged.
+    fn table(&self) {
+        let Some(table) = self.screen.table() else {
+            return;
+        };
+        for rule in &table.rules {
+            self.border(rule, false);
+        }
+        for (cell, text) in &table.cell_texts {
+            // A cell never spills into its neighbours.
+            let inside = cell.shrink(0.5).intersect(self.painter.clip_rect());
+            let clipped = self.painter.with_clip_rect(inside);
+            let place = TextPlace::Inside(*cell);
+            draw_text(&clipped, place, text, &self.style.text, false);
+        }
+        if let Some((row, column)) = self.emphasis.cell
+            && let Some(cell) = table.grid.cell_rect(row, column)
+        {
+            let stroke = Stroke::new(2.0, crate::ui::kit::ACCENT);
+            self.painter
+                .rect_stroke(cell, 0.0, stroke, StrokeKind::Inside);
+        }
+        if let Some(part) = self.emphasis.divider
+            && let Some(divider) = table.dividers.iter().find(|divider| divider.part == part)
+        {
+            let stroke = Stroke::new(2.5, crate::ui::kit::ACCENT);
+            self.painter.line_segment([divider.a, divider.b], stroke);
+        }
+    }
+
+    fn layout_labels(&self) -> Vec<PlacedLabel> {
+        // The plot reaches under the chart's header, which is painted over it: a note has the room
+        // below.
+        let mut room = self.painter.clip_rect();
+        room.min.y = room.min.y.max(self.proj.header_bottom);
+        layout_labels(
+            self.painter,
+            self.screen,
+            self.style,
+            self.emphasis.selected,
+            room,
+        )
+    }
+
+    /// The lines, each kept out of the room of the words set on it, and the solid parts.
+    fn strokes(&self, labels: &[PlacedLabel], shown: Option<&Shown>) {
+        let words = shown.and_then(|shown| shown.room_on_line(self.painter, self.screen));
+        for (index, styled) in self.screen.styled.iter().enumerate() {
+            let on_this = (labels.iter())
+                .filter(|placed| self.screen.labels[placed.index].on_lines.contains(&index));
+            let rooms: Vec<lines::Turned> = words
+                .into_iter()
+                .chain(on_this.map(PlacedLabel::room))
+                .collect();
+            self.styled_line(styled, &rooms);
+        }
+        let stroke = Stroke::new(self.style.stroke.width, self.color);
+        let dash = self.style.stroke.dash;
+        for path in &self.screen.lines {
+            stroke_around(self.painter, path, stroke, dash, words.as_slice());
+        }
+        for path in &self.screen.outlines {
+            stroke_path(self.painter, path, true, stroke, dash);
+        }
+        for solid in &self.screen.solids {
+            self.painter
+                .add(Shape::mesh(geo::fill_mesh(solid, self.color)));
+            // The outline antialiases the mesh's edge.
+            let edge = Stroke::new(1.0, self.color);
+            stroke_path(self.painter, solid, true, edge, LineDash::Solid);
+        }
+    }
+
+    fn styled_line(&self, styled: &Styled, rooms: &[lines::Turned]) {
+        let stroke = Stroke::new(styled.width, series::color(styled.color));
+        stroke_around(self.painter, &styled.path, stroke, styled.dash, rooms);
+    }
+
+    /// The dots, discs and the emoji that sit on the lines.
+    fn marks(&self) {
+        let painter = self.painter;
+        if let Some(dot) = self.screen.line().and_then(|line| line.middle_dot) {
+            painter.circle_filled(dot, (self.style.stroke.width + 2.0).max(3.0), self.color);
+        }
+        let note = self.screen.note();
+        if let Some((center, radius)) = note.and_then(|note| note.stud) {
+            painter.circle_filled(center, radius, Color32::WHITE);
+        }
+        self.discs();
+        if let Some((center, glyph, size)) = note.and_then(|note| note.glyph) {
+            let font = FontId::proportional(size);
+            painter.text(center, Align2::CENTER_CENTER, glyph, font, Color32::WHITE);
+        }
+    }
+
+    fn discs(&self) {
+        for (center, radius, fill) in &self.screen.discs {
+            self.painter
+                .circle_filled(*center, *radius, series::color(*fill));
+        }
+    }
+
+    fn guides(&self) {
+        if !self.emphasis.selected {
+            return;
+        }
+        let stroke = Stroke::new(1.0, theme::with_alpha_byte(self.color, 160));
+        for guide in &self.screen.guides {
+            self.painter
+                .add(Shape::dashed_line(guide, stroke, 4.0, 3.0));
+        }
+    }
+
+    /// What a line or channel says about itself: its angle, the prices at its ends, Pearson's R.
+    fn line_notes(&self, plates: &mut Vec<Rect>) {
+        let Some(line) = self.screen.line() else {
+            return;
+        };
+        if let Some(mark) = line.angle {
+            plates.extend(draw_angle(
+                self.painter,
+                mark,
+                self.color,
+                self.style.text.size,
+            ));
+        }
+        for label in &line.end_labels {
+            let align = if label.outward.x.abs() >= label.outward.y.abs() {
+                side_align(label.outward)
+            } else if label.outward.y < 0.0 {
+                Align2::CENTER_BOTTOM
+            } else {
+                Align2::CENTER_TOP
+            };
+            let at = label.at + label.outward * 8.0;
+            plates.extend(self.price_card(at, align, label.price));
+        }
+        if let Some(readout) = &line.readout {
+            plates.push(self.painter.text(
+                readout.at + vec2(-4.0, 6.0),
+                Align2::RIGHT_TOP,
+                &readout.text,
+                FontId::proportional(11.0),
+                self.color,
             ));
         }
     }
 
-    let accent = series::color(style.stroke.color);
-    if let Some(mark) = screen.angle {
-        plates.extend(draw_angle(painter, mark, accent, style.text.size));
+    fn price_card(&self, at: Pos2, align: Align2, price: f64) -> Option<Rect> {
+        let text = [self.proj.format.format(price)];
+        label_card(self.painter, at, align, &text, self.color)
     }
-    for label in &screen.end_labels {
-        let at = label.at + label.outward * 8.0;
-        let align = if label.outward.x.abs() < label.outward.y.abs() {
-            if label.outward.y < 0.0 {
-                Align2::CENTER_BOTTOM
-            } else {
-                Align2::CENTER_TOP
-            }
-        } else if label.outward.x >= 0.0 {
-            Align2::LEFT_CENTER
-        } else {
-            Align2::RIGHT_CENTER
-        };
-        plates.extend(label_card(
-            painter,
-            at,
-            align,
-            &[proj.format.format(label.price)],
-            accent,
-        ));
-    }
-    if let Some(readout) = &screen.readout {
-        plates.push(painter.text(
-            readout.at + vec2(-4.0, 6.0),
-            Align2::RIGHT_TOP,
-            &readout.text,
-            FontId::proportional(11.0),
-            accent,
-        ));
-    }
-    plates.extend(draw_labels(painter, screen, style, &placed));
-    if screen.arrow.is_some() {
-        draw_arrow_extras(
-            painter,
-            screen,
-            drawing,
-            style,
-            proj,
-            emphasis.selected,
-            plates,
-        );
-    }
-    let shown = shown?;
-    // A note that opens from a marker is cut to its box, which is held on the plot.
-    let clipped;
-    let painter = match &screen.popup {
-        Some(popup) => {
-            clipped = painter.with_clip_rect(popup.rect.intersect(painter.clip_rect()));
-            &clipped
+
+    /// The prices beside the two ends of a line with statistics.
+    fn end_prices(&self, (start, end): (Pos2, Pos2), plates: &mut Vec<Rect>) {
+        if !self.style.price_labels {
+            return;
         }
-        None => painter,
-    };
-    draw_text(
-        painter,
-        shown.place,
-        &shown.words,
-        &shown.style,
-        style.middle_line.enabled,
-    )
+        let anchors = self.drawing.anchors();
+        for (point, other, anchor) in [(start, end, anchors[0]), (end, start, anchors[1])] {
+            let away = (point - other).normalized();
+            let direction = if away.x.is_finite() {
+                away
+            } else {
+                vec2(1.0, 0.0)
+            };
+            let at = point + direction * 8.0;
+            plates.extend(self.price_card(at, side_align(direction), anchor.price));
+        }
+    }
+
+    /// The statistics of a line or an arrow, while it is selected or when they always show.
+    fn statistics(&self, (start, end): (Pos2, Pos2), plates: &mut Vec<Rect>) {
+        let stats = &self.style.stats;
+        if !stats.any() || !(self.emphasis.selected || stats.always_show) {
+            return;
+        }
+        let anchors = self.drawing.anchors();
+        let (first, second) = (anchors[0], anchors[1]);
+        let times = &self.proj.times;
+        let readout = ArrowReadout::new(
+            first.price,
+            second.price,
+            times.bars_between(first.time_ms, second.time_ms),
+            (times.index_of(second.time_ms) - times.index_of(first.time_ms)) as i64,
+            (second.time_ms - first.time_ms) / 1000,
+            start,
+            end,
+        );
+        let at = match stats.position {
+            StatsPosition::Left => start,
+            StatsPosition::Center => start.lerp(end, 0.5),
+            StatsPosition::Right => end,
+        };
+        // Beside the line, on the side away from the text, so the two never collide.
+        let (offset, align) = if end.y <= start.y {
+            (vec2(0.0, 14.0), Align2::CENTER_TOP)
+        } else {
+            (vec2(0.0, -14.0), Align2::CENTER_BOTTOM)
+        };
+        let lines = readout.lines(stats, self.proj.format);
+        plates.extend(label_card(
+            self.painter,
+            at + offset,
+            align,
+            &lines,
+            self.color,
+        ));
+    }
+
+    fn text(&self, shown: &Shown) -> Option<TextBox> {
+        // A note that opens from a marker is cut to its box, which is held on the plot.
+        let clipped;
+        let painter = match self.screen.popup() {
+            Some(popup) => {
+                let inside = popup.rect.intersect(self.painter.clip_rect());
+                clipped = self.painter.with_clip_rect(inside);
+                &clipped
+            }
+            None => self.painter,
+        };
+        draw_text(
+            painter,
+            shown.place,
+            &shown.words,
+            &shown.style,
+            self.style.middle_line.enabled,
+        )
+    }
+}
+
+/// A plate pushed along `direction` from its point, on the side it is pushed to.
+fn side_align(direction: Vec2) -> Align2 {
+    if direction.x >= 0.0 {
+        Align2::LEFT_CENTER
+    } else {
+        Align2::RIGHT_CENTER
+    }
 }
 
 /// The text a drawing paints at its text place this frame, and how. Everything that depends on
@@ -945,7 +988,7 @@ fn shown_in_place(
         return None;
     }
     // A note that opens from a marker has nothing to show while it is shut.
-    if screen.popup.is_some() && !emphasis.open {
+    if screen.popup().is_some() && !emphasis.open {
         return None;
     }
     let place = screen.text?;
@@ -985,7 +1028,7 @@ impl Shown {
     /// Middle, a vertical line's centred across it). The text's size comes through egui's galley
     /// cache, so asking for it again where the text is painted is a lookup.
     fn room_on_line(&self, painter: &Painter, screen: &Screen) -> Option<lines::Turned> {
-        if self.faint || self.words.trim().is_empty() || screen.popup.is_some() {
+        if self.faint || self.words.trim().is_empty() || screen.popup().is_some() {
             return None;
         }
         let galley = |style: &TextStyle| text_galley(painter, &self.words, style, 320.0);
@@ -1208,7 +1251,8 @@ fn draw_labels(
 
 /// The text a drawing shows: what its tool writes (a price) and then its own text.
 fn shown_text(screen: &Screen, drawing: &Drawing) -> String {
-    match (&screen.heading, drawing.text().trim().is_empty()) {
+    let heading = screen.note().and_then(|note| note.heading.as_ref());
+    match (heading, drawing.text().trim().is_empty()) {
         (Some(heading), true) => heading.clone(),
         (Some(heading), false) => format!("{heading}\n{}", drawing.text()),
         (None, _) => drawing.text().to_owned(),

@@ -195,8 +195,7 @@ impl DrawingLayer {
     fn edit_place(&mut self, drawing: &Drawing, proj: &Projection) -> (Pos2, f32) {
         let place = self.screen(drawing, proj).and_then(|screen| screen.text);
         let anchor = self
-            .text_boxes
-            .get(&drawing.id())
+            .text_box(drawing.id())
             .map(|found| found.center)
             .or_else(|| place.map(place_center))
             .unwrap_or_else(|| proj.plot.center());
@@ -235,7 +234,7 @@ impl DrawingLayer {
         let original = table.cell(row, column).to_owned();
         let Some(rect) = self
             .screen(drawing, proj)
-            .and_then(|screen| screen.grid.as_ref()?.cell_rect(row, column))
+            .and_then(|screen| screen.table()?.grid.cell_rect(row, column))
         else {
             return false;
         };
@@ -277,7 +276,7 @@ impl DrawingLayer {
         if !matches!(drawing.geometry(), Some(Geometry::Table(_))) {
             return None;
         }
-        let (row, column) = self.screen(drawing, proj)?.grid.as_ref()?.cell_at(point)?;
+        let (row, column) = self.screen(drawing, proj)?.table()?.grid.cell_at(point)?;
         Some((id, row, column))
     }
 
@@ -471,10 +470,7 @@ impl DrawingLayer {
             .filter(|drawing| {
                 !drawing.locked() && drawing.edits_text_in_place() && frame.shows(drawing)
             })?;
-        self.text_boxes
-            .get(&id)?
-            .contains(point, TEXT_SLACK)
-            .then_some(id)
+        self.text_box(id)?.contains(point, TEXT_SLACK).then_some(id)
     }
 
     /// The editor, while a text is being edited. Ends the edit when the text is kept, dropped, or

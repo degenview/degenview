@@ -85,14 +85,7 @@ impl DrawingLayer {
                 };
                 let id = drawing.id();
                 screen.touches(area, self.open_notes.contains(&id))
-                    || self
-                        .plates
-                        .get(&id)
-                        .is_some_and(|plates| plates.iter().any(|plate| plate.intersects(area)))
-                    || self
-                        .text_boxes
-                        .get(&id)
-                        .is_some_and(|text| text.meets(area))
+                    || self.painted.get(&id).is_some_and(|words| words.meets(area))
             }
             // A ruler is its outline: a box wholly inside it misses it.
             Drawing::Ruler { a, b, .. } => {

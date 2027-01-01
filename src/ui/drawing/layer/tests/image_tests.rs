@@ -21,6 +21,14 @@ fn rect_of(rig: &Rig) -> Rect {
     )
 }
 
+/// Where the picture of `screen` is painted.
+fn picture_rect(screen: &Screen) -> Rect {
+    match &screen.own {
+        shape::Own::Picture(picture) => picture.rect,
+        _ => panic!("not a picture"),
+    }
+}
+
 /// An image placed by a click, then left selected with the crosshair armed.
 fn placed_image() -> (Rig, u64) {
     let mut rig = Rig::with_tool(Tool::Image);
@@ -100,7 +108,7 @@ fn a_picture_that_arrives_by_a_drop_or_a_paste_is_placed_in_the_middle_without_a
 fn zooming_or_dragging_an_axis_moves_a_picture_but_never_resizes_it() {
     let (mut rig, id) = placed_image();
     let drawing = rig.drawings[0].clone();
-    let before = rig.screen_of(id).picture.clone().expect("a picture").rect;
+    let before = picture_rect(&rig.screen_of(id));
     // The time axis zoomed out and in, scrolled, and the price axis stretched or made
     // logarithmic: every one changes where the picture's corner is, none changes its size.
     let stretched = PriceScale {
@@ -120,7 +128,7 @@ fn zooming_or_dragging_an_axis_moves_a_picture_but_never_resizes_it() {
         proj.slot_width = slot_width;
         proj.start = start;
         let screen = rig.layer.screen(&drawing, &proj).expect("a screen");
-        let rect = screen.picture.as_ref().expect("a picture").rect;
+        let rect = picture_rect(&screen);
         assert_eq!(
             rect.size(),
             before.size(),
@@ -385,7 +393,7 @@ fn a_picture_that_has_arrived_is_uploaded_once_and_let_go_when_nothing_shows_it(
 fn a_picture_that_has_not_arrived_still_has_a_place_to_click_and_resize() {
     let (mut rig, id) = placed_image();
     let screen = rig.screen_of(id);
-    assert!(screen.picture.is_some());
+    assert!(matches!(screen.own, shape::Own::Picture(_)));
     assert_eq!(screen.handles.len(), 8);
     // No host and nothing frozen: the picture is missing, and says so where it will be.
     let rect = screen.hit[0];

@@ -4,9 +4,9 @@
 //! [`Screen`]; the construction itself lives in `ui::drawing::geometry::line` and `model::drawings::regression`.
 
 use super::Projection;
-use super::edit::Part;
+use super::arrow_shapes::with_heads;
 use super::shape::{
-    AngleMark, Band, EndLabel, HandleSpot, Readout, Screen, Styled, Tag, TextPlace, with_heads,
+    AngleMark, Band, EndLabel, HandleSpot, LineParts, Own, Readout, Screen, Styled, Tag, TextPlace,
 };
 use crate::i18n::tr;
 use crate::model::drawings;
@@ -23,23 +23,6 @@ const MAX_SAMPLES: usize = 200;
 /// The spacing (px) of those samples.
 const SAMPLE_STEP: f32 = 8.0;
 
-fn spot(index: usize, pos: Pos2) -> HandleSpot {
-    HandleSpot {
-        part: Part::Anchor(index),
-        pos,
-        control: false,
-        side: false,
-    }
-}
-
-/// [`spot`] on the middle of a side.
-fn side_spot(index: usize, pos: Pos2) -> HandleSpot {
-    HandleSpot {
-        side: true,
-        ..spot(index, pos)
-    }
-}
-
 /// The direction away from `other` at `point`, level to the right when they coincide.
 fn outward(point: Pos2, other: Pos2) -> Vec2 {
     let away = point - other;
@@ -48,6 +31,14 @@ fn outward(point: Pos2, other: Pos2) -> Vec2 {
     } else {
         vec2(1.0, 0.0)
     }
+}
+
+/// The prices printed at the ends of a channel.
+fn end_labels(end_labels: Vec<EndLabel>) -> Own {
+    Own::Line(LineParts {
+        end_labels,
+        ..LineParts::default()
+    })
 }
 
 /// `screen`, with a piece of a line added when it is visible.
@@ -118,15 +109,18 @@ fn line_family(
         screen.lines.push(path);
         screen.solids = heads;
     }
-    screen.arrow = Some((pa, pb));
-    screen.middle_dot = style.middle_point.then(|| pa.lerp(pb, 0.5));
-    // Its end prices are printed with the statistics (see `draw_arrow_extras`).
-    if matches!(geometry, Geometry::TrendAngle { .. }) {
-        // Read from the left end, so the angle is the line's rise to the right.
-        let (origin, toward) = if pa.x <= pb.x { (pa, pb) } else { (pb, pa) };
-        screen.angle = Some(AngleMark { origin, toward });
-    }
-    screen.handles = vec![spot(0, pa), spot(1, pb)];
+    screen.own = Own::Line(LineParts {
+        // Its end prices are printed with its ends (see `Canvas::end_prices`), not as labels.
+        ends: Some((pa, pb)),
+        middle_dot: style.middle_point.then(|| pa.lerp(pb, 0.5)),
+        angle: matches!(geometry, Geometry::TrendAngle { .. }).then(|| {
+            // Read from the left end, so the angle is the line's rise to the right.
+            let (origin, toward) = if pa.x <= pb.x { (pa, pb) } else { (pb, pa) };
+            AngleMark { origin, toward }
+        }),
+        ..LineParts::default()
+    });
+    screen.handles = vec![HandleSpot::anchor(0, pa), HandleSpot::anchor(1, pb)];
     // The text follows the stretch between the anchors, or what shows of the line if that is
     // out of view.
     screen.text = lines::line_in_rect(pa, pb, plot, false, false)
@@ -155,7 +149,10 @@ fn level(style: &DrawingStyle, proj: &Projection, at: Pos2, stored: Anchor, ray:
         } else {
             Some(pos2(plot.center().x, y))
         };
-        screen.handles = handle.map(|pos| spot(0, pos)).into_iter().collect();
+        screen.handles = handle
+            .map(|pos| HandleSpot::anchor(0, pos))
+            .into_iter()
+            .collect();
     }
     if style.price_labels && y >= plot.top() && y <= plot.bottom() && left <= plot.right() {
         screen.tags.push(Tag::Price {
@@ -181,7 +178,7 @@ fn vertical(style: &DrawingStyle, proj: &Projection, at: Pos2, stored: Anchor) -
             top: plot.top(),
             bottom: plot.bottom(),
         });
-        screen.handles = vec![spot(0, pos2(x, plot.center().y))];
+        screen.handles = vec![HandleSpot::anchor(0, pos2(x, plot.center().y))];
         if style.time_label && x >= plot.left() && x <= plot.right() {
             screen.tags.push(Tag::Time {
                 x,
@@ -210,7 +207,7 @@ fn cross(style: &DrawingStyle, proj: &Projection, at: Pos2, stored: Anchor) -> S
             .lines
             .push(vec![pos2(x, plot.top()), pos2(x, plot.bottom())]);
     }
-    screen.handles = vec![spot(0, at)];
+    screen.handles = vec![HandleSpot::anchor(0, at)];
     if style.price_labels && y >= plot.top() && y <= plot.bottom() {
         screen.tags.push(Tag::Price {
             y,
@@ -287,9 +284,9 @@ fn parallel(style: &DrawingStyle, proj: &Projection, anchors: &[Pos2]) -> Screen
     screen.fill = band(pa, pb, offset, before, after, proj);
     let (second_a, second_b) = at(1.0);
     screen.handles = vec![
-        spot(0, pa),
-        spot(1, pb),
-        side_spot(2, second_a.lerp(second_b, 0.5)),
+        HandleSpot::anchor(0, pa),
+        HandleSpot::anchor(1, pb),
+        HandleSpot::side_anchor(2, second_a.lerp(second_b, 0.5)),
     ];
     screen.text = lines::line_in_rect(pa, pb, plot, false, false)
         .or_else(|| lines::line_in_rect(pa, pb, plot, before, after))
@@ -339,9 +336,13 @@ fn flat(style: &DrawingStyle, proj: &Projection, anchors: &[Pos2], stored: &[Anc
             plot,
         );
     }
-    screen.handles = vec![spot(0, pa), spot(1, pb), side_spot(2, fa.lerp(fb, 0.5))];
+    screen.handles = vec![
+        HandleSpot::anchor(0, pa),
+        HandleSpot::anchor(1, pb),
+        HandleSpot::side_anchor(2, fa.lerp(fb, 0.5)),
+    ];
     if style.price_labels {
-        screen.end_labels = vec![
+        screen.own = end_labels(vec![
             EndLabel {
                 at: pa,
                 price: stored[0].price,
@@ -357,7 +358,7 @@ fn flat(style: &DrawingStyle, proj: &Projection, anchors: &[Pos2], stored: &[Anc
                 price: stored[2].price,
                 outward: vec2(0.0, if pc.y <= pa.y.min(pb.y) { -1.0 } else { 1.0 }),
             },
-        ];
+        ]);
     }
     screen.text = lines::line_in_rect(pa, pb, plot, false, false)
         .or_else(|| lines::line_in_rect(pa, pb, plot, before, after))
@@ -393,7 +394,12 @@ fn disjoint(
         (pe, pc)
     };
     screen.fill = lines::clip_polygon(&[pa, pb, end, start], plot);
-    screen.handles = vec![spot(0, pa), spot(1, pb), spot(2, pc), spot(3, pe)];
+    screen.handles = vec![
+        HandleSpot::anchor(0, pa),
+        HandleSpot::anchor(1, pb),
+        HandleSpot::anchor(2, pc),
+        HandleSpot::anchor(3, pe),
+    ];
     screen.text = lines::line_in_rect(pa, pb, plot, false, false)
         .or_else(|| lines::line_in_rect(pa, pb, plot, before, after))
         .map(|(from, to)| TextPlace::Line { from, to });
@@ -405,14 +411,12 @@ fn disjoint(
             (pc, pe, stored[2].price),
             (pe, pc, proj.scale.price(pe.y)),
         ];
-        screen.end_labels = ends
-            .into_iter()
-            .map(|(at, other, price)| EndLabel {
-                at,
-                price,
-                outward: outward(at, other),
-            })
-            .collect();
+        let labels = ends.into_iter().map(|(at, other, price)| EndLabel {
+            at,
+            price,
+            outward: outward(at, other),
+        });
+        screen.own = end_labels(labels.collect());
     }
     screen
 }
@@ -449,7 +453,10 @@ fn regression_trend(
     let (Some((lo, hi)), Some(fit)) = (span, fitted) else {
         // Nothing to fit (one bar, or none): show where it was put.
         screen.lines.push(vec![anchors[0], anchors[1]]);
-        screen.handles = vec![spot(0, anchors[0]), spot(1, anchors[1])];
+        screen.handles = vec![
+            HandleSpot::anchor(0, anchors[0]),
+            HandleSpot::anchor(1, anchors[1]),
+        ];
         return screen;
     };
 
@@ -506,9 +513,12 @@ fn regression_trend(
     if options.pearson
         && let Some(end) = base.last()
     {
-        screen.readout = Some(Readout {
-            at: *end,
-            text: tr!("Pearson's R: {value}", value = format!("{:.2}", fit.r)),
+        screen.own = Own::Line(LineParts {
+            readout: Some(Readout {
+                at: *end,
+                text: tr!("Pearson's R: {value}", value = format!("{:.2}", fit.r)),
+            }),
+            ..LineParts::default()
         });
     }
     let handle_at = |time_ms: i64| {
@@ -519,7 +529,10 @@ fn regression_trend(
             proj.scale.y(fit.value_at(index - lo as f64)),
         )
     };
-    screen.handles = vec![spot(0, handle_at(first)), spot(1, handle_at(second))];
+    screen.handles = vec![
+        HandleSpot::anchor(0, handle_at(first)),
+        HandleSpot::anchor(1, handle_at(second)),
+    ];
     screen
 }
 
@@ -553,7 +566,11 @@ fn pitchfork(
     let plot = proj.plot;
     let (before, after) = (style.extend_left, style.extend_right);
     let mut screen = Screen::empty();
-    screen.handles = vec![spot(0, p1), spot(1, p2), spot(2, p3)];
+    screen.handles = vec![
+        HandleSpot::anchor(0, p1),
+        HandleSpot::anchor(1, p2),
+        HandleSpot::anchor(2, p3),
+    ];
     screen.guides = vec![[p1, p2], [p2, p3]];
     let Some(fork) = lines::fork(variant, p1, p2, p3) else {
         screen.lines.push(vec![p1, p2]);

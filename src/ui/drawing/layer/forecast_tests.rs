@@ -669,8 +669,8 @@ fn a_bars_pattern_sets_the_copied_bars_down_from_its_anchor() {
     let screen = pattern(BarsMode::Bars);
     // Three bars on the bars after bar 5's slot: x = 550, 650, 750, each from 101 to 99 around a
     // close at the anchor's price (y = 200).
-    assert_eq!(screen.candles.len(), 3);
-    for (candle, x) in screen.candles.iter().zip([550.0, 650.0, 750.0]) {
+    assert_eq!(screen.candles().len(), 3);
+    for (candle, x) in screen.candles().iter().zip([550.0, 650.0, 750.0]) {
         assert!((candle.x - x).abs() < 0.05);
         assert!((candle.high - 190.0).abs() < 0.05 && (candle.low - 210.0).abs() < 0.05);
         assert!((candle.open - 200.0).abs() < 0.05 && (candle.close - 200.0).abs() < 0.05);
@@ -686,9 +686,9 @@ fn a_bars_pattern_sets_the_copied_bars_down_from_its_anchor() {
 #[test]
 fn a_bars_pattern_can_be_candles_or_a_line() {
     let candles = pattern(BarsMode::Candles);
-    assert!(matches!(candles.candles[0].look, CandleLook::Body { .. }));
+    assert!(matches!(candles.candles()[0].look, CandleLook::Body { .. }));
     let line = pattern(BarsMode::LineClose);
-    assert!(line.candles.is_empty());
+    assert!(line.candles().is_empty());
     assert_eq!(line.lines.len(), 1);
     assert_eq!(line.lines[0].len(), 3);
     assert!(near(line.lines[0][1], pos2(650.0, 200.0)));
@@ -720,7 +720,7 @@ fn a_bars_pattern_is_its_own_copy_and_follows_the_options() {
     let scale = scale(false);
     let screen = shape::build(&drawing, &projection(&data, &scale)).unwrap();
     assert!(
-        (screen.candles[0].high - 190.0).abs() < 0.05,
+        (screen.candles()[0].high - 190.0).abs() < 0.05,
         "high and low swap, the bar is the same"
     );
 }
@@ -758,8 +758,8 @@ fn a_ghost_feed_is_candles_from_the_first_price_to_the_second() {
     let screen = built(Tool::GhostFeed, &[at(2, 100.0), at(6, 110.0)]);
     // Four candles, on bars 3 to 6: x = 350, 450, 550, 650; the first opens at the first price
     // (y = 200) and the last closes on the second (y = 100).
-    assert_eq!(screen.candles.len(), 4);
-    for (candle, x) in screen.candles.iter().zip([350.0, 450.0, 550.0, 650.0]) {
+    assert_eq!(screen.candles().len(), 4);
+    for (candle, x) in screen.candles().iter().zip([350.0, 450.0, 550.0, 650.0]) {
         assert!((candle.x - x).abs() < 0.05);
         assert!(matches!(candle.look, CandleLook::Body { .. }));
         // As wide as the chart's own candles in the same slot.
@@ -768,11 +768,11 @@ fn a_ghost_feed_is_candles_from_the_first_price_to_the_second() {
             crate::ui::chart::series::candle_half_width(candle.slot)
         );
     }
-    assert!((screen.candles[0].open - 200.0).abs() < 0.05);
-    assert!((screen.candles[3].close - 100.0).abs() < 0.05);
+    assert!((screen.candles()[0].open - 200.0).abs() < 0.05);
+    assert!((screen.candles()[3].close - 100.0).abs() < 0.05);
     // The same every time it is drawn.
     let again = built(Tool::GhostFeed, &[at(2, 100.0), at(6, 110.0)]);
-    for (a, b) in screen.candles.iter().zip(&again.candles) {
+    for (a, b) in screen.candles().iter().zip(again.candles()) {
         assert_eq!((a.high, a.low, a.close), (b.high, b.low, b.close));
     }
     assert_eq!(screen.handles.len(), 2);
@@ -783,11 +783,11 @@ fn a_ghost_feed_can_be_drawn_backwards_and_nothing_else_is_made_real() {
     // From the later anchor to the earlier: the same candles, running from the earlier price.
     let forwards = built(Tool::GhostFeed, &[at(2, 100.0), at(6, 110.0)]);
     let backwards = built(Tool::GhostFeed, &[at(6, 110.0), at(2, 100.0)]);
-    assert_eq!(forwards.candles.len(), backwards.candles.len());
-    assert!((backwards.candles[0].open - 200.0).abs() < 0.05);
+    assert_eq!(forwards.candles().len(), backwards.candles().len());
+    assert!((backwards.candles()[0].open - 200.0).abs() < 0.05);
     // A run to a price on the same bar is one candle; the data is never touched.
     let one = built(Tool::GhostFeed, &[at(2, 100.0), at(2, 104.0)]);
-    assert_eq!(one.candles.len(), 1);
+    assert_eq!(one.candles().len(), 1);
 }
 
 #[test]
@@ -803,7 +803,7 @@ fn a_ghost_feeds_candles_are_as_big_as_the_bars_before_them_unless_told() {
         &flat(),
         false,
     );
-    for candle in &auto.candles {
+    for candle in auto.candles() {
         let range = (candle.low - candle.high).abs();
         assert!((range - 20.0).abs() < 0.05, "{range}");
     }
@@ -816,7 +816,7 @@ fn a_ghost_feeds_candles_are_as_big_as_the_bars_before_them_unless_told() {
         &flat(),
         false,
     );
-    for candle in &asked.candles {
+    for candle in asked.candles() {
         let range = (candle.low - candle.high).abs();
         assert!(range >= 49.9, "{range}");
     }
