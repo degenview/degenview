@@ -37,17 +37,6 @@ impl AnnotationKind {
             Self::Pin => Tool::Pin,
         }
     }
-
-    pub const fn of_tool(tool: Tool) -> Option<Self> {
-        match tool {
-            Tool::Text => Some(Self::Text),
-            Tool::Comment => Some(Self::Comment),
-            Tool::PriceLabel => Some(Self::PriceLabel),
-            Tool::FlagMark => Some(Self::FlagMark),
-            Tool::Pin => Some(Self::Pin),
-            _ => None,
-        }
-    }
 }
 
 /// The note tools that point from a label at an anchor.
@@ -68,15 +57,6 @@ impl LeaderKind {
             Self::Note => Tool::Note,
             Self::PriceNote => Tool::PriceNote,
             Self::Callout => Tool::Callout,
-        }
-    }
-
-    pub const fn of_tool(tool: Tool) -> Option<Self> {
-        match tool {
-            Tool::Note => Some(Self::Note),
-            Tool::PriceNote => Some(Self::PriceNote),
-            Tool::Callout => Some(Self::Callout),
-            _ => None,
         }
     }
 }
@@ -119,17 +99,6 @@ impl PitchforkVariant {
             Self::Schiff => Tool::SchiffPitchfork,
             Self::ModifiedSchiff => Tool::ModifiedSchiffPitchfork,
             Self::Inside => Tool::InsidePitchfork,
-        }
-    }
-
-    /// The variant `tool` draws, for the four pitchfork tools.
-    pub const fn of_tool(tool: Tool) -> Option<Self> {
-        match tool {
-            Tool::Pitchfork => Some(Self::Standard),
-            Tool::SchiffPitchfork => Some(Self::Schiff),
-            Tool::ModifiedSchiffPitchfork => Some(Self::ModifiedSchiff),
-            Tool::InsidePitchfork => Some(Self::Inside),
-            _ => None,
         }
     }
 }

@@ -293,6 +293,85 @@ pub enum Geometry {
     },
 }
 
+/// The anchors of `$geometry` in placement order, borrowed as it is: shared or mutable.
+macro_rules! anchors_of {
+    ($geometry:expr) => {
+        match $geometry {
+            Geometry::Highlighter { points, .. }
+            | Geometry::Path { points }
+            | Geometry::Polyline { points, .. }
+            | Geometry::Fib { points, .. }
+            | Geometry::Gann { points, .. }
+            | Geometry::Pattern { points, .. }
+            | Geometry::Wave { points, .. } => Vec::from_iter(points),
+            Geometry::ArrowMarker { a, b }
+            | Geometry::Arrow { a, b }
+            | Geometry::Rectangle { a, b }
+            | Geometry::Cycle { a, b, .. }
+            | Geometry::FixedProfile { a, b }
+            | Geometry::Measure { a, b, .. }
+            | Geometry::Forecast {
+                source: a,
+                target: b,
+            }
+            | Geometry::Ghost {
+                start: a, end: b, ..
+            }
+            | Geometry::Ellipse { a, b } => vec![a, b],
+            Geometry::Position {
+                entry,
+                target,
+                stop,
+                ..
+            } => vec![entry, target, stop],
+            Geometry::Sector {
+                center,
+                radius,
+                tip,
+            } => vec![center, radius, tip],
+            Geometry::Bars(BarsPattern { at, .. }) => vec![at],
+            Geometry::Vwap { at } | Geometry::AnchoredProfile { at } => vec![at],
+            Geometry::Leader { at, label, .. }
+            | Geometry::Signpost {
+                anchor: at, label, ..
+            } => vec![at, label],
+            Geometry::ArrowMark { at, .. } | Geometry::Annotation { at, .. } => vec![at],
+            // A pinned table is not at a chart point: it has no anchor to move or to show.
+            Geometry::Table(TableData {
+                at, screen: None, ..
+            }) => vec![at],
+            Geometry::Table(_) => Vec::new(),
+            Geometry::Image(ImageData { at, .. }) => vec![at],
+            Geometry::Card { anchor, .. } => vec![anchor],
+            Geometry::RotatedRectangle { a, b, width } => vec![a, b, width],
+            Geometry::Circle { center, edge } => vec![center, edge],
+            Geometry::Triangle { points } => Vec::from_iter(points),
+            Geometry::Arc {
+                start,
+                end,
+                through,
+            } => vec![start, end, through],
+            Geometry::Curve { a, b, control } => vec![a, b, control],
+            Geometry::DoubleCurve { a, b, c1, c2 } => vec![a, b, c1, c2],
+            Geometry::TrendLine { a, b }
+            | Geometry::Ray { a, b }
+            | Geometry::InfoLine { a, b }
+            | Geometry::ExtendedLine { a, b }
+            | Geometry::TrendAngle { a, b }
+            | Geometry::Regression { a, b } => vec![a, b],
+            Geometry::HorizontalLine { at }
+            | Geometry::HorizontalRay { at }
+            | Geometry::VerticalLine { at }
+            | Geometry::Crossline { at } => vec![at],
+            Geometry::ParallelChannel { a, b, c } | Geometry::FlatChannel { a, b, c } => {
+                vec![a, b, c]
+            }
+            Geometry::DisjointChannel { a, b, c, d } => vec![a, b, c, d],
+            Geometry::Pitchfork { p1, p2, p3, .. } => vec![p1, p2, p3],
+        }
+    };
+}
+
 impl Geometry {
     /// The tool that draws this geometry.
     pub fn tool(&self) -> Tool {
@@ -371,148 +450,12 @@ impl Geometry {
 
     /// Every anchor, in the order they were placed.
     pub fn anchors(&self) -> Vec<Anchor> {
-        match self {
-            Self::Highlighter { points, .. }
-            | Self::Path { points }
-            | Self::Polyline { points, .. }
-            | Self::Fib { points, .. }
-            | Self::Gann { points, .. }
-            | Self::Pattern { points, .. }
-            | Self::Wave { points, .. } => points.clone(),
-            Self::ArrowMarker { a, b }
-            | Self::Arrow { a, b }
-            | Self::Rectangle { a, b }
-            | Self::Cycle { a, b, .. }
-            | Self::FixedProfile { a, b }
-            | Self::Measure { a, b, .. }
-            | Self::Forecast {
-                source: a,
-                target: b,
-            }
-            | Self::Ghost {
-                start: a, end: b, ..
-            }
-            | Self::Ellipse { a, b } => vec![*a, *b],
-            Self::Position {
-                entry,
-                target,
-                stop,
-                ..
-            } => vec![*entry, *target, *stop],
-            Self::Sector {
-                center,
-                radius,
-                tip,
-            } => vec![*center, *radius, *tip],
-            Self::Bars(pattern) => vec![pattern.at],
-            Self::Vwap { at } | Self::AnchoredProfile { at } => vec![*at],
-            Self::Leader { at, label, .. }
-            | Self::Signpost {
-                anchor: at, label, ..
-            } => vec![*at, *label],
-            Self::ArrowMark { at, .. } | Self::Annotation { at, .. } => vec![*at],
-            // A pinned table is not at a chart point: it has no anchor to move or to show.
-            Self::Table(table) if table.screen.is_none() => vec![table.at],
-            Self::Table(_) => Vec::new(),
-            Self::Image(image) => vec![image.at],
-            Self::Card { anchor, .. } => vec![*anchor],
-            Self::RotatedRectangle { a, b, width } => vec![*a, *b, *width],
-            Self::Circle { center, edge } => vec![*center, *edge],
-            Self::Triangle { points } => points.to_vec(),
-            Self::Arc {
-                start,
-                end,
-                through,
-            } => vec![*start, *end, *through],
-            Self::Curve { a, b, control } => vec![*a, *b, *control],
-            Self::DoubleCurve { a, b, c1, c2 } => vec![*a, *b, *c1, *c2],
-            Self::TrendLine { a, b }
-            | Self::Ray { a, b }
-            | Self::InfoLine { a, b }
-            | Self::ExtendedLine { a, b }
-            | Self::TrendAngle { a, b }
-            | Self::Regression { a, b } => vec![*a, *b],
-            Self::HorizontalLine { at }
-            | Self::HorizontalRay { at }
-            | Self::VerticalLine { at }
-            | Self::Crossline { at } => vec![*at],
-            Self::ParallelChannel { a, b, c } | Self::FlatChannel { a, b, c } => {
-                vec![*a, *b, *c]
-            }
-            Self::DisjointChannel { a, b, c, d } => vec![*a, *b, *c, *d],
-            Self::Pitchfork { p1, p2, p3, .. } => vec![*p1, *p2, *p3],
-        }
+        let anchors: Vec<&Anchor> = anchors_of!(self);
+        anchors.into_iter().copied().collect()
     }
 
     /// Mutable access to every anchor, in placement order.
     pub fn anchors_mut(&mut self) -> Vec<&mut Anchor> {
-        match self {
-            Self::Highlighter { points, .. }
-            | Self::Path { points }
-            | Self::Polyline { points, .. }
-            | Self::Fib { points, .. }
-            | Self::Gann { points, .. }
-            | Self::Pattern { points, .. }
-            | Self::Wave { points, .. } => points.iter_mut().collect(),
-            Self::ArrowMarker { a, b }
-            | Self::Arrow { a, b }
-            | Self::Rectangle { a, b }
-            | Self::Cycle { a, b, .. }
-            | Self::FixedProfile { a, b }
-            | Self::Measure { a, b, .. }
-            | Self::Forecast {
-                source: a,
-                target: b,
-            }
-            | Self::Ghost {
-                start: a, end: b, ..
-            }
-            | Self::Ellipse { a, b } => vec![a, b],
-            Self::Position {
-                entry,
-                target,
-                stop,
-                ..
-            } => vec![entry, target, stop],
-            Self::Sector {
-                center,
-                radius,
-                tip,
-            } => vec![center, radius, tip],
-            Self::Bars(pattern) => vec![&mut pattern.at],
-            Self::Vwap { at } | Self::AnchoredProfile { at } => vec![at],
-            Self::Leader { at, label, .. }
-            | Self::Signpost {
-                anchor: at, label, ..
-            } => vec![at, label],
-            Self::ArrowMark { at, .. } | Self::Annotation { at, .. } => vec![at],
-            Self::Table(table) if table.screen.is_none() => vec![&mut table.at],
-            Self::Table(_) => Vec::new(),
-            Self::Image(image) => vec![&mut image.at],
-            Self::Card { anchor, .. } => vec![anchor],
-            Self::RotatedRectangle { a, b, width } => vec![a, b, width],
-            Self::Circle { center, edge } => vec![center, edge],
-            Self::Triangle { points } => points.iter_mut().collect(),
-            Self::Arc {
-                start,
-                end,
-                through,
-            } => vec![start, end, through],
-            Self::Curve { a, b, control } => vec![a, b, control],
-            Self::DoubleCurve { a, b, c1, c2 } => vec![a, b, c1, c2],
-            Self::TrendLine { a, b }
-            | Self::Ray { a, b }
-            | Self::InfoLine { a, b }
-            | Self::ExtendedLine { a, b }
-            | Self::TrendAngle { a, b }
-            | Self::Regression { a, b } => vec![a, b],
-            Self::HorizontalLine { at }
-            | Self::HorizontalRay { at }
-            | Self::VerticalLine { at }
-            | Self::Crossline { at } => vec![at],
-            Self::ParallelChannel { a, b, c } | Self::FlatChannel { a, b, c } => vec![a, b, c],
-            Self::DisjointChannel { a, b, c, d } => vec![a, b, c, d],
-            Self::Pitchfork { p1, p2, p3, .. } => vec![p1, p2, p3],
-        }
+        anchors_of!(self)
     }
 }

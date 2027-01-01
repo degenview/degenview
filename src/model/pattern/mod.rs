@@ -71,18 +71,6 @@ impl PatternKind {
         }
     }
 
-    pub const fn of_tool(tool: Tool) -> Option<Self> {
-        match tool {
-            Tool::XabcdPattern => Some(Self::Xabcd),
-            Tool::CypherPattern => Some(Self::Cypher),
-            Tool::HeadAndShoulders => Some(Self::HeadAndShoulders),
-            Tool::AbcdPattern => Some(Self::Abcd),
-            Tool::TrianglePattern => Some(Self::Triangle),
-            Tool::ThreeDrivesPattern => Some(Self::ThreeDrives),
-            _ => None,
-        }
-    }
-
     /// The name of each pivot, in placement order; an empty name is a pivot that is not labelled.
     pub const fn labels(self) -> &'static [&'static str] {
         match self {
@@ -239,9 +227,8 @@ mod tests {
     }
 
     #[test]
-    fn every_kind_is_one_tool_and_back_with_its_documented_pivot_count() {
+    fn every_kind_has_its_documented_pivot_count() {
         for kind in PatternKind::ALL {
-            assert_eq!(PatternKind::of_tool(kind.tool()), Some(kind));
             assert_eq!(kind.labels().len(), kind.points(), "{kind:?}");
         }
         assert_eq!(PatternKind::Xabcd.points(), 5);

@@ -160,7 +160,6 @@ fn a_ghost_feed_always_starts_with_the_same_seed_for_the_same_start() {
         "the end does not change the run's seed"
     );
     assert_ne!(seed(&first), seed(&other));
-    assert_eq!(Geometry::ghost_seed(a), seed(&first));
     // A preview and the finished drawing agree.
     assert_eq!(Geometry::preview(Tool::GhostFeed, &[a, b]), Some(first));
 }
@@ -198,10 +197,6 @@ fn a_disjoint_channel_starts_as_long_as_its_first_edge() {
 
 #[test]
 fn pitchfork_tools_map_to_their_variants_and_back() {
-    for variant in PitchforkVariant::ALL {
-        assert_eq!(PitchforkVariant::of_tool(variant.tool()), Some(variant));
-    }
-    assert_eq!(PitchforkVariant::of_tool(Tool::Rectangle), None);
     let anchors = [anchor(0, 1.0), anchor(10, 5.0), anchor(20, 2.0)];
     for variant in PitchforkVariant::ALL {
         let drawing = Drawing::build(variant.tool(), 1, &anchors, DrawingStyle::default()).unwrap();

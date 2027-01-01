@@ -30,23 +30,11 @@ pub enum CycleKind {
 }
 
 impl CycleKind {
-    #[cfg(test)]
-    pub const ALL: [Self; 3] = [Self::CyclicLines, Self::TimeCycles, Self::SineLine];
-
     pub const fn tool(self) -> Tool {
         match self {
             Self::CyclicLines => Tool::CyclicLines,
             Self::TimeCycles => Tool::TimeCycles,
             Self::SineLine => Tool::SineLine,
-        }
-    }
-
-    pub const fn of_tool(tool: Tool) -> Option<Self> {
-        match tool {
-            Tool::CyclicLines => Some(Self::CyclicLines),
-            Tool::TimeCycles => Some(Self::TimeCycles),
-            Tool::SineLine => Some(Self::SineLine),
-            _ => None,
         }
     }
 }
@@ -93,13 +81,6 @@ pub fn positions(first: f64, period: f64, lo: f64, hi: f64) -> Option<Vec<f64>> 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn every_kind_is_one_tool() {
-        for kind in CycleKind::ALL {
-            assert_eq!(CycleKind::of_tool(kind.tool()), Some(kind));
-        }
-    }
 
     #[test]
     fn a_period_is_the_signed_distance_in_bars() {

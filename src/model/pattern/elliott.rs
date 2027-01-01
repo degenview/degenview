@@ -65,17 +65,6 @@ impl WaveKind {
         }
     }
 
-    pub const fn of_tool(tool: Tool) -> Option<Self> {
-        match tool {
-            Tool::ElliottImpulse => Some(Self::Impulse),
-            Tool::ElliottCorrection => Some(Self::Correction),
-            Tool::ElliottTriangle => Some(Self::Triangle),
-            Tool::ElliottDoubleCombo => Some(Self::DoubleCombo),
-            Tool::ElliottTripleCombo => Some(Self::TripleCombo),
-            _ => None,
-        }
-    }
-
     /// Whether the names are numbers (an impulse's), which a degree writes in its own numerals
     /// and not as letters.
     const fn numbered(self) -> bool {
@@ -231,10 +220,9 @@ mod tests {
     }
 
     #[test]
-    fn every_kind_is_one_tool_with_a_pivot_for_the_start_and_each_wave() {
+    fn every_kind_has_a_pivot_for_the_start_and_each_wave() {
         let counts = [6, 4, 6, 4, 6];
         for (kind, count) in WaveKind::ALL.into_iter().zip(counts) {
-            assert_eq!(WaveKind::of_tool(kind.tool()), Some(kind));
             assert_eq!(kind.points(), count, "{kind:?}");
             assert_eq!(Degree::default().pivot_labels(kind).len(), count);
         }
