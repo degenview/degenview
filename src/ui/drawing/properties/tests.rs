@@ -529,7 +529,10 @@ fn replacing_a_template_keeps_its_name_and_takes_the_drawings_style_and_text() {
     let ctx = egui::Context::default();
     let (mut dialog, mut store, id) = prompting("ZONE");
     dialog.submit_prompt(&mut store);
-    frame(&ctx, &mut dialog, &mut store, Vec::new());
+    // Long enough for the question to be read: a sixtieth of a second each.
+    for _ in 0..40 {
+        frame(&ctx, &mut dialog, &mut store, Vec::new());
+    }
     // Return answers the question; it does not also apply the dialog.
     let outcome = frame(&ctx, &mut dialog, &mut store, vec![key(Key::Enter)]);
     assert_eq!(outcome, Outcome::Open);

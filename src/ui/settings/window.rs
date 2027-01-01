@@ -1412,7 +1412,8 @@ mod tests {
             restart_prompt: true,
             ..SettingsState::default()
         };
-        for step in 0..3 {
+        // Open for long enough to be read.
+        for step in 0..7 {
             restart_question_frame(&ctx, &mut state, f64::from(step) * 0.1, vec![]);
         }
         let enter = |pressed| egui::Event::Key {
@@ -1422,11 +1423,11 @@ mod tests {
             repeat: false,
             modifiers: egui::Modifiers::NONE,
         };
-        let mut actions = restart_question_frame(&ctx, &mut state, 0.4, vec![enter(true)]);
+        let mut actions = restart_question_frame(&ctx, &mut state, 0.7, vec![enter(true)]);
         actions.extend(restart_question_frame(
             &ctx,
             &mut state,
-            0.5,
+            0.8,
             vec![enter(false)],
         ));
         assert!(

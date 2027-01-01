@@ -389,6 +389,9 @@ fn the_toolbar_templates_menu_saves_applies_and_goes_back_to_the_built_in_look()
         rig.press(at);
         rig.release(at);
         rig.settle();
+        // A dialog it opened is on the screen for long enough to be read.
+        rig.time += 1.0;
+        rig.settle();
     };
     let style = |rig: &Rig| {
         *rig.workspace.charts[0].drawings[0]

@@ -236,7 +236,7 @@ impl Clicker {
 
 /// Every text shape of a frame, grouped shapes opened: the one walk `Screen::words` and
 /// `Screen::truncated_text` share.
-fn painted_texts(output: &egui::FullOutput) -> Vec<&egui::epaint::TextShape> {
+pub(crate) fn painted_texts(output: &egui::FullOutput) -> Vec<&egui::epaint::TextShape> {
     fn visit<'a>(shape: &'a egui::epaint::Shape, found: &mut Vec<&'a egui::epaint::TextShape>) {
         match shape {
             egui::epaint::Shape::Vec(shapes) => shapes.iter().for_each(|shape| visit(shape, found)),

@@ -350,6 +350,10 @@ fn removing_a_group_with_a_locked_drawing_asks_and_does_what_is_answered() {
         app.click(app.row("G"));
         app.press(Key::Delete, Modifiers::NONE);
         assert_eq!(app.drawings().len(), 3, "nothing before the answer");
+        // Open for long enough to be read.
+        for _ in 0..10 {
+            app.rest();
+        }
         app.click(app.find(answer, None));
         assert_eq!(app.tree(), left, "{answer}");
     }

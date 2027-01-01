@@ -20,7 +20,7 @@ fn press(key: egui::Key) -> egui::Event {
     }
 }
 
-/// Runs the dialogs for a few frames, pressing `key` on the second.
+/// Runs the dialogs for a second, pressing `key` once they have been open for long enough to be read.
 fn run(
     state: &mut TemplateState,
     store: &SharedStore,
@@ -29,9 +29,9 @@ fn run(
 ) -> Option<TemplateAction> {
     let ctx = egui::Context::default();
     let mut result = None;
-    for frame in 0..4 {
+    for frame in 0..10 {
         let events = match key {
-            Some(key) if frame == 2 => vec![press(key)],
+            Some(key) if frame == 7 => vec![press(key)],
             _ => Vec::new(),
         };
         let input = egui::RawInput {
