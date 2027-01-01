@@ -7,6 +7,7 @@ use super::line_tests::{PLOT, at, bars, near, painted, projection, scale};
 use super::shape::{CandleLook, LabelLook, Screen, Tag};
 use super::*;
 use crate::model::DrawingStyle;
+use crate::model::Geometry;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::forecast::style::ProfileVolume;
 use crate::model::pattern::bars::{BarsMode, BarsPattern};

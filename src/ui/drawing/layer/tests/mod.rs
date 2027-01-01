@@ -3,13 +3,16 @@
 //! counting undo steps) played by a small rig.
 
 use super::*;
+use crate::model::{Caps, Geometry, MAX_POINTS, Placement};
 use crate::model::{CursorMode, DrawingStyle, PriceFormat, Visibility, VisibilityRow};
 use crate::ui::chart::card::PriceScale;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::render::TimeIndex;
 use actions::Action;
+use aim::baseline;
 use degenview_market_core::Kline;
 use edit::BoxHandle;
+use edit::Part;
 use eframe::egui::{Color32, Event, Key, Modifiers, RawInput, Sense, pos2, vec2};
 
 mod card_tests;

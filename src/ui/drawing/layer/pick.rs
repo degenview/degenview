@@ -3,13 +3,14 @@
 
 use super::edit::{BoxHandle, Part};
 use super::shape::Screen;
-use super::{
-    CacheEntry, DIVIDER_REACH, DrawingFrame, DrawingLayer, Gesture, Projection, draw, shape,
-};
+use super::{CacheEntry, DrawingFrame, DrawingLayer, Gesture, Projection, draw, shape};
 use crate::model::{Anchor, Drawing, Tool};
 use crate::ui::drawing::render::{self, HANDLE_REACH, HIT_TOLERANCE, RulerCorner, RulerPart};
 use eframe::egui::{self, CursorIcon, Pos2, Rect};
 use std::sync::Arc;
+
+/// The reach (px) of a table's row or column border.
+const DIVIDER_REACH: f32 = 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Hit {

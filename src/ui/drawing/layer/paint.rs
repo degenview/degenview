@@ -1,10 +1,10 @@
 //! Painting a pane's drawings, what is being worked on, and the marks they put on the axes.
 
+use super::draft::CLOSE_RADIUS;
 use super::edit::Part;
 use super::pick::ruler_rect;
 use super::{
-    CLOSE_RADIUS, Draft, DrawingFrame, DrawingLayer, Gesture, Projection, draw, forecast_shapes,
-    shape, text_edit,
+    Draft, DrawingFrame, DrawingLayer, Gesture, Projection, draw, forecast_shapes, shape, text_edit,
 };
 use crate::model::{Anchor, Caps, Drawing, Geometry, Placement, Tool};
 use crate::ui::chart::canvas::Backdrop;

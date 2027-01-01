@@ -3,11 +3,13 @@
 //! (y = (120 − price) × 10). Every expected number below is worked out by hand, not read back from
 //! the code under test.
 
+use super::aim::held;
 use super::edit::{self, Part};
 use super::line_tests::{PLOT, at, bars, near, projection, scale};
 use super::shape::{LabelLook, Screen};
 use super::*;
 use crate::model::DrawingStyle;
+use crate::model::Placement;
 use crate::model::fib::style::FibStyle;
 use eframe::egui::{pos2, vec2};
 

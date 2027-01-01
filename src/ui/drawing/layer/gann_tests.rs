@@ -2,6 +2,7 @@
 //! (bar `i` is centred on x = 50 + 100 i), and prices 80 to 120 down a 400 px plot
 //! (y = (120 − price) × 10). Every expected number below is worked out by hand.
 
+use super::aim::held;
 use super::edit::Part;
 use super::line_tests::{at, bars, near, projection, scale};
 use super::shape::{LabelLook, Screen, Styled};

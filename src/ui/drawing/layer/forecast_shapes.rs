@@ -7,9 +7,9 @@
 //! or a forecast knows only what the replay has shown. A position is a **drawing**: nothing here
 //! can place, change or cancel an order.
 
-use super::Part;
 use super::Projection;
 use super::arrow_shapes::with_heads;
+use super::edit::Part;
 use super::shape::{
     Candle, CandleLook, ColorBox, LabelLook, LabelPlace, Own, PivotLabel, Screen, Styled, Tag,
     vertex_handles,

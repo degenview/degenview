@@ -30,14 +30,7 @@ impl DrawingLayer {
             ),
         };
         let at = proj.anchor(proj.plot.center() - size / 2.0);
-        let draft = Draft {
-            tool,
-            placed: vec![at],
-            rubber: at,
-            dragging: false,
-            opening_press: None,
-        };
-        self.commit_draft(draft, false, frame, proj);
+        self.commit_draft(Draft::new(tool, at, None), false, frame, proj);
     }
 
     /// The picture or card waiting to be placed follows the pointer, faint, where a click would
