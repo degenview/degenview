@@ -76,6 +76,8 @@ Finder-launchable app: `./tools/bundle.sh`, then open `target/DegenView.app`. Bi
 
 - Gate platform-only code with `cfg`. Unit tests cover engines, parsing, layout, storage and
   policy. Outside Pine Studio there has been no complete GUI pass.
+- A test never starts a program file it wrote itself: on Linux that fails now and then with "Text file
+  busy". Use `service::test_program`, which runs the test's shell script.
 - Tests disable Keychain. Launch dev builds with `DEGENVIEW_NO_KEYCHAIN=1` to avoid signing
   prompts. See [MCP sealing](mcp.md#sealed-trust-state) for debug and release behavior.
 - Optional cache override: `DEGENVIEW_CACHE_DIR=<scratch-dir>`.

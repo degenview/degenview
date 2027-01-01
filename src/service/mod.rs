@@ -33,6 +33,8 @@ pub mod stream;
 pub mod system;
 pub mod taker_flow;
 pub mod tastytrade;
+#[cfg(all(test, unix))]
+pub(crate) mod test_program;
 pub mod tradingview;
 pub mod update;
 pub mod watchlist_quotes;
