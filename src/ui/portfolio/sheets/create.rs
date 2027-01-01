@@ -8,8 +8,9 @@ use crate::model::portfolio::{
 use crate::ui::chart::picker_kit::{art, widgets};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, sheet};
+use crate::ui::portfolio::text_stack::TextStack;
 use crate::ui::theme;
-use eframe::egui::{self, Align2, Color32, Id, Sense, Vec2};
+use eframe::egui::{self, Align, Align2, Color32, Id, Sense, Vec2};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum CreateOutcome {
@@ -101,70 +102,13 @@ pub fn show_create(
             );
             ui.add_space(24.0);
             section_label(ui, tr!("Name"));
-            let id = Id::unique("portfolio-create-name");
-            let focused = ui.memory(|memory| memory.has_focus(id));
-            let response = kit::field_frame(focused)
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        icons::inline(ui, Icon::Briefcase, 13.0, theme::text_secondary());
-                        let width = ui.available_width();
-                        kit::plain_field(
-                            ui,
-                            id,
-                            &mut state.name,
-                            tr!("e.g. Long-term holds"),
-                            kit::size::BODY,
-                            kit::REGULAR,
-                            width,
-                        )
-                    })
-                    .inner
-                })
-                .inner;
-            if std::mem::take(&mut state.focus) {
-                response.request_focus();
-            }
-            state.clamp_name();
+            let entered = name_field(ui, state);
             let duplicate = state.is_duplicate(existing_names);
-            if response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+            if entered {
                 outcome = state.outcome_unless(duplicate);
             }
             ui.add_space(6.0);
-            let (status, _) = ui.allocate_exact_size(
-                Vec2::new(ui.available_width(), STATUS_HEIGHT),
-                Sense::hover(),
-            );
-            if duplicate {
-                // The system orange is too pale to read as small text on a light sheet.
-                let warning = theme::pick(kit::ORANGE, Color32::from_rgb(190, 100, 0));
-                let message = kit::galley(
-                    ui,
-                    tr!("A portfolio with this name already exists."),
-                    kit::size::CAPTION + 1.0,
-                    kit::REGULAR,
-                    warning,
-                    status.width() - 16.0,
-                );
-                icons::paint(
-                    ui.painter(),
-                    egui::Rect::from_center_size(
-                        status.left_center() + Vec2::new(5.5, 0.0),
-                        Vec2::splat(11.0),
-                    ),
-                    Icon::TriangleFill,
-                    warning,
-                );
-                ui.painter().galley(
-                    egui::pos2(
-                        status.left() + 16.0,
-                        status.center().y - message.size().y / 2.0,
-                    ),
-                    message,
-                    Color32::PLACEHOLDER,
-                );
-            }
+            name_status(ui, duplicate);
             ui.add_space(6.0);
             section_label(ui, tr!("Base currency"));
             currency_grid(ui, &mut state.currency);
@@ -207,6 +151,75 @@ pub fn show_create(
         outcome = Some(CreateOutcome::Cancel);
     }
     outcome
+}
+
+/// The name, with the keyboard from the first frame on. Returns whether Return was pressed in it.
+fn name_field(ui: &mut egui::Ui, state: &mut CreateState) -> bool {
+    let id = Id::unique("portfolio-create-name");
+    let focused = ui.memory(|memory| memory.has_focus(id));
+    let response = kit::field_frame(focused)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                icons::inline(ui, Icon::Briefcase, 13.0, theme::text_secondary());
+                let width = ui.available_width();
+                kit::plain_field(
+                    ui,
+                    id,
+                    &mut state.name,
+                    tr!("e.g. Long-term holds"),
+                    kit::size::BODY,
+                    kit::REGULAR,
+                    width,
+                )
+            })
+            .inner
+        })
+        .inner;
+    if std::mem::take(&mut state.focus) {
+        response.request_focus();
+    }
+    state.clamp_name();
+    response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter))
+}
+
+/// The line under the name: empty, or that the name is taken.
+fn name_status(ui: &mut egui::Ui, duplicate: bool) {
+    let (status, _) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), STATUS_HEIGHT),
+        Sense::hover(),
+    );
+    if !duplicate {
+        return;
+    }
+    // The system orange is too pale to read as small text on a light sheet.
+    let warning = theme::pick(kit::ORANGE, Color32::from_rgb(190, 100, 0));
+    let message = kit::galley(
+        ui,
+        tr!("A portfolio with this name already exists."),
+        kit::size::CAPTION + 1.0,
+        kit::REGULAR,
+        warning,
+        status.width() - 16.0,
+    );
+    icons::paint(
+        ui.painter(),
+        egui::Rect::from_center_size(
+            status.left_center() + Vec2::new(5.5, 0.0),
+            Vec2::splat(11.0),
+        ),
+        Icon::TriangleFill,
+        warning,
+    );
+    ui.painter().galley(
+        egui::pos2(
+            status.left() + 16.0,
+            status.center().y - message.size().y / 2.0,
+        ),
+        message,
+        Color32::PLACEHOLDER,
+    );
 }
 
 /// Three columns of selectable currency tiles: glyph, code and name. The tiles are one width
@@ -310,13 +323,11 @@ fn currency_tile(
         theme::text_secondary(),
         text_width,
     );
-    let block = code.size().y + 1.0 + name.size().y;
-    let top = rect.center().y - block / 2.0;
-    let name_top = top + code.size().y + 1.0;
-    ui.painter()
-        .galley(egui::pos2(text_left, top), code, Color32::PLACEHOLDER);
-    ui.painter()
-        .galley(egui::pos2(text_left, name_top), name, Color32::PLACEHOLDER);
+    TextStack::new(1.0, [code, name]).paint(
+        ui.painter(),
+        egui::pos2(text_left, rect.center().y),
+        Align::Min,
+    );
     if is_selected {
         icons::paint(
             ui.painter(),

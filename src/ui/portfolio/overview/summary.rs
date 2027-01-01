@@ -7,11 +7,12 @@ use crate::model::portfolio::statistics::{AssetResult, PortfolioStatistics};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::portfolio::blocks::{
-    CARD_HEIGHT, StatCard, caption_color, card_frame, draw, grid, line, text_at, tone_or,
+    CARD_HEIGHT, StatCard, caption_color, card_frame, grid, line, text_at, tone_or,
 };
 use crate::ui::portfolio::table::{self, tone_color};
+use crate::ui::portfolio::text_stack::{TextStack, paint_asset_names};
 use crate::ui::theme;
-use eframe::egui::{self, Align2, Rect, UiBuilder, Vec2, pos2};
+use eframe::egui::{self, Align, Align2, Rect, UiBuilder, Vec2, pos2};
 
 pub(super) fn summary_cards(
     ui: &mut egui::Ui,
@@ -105,40 +106,18 @@ pub(super) fn performer_card(
         REGULAR,
         tone_or(f.tone(Some(result.total_pnl)), secondary),
     );
-    let figures_height = big.size().y + 1.0 + small.size().y;
-    let figures_top = row.center().y - figures_height / 2.0;
-    draw(ui, pos2(right - big.size().x, figures_top), &big);
-    draw(
-        ui,
-        pos2(right - small.size().x, figures_top + big.size().y + 1.0),
-        &small,
-    );
-    let figures_width = big.size().x.max(small.size().x);
+    let figures = TextStack::new(1.0, [big, small]);
+    figures.paint(ui.painter(), pos2(right, row.center().y), Align::Max);
 
     let text_left = icon.right() + 10.0;
-    let text_width = (right - figures_width - 12.0 - text_left).max(30.0);
-    let ticker = kit::galley(
+    let text_width = (right - figures.width() - 12.0 - text_left).max(30.0);
+    paint_asset_names(
         ui,
-        &result.asset.display_ticker(),
+        pos2(text_left, row.center().y),
+        text_width,
         kit::size::HEADLINE,
-        SEMIBOLD,
-        theme::text_primary(),
-        text_width,
-    );
-    let name = kit::galley(
-        ui,
+        &result.asset.display_ticker(),
         &(input.subtitle)(&result.asset),
-        kit::size::CAPTION,
-        REGULAR,
-        secondary,
-        text_width,
-    );
-    let names_top = row.center().y - (ticker.size().y + 1.0 + name.size().y) / 2.0;
-    draw(ui, pos2(text_left, names_top), &ticker);
-    draw(
-        ui,
-        pos2(text_left, names_top + ticker.size().y + 1.0),
-        &name,
     );
 }
 
@@ -201,25 +180,14 @@ fn performer_tile(
     table::paint_asset_icon(ui, icon, &result.asset);
     let text_left = icon.right() + 12.0;
     let width = (right - text_left).max(30.0);
-    let ticker = kit::galley(
+    paint_asset_names(
         ui,
-        &result.asset.display_ticker(),
+        pos2(text_left, icon.center().y),
+        width,
         kit::size::HEADLINE,
-        SEMIBOLD,
-        theme::text_primary(),
-        width,
-    );
-    let name = kit::galley(
-        ui,
+        &result.asset.display_ticker(),
         &(input.subtitle)(&result.asset),
-        kit::size::CAPTION,
-        REGULAR,
-        secondary,
-        width,
     );
-    let top = icon.center().y - (ticker.size().y + 1.0 + name.size().y) / 2.0;
-    draw(ui, pos2(text_left, top), &ticker);
-    draw(ui, pos2(text_left, top + ticker.size().y + 1.0), &name);
 
     let amount = text_at(
         ui,

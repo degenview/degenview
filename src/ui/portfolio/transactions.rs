@@ -21,6 +21,7 @@ use crate::ui::portfolio::grid::{
 };
 use crate::ui::portfolio::statistics::activity_caption;
 use crate::ui::portfolio::table;
+use crate::ui::portfolio::text_stack::paint_asset_names;
 use crate::ui::theme;
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Align2, Color32, Rect, Sense, Stroke, pos2, vec2};
@@ -923,28 +924,14 @@ pub(crate) fn paint_asset_cell(
     table::paint_asset_icon(ui, icon, asset);
     let text_left = icon.right() + 9.0;
     let text_width = (cell.right() - text_left - 6.0).max(20.0);
-    let ticker = kit::galley(
+    paint_asset_names(
         ui,
-        ticker,
+        pos2(text_left, cell.center().y),
+        text_width,
         kit::size::BODY,
-        SEMIBOLD,
-        theme::text_primary(),
-        text_width,
-    );
-    let name = kit::galley(
-        ui,
+        ticker,
         name,
-        kit::size::CAPTION,
-        REGULAR,
-        theme::text_secondary(),
-        text_width,
     );
-    let top = cell.center().y - (ticker.size().y + 1.0 + name.size().y) / 2.0;
-    let name_y = top + ticker.size().y + 1.0;
-    ui.painter()
-        .galley(pos2(text_left, top), ticker, Color32::PLACEHOLDER);
-    ui.painter()
-        .galley(pos2(text_left, name_y), name, Color32::PLACEHOLDER);
 }
 
 /// The type as a tinted capsule in `cell`; returns the capsule's rect.

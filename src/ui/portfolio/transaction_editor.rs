@@ -12,6 +12,7 @@ use crate::ui::kit::date_picker;
 use crate::ui::kit::sheet;
 use crate::ui::kit::sheet_parts::card_background;
 use crate::ui::kit::{self, TabItem};
+use crate::ui::portfolio::text_stack::TextStack;
 use crate::ui::portfolio::transactions::{asset_subtitle, type_name, type_tint};
 use crate::ui::theme;
 use eframe::egui::{self, Color32, Id, Rect, RichText, Stroke, Vec2};
@@ -366,16 +367,10 @@ fn asset_card(ui: &mut egui::Ui, asset: &crate::model::portfolio::PortfolioAsset
         theme::text_secondary(),
         width,
     );
-    let top = rect.center().y - (ticker.size().y + 2.0 + name.size().y) / 2.0;
-    ui.painter().galley(
-        egui::pos2(text_left, top),
-        ticker.clone(),
-        egui::Color32::PLACEHOLDER,
-    );
-    ui.painter().galley(
-        egui::pos2(text_left, top + ticker.size().y + 2.0),
-        name,
-        egui::Color32::PLACEHOLDER,
+    TextStack::new(2.0, [ticker, name]).paint(
+        ui.painter(),
+        egui::pos2(text_left, rect.center().y),
+        egui::Align::Min,
     );
 }
 

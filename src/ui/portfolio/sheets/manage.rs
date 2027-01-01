@@ -95,121 +95,12 @@ pub fn show_manage(
         // `set_height` made the sheet's own rect tall, so measure from the cursor.
         let height = MANAGE_SIZE.y - (ui.cursor().top() - top) - MANAGE_FOOTER - 8.0;
         if input.rows.is_empty() {
-            sheet::inset(ui, |ui| {
-                let (area, _) =
-                    ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
-                card_background(ui, area, None);
-                empty::compact(
-                    ui,
-                    area,
-                    empty::Scene::Portfolios,
-                    tr!("No Portfolios"),
-                    tr!("Create a portfolio to start tracking investments."),
-                );
-            });
+            show_empty(ui, height);
         } else {
-            let mut rects = Vec::with_capacity(input.rows.len());
-            let mut drag_started = None;
-            let mut drag_stopped = false;
-            egui::ScrollArea::vertical()
-                .max_height(height)
-                .min_scrolled_height(height)
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    sheet::inset(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = MANAGE_GAP;
-                        for (index, row) in input.rows.iter().enumerate() {
-                            let (rect, started, stopped) =
-                                manage_row(ui, state, input, row, index, &mut actions);
-                            rects.push(rect);
-                            if started {
-                                drag_started = Some(index);
-                            }
-                            drag_stopped |= stopped;
-                        }
-                    });
-                });
-            if let Some(index) = drag_started {
-                state.dragging = Some(index);
-            }
-            if let Some(source) = state.dragging {
-                let destination = ui
-                    .input(|input| input.pointer.latest_pos())
-                    .filter(|pointer| {
-                        rects
-                            .first()
-                            .zip(rects.last())
-                            .is_some_and(|(first, last)| {
-                                pointer.x >= first.left() - 12.0
-                                    && pointer.x <= first.right() + 12.0
-                                    && pointer.y >= first.top() - 18.0
-                                    && pointer.y <= last.bottom() + 18.0
-                            })
-                    })
-                    .map(|pointer| {
-                        rects
-                            .iter()
-                            .position(|rect| rect.center().y > pointer.y)
-                            .unwrap_or(rects.len())
-                    });
-                if let Some(destination) = destination {
-                    // Where the row would land: a line in the gap between two rows.
-                    let y = match rects.get(destination) {
-                        Some(rect) => rect.top() - MANAGE_GAP / 2.0,
-                        None => rects.last().map_or(0.0, |rect| rect.bottom()) + MANAGE_GAP / 2.0,
-                    };
-                    if let Some(first) = rects.first() {
-                        ui.painter().line_segment(
-                            [
-                                egui::Pos2::new(first.left(), y),
-                                egui::Pos2::new(first.right(), y),
-                            ],
-                            egui::Stroke::new(2.0, theme::text_primary()),
-                        );
-                    }
-                    if drag_stopped && destination != source && destination != source + 1 {
-                        actions.push(ManageAction::Reorder {
-                            from: vec![source],
-                            destination,
-                        });
-                    }
-                }
-                if drag_stopped {
-                    state.dragging = None;
-                }
-            }
+            show_rows(ui, height, state, input, &mut actions);
         }
         ui.add_space(8.0);
-        let (mut new, mut done) = (false, false);
-        sheet::footer_split(
-            ui,
-            |ui| {
-                if kit::footer_button(
-                    ui,
-                    tr!("New Portfolio\u{2026}"),
-                    kit::FooterButton::Secondary,
-                    true,
-                    0.0,
-                )
-                .clicked()
-                {
-                    new = true;
-                }
-            },
-            |ui| {
-                if kit::footer_button(ui, tr!("Done"), kit::FooterButton::Primary, true, 90.0)
-                    .clicked()
-                {
-                    done = true;
-                }
-            },
-        );
-        if new {
-            actions.push(ManageAction::New);
-        }
-        if done {
-            actions.push(ManageAction::Done);
-        }
+        footer(ui, &mut actions);
     });
     delete_dialog(ctx, state, input, &mut actions);
     // A name being edited has spent its own Esc by now.
@@ -220,6 +111,119 @@ pub fn show_manage(
         actions.push(ManageAction::Done);
     }
     actions
+}
+
+fn show_empty(ui: &mut egui::Ui, height: f32) {
+    sheet::inset(ui, |ui| {
+        let (area, _) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
+        card_background(ui, area, None);
+        empty::compact(
+            ui,
+            area,
+            empty::Scene::Portfolios,
+            tr!("No Portfolios"),
+            tr!("Create a portfolio to start tracking investments."),
+        );
+    });
+}
+
+/// The portfolios in a scrolling column, and the one being dragged.
+fn show_rows(
+    ui: &mut egui::Ui,
+    height: f32,
+    state: &mut ManageState,
+    input: &ManageInput,
+    actions: &mut Vec<ManageAction>,
+) {
+    let mut rects = Vec::with_capacity(input.rows.len());
+    let mut dropped = false;
+    egui::ScrollArea::vertical()
+        .max_height(height)
+        .min_scrolled_height(height)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            sheet::inset(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = MANAGE_GAP;
+                // Taken up only after the rows, which draw the one held before this frame.
+                let mut taken = None;
+                for (index, row) in input.rows.iter().enumerate() {
+                    let (rect, grip) = manage_row(ui, state, input, row, index, actions);
+                    rects.push(rect);
+                    if grip.drag_started() {
+                        taken = Some(index);
+                    }
+                    dropped |= grip.drag_stopped();
+                }
+                state.dragging = taken.or(state.dragging);
+            });
+        });
+    let Some(source) = state.dragging else {
+        return;
+    };
+    let pointer = ui.input(|input| input.pointer.latest_pos());
+    if let Some((destination, y)) = pointer.and_then(|pointer| drop_gap(&rects, pointer)) {
+        // Where the row would land: a line in the gap between two rows.
+        ui.painter().line_segment(
+            [
+                egui::pos2(rects[0].left(), y),
+                egui::pos2(rects[0].right(), y),
+            ],
+            Stroke::new(2.0, theme::text_primary()),
+        );
+        if dropped && destination != source && destination != source + 1 {
+            actions.push(ManageAction::Reorder {
+                from: vec![source],
+                destination,
+            });
+        }
+    }
+    if dropped {
+        state.dragging = None;
+    }
+}
+
+/// The gap a row dropped at `pointer` would go into: the index of the row it lands before, and the
+/// gap's height. None while the pointer is off the list.
+fn drop_gap(rows: &[egui::Rect], pointer: egui::Pos2) -> Option<(usize, f32)> {
+    let (first, last) = rows.first().zip(rows.last())?;
+    let near = egui::Rect::from_min_max(
+        first.min - Vec2::new(12.0, 18.0),
+        last.max + Vec2::new(12.0, 18.0),
+    );
+    if !near.contains(pointer) {
+        return None;
+    }
+    let destination = rows
+        .iter()
+        .position(|rect| rect.center().y > pointer.y)
+        .unwrap_or(rows.len());
+    let y = match rows.get(destination) {
+        Some(rect) => rect.top() - MANAGE_GAP / 2.0,
+        None => last.bottom() + MANAGE_GAP / 2.0,
+    };
+    Some((destination, y))
+}
+
+fn footer(ui: &mut egui::Ui, actions: &mut Vec<ManageAction>) {
+    let (mut new, mut done) = (false, false);
+    sheet::footer_split(
+        ui,
+        |ui| {
+            let title = tr!("New Portfolio\u{2026}");
+            new = kit::footer_button(ui, title, kit::FooterButton::Secondary, true, 0.0).clicked();
+        },
+        |ui| {
+            let title = tr!("Done");
+            done = kit::footer_button(ui, title, kit::FooterButton::Primary, true, 90.0).clicked();
+        },
+    );
+    if new {
+        actions.push(ManageAction::New);
+    }
+    if done {
+        actions.push(ManageAction::Done);
+    }
 }
 
 /// "3 portfolios · Drag to reorder, click a name to rename."
@@ -255,8 +259,7 @@ pub fn rename_clashes(draft: &str, id: u64, rows: &[ManageRow]) -> bool {
 }
 
 /// One portfolio as a fixed-height card: a grip, its currency, its editable name over what it
-/// holds, then its badges and actions. Returns the card's rect and whether a drag started or
-/// stopped on its grip.
+/// holds, then its badges and actions. Returns the card's rect and the grip's response.
 fn manage_row(
     ui: &mut egui::Ui,
     state: &mut ManageState,
@@ -264,113 +267,31 @@ fn manage_row(
     row: &ManageRow,
     index: usize,
     actions: &mut Vec<ManageAction>,
-) -> (egui::Rect, bool, bool) {
+) -> (egui::Rect, egui::Response) {
     let portfolio = row.portfolio;
     let (rect, _) =
         ui.allocate_exact_size(Vec2::new(ui.available_width(), MANAGE_ROW), Sense::hover());
     let middle = rect.center().y;
-    let primary = theme::text_primary();
-    let secondary = theme::text_secondary();
     let current = input.current == Some(portfolio.id);
     let moving = state.dragging == Some(index);
     card_background(ui, rect, current.then(|| theme::up().gamma_multiply(0.45)));
 
-    // The grip: two columns of dots, the drag handle.
     let grip = egui::Rect::from_min_size(rect.min, Vec2::new(GRIP_WIDTH, MANAGE_ROW));
-    let grip_response = ui
-        .interact(
-            grip,
-            Id::unique(("portfolio-manage-grip", portfolio.id)),
-            Sense::drag(),
-        )
-        .on_hover_cursor(egui::CursorIcon::Grab)
-        .on_hover_text(tr!("Drag to reorder"));
-    let grip_color = if grip_response.hovered() || moving {
-        primary
-    } else {
-        theme::text_tertiary()
-    };
-    for column in [-2.5, 2.5] {
-        for line in [-5.0, 0.0, 5.0] {
-            ui.painter().circle_filled(
-                egui::pos2(grip.center().x + column, middle + line),
-                1.3,
-                grip_color,
-            );
-        }
-    }
-
-    // The base currency on a tile of its own.
+    let grip_response = show_grip(ui, grip, portfolio.id, moving);
     let tile = egui::Rect::from_center_size(
-        egui::pos2(rect.left() + GRIP_WIDTH + CODE_TILE / 2.0, middle),
+        egui::pos2(grip.right() + CODE_TILE / 2.0, middle),
         Vec2::splat(CODE_TILE),
     );
-    ui.painter().rect_filled(tile, 10.0, theme::quaternary(1.0));
-    let code = kit::galley(
-        ui,
-        portfolio.base_currency.code(),
-        kit::size::SUBHEADLINE,
-        kit::SEMIBOLD,
-        secondary,
-        CODE_TILE,
-    );
-    ui.painter().galley(
-        tile.center() - code.size() / 2.0,
-        code,
-        Color32::PLACEHOLDER,
-    );
-
+    paint_currency(ui, tile, portfolio);
     // From the trailing edge in: the two actions, then the badges.
-    let mut right = rect.right() - 12.0;
-    let buttons = egui::Rect::from_min_max(
-        egui::pos2(right - 2.0 * ROW_BUTTON - 4.0, middle - ROW_BUTTON / 2.0),
-        egui::pos2(right, middle + ROW_BUTTON / 2.0),
+    let buttons = egui::pos2(rect.right() - 12.0, middle);
+    let badges = show_buttons(ui, buttons, portfolio.id, state, actions) - 12.0;
+    let right = paint_badges(
+        ui,
+        egui::pos2(badges, middle),
+        portfolio.is_archived,
+        current,
     );
-    let mut button_ui = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(buttons)
-            .layout(egui::Layout::right_to_left(egui::Align::Center)),
-    );
-    button_ui.spacing_mut().item_spacing.x = 4.0;
-    if icons::button(
-        &mut button_ui,
-        Icon::Trash,
-        ROW_BUTTON,
-        secondary,
-        tr!("Delete portfolio"),
-    )
-    .clicked()
-    {
-        state.pending_delete = Some(portfolio.id);
-    }
-    if icons::button(
-        &mut button_ui,
-        Icon::CopyDoc,
-        ROW_BUTTON,
-        secondary,
-        tr!("Duplicate, including its transactions"),
-    )
-    .clicked()
-    {
-        actions.push(ManageAction::Duplicate(portfolio.id));
-    }
-    right = buttons.left() - 12.0;
-    for (label, tint) in [
-        portfolio
-            .is_archived
-            .then_some((tr!("Archived"), theme::text_tertiary())),
-        current.then_some((tr!("Viewing"), theme::up())),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        let width = kit::galley(ui, label, kit::size::CAPTION, kit::SEMIBOLD, tint, 200.0)
-            .size()
-            .x
-            + 14.0;
-        pill(ui, right - width, middle, label, tint);
-        right -= width + 6.0;
-    }
 
     // The name, editable in place; the holdings line under it, or why the name is refused.
     let text_left = tile.right() + 14.0;
@@ -378,80 +299,23 @@ fn manage_row(
         egui::pos2(text_left - 8.0, middle - 25.0),
         egui::pos2((right - 4.0).max(text_left + 80.0), middle + 1.0),
     );
-    let name_id = Id::unique(("portfolio-manage-name", portfolio.id));
-    let focused = ui.memory(|memory| memory.has_focus(name_id));
-    let draft = state
-        .drafts
-        .entry(portfolio.id)
-        .or_insert_with(|| portfolio.name.clone());
-    let clashes = focused && rename_clashes(draft, portfolio.id, input.rows);
-    if focused || ui.rect_contains_pointer(field) {
-        ui.painter().rect_filled(field, 7.0, theme::quaternary(0.7));
-        ui.painter().rect_stroke(
-            field,
-            7.0,
-            Stroke::new(
-                if focused { 1.5 } else { 1.0 },
-                if clashes {
-                    theme::down()
-                } else if focused {
-                    secondary
-                } else {
-                    theme::separator()
-                },
-            ),
-            egui::StrokeKind::Inside,
-        );
-    }
-    let mut name_ui = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(field.shrink2(Vec2::new(8.0, 0.0)))
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
-    );
-    let response = kit::plain_field(
-        &mut name_ui,
-        name_id,
-        draft,
-        tr!("Portfolio name"),
-        kit::size::BODY + 1.0,
-        kit::SEMIBOLD,
-        field.width() - 16.0,
-    );
-    if draft.chars().count() > MAX_NAME_LENGTH {
-        *draft = draft.chars().take(MAX_NAME_LENGTH).collect();
-    }
-    if kit::focus::left_by_escape(&response) {
-        *draft = portfolio.name.clone();
-    } else if response.lost_focus() {
-        match rename_commit(draft, &portfolio.name) {
-            Some(_) if rename_clashes(draft, portfolio.id, input.rows) => {
-                *draft = portfolio.name.clone();
-            }
-            Some(name) => actions.push(ManageAction::Rename {
-                id: portfolio.id,
-                name,
-            }),
-            // A blank or unchanged name is put back.
-            None => *draft = portfolio.name.clone(),
-        }
-    } else if !response.has_focus() && *draft != portfolio.name {
-        // Renamed elsewhere while not editing: follow it.
-        *draft = portfolio.name.clone();
-    }
-    let (caption, caption_color) = if clashes {
+    let (caption, color) = if show_name(ui, field, state, input, portfolio, actions) {
         (
             tr!("Another portfolio already has this name").to_owned(),
             theme::down(),
         )
     } else {
-        (holdings_line(row.transactions, row.assets), secondary)
+        (
+            holdings_line(row.transactions, row.assets),
+            theme::text_secondary(),
+        )
     };
     let caption = kit::galley(
         ui,
         &caption,
         kit::size::CAPTION + 0.5,
         kit::REGULAR,
-        caption_color,
+        color,
         (right - text_left).max(60.0),
     );
     ui.painter().galley(
@@ -464,11 +328,165 @@ fn manage_row(
         ui.painter()
             .rect_filled(rect, 12.0, theme::chrome().gamma_multiply(0.55));
     }
-    (
-        rect,
-        grip_response.drag_started(),
-        grip_response.drag_stopped(),
-    )
+    (rect, grip_response)
+}
+
+/// The drag handle: two columns of dots.
+fn show_grip(ui: &egui::Ui, grip: egui::Rect, portfolio: u64, moving: bool) -> egui::Response {
+    let response = ui
+        .interact(
+            grip,
+            Id::unique(("portfolio-manage-grip", portfolio)),
+            Sense::drag(),
+        )
+        .on_hover_cursor(egui::CursorIcon::Grab)
+        .on_hover_text(tr!("Drag to reorder"));
+    let color = if response.hovered() || moving {
+        theme::text_primary()
+    } else {
+        theme::text_tertiary()
+    };
+    for column in [-2.5, 2.5] {
+        for line in [-5.0, 0.0, 5.0] {
+            let dot = grip.center() + Vec2::new(column, line);
+            ui.painter().circle_filled(dot, 1.3, color);
+        }
+    }
+    response
+}
+
+/// The base currency on a tile of its own.
+fn paint_currency(ui: &egui::Ui, tile: egui::Rect, portfolio: &Portfolio) {
+    ui.painter().rect_filled(tile, 10.0, theme::quaternary(1.0));
+    let code = kit::galley(
+        ui,
+        portfolio.base_currency.code(),
+        kit::size::SUBHEADLINE,
+        kit::SEMIBOLD,
+        theme::text_secondary(),
+        CODE_TILE,
+    );
+    ui.painter().galley(
+        tile.center() - code.size() / 2.0,
+        code,
+        Color32::PLACEHOLDER,
+    );
+}
+
+/// Duplicate and Delete, ending at `right`. Returns their left edge.
+fn show_buttons(
+    ui: &mut egui::Ui,
+    right: egui::Pos2,
+    portfolio: u64,
+    state: &mut ManageState,
+    actions: &mut Vec<ManageAction>,
+) -> f32 {
+    let area = egui::Rect::from_min_max(
+        right - Vec2::new(2.0 * ROW_BUTTON + 4.0, ROW_BUTTON / 2.0),
+        right + Vec2::new(0.0, ROW_BUTTON / 2.0),
+    );
+    let mut ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(area)
+            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+    );
+    ui.spacing_mut().item_spacing.x = 4.0;
+    let mut button = |icon: Icon, tip: &str| {
+        icons::button(&mut ui, icon, ROW_BUTTON, theme::text_secondary(), tip).clicked()
+    };
+    if button(Icon::Trash, tr!("Delete portfolio")) {
+        state.pending_delete = Some(portfolio);
+    }
+    if button(Icon::CopyDoc, tr!("Duplicate, including its transactions")) {
+        actions.push(ManageAction::Duplicate(portfolio));
+    }
+    area.left()
+}
+
+/// "Viewing" and "Archived", ending at `right`. Returns what is left of the row's right edge.
+fn paint_badges(ui: &egui::Ui, right: egui::Pos2, archived: bool, current: bool) -> f32 {
+    let mut edge = right.x;
+    for (label, tint) in [
+        archived.then_some((tr!("Archived"), theme::text_tertiary())),
+        current.then_some((tr!("Viewing"), theme::up())),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let text = kit::galley(ui, label, kit::size::CAPTION, kit::SEMIBOLD, tint, 200.0);
+        let width = text.size().x + 14.0;
+        pill(ui, edge - width, right.y, label, tint);
+        edge -= width + 6.0;
+    }
+    edge
+}
+
+/// The portfolio's name in a field that shows itself only under the pointer or while it is
+/// edited. Returns whether what is typed clashes with another portfolio's name.
+fn show_name(
+    ui: &mut egui::Ui,
+    field: egui::Rect,
+    state: &mut ManageState,
+    input: &ManageInput,
+    portfolio: &Portfolio,
+    actions: &mut Vec<ManageAction>,
+) -> bool {
+    let id = Id::unique(("portfolio-manage-name", portfolio.id));
+    let focused = ui.memory(|memory| memory.has_focus(id));
+    let draft = state
+        .drafts
+        .entry(portfolio.id)
+        .or_insert_with(|| portfolio.name.clone());
+    let clashes = focused && rename_clashes(draft, portfolio.id, input.rows);
+    if focused || ui.rect_contains_pointer(field) {
+        let color = if clashes {
+            theme::down()
+        } else if focused {
+            theme::text_secondary()
+        } else {
+            theme::separator()
+        };
+        ui.painter().rect_filled(field, 7.0, theme::quaternary(0.7));
+        ui.painter().rect_stroke(
+            field,
+            7.0,
+            Stroke::new(if focused { 1.5 } else { 1.0 }, color),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let mut name_ui = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(field.shrink2(Vec2::new(8.0, 0.0)))
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    let response = kit::plain_field(
+        &mut name_ui,
+        id,
+        draft,
+        tr!("Portfolio name"),
+        kit::size::BODY + 1.0,
+        kit::SEMIBOLD,
+        field.width() - 16.0,
+    );
+    if draft.chars().count() > MAX_NAME_LENGTH {
+        *draft = draft.chars().take(MAX_NAME_LENGTH).collect();
+    }
+    let left = response.lost_focus() && !kit::focus::left_by_escape(&response);
+    let renamed = left
+        .then(|| rename_commit(draft, &portfolio.name))
+        .flatten()
+        .filter(|_| !rename_clashes(draft, portfolio.id, input.rows));
+    if let Some(name) = renamed {
+        actions.push(ManageAction::Rename {
+            id: portfolio.id,
+            name,
+        });
+    } else if response.lost_focus() || !response.has_focus() {
+        // Escaped, blank, unchanged or taken: put back. Renamed elsewhere while not editing:
+        // followed.
+        draft.clone_from(&portfolio.name);
+    }
+    clashes
 }
 
 fn delete_dialog(

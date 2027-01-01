@@ -1,7 +1,9 @@
 //! A few lines of text one under the other, centred as a block on a height: a ticker over its
 //! name, an amount over its percentage, the figures inside a donut.
 
-use eframe::egui::{Align, Color32, Galley, Painter, Pos2};
+use crate::ui::kit::{self, REGULAR, SEMIBOLD};
+use crate::ui::theme;
+use eframe::egui::{Align, Color32, Galley, Painter, Pos2, Ui};
 use std::sync::Arc;
 
 pub(super) struct TextStack {
@@ -46,4 +48,26 @@ impl TextStack {
             top += size.y + self.gap;
         }
     }
+}
+
+/// An asset's `ticker` in `size` over its `name`, starting at `at.x` and centred on `at.y`, each cut
+/// to `width`.
+pub(super) fn paint_asset_names(
+    ui: &Ui,
+    at: Pos2,
+    width: f32,
+    size: f32,
+    ticker: &str,
+    name: &str,
+) {
+    let ticker = kit::galley(ui, ticker, size, SEMIBOLD, theme::text_primary(), width);
+    let name = kit::galley(
+        ui,
+        name,
+        kit::size::CAPTION,
+        REGULAR,
+        theme::text_secondary(),
+        width,
+    );
+    TextStack::new(1.0, [ticker, name]).paint(ui.painter(), at, Align::Min);
 }

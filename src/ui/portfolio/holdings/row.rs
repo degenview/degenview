@@ -5,10 +5,10 @@ use crate::i18n::tr;
 use crate::model::portfolio::format::PortfolioValueFormatter;
 use crate::ui::accessibility;
 use crate::ui::icons::Icon;
-use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
+use crate::ui::kit::{self, MEDIUM, REGULAR};
 use crate::ui::portfolio::grid::{self, Col, MENU_RESERVE, RowContext};
 use crate::ui::portfolio::table;
-use crate::ui::portfolio::text_stack::TextStack;
+use crate::ui::portfolio::text_stack::{TextStack, paint_asset_names};
 use crate::ui::theme;
 use eframe::egui::{self, Align, Color32, Rect, Vec2, pos2, vec2};
 use std::collections::HashMap;
@@ -110,26 +110,13 @@ fn paint_asset(ui: &egui::Ui, cell: Rect, item: &HoldingRow) {
     table::paint_asset_icon(ui, icon, &item.holding.asset);
     let left = icon.right() + 12.0;
     let width = (cell.right() - left - 6.0).max(20.0);
-    let ticker = kit::galley(
+    paint_asset_names(
         ui,
-        &item.ticker(),
-        kit::size::BODY,
-        SEMIBOLD,
-        theme::text_primary(),
-        width,
-    );
-    let name = kit::galley(
-        ui,
-        &item.subtitle,
-        kit::size::CAPTION,
-        REGULAR,
-        theme::text_secondary(),
-        width,
-    );
-    TextStack::new(1.0, [ticker, name]).paint(
-        ui.painter(),
         pos2(left, cell.center().y),
-        Align::Min,
+        width,
+        kit::size::BODY,
+        &item.ticker(),
+        &item.subtitle,
     );
 }
 
