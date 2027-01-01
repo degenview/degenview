@@ -14,7 +14,7 @@ use crate::clock::now_ms;
 use crate::i18n::tr;
 use crate::model::pine::script::{
     CompileStatus, LocalScript, SavedScript, ScriptCompileRecord, ScriptDraft, ScriptId,
-    ScriptType, ScriptVersion,
+    ScriptType, ScriptVersion, hash_source,
 };
 use crate::model::pine::script_name::{self, EmptyName, FILE_EXTENSION};
 use degenview_market_core::lock::lock;
@@ -879,13 +879,6 @@ pub fn declared_type(source: &str) -> ScriptType {
         .declaration
         .script_type
         .into()
-}
-
-/// A stable SHA-256 hash of a script's source, shared by compile-cache and alert identity.
-pub fn hash_source(source: &str) -> String {
-    use sha2::{Digest, Sha256};
-
-    format!("{:x}", Sha256::digest(source.as_bytes()))
 }
 
 fn stem(file_name: &str) -> String {

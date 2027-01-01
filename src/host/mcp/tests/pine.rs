@@ -234,7 +234,7 @@ fn a_report_carries_the_charts_own_numbers_and_the_context_that_made_them() {
     assert_eq!(context.script_id.as_deref(), Some("script-1"));
     assert_eq!(
         context.source_hash,
-        crate::store::scripts::hash_source(STRATEGY_SOURCE)
+        crate::model::pine::script::hash_source(STRATEGY_SOURCE)
     );
     assert_eq!(
         context.inputs["len"],
@@ -408,7 +408,7 @@ fn applied_instances_report_run_status_and_the_hash_of_their_own_source() {
     assert_eq!(info.script_id.as_deref(), Some("script-1"));
     assert_eq!(
         info.source_hash,
-        crate::store::scripts::hash_source(STRATEGY_SOURCE)
+        crate::model::pine::script::hash_source(STRATEGY_SOURCE)
     );
 
     assert_eq!(
@@ -674,7 +674,7 @@ fn the_alert_list_carries_the_newest_fifty_trigger_events_and_no_message() {
         inputs: Default::default(),
         symbol_key: "binance:BTCUSDT".into(),
         timeframe: "1h".into(),
-        source_hash: crate::store::scripts::hash_source(STRATEGY_SOURCE),
+        source_hash: crate::model::pine::script::hash_source(STRATEGY_SOURCE),
         note: String::new(),
         state: PineAlertState::Active,
         created_at_ms: NOW,
@@ -752,7 +752,7 @@ fn an_active_script_alert_that_cannot_run_is_listed_with_why() {
         inputs: Default::default(),
         symbol_key: "binance:BTCUSDT".into(),
         timeframe: "1h".into(),
-        source_hash: crate::store::scripts::hash_source(source),
+        source_hash: crate::model::pine::script::hash_source(source),
         note: String::new(),
         state: PineAlertState::Active,
         created_at_ms: NOW,

@@ -3,9 +3,15 @@
 //! `Model/Script/*.swift`.
 
 use crate::i18n::tr;
+use crate::model::encoding::sha256_hex;
 use degenview_pine::compiler::program::ScriptType as PineScriptType;
 use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use serde::{Deserialize, Serialize};
+
+/// A stable SHA-256 hash of a script's source, shared by compile-cache and alert identity.
+pub fn hash_source(source: &str) -> String {
+    sha256_hex(source.as_bytes())
+}
 
 /// A script's stable identity: 32 hex digits, minted once and kept in the file's extended
 /// attribute (and `index.json`), so it survives renames and moves.

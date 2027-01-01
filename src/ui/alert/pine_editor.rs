@@ -9,12 +9,12 @@ use crate::model::alert::pine::{
 };
 use crate::model::chart::{session_choice, synthetic::Construction};
 use crate::model::pine::instance::PineInstance;
-use crate::model::pine::script::{LocalScript, ScriptType};
+use crate::model::pine::script::{LocalScript, ScriptType, hash_source};
 use crate::model::watchlist::new_id;
 use crate::model::webhook::WebhookEndpoint;
 use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
-use crate::store::scripts::{ScriptStore, hash_source, registry::LibraryRegistry};
+use crate::store::scripts::{ScriptStore, registry::LibraryRegistry};
 use crate::ui::chart::symbol_picker::{self, ScriptPick, SymbolPicker};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};

@@ -276,7 +276,7 @@ fn pine_alert_dedupe_key(
     let identity = subscription.execution_identity()?;
     Some(crate::store::pine::claim_key(
         subscription.id,
-        &crate::store::scripts::hash_source(&identity),
+        &crate::model::pine::script::hash_source(&identity),
         alert.site,
         alert.time,
         alert.frequency.pine_name(),
@@ -323,7 +323,7 @@ alert("dynamic", alert.freq_all)"#;
             script_name: "Signals".into(),
             source: source.into(),
             inputs: Default::default(),
-            source_hash: crate::store::scripts::hash_source(source),
+            source_hash: crate::model::pine::script::hash_source(source),
             symbol_key: "binance:BTCUSDT".into(),
             timeframe: "1h".into(),
             note: String::new(),
@@ -394,7 +394,7 @@ alert("dynamic", alert.freq_all)"#;
             script_name: "S".into(),
             source: source.into(),
             inputs: Default::default(),
-            source_hash: crate::store::scripts::hash_source(source),
+            source_hash: crate::model::pine::script::hash_source(source),
             symbol_key: "binance:BTCUSDT".into(),
             timeframe: "1h".into(),
             note: String::new(),
