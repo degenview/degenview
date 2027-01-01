@@ -110,6 +110,7 @@ fn read_price(
     asked: Instant,
 ) -> Option<Price> {
     let (mut last, mut close, mut at_ms) = (None, None, None);
+    let mut delayed = false;
     loop {
         // The timestamp may follow both prices. A missing optional tick must
         // not cost the full timeout on every row of a watchlist.
@@ -135,6 +136,14 @@ fn read_price(
                 // The program sends a last price with the size of the trade, which the
                 // client hands over as one item; the close comes alone.
                 let (kind, price) = match tick {
+                    TickTypes::MarketDataType(mode) => {
+                        use ibapi::market_data::MarketDataType;
+                        delayed = matches!(
+                            mode,
+                            MarketDataType::Delayed | MarketDataType::DelayedFrozen
+                        );
+                        continue;
+                    }
                     TickTypes::Price(tick) => (tick.tick_type, tick.price),
                     TickTypes::PriceSize(tick) => (tick.price_tick_type, tick.price),
                     TickTypes::String(tick)
@@ -143,6 +152,7 @@ fn read_price(
                             TickType::LastTimestamp | TickType::DelayedLastTimestamp
                         ) =>
                     {
+                        delayed |= tick.tick_type == TickType::DelayedLastTimestamp;
                         at_ms = tick
                             .value
                             .parse::<i64>()
@@ -154,6 +164,7 @@ fn read_price(
                     _ => continue,
                 };
                 if price > 0.0 {
+                    delayed |= matches!(kind, TickType::DelayedLast | TickType::DelayedClose);
                     match kind {
                         TickType::Last | TickType::DelayedLast => last = Some(price),
                         TickType::Close | TickType::DelayedClose => close = Some(price),
@@ -177,6 +188,7 @@ fn read_price(
         last: price,
         previous_close: close.filter(|_| last.is_some()),
         at_ms: at_ms.filter(|_| last.is_some()),
+        delayed,
         closed: !degenview_market_core::market::session::is_trading(now_ms),
     })
 }

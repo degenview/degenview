@@ -443,11 +443,8 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let source = Some(item.instrument.source);
     let format = PriceFormat::quoted(item.instrument.source, &item.instrument.symbol);
     // A late market is marked by its name, and says so under the pointer.
-    let delay = item
-        .instrument
-        .source
-        .data_delay(&item.instrument.symbol)
-        .filter(|_| item.card.is_none());
+    let delay =
+        watchlist::quote::quote_delay(quote, &item.instrument).filter(|_| item.card.is_none());
     let change_color =
         direction_color(direction, ui.visuals().weak_text_color()).gamma_multiply(alpha);
     // Two-line rows carry the change under the price, unless it has a column of its own.
@@ -638,11 +635,8 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
 /// what its change is measured from.
 pub(super) fn hover_text(item: &WatchlistInstrument, quote: Option<&WatchlistQuote>) -> String {
     let mut text = format!("{}\n{}", item.shown_name(), written_id(item));
-    let delay = item
-        .instrument
-        .source
-        .data_delay(&item.instrument.symbol)
-        .filter(|_| item.card.is_none());
+    let delay =
+        watchlist::quote::quote_delay(quote, &item.instrument).filter(|_| item.card.is_none());
     if let Some(delay) = delay {
         text.push('\n');
         text.push_str(&crate::model::labels::data_delay(delay));

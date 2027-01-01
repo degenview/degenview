@@ -286,6 +286,7 @@ fn prices_are_the_last_trade_and_the_close_before_it() {
     assert_eq!(prices.len(), 2);
     for price in &prices {
         assert!(price.last > 0.0);
+        assert!(!price.delayed);
         assert_eq!(price.at_ms, Some(MIDSESSION * 1000));
         let close = price.previous_close.expect("the close before");
         assert_ne!(close, price.last);
@@ -309,6 +310,7 @@ fn delayed_data_serves_prices_to_an_account_without_a_subscription() {
     fake.options().delayed_only = true;
     let prices = gateway.prices(&["AAPL"]).expect("delayed prices");
     assert_eq!(prices.len(), 1);
+    assert!(prices[0].delayed);
     assert_eq!(prices[0].at_ms, Some(MIDSESSION * 1000));
     assert!(prices[0].last > 0.0 && prices[0].previous_close.is_some());
 }

@@ -36,12 +36,20 @@ pub struct ExtendedTrade {
 impl ExtendedTrade {
     /// A timestamped trade during US extended hours, valid until the next open.
     pub fn pre_or_post(price: f64, at: i64, now: i64) -> Option<Self> {
-        if at > now || !session::SessionMode::Extended.grid().is_trading(at) {
+        if at > now {
             return None;
         }
         let session = session::extended_session(at)?;
         let mut day = session::local_day(at);
         match session {
+            // The trade calendar admits the final print at 20:00 and late
+            // Friday reports. A half day has its own earlier post-market end.
+            ExtendedSession::Post
+                if session::is_early_close(day)
+                    && at > session::SessionMode::Extended.grid().day_close_ms(day) =>
+            {
+                return None;
+            }
             ExtendedSession::Post => {}
             ExtendedSession::Pre => {
                 day -= 1;
@@ -127,6 +135,8 @@ pub struct SourceQuote {
     /// `timestamp_ms` is when the source answered, not when `price` was traded, which may be long
     /// before (Bitstamp's ticker). The price is shown, and no price alert judges it by that time.
     pub trade_time_unknown: bool,
+    /// Delay reported for this subscription, where it varies by entitlement.
+    pub feed_delay: Option<std::time::Duration>,
     /// The price outside the regular session, from a source whose markets have one.
     pub extended: Option<ExtendedQuote>,
     /// The source says the market is shut, so the price is its last one. False where a source

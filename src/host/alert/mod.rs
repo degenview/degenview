@@ -18,7 +18,6 @@ use crate::model::alert::{
     AlertNotificationSettings, AlertPersistenceSnapshot, AlertRuntimeHealth, AlertTriggerEvent,
     FxRates, MarketQuote, PriceUnit,
 };
-use crate::model::watchlist::quote::maximum_price_age_secs;
 use crate::model::webhook::WebhookDeliverySource;
 use crate::model::webhook::policy::price_event_is_sendable;
 use crate::service::alert::macos_notifications::Notifier;
@@ -320,8 +319,7 @@ impl AlertHost {
                     unit,
                     source_timestamp_ms,
                     received_at_ms: now_ms,
-                    maximum_age_secs: maximum_price_age_secs((&asset.instrument.symbol, source))
-                        as f64,
+                    maximum_age_secs: quote.alert_age_limit_secs(&asset.instrument) as f64,
                     // A corrected value keeps its time, and still has to be looked at.
                     fingerprint: if source.restates_history(&asset.instrument.symbol) {
                         format!("{source_timestamp_ms}:{last}")
@@ -484,13 +482,27 @@ mod tests {
     /// Whether an alert at 20 on `symbol`, last seen at 18, fires on a price of 21 that is
     /// `age_secs` old when it is judged.
     fn fires_on(symbol: &str, age_secs: i64) -> bool {
+        fires_on_feed(
+            degenview_market_core::DataSource::Yahoo,
+            symbol,
+            age_secs,
+            None,
+        )
+    }
+
+    fn fires_on_feed(
+        source: degenview_market_core::DataSource,
+        symbol: &str,
+        age_secs: i64,
+        feed_delay: Option<std::time::Duration>,
+    ) -> bool {
         use crate::model::alert::{AlertAsset, AlertCondition, PriceAlert};
         use crate::model::watchlist::quote::WatchlistQuote;
-        use degenview_market_core::{DataSource, InstrumentId};
+        use degenview_market_core::InstrumentId;
 
         let now_ms = 10_000_000;
         let store = Store::open_in_memory().expect("open");
-        let instrument = InstrumentId::new(DataSource::Yahoo, symbol);
+        let instrument = InstrumentId::new(source, symbol);
         let key = instrument.key();
         let alert = PriceAlert::new(
             AlertAsset::new(instrument, symbol, symbol),
@@ -509,11 +521,13 @@ mod tests {
         let mut host = AlertHost::load(&store, now_ms);
         host.drain_commands(&store, now_ms);
         let book = WatchlistQuoteBook::default();
-        let quote = WatchlistQuote {
-            last: Some(21.0),
+        let tick = degenview_market_core::market::quote::SourceQuote {
+            price: 21.0,
             timestamp_ms: Some(now_ms - age_secs * 1_000),
-            ..WatchlistQuote::default()
+            feed_delay,
+            ..Default::default()
         };
+        let quote = WatchlistQuote::from_source((symbol, source), &tick, now_ms);
         book.apply(std::collections::HashMap::from([(key, quote)]));
         !host
             .evaluate_from_book_with_rates(&book, &Default::default(), now_ms)
@@ -526,6 +540,12 @@ mod tests {
     /// either.
     #[test]
     fn an_alert_on_a_delayed_market_judges_its_late_price() {
+        let ibkr = degenview_market_core::DataSource::Ibkr;
+        let delayed = Some(std::time::Duration::from_secs(900));
+        assert!(fires_on_feed(ibkr, "NVDA", 903, delayed));
+        assert!(!fires_on_feed(ibkr, "NVDA", 961, delayed));
+        assert!(!fires_on_feed(ibkr, "NVDA", 903, None));
+        assert!(fires_on_feed(ibkr, "NVDA", 60, None));
         assert!(fires_on("^VIX", 912));
         assert!(fires_on("^RUT", 905));
         assert!(!fires_on("^VIX", 961));

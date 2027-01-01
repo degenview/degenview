@@ -351,6 +351,7 @@ fn a_watchlist_round_is_one_question_and_a_share_without_a_price_is_left_out() {
             last: 200.0,
             previous_close: Some(198.0),
             at_ms: Some(OPEN),
+            delayed: false,
             closed: false,
         },
         Price {
@@ -358,6 +359,7 @@ fn a_watchlist_round_is_one_question_and_a_share_without_a_price_is_left_out() {
             last: 450.0,
             previous_close: None,
             at_ms: Some(OPEN),
+            delayed: false,
             closed: true,
         },
     ]);
@@ -424,6 +426,7 @@ fn a_chain_lists_every_strike_and_marks_those_near_the_price() {
             last: 220.5,
             previous_close: None,
             at_ms: Some(OPEN),
+            delayed: false,
             closed: false,
         }]);
 
@@ -535,6 +538,7 @@ fn pre_and_post_prices_share_the_dated_close_until_the_next_open() {
             last: 201.0,
             previous_close: Some(123.0),
             at_ms,
+            delayed: true,
             closed: true,
         }]);
         ibkr.fetch_quotes(
@@ -559,6 +563,10 @@ fn pre_and_post_prices_share_the_dated_close_until_the_next_open() {
     );
     let first = fetch(post);
     assert!(first.outcome.quotes["AAPL"].extended.is_none());
+    assert_eq!(
+        first.outcome.quotes["AAPL"].feed_delay,
+        Some(std::time::Duration::from_secs(900))
+    );
     assert!(fetch(pre).background.is_none());
     drop(first);
     // A daily bar that has not caught up with the close cannot be the basis of a move.
@@ -567,7 +575,8 @@ fn pre_and_post_prices_share_the_dated_close_until_the_next_open() {
     fetch(post).background.unwrap().run();
     let retry = fetch(pre);
     assert!(retry.outcome.quotes["AAPL"].extended.is_none());
-    drop(retry);
+    assert!(retry.background.is_none());
+    rig.clock.advance(std::time::Duration::from_secs(60));
     rig.gateway.answer_bars(vec![
         bar(Stamp::Day(FRIDAY - 1), 195.0),
         bar(Stamp::Day(FRIDAY), 199.0),
@@ -586,4 +595,44 @@ fn pre_and_post_prices_share_the_dated_close_until_the_next_open() {
     }
     rig.clock.advance(std::time::Duration::from_secs(3 * 3600));
     assert!(fetch(pre).outcome.quotes["AAPL"].extended.is_none());
+}
+
+#[test]
+fn each_close_has_its_own_job_and_expired_jobs_skip_history() {
+    let rig = Rig::new();
+    let ibkr = venue(&rig);
+    let symbols = ["AAPL", "NVDA", "SPY"];
+    let requests = symbols.map(|id| QuoteRequest::plain(DataSource::Ibkr, id));
+    let poll = || {
+        rig.gateway.answer_prices(
+            symbols
+                .map(|ticker| Price {
+                    ticker: ticker.into(),
+                    last: 201.0,
+                    previous_close: None,
+                    at_ms: Some(Rig::NOON),
+                    delayed: false,
+                    closed: true,
+                })
+                .into(),
+        );
+        ibkr.fetch_quotes(Market::Spot, &requests).unwrap()
+    };
+    let mut jobs = poll().background.unwrap().into_jobs();
+    rig.gateway.fail_bars(Error::TimedOut);
+    jobs.next().unwrap()();
+    // The failed job backs off, the dropped one is free to retry, the last is pending.
+    drop(jobs.next().unwrap());
+    let retry = poll().background.unwrap();
+    assert_eq!(retry.into_jobs().count(), 1);
+    rig.clock.advance(std::time::Duration::from_secs(3 * 3600));
+    jobs.next().unwrap()();
+    assert!(jobs.next().is_none());
+    let history = rig
+        .gateway
+        .asked()
+        .into_iter()
+        .filter(|request| matches!(request, GatewayAsked::Bars { .. }))
+        .count();
+    assert_eq!(history, 1);
 }

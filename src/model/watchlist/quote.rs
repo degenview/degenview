@@ -116,6 +116,7 @@ pub struct WatchlistQuote {
     pub volume: Option<f64>,
     pub volume_kind: Option<VolumeKind>,
     pub timestamp_ms: Option<i64>,
+    pub feed_delay: Option<std::time::Duration>,
     pub freshness: Freshness,
     /// Why a quote is missing, when the provider said ("Add your Alpaca API key in Settings").
     pub note: Option<String>,
@@ -145,6 +146,7 @@ impl Default for WatchlistQuote {
             volume: None,
             volume_kind: None,
             timestamp_ms: None,
+            feed_delay: None,
             freshness: Freshness::Unavailable,
             note: None,
             extended: None,
@@ -153,7 +155,24 @@ impl Default for WatchlistQuote {
     }
 }
 
+/// A per-subscription delay takes precedence over the venue's fixed schedule.
+pub fn quote_delay(
+    quote: Option<&WatchlistQuote>,
+    instrument: &degenview_market_core::InstrumentId,
+) -> Option<std::time::Duration> {
+    quote
+        .and_then(|q| q.feed_delay)
+        .or_else(|| instrument.source.data_delay(&instrument.symbol))
+}
+
 impl WatchlistQuote {
+    pub fn alert_age_limit_secs(&self, instrument: &degenview_market_core::InstrumentId) -> i64 {
+        self.feed_delay.map_or_else(
+            || maximum_price_age_secs((&instrument.symbol, instrument.source)),
+            |delay| delay.as_secs() as i64 + 60,
+        )
+    }
+
     /// The price tag needs only the trade. IBKR delivers its dated closes
     /// separately, so waiting for a percentage would cost another quote round.
     pub fn extended_trade(&self, source: DataSource, now_ms: i64) -> Option<ExtendedTrade> {
@@ -291,6 +310,7 @@ impl WatchlistQuote {
             change_basis: Some(ChangeBasis::for_source(source)),
             volume: quote.volume_24h,
             volume_kind: quote.volume_kind,
+            feed_delay: quote.feed_delay,
             // When the price was last the market's; unknown stays unknown.
             timestamp_ms: (!quote.trade_time_unknown)
                 .then(|| outdated.or(quote.timestamp_ms).unwrap_or(received_at_ms)),
@@ -1185,6 +1205,7 @@ mod tests {
                 extended: None,
                 market_closed: false,
                 trade_time_unknown: false,
+                feed_delay: None,
                 own: Vec::new(),
             };
             WatchlistQuote::from_source(("X", source), &quote, wednesday).freshness

@@ -17,15 +17,29 @@ pub struct QuoteRequest {
 /// Work a venue leaves for after a round: it refreshes what the next round reads from memory
 /// (a price a day ago, which takes a request of its own), so one slow request cannot hold the round
 /// back. The app runs it on the venue's own lane (`service::work_queue`); the venue only says what.
-pub struct Background(Box<dyn FnOnce() + Send>);
+pub struct Background(Vec<Box<dyn FnOnce() + Send>>);
 
 impl Background {
     pub fn new(job: impl FnOnce() + Send + 'static) -> Self {
-        Self(Box::new(job))
+        Self(vec![Box::new(job)])
+    }
+
+    /// Independent lookups can be queued separately so one job never owns a whole page.
+    pub(crate) fn batch(jobs: impl Iterator<Item = impl FnOnce() + Send + 'static>) -> Self {
+        Self(
+            jobs.map(|job| Box::new(job) as Box<dyn FnOnce() + Send>)
+                .collect(),
+        )
+    }
+
+    pub fn into_jobs(self) -> impl Iterator<Item = Box<dyn FnOnce() + Send>> {
+        self.0.into_iter()
     }
 
     pub fn run(self) {
-        (self.0)();
+        for job in self.into_jobs() {
+            job();
+        }
     }
 }
 

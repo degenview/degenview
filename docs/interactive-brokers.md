@@ -42,6 +42,14 @@ names `ibapi`.
   tick has no date, so the venue reads the two regular daily closes in the background once
   per share and break. A regular chart can show the timestamped trade on the first poll.
   The watchlist shows the comparison once a poll has the matching dated close.
+  Each close lookup runs separately on one background worker, sharing the gateway's history
+  pacing with charts. A failed lookup waits a minute before retrying. Work that has waited
+  past the next regular open is discarded.
+- **Delayed quotes.** The gateway's reported market data type and delayed tick IDs identify
+  delayed US quotes per symbol. The watchlist and MCP report a 15-minute delay. Price alerts
+  allow that delay plus the usual minute of tolerance, retaining the original trade time.
+  Live quotes still have a one-minute limit. A missing trade time never becomes the poll time
+  for alerts.
 
 ## Options
 

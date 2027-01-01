@@ -42,10 +42,7 @@ impl QuoteSource for Ibkr {
         // through Monday pre-market (or later after a holiday).
         lock(&self.closes)
             .retain(|(_, day), _| now < session::next_open_ms(session::close_ms(*day)));
-        let mut pending = Pending {
-            closes: self.closes.clone(),
-            wanted: Vec::new(),
-        };
+        let mut pending = Vec::new();
         let quotes = requests
             .iter()
             .zip(&tickers)
@@ -56,7 +53,7 @@ impl QuoteSource for Ibkr {
                     .filter(|_| {
                         price.closed && DataSource::Ibkr.has_extended_hours(request.symbol.as_str())
                     })
-                    .and_then(|at| pending.extended(ticker, price.last, at, now));
+                    .and_then(|at| self.extended(ticker, price.last, at, now, &mut pending));
                 Some((
                     request.symbol.as_str().to_owned(),
                     SourceQuote {
@@ -64,6 +61,9 @@ impl QuoteSource for Ibkr {
                         previous_day_price: price.previous_close,
                         timestamp_ms: Some(price.at_ms.unwrap_or(now)),
                         trade_time_unknown: price.at_ms.is_none(),
+                        feed_delay: price
+                            .delayed
+                            .then_some(std::time::Duration::from_secs(15 * 60)),
                         extended,
                         market_closed: price.closed,
                         ..SourceQuote::default()
@@ -72,9 +72,12 @@ impl QuoteSource for Ibkr {
             })
             .collect();
         let mut fetched = Fetched::from_quotes(quotes);
-        if !pending.wanted.is_empty() {
-            let gateway = self.gateway.clone();
-            fetched.background = Some(Background::new(move || pending.read(gateway.as_ref())));
+        if !pending.is_empty() {
+            fetched.background = Some(Background::batch(pending.into_iter().map(|claim| {
+                let gateway = self.gateway.clone();
+                let clock = self.clock.clone();
+                move || claim.read(gateway.as_ref(), clock.as_ref())
+            })));
         }
         Ok(fetched)
     }
@@ -82,79 +85,104 @@ impl QuoteSource for Ibkr {
 
 // A Close tick does not identify its trading date. Read dated regular bars
 // once per break instead, without holding up the watchlist or a live chart.
-#[derive(Clone, Copy)]
-pub(super) struct Close {
-    regular: f64,
-    previous: Option<f64>,
-}
-
 type Key = (String, i64);
-pub(super) type Closes = Arc<Mutex<HashMap<Key, Option<Close>>>>;
+pub(super) type Closes = Arc<Mutex<HashMap<Key, Close>>>;
 
-struct Pending {
-    closes: Closes,
-    wanted: Vec<Key>,
+#[derive(Clone, Copy)]
+pub(super) enum Close {
+    Pending,
+    RetryAt(i64),
+    Ready { regular: f64, previous: Option<f64> },
 }
 
-impl Pending {
-    fn extended(&mut self, ticker: &str, price: f64, at: i64, now: i64) -> Option<ExtendedQuote> {
-        let trade = ExtendedTrade::pre_or_post(price, at, now)?;
-        let day = session::local_day(trade.regular_close_ms);
-        let mut closes = lock(&self.closes);
-        let close = (*closes
-            .entry((ticker.to_owned(), day))
-            .or_insert_with_key(|key| {
-                self.wanted.push(key.clone());
-                None
-            }))?;
-        Some(ExtendedQuote {
-            session: trade.session,
-            price,
-            timestamp_ms: at,
-            regular_close: close.regular,
-            previous_close: close.previous,
-            regular_close_ms: trade.regular_close_ms,
-        })
-    }
+struct Claim {
+    closes: Closes,
+    key: Key,
+}
 
-    fn read(&self, gateway: &dyn Gateway) {
-        for key @ (ticker, day) in &self.wanted {
-            let Ok(bars) = gateway.bars(&BarsRequest {
-                ticker,
-                length: Timeframe::DAY_1,
-                session: SessionMode::Regular,
-                before_ms: Some(session::close_ms(*day) + 1000),
-                count: 2,
-            }) else {
-                continue;
-            };
-            let mut prices = bars.iter().rev().filter_map(|bar| match bar.stamp {
+impl Ibkr {
+    fn extended(
+        &self,
+        ticker: &str,
+        price: f64,
+        at: i64,
+        now: i64,
+        pending: &mut Vec<Claim>,
+    ) -> Option<ExtendedQuote> {
+        let trade = ExtendedTrade::pre_or_post(price, at, now)?;
+        let key = (
+            ticker.to_owned(),
+            session::local_day(trade.regular_close_ms),
+        );
+        let mut closes = lock(&self.closes);
+        match closes.get(&key).copied() {
+            Some(Close::Pending) => None,
+            Some(Close::RetryAt(retry)) if now < retry => None,
+            Some(Close::Ready { regular, previous }) => Some(ExtendedQuote {
+                session: trade.session,
+                price,
+                timestamp_ms: at,
+                regular_close: regular,
+                previous_close: previous,
+                regular_close_ms: trade.regular_close_ms,
+            }),
+            _ => {
+                closes.insert(key.clone(), Close::Pending);
+                pending.push(Claim {
+                    closes: self.closes.clone(),
+                    key,
+                });
+                None
+            }
+        }
+    }
+}
+
+impl Claim {
+    fn read(self, gateway: &dyn Gateway, clock: &dyn crate::ports::clock::Clock) {
+        let (ticker, day) = &self.key;
+        let close_ms = session::close_ms(*day);
+        if clock.now_ms() >= session::next_open_ms(close_ms) {
+            return;
+        }
+        let bars = gateway.bars(&BarsRequest {
+            ticker,
+            length: Timeframe::DAY_1,
+            session: SessionMode::Regular,
+            before_ms: Some(close_ms + 1000),
+            count: 2,
+        });
+        let mut prices = bars
+            .iter()
+            .flat_map(|rows| rows.iter())
+            .rev()
+            .filter_map(|bar| match bar.stamp {
                 Stamp::Day(date) if date <= *day && bar.close.is_finite() && bar.close > 0.0 => {
                     Some((date, bar.close))
                 }
                 _ => None,
             });
-            if let Some((date, regular)) = prices.next()
-                && date == *day
-            {
-                let previous = prices.find(|(date, _)| date < day).map(|(_, price)| price);
-                lock(&self.closes).insert(key.clone(), Some(Close { regular, previous }));
-            }
+        let result = match prices.next() {
+            Some((date, regular)) if date == *day => Close::Ready {
+                regular,
+                previous: prices.find(|(date, _)| date < day).map(|(_, price)| price),
+            },
+            // A failed request or a daily bar still awaiting publication must
+            // not spend a history request on every watchlist refresh.
+            _ => Close::RetryAt(clock.now_ms() + 60_000),
+        };
+        if let Some(state) = lock(&self.closes).get_mut(&self.key) {
+            *state = result;
         }
     }
 }
 
-// Release unfilled claims even when a queued job is dropped.
-impl Drop for Pending {
+// A queued job dropped without running leaves the next poll free to claim it.
+impl Drop for Claim {
     fn drop(&mut self) {
-        if self.wanted.is_empty() {
-            return;
-        }
         let mut closes = lock(&self.closes);
-        for key in &self.wanted {
-            if matches!(closes.get(key), Some(None)) {
-                closes.remove(key);
-            }
+        if matches!(closes.get(&self.key), Some(Close::Pending)) {
+            closes.remove(&self.key);
         }
     }
 }

@@ -107,6 +107,7 @@ pub(super) fn context_quote(context: &Value) -> Option<SourceQuote> {
         extended: None,
         market_closed: false,
         trade_time_unknown: false,
+        feed_delay: None,
         own: Vec::new(),
     })
 }

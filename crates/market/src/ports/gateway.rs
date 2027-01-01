@@ -71,6 +71,8 @@ pub struct Price {
     pub previous_close: Option<f64>,
     /// When the last price was made, in milliseconds since 1970.
     pub at_ms: Option<i64>,
+    /// Whether the gateway supplied delayed ticks for this share.
+    pub delayed: bool,
     /// Whether the exchange is shut.
     pub closed: bool,
 }
