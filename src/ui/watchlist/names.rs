@@ -20,7 +20,6 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::CoinMarketCap => "CMC".to_owned(),
         // An exchange's own stocks and currencies, whose names may hold a dash that parts nothing.
         DataSource::Vci | DataSource::Moex => source.display_symbol(symbol),
-        DataSource::BingX => symbol.split('-').next().unwrap_or(symbol).to_uppercase(),
         _ => source.base_asset(symbol),
     }
 }
@@ -195,6 +194,11 @@ mod tests {
             (item(DataSource::Binance, "ethusdc", "ETH", "ETH"), "ETH"),
             (item(DataSource::Binance, "BTCUSDT.P", "BTC", "BTC"), "BTC"),
             (item(DataSource::Binance, "ETHBTC", "ETH", "ETH"), "ETH"),
+            (item(DataSource::BingX, "BTCUSDT", "BTCUSDT", "BTC"), "BTC"),
+            (
+                item(DataSource::BingX, "BTCUSDT.P", "BTCUSDT", "BTC"),
+                "BTC",
+            ),
             (item(DataSource::Binance, "USDT", "USDT", "USDT"), "USDT"),
             (
                 item(DataSource::Coinbase, "eth-usd", "ETH/USD", "ETH-USD"),
