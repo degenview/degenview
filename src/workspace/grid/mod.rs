@@ -7,6 +7,8 @@ mod drag;
 mod over_charts;
 mod preset;
 #[cfg(test)]
+mod card_tests;
+#[cfg(test)]
 mod tests;
 
 use super::chart::displayed_candles;
