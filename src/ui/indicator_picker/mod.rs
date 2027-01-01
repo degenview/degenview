@@ -290,6 +290,7 @@ impl IndicatorPicker {
                     flat: &flat,
                     selected,
                     favorites: &lists.favorites,
+                    loading: listing.loading,
                 };
                 self.grid(ui, grid, &shown, host, &mut asked);
                 if detail_width > 0.0 {

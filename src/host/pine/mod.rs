@@ -2,7 +2,7 @@
 //! chart `VisualOutput` the renderer consumes. Input resolution and library imports are wired
 //! incrementally; the session itself owns the per-bar state machine. `chart` keeps the scripts on a
 //! chart running in the background, `batch` runs a list of scripts once each, and `subscription`
-//! runs the alert subscriptions.
+//! runs the alert subscriptions. `script_catalog` lists the saved scripts for the views.
 
 pub(crate) mod alert_market;
 pub mod batch;
@@ -10,6 +10,7 @@ pub mod chart;
 #[cfg(test)]
 mod custom_tests;
 pub mod declaration;
+pub mod script_catalog;
 mod security_cache;
 pub mod subscription;
 

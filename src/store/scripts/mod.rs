@@ -478,6 +478,15 @@ impl ScriptStore {
         self.write_record(&record)
     }
 
+    /// [`Self::set_favorite`] from the script's record alone, without reading the folder. A script
+    /// that has no record is a `MissingScript`.
+    pub fn star(&self, id: &str, favorite: bool) -> Result<()> {
+        let mut record: Record =
+            read_json(&self.record_path(id)).ok_or(ScriptStoreError::MissingScript)?;
+        record.is_favorite = favorite;
+        self.write_record(&record)
+    }
+
     /// Takes the star from the record on disk before `script` is written over it: another
     /// `ScriptStore` (the chart's indicator picker, sync) may have changed it since this one last
     /// scanned.

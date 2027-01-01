@@ -164,6 +164,7 @@ impl Picker {
         let listing = Listing {
             entries: &cached.entries,
             revision: cached.signature,
+            loading: false,
         };
         self.view.show(ctx, listing, &mut host);
     }
@@ -350,7 +351,7 @@ fn community_link(ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::pine::script_catalog::sample;
+    use crate::host::pine::script_catalog::sample;
 
     fn script(id: &str, name: &str, modified: i64) -> LocalScript {
         LocalScript {

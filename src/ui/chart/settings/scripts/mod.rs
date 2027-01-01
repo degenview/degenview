@@ -2,6 +2,7 @@
 //! the empty state.
 
 use super::{ChartSettingsAction, ChartSettingsContext, ChartSettingsState};
+use crate::host::pine::script_catalog;
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::model::pine::instance::{PineInstance, VisualOrder};
@@ -9,7 +10,6 @@ use crate::model::pine::script::{LocalScript, ScriptType};
 use crate::pine_studio::drawer;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
-use crate::ui::pine::script_catalog;
 use crate::ui::settings::card;
 use crate::ui::theme;
 use eframe::egui::{
@@ -69,7 +69,19 @@ pub(super) fn scripts_page(
             tr!("Scripts"),
             Some(tr!("Pine scripts running on this chart.")),
         );
-        empty_state(ui, &mut action);
+        if script_catalog::is_loading(ui.ctx()) {
+            ui.add_space(24.0);
+            ui.vertical_centered(|ui| {
+                ui.label(kit::text(
+                    tr!("Loading…"),
+                    kit::size::SUBHEADLINE + 1.0,
+                    kit::REGULAR,
+                    theme::text_tertiary(),
+                ));
+            });
+        } else {
+            empty_state(ui, &mut action);
+        }
         return action;
     }
     ui.horizontal(|ui| {

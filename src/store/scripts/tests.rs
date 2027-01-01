@@ -359,17 +359,22 @@ fn a_store_that_has_not_rescanned_keeps_a_star_set_elsewhere() {
     let script = studio
         .create("Starred", ScriptType::Indicator, None, true)
         .unwrap();
-    let mut picker = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
-    picker.set_favorite(&script.id, true).unwrap();
+    let picker = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
+    picker.star(&script.id, true).unwrap();
 
     studio
         .save(&script.id, "indicator(\"x\")\nplot(open)\n")
         .unwrap();
     assert!(studio.script(&script.id).unwrap().unwrap().is_favorite);
 
-    picker.set_favorite(&script.id, false).unwrap();
+    picker.star(&script.id, false).unwrap();
     studio.rename(&script.id, "Renamed").unwrap();
     assert!(!studio.script(&script.id).unwrap().unwrap().is_favorite);
+
+    assert!(matches!(
+        picker.star("gone", true),
+        Err(ScriptStoreError::MissingScript)
+    ));
     let _ = std::fs::remove_dir_all(root);
 }
 

@@ -198,9 +198,9 @@ pub fn flatten(blocks: &[Block]) -> Vec<&CatalogEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::host::pine::script_catalog::sample;
     use crate::model::indicators::catalog::all;
     use crate::model::pine::script::{LocalScript, ScriptType};
-    use crate::ui::pine::script_catalog::sample;
     use std::sync::Arc;
 
     fn catalog() -> Vec<CatalogEntry> {
