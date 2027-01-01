@@ -666,7 +666,10 @@ fn the_geometry_is_where_the_snapshot_paints() {
     let size = harness.card.snapshot_size();
     assert_eq!(view.plot.min, Pos2::ZERO);
     assert_eq!(view.plot.right() + axis_width, size.x);
-    assert_eq!(view.plot.bottom() + time_axis_height, size.y);
+    assert_eq!(
+        view.plot.bottom() + time_axis_height,
+        size.y - super::frame::BOTTOM_ROW_HEIGHT
+    );
     assert_eq!(view.top_inset, 0.0);
     assert_eq!(view.total, 300);
     // The lines that bound the scales are drawn on the plot's edges.
@@ -841,7 +844,10 @@ fn without_indicators_the_chart_is_the_plain_chart_with_the_whole_height() {
         with.view.plot.height(),
         bare.view.plot.height()
     );
-    assert_eq!(bare.view.plot.bottom() + bare.time_axis_height, size.y);
+    assert_eq!(
+        bare.view.plot.bottom() + bare.time_axis_height,
+        size.y - super::frame::BOTTOM_ROW_HEIGHT
+    );
     // Nothing of an indicator, a script or a pane is left: it is the plain chart's picture.
     assert_eq!(
         dumped(&painted(&busy, &without)),

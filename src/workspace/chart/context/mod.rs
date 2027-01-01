@@ -521,6 +521,7 @@ impl ChartWorkspace {
         actions.extend(self.run_plus_key(ctx, host));
         self.apply_scale_requests();
         actions.extend(self.apply_session_requests(ctx));
+        self.apply_timezone_requests();
         if let Some(mut open) = self.context.menu.take() {
             match self.context_facts(ctx, &open.context, &open.templates) {
                 // The chart closed while the menu was up: it goes with it.

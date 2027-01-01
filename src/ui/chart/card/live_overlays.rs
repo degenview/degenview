@@ -5,13 +5,21 @@ use super::events::{self, Placed as PlacedEvent};
 use super::frame::{FrameData, FrameLayout, Overlays, PaneSlot, Written};
 use super::overlays::OverlayFrame;
 use super::*;
+use crate::clock::now_ms;
+use crate::i18n::datetime;
+use crate::i18n::tr;
+use crate::model::timezone::{self, ChartTimezone, effective_offset_secs};
 use crate::ui::calendar::release_popover;
 use crate::ui::chart::legend as legend_ui;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::session_menu;
+use crate::ui::icons::{self, Icon};
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use crate::ui::replay::overlay::PickTag;
 use crate::ui::{kit, theme};
+use degenview_market_core::calendar::civil_from_days;
+use eframe::egui::{self, CursorIcon, Pos2, Sense, Vec2};
+use std::time::Duration;
 
 pub(super) struct LiveOverlays<'a> {
     /// A drawing or a measurement is being placed.
@@ -47,6 +55,8 @@ pub(super) struct LiveOverlays<'a> {
     pub markers_enabled: bool,
     /// What the indicator legend asked for.
     pub legend: legend_ui::Outcome,
+    /// The chart time zone picked from the bottom-row clock picker this frame.
+    pub timezone: Option<ChartTimezone>,
 }
 
 /// The widest a script tooltip gets before it wraps (inferred: TradingView does not document it).
@@ -377,6 +387,163 @@ impl Overlays for LiveOverlays<'_> {
             {
                 self.scale_pick = Some(pick);
             }
+        }
+        // Bottom row beneath the time axis: "Go to" button on the left, a real-time clock on
+        // the right. Mirrors TradingView's foot bar. The clock ticks once per second while the
+        // row is visible and opens the chart time-zone picker when clicked.
+        if layout.bottom_row.height() > 0.0 {
+            let row = layout.bottom_row;
+            let padding = 8.0;
+            // Left: enlarged "Go to" button, matching the magnet/tool button size.
+            let button_size = Vec2::splat(34.0);
+            let button_rect = Rect::from_min_size(
+                Pos2::new(row.left() + padding, row.center().y - button_size.y / 2.0),
+                button_size,
+            );
+            let go_to = self
+                .ui
+                .interact(
+                    button_rect,
+                    egui::Id::unique(("bottom-row-go-to", self.chart_id)),
+                    Sense::click(),
+                )
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .on_hover_text(tr!("Go to date"));
+            if go_to.hovered() {
+                self.ui.painter().rect_filled(
+                    button_rect,
+                    6.0,
+                    theme::with_alpha(theme::ink(40), 1.0),
+                );
+            }
+            icons::paint(
+                self.ui.painter(),
+                egui::Rect::from_center_size(button_rect.center(), Vec2::splat(18.0)),
+                Icon::Calendar,
+                theme::text_primary(),
+            );
+            if go_to.clicked() {
+                self.navigation = Some(buttons::NavAction::GoTo);
+            }
+            // Right: clock in the chart's time zone, showing weekday, date, seconds and zone.
+            // Clicking opens the same time-zone picker as Settings ▸ Appearance ▸ Time zone.
+            let now = now_ms();
+            let offset = effective_offset_secs(now);
+            let current_tz = timezone::active_timezone();
+            let local_ms = now + offset * 1000;
+            let seconds = local_ms.div_euclid(1_000);
+            let (year, month, day) = civil_from_days(seconds.div_euclid(86_400));
+            let rest = seconds.rem_euclid(86_400);
+            let hour = rest / 3_600;
+            let minute = rest % 3_600 / 60;
+            let second = rest % 60;
+            // 1970-01-01 was a Thursday; Monday = 0 … Sunday = 6.
+            let weekday = (seconds.div_euclid(86_400) + 3) % 7;
+            let weekday_name = datetime::weekday_name(weekday as usize);
+            let date_text = datetime::date(year, month, day);
+            let time_text = format!("{hour:02}:{minute:02}:{second:02}");
+            // Only the bracketed UTC offset, without the city name: "(UTC+8)", "(UTC-5:30)".
+            let offset_hours = offset / 3_600;
+            let offset_minutes = (offset % 3_600).abs() / 60;
+            let zone_label = if offset_minutes == 0 {
+                if offset_hours >= 0 {
+                    format!("(UTC+{offset_hours})")
+                } else {
+                    format!("(UTC{offset_hours})")
+                }
+            } else if offset_hours >= 0 {
+                format!("(UTC+{offset_hours}:{offset_minutes:02})")
+            } else {
+                format!("(UTC{offset_hours}:{offset_minutes:02})")
+            };
+            let clock_text = tr!(
+                "{weekday} {date} {time} {zone}",
+                weekday = weekday_name,
+                date = date_text,
+                time = time_text,
+                zone = zone_label
+            );
+            let clock_font = egui::FontId::proportional(layout.style.price_size);
+            let clock_galley = self.ui.painter().layout_no_wrap(
+                clock_text.clone(),
+                clock_font.clone(),
+                theme::text_primary(),
+            );
+            let clock_width = clock_galley.size().x;
+            let clock_height = clock_galley.size().y;
+            let clock_text_rect = Rect::from_min_max(
+                Pos2::new(
+                    row.right() - padding - clock_width,
+                    row.center().y - clock_height / 2.0,
+                ),
+                Pos2::new(row.right() - padding, row.center().y + clock_height / 2.0),
+            );
+            // Background fill extends beyond the text so the hover state is clearly visible.
+            let clock_bg_padding = 6.0;
+            let clock_bg_rect = Rect::from_min_max(
+                Pos2::new(
+                    clock_text_rect.left() - clock_bg_padding,
+                    clock_text_rect.top() - clock_bg_padding,
+                ),
+                Pos2::new(
+                    clock_text_rect.right() + clock_bg_padding,
+                    clock_text_rect.bottom() + clock_bg_padding,
+                ),
+            );
+            let clock_response = self
+                .ui
+                .interact(
+                    clock_bg_rect,
+                    egui::Id::unique(("bottom-row-clock", self.chart_id)),
+                    Sense::click(),
+                )
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .on_hover_text(tr!("Click to change time zone"));
+            if clock_response.hovered() {
+                self.ui.painter().rect_filled(
+                    clock_bg_rect,
+                    6.0,
+                    theme::with_alpha(theme::ink(40), 1.0),
+                );
+            }
+            self.ui.painter().text(
+                clock_text_rect.left_top(),
+                egui::Align2::LEFT_TOP,
+                clock_text,
+                clock_font,
+                theme::text_primary(),
+            );
+            // Time-zone picker popup: the same list as Settings ▸ Appearance ▸ Time zone.
+            // As wide as the longest time-zone label needs, never a guessed width; aligned to
+            // the clock's right edge so it never overhangs the card.
+            let labels: Vec<String> = ChartTimezone::ALL
+                .iter()
+                .map(|tz| tz.label().to_owned())
+                .collect();
+            let selected = ChartTimezone::ALL
+                .iter()
+                .position(|tz| *tz == current_tz)
+                .unwrap_or(0);
+            let mut chosen_tz = None;
+            kit::fitted_menu(
+                self.ui,
+                &clock_response,
+                egui::RectAlign::BOTTOM_END,
+                &labels,
+                |ui| {
+                    for (index, label) in labels.iter().enumerate() {
+                        if kit::menu_item_marked(ui, Icon::Check, label, index == selected) {
+                            chosen_tz = Some(ChartTimezone::ALL[index]);
+                            ui.close();
+                        }
+                    }
+                },
+            );
+            if let Some(tz) = chosen_tz {
+                self.timezone = Some(tz);
+            }
+            // Tick once per second so the clock stays live while the row is visible.
+            self.ui.ctx().request_repaint_after(Duration::from_secs(1));
         }
     }
 }

@@ -219,7 +219,12 @@ impl Linked {
 
     fn on_time_axis(&self, chart: usize) -> Pos2 {
         let rect = self.members[chart].rect;
-        Pos2::new(rect.left() + rect.width() * 0.4, rect.bottom() - 6.0)
+        let probe = self.members[chart].card.probe.expect("drawn");
+        // The time axis band lies below the plot and above the bottom row; aim at its middle.
+        Pos2::new(
+            rect.left() + rect.width() * 0.4,
+            (probe.plot.bottom() + probe.main.bottom()) / 2.0,
+        )
     }
 
     fn view(&self, chart: usize) -> HorizontalViewport {

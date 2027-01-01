@@ -93,6 +93,21 @@ pub(super) fn settled(harness: &mut Harness) -> (Vec<ClippedShape>, Rect) {
     (last.0, last.1.rect.expect("the chart's rectangle"))
 }
 
+/// Filters out bottom-row UI chrome ("Go to" + clock) that the live frame paints but a
+/// snapshot picture does not, from the live side of a live-vs-snapshot comparison.
+///
+/// A shape counts as bottom-row chrome when its painted centre lies inside the bottom row.
+/// Using the centre (rather than intersecting the whole bounding rect) avoids clipping shapes
+/// that merely span the row's upper edge, such as the full-card background or the price axis'
+/// vertical edge line.
+fn exclude_bottom_row(shapes: Vec<ClippedShape>, rect: Rect) -> Vec<ClippedShape> {
+    let bottom_row_top = rect.bottom() - super::frame::BOTTOM_ROW_HEIGHT;
+    shapes
+        .into_iter()
+        .filter(|s| s.shape.visual_bounding_rect().center().y <= bottom_row_top)
+        .collect()
+}
+
 /// What the live chart painted that the snapshot did not, and the other way round.
 fn differences(live: &[ClippedShape], snapshot: &[ClippedShape]) -> (Vec<String>, Vec<String>) {
     let (mut live, mut snapshot) = (dumped(live), dumped(snapshot));
@@ -127,7 +142,10 @@ fn a_countdown_snapshots_as_the_live_chart_draws_it() {
             .any(|clipped| describe(&clipped.shape).contains("02:05")),
         "the picture carries the countdown"
     );
-    let (only_live, only_snapshot) = differences(&live, &snapshot);
+    let (only_live, only_snapshot) = differences(
+        &exclude_bottom_row(live, rect),
+        &exclude_bottom_row(snapshot, rect),
+    );
     assert_eq!(only_snapshot, Vec::<String>::new());
     assert_eq!(only_live, Vec::<String>::new());
 }
@@ -166,8 +184,10 @@ fn every_chart_type_snapshots_as_it_draws() {
         let mut harness = Harness::new(ChartCanvas::default());
         harness.card.appearance_mut().style.chart_type = chart_type;
         let (live, rect) = settled(&mut harness);
-        let (only_live, only_snapshot) =
-            differences(&live, &snapshot_shapes(&harness, rect, false));
+        let (only_live, only_snapshot) = differences(
+            &exclude_bottom_row(live, rect),
+            &exclude_bottom_row(snapshot_shapes(&harness, rect, false), rect),
+        );
         assert!(
             only_snapshot.is_empty(),
             "{chart_type:?}: {}",
@@ -258,6 +278,10 @@ fn same_as_live(harness: &mut Harness, include_trading: bool) {
         live.retain(outside);
         pictured.retain(outside);
     }
+    // The bottom row ("Go to" + clock) is UI chrome painted by the live frame but not part of a
+    // snapshot picture: leave it out of both sides of the comparison.
+    let live = exclude_bottom_row(live, rect);
+    let pictured = exclude_bottom_row(pictured, rect);
     let (only_live, only_snapshot) = differences(&live, &pictured);
     let gists = |dumps: &[String]| dumps.iter().map(|dump| gist(dump)).collect::<Vec<_>>();
     assert!(only_snapshot.is_empty(), "{:#?}", gists(&only_snapshot));
@@ -724,7 +748,10 @@ fn the_crosshair_a_hover_and_the_replay_badge_never_reach_a_snapshot() {
     });
     pointed.pointer = Some(Pos2::new(300.0, 200.0));
     let (live, _) = settled(&mut pointed);
-    let (only_live, _) = differences(&live, &snapshot_shapes(&pointed, rect, false));
+    let (only_live, _) = differences(
+        &exclude_bottom_row(live, rect),
+        &exclude_bottom_row(snapshot_shapes(&pointed, rect, false), rect),
+    );
     assert!(
         !only_live.is_empty(),
         "the live chart does draw a crosshair"
@@ -744,7 +771,10 @@ fn the_crosshair_a_hover_and_the_replay_badge_never_reach_a_snapshot() {
     let (live, rect) = settled(&mut replaying);
     let snapshot = dumped(&snapshot_shapes(&replaying, rect, false));
     assert!(snapshot.iter().any(|shape| shape.contains("Replay")));
-    let (only_live, only_snapshot) = differences(&live, &snapshot_shapes(&replaying, rect, false));
+    let (only_live, only_snapshot) = differences(
+        &exclude_bottom_row(live, rect),
+        &exclude_bottom_row(snapshot_shapes(&replaying, rect, false), rect),
+    );
     assert!(only_snapshot.is_empty());
     // (The plot's own replay badge only shows on a narrow chart; this one is wide.)
     assert!(only_live.is_empty(), "{only_live:?}");
@@ -782,7 +812,10 @@ fn the_locked_cursor_line_is_not_part_of_the_image() {
     let mut harness = Harness::new(ChartCanvas::default());
     harness.card.set_time_lock(Some(250 * HOUR));
     let (live, rect) = settled(&mut harness);
-    let (only_live, only_snapshot) = differences(&live, &snapshot_shapes(&harness, rect, false));
+    let (only_live, only_snapshot) = differences(
+        &exclude_bottom_row(live, rect),
+        &exclude_bottom_row(snapshot_shapes(&harness, rect, false), rect),
+    );
     assert!(only_snapshot.is_empty());
     assert!(!only_live.is_empty());
 }

@@ -3,6 +3,7 @@
 //! of it that it can, and the choice waits for one that has all of it.
 
 use super::super::*;
+use crate::model::timezone::ChartTimezone;
 use crate::service::keychain::api_keys::alpaca_credentials;
 use degenview_market_core::VenueSymbol;
 use degenview_market_core::market::bucket::Grid;
@@ -111,6 +112,22 @@ impl ChartWorkspace {
             self.focused = Some(chart_id);
         }
         actions
+    }
+
+    /// Applies the time zones picked from the bottom-row clock on the charts since the last
+    /// frame. Changes take effect immediately and are persisted to the store.
+    pub(in crate::workspace) fn apply_timezone_requests(&mut self) {
+        let picks: Vec<(u64, ChartTimezone)> = self
+            .charts
+            .iter_mut()
+            .filter_map(|chart| Some((chart.id, chart.chart.take_timezone_request()?)))
+            .collect();
+        for (_chart_id, tz) in picks {
+            crate::model::timezone::set_active_timezone(tz);
+            if let Ok(store) = self.store.lock() {
+                let _ = store.set_chart_timezone(tz);
+            }
+        }
     }
 }
 

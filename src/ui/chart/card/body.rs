@@ -43,6 +43,8 @@ pub(super) struct OverlayResults {
     pub navigation: Option<buttons::NavAction>,
     pub scale_pick: Option<ScalePick>,
     pub session: Option<SessionMode>,
+    /// The chart time zone picked from the bottom-row clock picker.
+    pub timezone: Option<crate::model::timezone::ChartTimezone>,
     pub events: events::PointerOutcome,
 }
 
@@ -452,6 +454,7 @@ impl ChartCard {
             navigation,
             scale_pick,
             session,
+            timezone,
             events,
         } = results;
         self.event_pin = events.pinned;
@@ -487,6 +490,9 @@ impl ChartCard {
         }
         if session.is_some() {
             self.session_request = session;
+        }
+        if let Some(tz) = timezone {
+            self.timezone_request = Some(tz);
         }
     }
 }
@@ -815,6 +821,7 @@ impl ChartCard {
         {
             self.probe = Some(Probe {
                 plot,
+                main: layout.rect,
                 start: view.start,
                 lead: view.lead,
                 slot_width: view.slot_width,
@@ -891,6 +898,7 @@ impl ChartCard {
             events: Default::default(),
             markers_enabled,
             legend: Default::default(),
+            timezone: None,
         };
         self.paint_frame(
             &painter,
@@ -918,6 +926,7 @@ impl ChartCard {
             navigation,
             scale_pick,
             session,
+            timezone,
             overlay_action,
             indicator_clicked,
             raised,
@@ -964,6 +973,7 @@ impl ChartCard {
                 navigation,
                 scale_pick,
                 session,
+                timezone,
                 events,
             },
             axis,

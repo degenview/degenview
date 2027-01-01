@@ -30701,3 +30701,11 @@ msgstr ""
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr ""
+
+#: src/ui/chart/card/live_overlays.rs
+msgid "{weekday} {date} {time} {zone}"
+msgstr ""
+
+#: src/ui/chart/card/live_overlays.rs
+msgid "Click to change time zone"
+msgstr ""

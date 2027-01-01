@@ -272,6 +272,7 @@ fn time_label_extents(harness: &mut Harness) -> (Vec<(f32, f32)>, f32) {
         match shape {
             egui::Shape::Text(text)
                 if text.pos.y >= below
+                    && text.pos.y <= below + 30.0
                     && super::canvas_tests::is_time_label(text.galley.text()) =>
             {
                 into.push((text.pos.x, text.pos.x + text.galley.size().x));
@@ -422,8 +423,8 @@ impl Live {
     }
 
     fn corner(&self) -> Pos2 {
-        let size = self.screen.size;
-        scale_menu::corner(self.plot(), Rect::from_min_size(Pos2::ZERO, size))
+        let probe = self.card.probe.expect("a frame was drawn");
+        scale_menu::corner(probe.plot, probe.main)
             .expect("a corner")
             .center()
     }

@@ -10,6 +10,7 @@ use super::plus_button::PlusButton;
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
 use crate::model::chart::price_scale::ScalePick;
+use crate::model::timezone::ChartTimezone;
 use crate::model::{Anchor, MagnetMode, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
@@ -211,6 +212,11 @@ impl ChartCard {
     /// The session picked from the corner menu since the last call.
     pub fn take_session_request(&mut self) -> Option<SessionMode> {
         self.session_request.take()
+    }
+
+    /// The chart time zone picked from the bottom-row clock since the last call.
+    pub fn take_timezone_request(&mut self) -> Option<ChartTimezone> {
+        self.timezone_request.take()
     }
 
     /// The alert tags dropped on a new level since the last call.

@@ -29905,3 +29905,13 @@ msgstr "Публикации средней важности"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "Отмечаются янтарным цветом, а важные — красным."
+
+#: src/ui/chart/card/live_overlays.rs
+msgid "{weekday} {date} {time} {zone}"
+msgstr "{weekday} {date} {time} {zone}"
+
+#: src/ui/chart/card/live_overlays.rs
+msgid "Click to change time zone"
+msgstr "Нажмите, чтобы изменить часовой пояс"
+
+

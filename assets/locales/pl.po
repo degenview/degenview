@@ -30789,3 +30789,13 @@ msgstr "Publikacje o średnim znaczeniu"
 #: src/ui/chart/settings/events.rs
 msgid "Marked in amber; the important ones are red."
 msgstr "Oznaczane na bursztynowo; te ważne na czerwono."
+
+#: src/ui/chart/card/live_overlays.rs
+msgid "{weekday} {date} {time} {zone}"
+msgstr "{weekday} {date} {time} {zone}"
+
+#: src/ui/chart/card/live_overlays.rs
+msgid "Click to change time zone"
+msgstr "Kliknij, aby zmienić strefę czasową"
+
+
