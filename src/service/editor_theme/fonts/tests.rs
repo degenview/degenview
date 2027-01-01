@@ -426,6 +426,6 @@ fn this_machine_s_fonts_all_draw_letters() {
     );
     for entry in &entries {
         let font = read_font(entry).unwrap();
-        assert!(check_outlines(&font).is_ok(), "{}", entry.family);
+        check_outlines(&font).unwrap_or_else(|error| panic!("{}: {error}", entry.family));
     }
 }

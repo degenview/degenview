@@ -71,8 +71,9 @@ Pine registry is fine because it is immutable. The mutable ones (`store::scripts
 - **Error decisions on text.** The Settings page read CloudKit's wording to recognise an undeployed
   schema (moved to the sync transport in #645). The other four places read a third party's text at
   the boundary where it arrives, which is where that belongs: osascript's `-128`, ImgBB's messages,
-  rmcp's parameter error. 142 functions still return `Result<_, String>` (service 89, sync 31, store 14,
-  model 8), and 63 `map_err(|e| e.to_string())` calls throw away the error type early.
+  rmcp's parameter error. 142 functions returned `Result<_, String>` when this was counted (service 89,
+  sync 31, store 14, model 8), and 63 `map_err(|e| e.to_string())` calls threw away the error type
+  early. Item 5 of "Left to do" says where typed errors have replaced them since.
 
 ### 4. Clean code
 
