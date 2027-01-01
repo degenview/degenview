@@ -508,8 +508,14 @@ fn show_script_editor(ui: &mut egui::Ui, window: &mut AlertsWindowState, env: &A
     let Some(editor) = window.script_editor.as_mut() else {
         return;
     };
-    let endpoints = lock(&env.store).webhook_endpoints_cached();
-    match pine_editor::show_window(ui, &mut editor.state, &endpoints) {
+    let (endpoints, alerts) = {
+        let store = lock(&env.store);
+        (
+            store.webhook_endpoints_cached(),
+            store.pine_subscriptions_cached(),
+        )
+    };
+    match pine_editor::show_window(ui, &mut editor.state, &endpoints, &alerts) {
         Some(PineAlertEditorOutcome::Save(mut alert)) => {
             let now = now_ms();
             if editor.resume_on_save {

@@ -11,7 +11,8 @@ pub mod default_look;
 use crate::clock::now_ms;
 use crate::model::ChartAppearance;
 use crate::model::chart::template::{
-    ChartAppearanceTemplate, TemplateBook, TemplateError, TemplateId, new_user_id,
+    ChartAppearanceTemplate, ChartTemplateShelf, ChartTemplates, TemplateBook, TemplateError,
+    TemplateId, new_user_id,
 };
 use crate::store::{Document, SharedStore, Store};
 use degenview_market_core::lock::lock;
@@ -63,14 +64,6 @@ impl ChartTemplateStore {
         }
     }
 
-    pub fn book(&self) -> &TemplateBook {
-        &self.book
-    }
-
-    pub fn load_error(&self) -> Option<&str> {
-        self.load_error.as_deref()
-    }
-
     /// Runs `change` on the table as it is now and saves the result. Returns what `change`
     /// returns, or why nothing was saved.
     fn mutate<R>(
@@ -104,8 +97,18 @@ impl ChartTemplateStore {
         self.book = book;
         result
     }
+}
 
-    pub fn save(
+impl ChartTemplates for ChartTemplateStore {
+    fn book(&self) -> &TemplateBook {
+        &self.book
+    }
+
+    fn load_error(&self) -> Option<&str> {
+        self.load_error.as_deref()
+    }
+
+    fn save(
         &mut self,
         name: &str,
         description: &str,
@@ -114,8 +117,7 @@ impl ChartTemplateStore {
         self.mutate(|book| book.save(new_user_id(), name, description, appearance, now_ms()))
     }
 
-    /// Saves over the template `id`: see [`TemplateBook::save_over`].
-    pub fn save_over(
+    fn save_over(
         &mut self,
         id: TemplateId,
         description: &str,
@@ -124,11 +126,11 @@ impl ChartTemplateStore {
         self.mutate(|book| book.save_over(id, description, appearance, now_ms()))
     }
 
-    pub fn rename(&mut self, id: TemplateId, name: &str, description: &str) -> Result<(), String> {
+    fn rename(&mut self, id: TemplateId, name: &str, description: &str) -> Result<(), String> {
         self.mutate(|book| book.rename(id, name, description, now_ms()))
     }
 
-    pub fn update_appearance(
+    fn update_appearance(
         &mut self,
         id: TemplateId,
         appearance: &ChartAppearance,
@@ -136,12 +138,11 @@ impl ChartTemplateStore {
         self.mutate(|book| book.update_appearance(id, appearance, now_ms()))
     }
 
-    pub fn duplicate(&mut self, id: TemplateId) -> Result<TemplateId, String> {
+    fn duplicate(&mut self, id: TemplateId) -> Result<TemplateId, String> {
         self.mutate(|book| book.duplicate(id, new_user_id(), now_ms()))
     }
 
-    /// Deletes a saved template; if new charts started from it they go back to the app's look.
-    pub fn delete(&mut self, id: TemplateId) -> Result<(), String> {
+    fn delete(&mut self, id: TemplateId) -> Result<(), String> {
         self.mutate(|book| book.delete(id))?;
         let store = lock(&self.store);
         if store.default_chart_template().id == Some(id) {
@@ -152,8 +153,11 @@ impl ChartTemplateStore {
         Ok(())
     }
 
-    /// Makes `id` the look new charts start from, or with `None` the app's own.
-    pub fn set_default(&mut self, id: Option<TemplateId>) -> Result<(), String> {
+    fn default_id(&self) -> Option<TemplateId> {
+        lock(&self.store).default_chart_template_cached().id
+    }
+
+    fn set_default(&mut self, id: Option<TemplateId>) -> Result<(), String> {
         if let Some(id) = id
             && self.book.entry(id).is_none()
         {
@@ -162,6 +166,12 @@ impl ChartTemplateStore {
         lock(&self.store)
             .set_default_chart_template(id)
             .map_err(|error| format!("Could not save the choice: {error}"))
+    }
+}
+
+impl ChartTemplateShelf for SharedStore {
+    fn open(&self) -> Box<dyn ChartTemplates> {
+        Box::new(ChartTemplateStore::new(self.clone()))
     }
 }
 

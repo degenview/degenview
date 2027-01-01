@@ -359,17 +359,22 @@ fn a_store_that_has_not_rescanned_keeps_a_star_set_elsewhere() {
     let script = studio
         .create("Starred", ScriptType::Indicator, None, true)
         .unwrap();
-    let mut picker = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
-    picker.set_favorite(&script.id, true).unwrap();
+    let picker = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
+    picker.star(&script.id, true).unwrap();
 
     studio
         .save(&script.id, "indicator(\"x\")\nplot(open)\n")
         .unwrap();
     assert!(studio.script(&script.id).unwrap().unwrap().is_favorite);
 
-    picker.set_favorite(&script.id, false).unwrap();
+    picker.star(&script.id, false).unwrap();
     studio.rename(&script.id, "Renamed").unwrap();
     assert!(!studio.script(&script.id).unwrap().unwrap().is_favorite);
+
+    assert!(matches!(
+        picker.star("gone", true),
+        Err(ScriptStoreError::MissingScript)
+    ));
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -410,5 +415,60 @@ fn a_loaded_chart_is_offered_the_newest_text_that_compiles() {
 
     store.delete(&script.id).unwrap();
     assert_eq!(saved::current(&script.id), None);
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Every store publishes the library after a change or a scan, and its own copy of it may be older
+/// than a save made through another.
+#[test]
+fn a_store_that_has_not_rescanned_never_takes_back_a_save_made_elsewhere() {
+    let (mut studio, root) = temp_store("stale-publish");
+    let mut script = |name: &str| {
+        studio
+            .create(name, ScriptType::Indicator, None, true)
+            .unwrap()
+            .id
+    };
+    let (edited, deleted) = (script("Edited"), script("Deleted"));
+    let mut agent = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
+    agent.all_scripts().unwrap();
+    let source = "//@version=6\nindicator(\"new\")\nplot(open)\n";
+    studio.save(&edited, source).unwrap();
+    studio.delete(&deleted).unwrap();
+
+    agent
+        .create("Another", ScriptType::Indicator, None, true)
+        .unwrap();
+    assert_eq!(saved::current(&edited).unwrap().source, source);
+    assert_eq!(saved::current(&deleted), None);
+    let _ = fs::remove_dir_all(root);
+}
+
+/// The chart's list of scripts is read on a worker while Pine Studio creates one on the UI thread.
+#[test]
+fn a_scan_on_another_thread_never_gives_a_new_script_another_id() {
+    let (mut store, root) = temp_store("race");
+    store.all_scripts().unwrap();
+    let (scripts, metadata) = (root.join("Scripts"), root.join("ScriptMetadata"));
+    let maker = std::thread::spawn(move || {
+        let made: Vec<LocalScript> = (0..60)
+            .map(|n| {
+                store
+                    .create(&format!("Script {n}"), ScriptType::Indicator, None, true)
+                    .unwrap()
+            })
+            .collect();
+        (store, made)
+    });
+    while !maker.is_finished() {
+        ScriptStore::new(scripts.clone(), metadata.clone())
+            .all_scripts()
+            .unwrap();
+    }
+    let (mut store, made) = maker.join().unwrap();
+    for script in made {
+        let read = store.script(&script.id).unwrap();
+        assert_eq!(read.map(|read| read.name), Some(script.name));
+    }
     let _ = fs::remove_dir_all(root);
 }

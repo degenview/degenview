@@ -12,6 +12,7 @@ use crate::model::chart::template::{TemplateError, TemplateId, clean_name};
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::tool::{Caps, Tool};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct DrawingTemplate {
@@ -182,14 +183,42 @@ impl TemplateBook {
 }
 
 /// The style a new drawing of `tool` starts with: the user's default for it, else the built-in.
-pub fn style_for(
-    tool: Tool,
-    defaults: &std::collections::HashMap<Tool, DrawingStyle>,
-) -> DrawingStyle {
+pub fn style_for(tool: Tool, defaults: &HashMap<Tool, DrawingStyle>) -> DrawingStyle {
     defaults
         .get(&tool)
         .copied()
         .unwrap_or_else(|| tool.default_style())
+}
+
+/// The saved styles as a dialog reads and changes them. Every change is made to the list as it is
+/// saved at that moment, and shown only once it is saved; otherwise the answer says, in words for
+/// the dialog, why it was not.
+pub trait DrawingTemplates {
+    fn book(&self) -> &TemplateBook;
+    /// The user's default styles by tool; a tool without one starts from its built-in look.
+    fn defaults(&self) -> &HashMap<Tool, DrawingStyle>;
+    /// Why the saved templates could not be read. None are changed then.
+    fn load_error(&self) -> Option<&str>;
+    fn save(
+        &mut self,
+        name: &str,
+        tool: Tool,
+        style: &DrawingStyle,
+        text: Option<String>,
+    ) -> Result<TemplateId, String>;
+    /// Saves over the template `id`: it keeps its name and takes `style` and `text`.
+    fn save_over(
+        &mut self,
+        id: TemplateId,
+        style: &DrawingStyle,
+        text: Option<String>,
+    ) -> Result<(), String>;
+    fn rename(&mut self, id: TemplateId, name: &str) -> Result<(), String>;
+    fn delete(&mut self, id: TemplateId) -> Result<(), String>;
+    /// Makes `style` the style new drawings of `tool` start with.
+    fn set_default(&mut self, tool: Tool, style: &DrawingStyle) -> Result<(), String>;
+    /// Goes back to the built-in look for `tool`.
+    fn reset_default(&mut self, tool: Tool) -> Result<(), String>;
 }
 
 #[cfg(test)]

@@ -10,7 +10,7 @@ use super::super::{
     MENU_FRAME_MARGIN, MenuRow, menu_frame, menu_row, menu_scope, menu_width_for_rows,
 };
 use crate::i18n::tr;
-use crate::store::timeframe_picker::TimeframeEdit;
+use crate::model::picker::timeframe::TimeframeEdit;
 use crate::ui::icons::Icon;
 use degenview_market_core::Timeframe;
 use eframe::egui::{self, Pos2, Response, Ui};

@@ -4,22 +4,20 @@
 //! asks the card to apply one, so symbols, indicators, scripts, drawings and alerts never move.
 //!
 //! The saved templates are read when the sheet opens and again before every change (see
-//! [`ChartTemplateStore`]); there is no database access in the paint path.
+//! [`ChartTemplates`]); there is no database access in the paint path.
 
 use crate::i18n::tr;
 use crate::model::ChartAppearance;
 use crate::model::chart::template::{
-    ApplyScope, MAX_DESCRIPTION_CHARS, MAX_NAME_CHARS, TemplateEntry, TemplateId, clean_name,
+    ApplyScope, ChartTemplateShelf, ChartTemplates, MAX_DESCRIPTION_CHARS, MAX_NAME_CHARS,
+    TemplateEntry, TemplateId, clean_name,
 };
-use crate::store::SharedStore;
-use crate::store::chart::template::ChartTemplateStore;
 use crate::ui::chart::card::ChartCard;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::dialog;
 use crate::ui::kit::sheet;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
-use degenview_market_core::lock::lock;
 use eframe::egui::{self, Align, Id, Layout, Rect, Sense, Ui, vec2};
 use std::time::{Duration, Instant};
 
@@ -79,7 +77,8 @@ struct Notice {
 
 /// The template side of one open settings sheet.
 pub struct TemplateState {
-    store: Option<ChartTemplateStore>,
+    /// The saved templates, once something here needed them.
+    opened: Option<Box<dyn ChartTemplates>>,
     /// What applying a template takes from it.
     pub scope: ApplyScope,
     dialog: Option<Dialog>,
@@ -89,7 +88,7 @@ pub struct TemplateState {
 impl Default for TemplateState {
     fn default() -> Self {
         Self {
-            store: None,
+            opened: None,
             scope: ApplyScope::AppearanceAndCanvas,
             dialog: None,
             notice: None,
@@ -124,7 +123,7 @@ impl TemplateState {
     }
 
     /// The presets and saved templates, presets first, as the chart menu lists them.
-    pub fn entries(&mut self, store: &SharedStore) -> Vec<TemplateEntry> {
+    pub fn entries(&mut self, store: &dyn ChartTemplateShelf) -> Vec<TemplateEntry> {
         self.templates(store).book().entries()
     }
 
@@ -132,7 +131,7 @@ impl TemplateState {
     /// why it could not be applied.
     pub fn apply(
         &mut self,
-        store: &SharedStore,
+        store: &dyn ChartTemplateShelf,
         id: TemplateId,
         card: &mut ChartCard,
     ) -> Result<String, String> {
@@ -167,9 +166,8 @@ impl TemplateState {
         });
     }
 
-    fn templates(&mut self, store: &SharedStore) -> &mut ChartTemplateStore {
-        self.store
-            .get_or_insert_with(|| ChartTemplateStore::new(store.clone()))
+    fn templates(&mut self, store: &dyn ChartTemplateShelf) -> &mut dyn ChartTemplates {
+        self.opened.get_or_insert_with(|| store.open()).as_mut()
     }
 }
 
@@ -204,7 +202,12 @@ pub fn notice(ui: &mut Ui, state: &mut TemplateState) {
 }
 
 /// The "Templates ▾" button and its menu.
-pub fn menu(ui: &mut Ui, state: &mut TemplateState, store: &SharedStore, card: &mut ChartCard) {
+pub fn menu(
+    ui: &mut Ui,
+    state: &mut TemplateState,
+    store: &dyn ChartTemplateShelf,
+    card: &mut ChartCard,
+) {
     let response = kit::push_button(ui, Some(Icon::Palette), tr!("Templates"), true);
     let response = crate::ui::accessibility::label(response, tr!("Templates"))
         .on_hover_text(tr!("Save this chart's look, or give it another."));
@@ -336,7 +339,7 @@ fn template_item(ui: &mut Ui, entry: &TemplateEntry) -> bool {
 pub fn dialogs(
     ctx: &egui::Context,
     state: &mut TemplateState,
-    store: &SharedStore,
+    store: &dyn ChartTemplateShelf,
     card: &mut ChartCard,
 ) -> Option<TemplateAction> {
     let dialog = state.dialog.take()?;
@@ -744,14 +747,14 @@ fn icon_button(ui: &mut Ui, icon: Icon, tooltip: &str, enabled: bool) -> bool {
 fn manage_dialog(
     ctx: &egui::Context,
     state: &mut TemplateState,
-    store: &SharedStore,
+    store: &dyn ChartTemplateShelf,
     card: &mut ChartCard,
     manage: &mut Manage,
 ) -> ManageOutcome {
     let entries = state.templates(store).book().entries();
     let load_error = state.templates(store).load_error().map(str::to_owned);
     let scope = state.scope;
-    let new_charts = lock(store).default_chart_template_cached().id;
+    let new_charts = state.templates(store).default_id();
     let mut actions = RowActions {
         apply: None,
         new_charts: None,

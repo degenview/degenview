@@ -79,7 +79,8 @@ charts start on Discover and Pine Studio on My scripts. Every chart tab shares t
 
 ## Favorites and Recents
 
-One list each for every chart tab and Pine Studio (`store/indicator_picker.rs`).
+One list each for every chart tab and Pine Studio (`IndicatorPickerPrefs` in `model/picker/indicator.rs`,
+which `store/indicator_picker.rs` implements).
 
 - **Favorites** of built-in and bundled indicators are `native:ema` / `bundled:macd` strings in the
   `indicatorPicker.favorites` setting (portable, last writer wins, see `sync::record::policy`); a key

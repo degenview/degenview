@@ -4,10 +4,8 @@
 //! compiles against do.
 
 use crate::store::scripts::registry::LibraryRegistry;
-use degenview_pine::compiler;
 use degenview_pine::compiler::program::InputSchema;
 use degenview_pine::inputs::points::{self, PointInput};
-use degenview_pine::syntax::token::Limits;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -30,7 +28,7 @@ pub struct ScriptDeclaration {
 
 impl ScriptDeclaration {
     pub fn of(source: &str) -> Self {
-        let program = compiler::compile(source, Limits::default(), &LibraryRegistry);
+        let program = super::compile(source);
         let valid = program.is_valid();
         let named = |title: &str| Some(title.trim().to_owned()).filter(|title| !title.is_empty());
         let declared = &program.declaration;

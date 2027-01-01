@@ -13,7 +13,9 @@
 use crate::clock::now_ms;
 use crate::model::chart::template::{TemplateError, TemplateId, new_user_id};
 use crate::model::drawings::synced::Reach;
-use crate::model::drawings::template::{DrawingTemplate, TemplateBook, style_for};
+use crate::model::drawings::template::{
+    DrawingTemplate, DrawingTemplates, TemplateBook, style_for,
+};
 use crate::model::{CursorMode, DrawingStyle, Tool};
 use crate::store::{Document, SharedStore, Store};
 use degenview_market_core::lock::lock;
@@ -300,10 +302,6 @@ impl DrawingTemplateStore {
         &self.defaults
     }
 
-    pub fn load_error(&self) -> Option<&str> {
-        self.load_error.as_deref()
-    }
-
     fn mutate<R>(
         &mut self,
         change: impl FnOnce(&mut TemplateBook) -> Result<R, TemplateError>,
@@ -335,43 +333,6 @@ impl DrawingTemplateStore {
         result
     }
 
-    pub fn save(
-        &mut self,
-        name: &str,
-        tool: Tool,
-        style: &DrawingStyle,
-        text: Option<String>,
-    ) -> Result<TemplateId, String> {
-        let style = *style;
-        self.mutate(|book| book.save(new_user_id(), name, tool, style, text, now_ms()))
-    }
-
-    /// Saves over the template `id`: it keeps its name and takes `style` and `text`.
-    pub fn save_over(
-        &mut self,
-        id: TemplateId,
-        style: &DrawingStyle,
-        text: Option<String>,
-    ) -> Result<(), String> {
-        let style = *style;
-        self.mutate(|book| book.save_over(id, style, text, now_ms()))
-    }
-
-    pub fn rename(&mut self, id: TemplateId, name: &str) -> Result<(), String> {
-        self.mutate(|book| book.rename(id, name, now_ms()))
-    }
-
-    pub fn delete(&mut self, id: TemplateId) -> Result<(), String> {
-        self.mutate(|book| book.delete(id))
-    }
-
-    /// Makes `style` the style new drawings of `tool` start with.
-    pub fn set_default(&mut self, tool: Tool, style: &DrawingStyle) -> Result<(), String> {
-        self.write_defaults(|defaults| {
-            defaults.insert(tool, style.sanitized());
-        })
-    }
-
     /// Makes `style` the look of `tool`'s next drawing, as a restyle does. Whether that differs
     /// is judged against the stored defaults, never this store's copy, which another tab may
     /// have outdated. A look the next drawing would have anyway stores nothing.
@@ -381,13 +342,6 @@ impl DrawingTemplateStore {
             if style_for(tool, defaults) != style {
                 defaults.insert(tool, style);
             }
-        })
-    }
-
-    /// Goes back to the built-in look for `tool`.
-    pub fn reset_default(&mut self, tool: Tool) -> Result<(), String> {
-        self.write_defaults(|defaults| {
-            defaults.remove(&tool);
         })
     }
 
@@ -453,6 +407,61 @@ impl DrawingTemplateStore {
             ..prefs
         };
         let _ = lock(&self.store).change_drawing_prefs(&prefs, &answered);
+    }
+}
+
+impl DrawingTemplates for DrawingTemplateStore {
+    fn book(&self) -> &TemplateBook {
+        self.book()
+    }
+
+    fn defaults(&self) -> &HashMap<Tool, DrawingStyle> {
+        self.defaults()
+    }
+
+    fn load_error(&self) -> Option<&str> {
+        self.load_error.as_deref()
+    }
+
+    fn save(
+        &mut self,
+        name: &str,
+        tool: Tool,
+        style: &DrawingStyle,
+        text: Option<String>,
+    ) -> Result<TemplateId, String> {
+        let style = *style;
+        self.mutate(|book| book.save(new_user_id(), name, tool, style, text, now_ms()))
+    }
+
+    fn save_over(
+        &mut self,
+        id: TemplateId,
+        style: &DrawingStyle,
+        text: Option<String>,
+    ) -> Result<(), String> {
+        let style = *style;
+        self.mutate(|book| book.save_over(id, style, text, now_ms()))
+    }
+
+    fn rename(&mut self, id: TemplateId, name: &str) -> Result<(), String> {
+        self.mutate(|book| book.rename(id, name, now_ms()))
+    }
+
+    fn delete(&mut self, id: TemplateId) -> Result<(), String> {
+        self.mutate(|book| book.delete(id))
+    }
+
+    fn set_default(&mut self, tool: Tool, style: &DrawingStyle) -> Result<(), String> {
+        self.write_defaults(|defaults| {
+            defaults.insert(tool, style.sanitized());
+        })
+    }
+
+    fn reset_default(&mut self, tool: Tool) -> Result<(), String> {
+        self.write_defaults(|defaults| {
+            defaults.remove(&tool);
+        })
     }
 }
 

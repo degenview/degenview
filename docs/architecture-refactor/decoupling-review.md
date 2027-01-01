@@ -59,10 +59,9 @@ Pine registry is fine because it is immutable. The mutable ones (`store::scripts
 
 ### 3. Separation of concerns
 
-- **Views doing I/O.** `ui/pine/script_catalog.rs` rescans the Scripts folder synchronously on the
-  UI thread (at most every two seconds while a menu or the Scripts page is open). 14 `ui/` files
-  read or write settings through `Store` directly (pickers' favorites and recents, template
-  managers). Pine Studio's preview writes the inputs file and a zoom setting from `tick()`.
+- **Views doing I/O.** Fixed in `ui/` (see [Left to do](#left-to-do), 3): the script catalog rescanned
+  the Scripts folder on the UI thread, and 14 files read or wrote settings through `Store` directly
+  (pickers' favorites and recents, template managers). Open: Pine Studio's preview writes the inputs file and a zoom setting from `tick()`.
 - **Background work by hand.** Pine Studio spawned a thread and built a channel for one answer
   (fixed in #644, and now checked by a test). The assistant's streaming run keeps its own thread
   for a reason the test records. Nine places in `workspace/` build an `mpsc` channel around
@@ -112,10 +111,14 @@ In order of how much each one blocks a crate split or invites bugs:
 2. **A storage seam.** Give each domain that persists a small trait in its own layer (`AlertStore`,
    `PaperStore`, `SettingsStore`, …) and have `Store` implement them. Hosts, sync and MCP take the
    trait, so they can move to crates that don't depend on SQLite. This is the plan's "Store as
-   per-domain repositories", now the largest single coupling.
-3. **Views off the store.** The 14 `ui/` files that read or write settings take their values from a
-   host and hand actions back. The script catalog rescans on a worker and keeps showing its last
-   list meanwhile. This needs a real-window check that no empty list flashes on first open.
+   per-domain repositories", now the largest single coupling. What the views need is done this way:
+   `model::picker` (`MarketPickerPrefs`, `IndicatorPickerPrefs`), `model::chart::template`
+   (`ChartTemplates`) and `model::drawings::template` (`DrawingTemplates`).
+3. **Views off the store.** Done: no view in `ui/` holds the store. Each takes its values, or one of
+   the small traits above for what it changes at once, and `layout_tests.rs` lists the three row
+   types of `store` that views still name. The script catalog is `host::pine::script_catalog`: it
+   rescans on a worker, keeps its last list up meanwhile and starts with the scan made at launch.
+   Pine Studio, a coordinator, still owns a `ScriptStore` and rescans it on the UI thread.
 4. **`workspace/` channels to `Pending`.** The nine hand-built channels (candles, older pages,
    overlays, snapshots, link previews, pictures) go through `start_for`. This touches the candle
    paths, so it needs a GUI pass on a release build.

@@ -13,6 +13,8 @@ pub struct Listing<'a> {
     /// Moves when `entries` do. A search that reads script sources is kept until it or the query
     /// changes.
     pub revision: u64,
+    /// More entries are being read: a place without any is not called empty yet.
+    pub loading: bool,
 }
 
 /// How an entry was chosen.

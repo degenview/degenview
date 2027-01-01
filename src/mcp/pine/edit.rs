@@ -5,8 +5,8 @@
 use super::{compile_source, count, find_script, real_draft, store_error};
 use crate::mcp::bridge::McpError;
 use crate::mcp::types::{EditAction, EditStatus, PineEditResult};
-use crate::model::pine::script::{LocalScript, ScriptDraft, ScriptType};
-use crate::store::scripts::{ScriptStore, ScriptStoreError, declared_type, hash_source};
+use crate::model::pine::script::{LocalScript, ScriptDraft, ScriptType, hash_source};
+use crate::store::scripts::{ScriptStore, ScriptStoreError, declared_type};
 use degenview_pine::syntax::token::DiagnosticSeverity;
 
 fn changed_on_disk() -> McpError {

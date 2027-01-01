@@ -9,6 +9,7 @@ pub mod card;
 pub mod import_flow;
 
 use crate::clock::now_ms;
+use crate::model::picker::market::MarketPickerPrefs;
 use crate::model::portfolio::gaps::KeyState;
 use crate::model::portfolio::history::{
     Bases, RebuiltHistory, rebuild_start, transactions_fingerprint,
@@ -98,9 +99,9 @@ fn state_of(stamp: KeyStamp) -> Option<KeyState> {
 }
 
 impl PortfolioHost {
-    /// The store the host reads and writes, for the sheets that keep their own settings.
-    pub fn store(&self) -> &SharedStore {
-        &self.store
+    /// What the sheets that pick a market remember.
+    pub fn market_prefs(&self) -> &dyn MarketPickerPrefs {
+        &*self.store
     }
 
     pub fn load(store: SharedStore) -> Self {

@@ -6,7 +6,7 @@ use super::chips::heading;
 use super::state::Form;
 use crate::i18n::tr;
 use crate::model::labels;
-use crate::store::timeframe_picker::TimeframeEdit;
+use crate::model::picker::timeframe::TimeframeEdit;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, HEADING_INSET, REGULAR, Segment, galley, galley_rows, size};
 use crate::ui::theme;

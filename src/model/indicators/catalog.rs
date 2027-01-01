@@ -292,7 +292,7 @@ pub fn search(entries: &[CatalogEntry], query: &str, depth: Depth) -> Vec<Catalo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::pine::script_catalog::sample;
+    use crate::host::pine::script_catalog::sample;
 
     fn scripts() -> Vec<Arc<LocalScript>> {
         vec![Arc::new(sample(

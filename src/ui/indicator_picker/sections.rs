@@ -2,30 +2,10 @@
 
 use crate::i18n::tr;
 use crate::model::indicators::catalog::{self, CatalogEntry, Depth, EntryKey, Family, Origin};
+pub use crate::model::picker::indicator::Section;
 use crate::model::pine::script::ScriptType;
 use crate::ui::icons::Icon;
-use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
-
-/// One sidebar row that lists indicators. The one a picker was left on is saved under these names,
-/// so a renamed variant is forgotten.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Section {
-    Favorites,
-    /// What was used last, newest first.
-    Recents,
-    MyScripts,
-    /// The saved scripts of one type.
-    Kind(ScriptType),
-    /// Built-in indicators that draw on the price pane.
-    Overlays,
-    /// Built-in indicators with a pane of their own.
-    Panes,
-    Discover,
-    All,
-    Family(Family),
-}
 
 /// The sidebar's groups, in order. Every host's "Yours" begins with these.
 pub const YOURS: [Section; 3] = [Section::Favorites, Section::Recents, Section::MyScripts];
@@ -218,9 +198,9 @@ pub fn flatten(blocks: &[Block]) -> Vec<&CatalogEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::host::pine::script_catalog::sample;
     use crate::model::indicators::catalog::all;
     use crate::model::pine::script::{LocalScript, ScriptType};
-    use crate::ui::pine::script_catalog::sample;
     use std::sync::Arc;
 
     fn catalog() -> Vec<CatalogEntry> {

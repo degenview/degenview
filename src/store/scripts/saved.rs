@@ -3,9 +3,10 @@
 //! loaded later from a layout or a session ([`current`]). Every way of saving (Pine Studio, MCP,
 //! iCloud Sync) ends in [`super::ScriptStore::save`].
 
-use super::hash_source;
 use super::registry::LibraryRegistry;
-use crate::model::pine::script::{CompileStatus, LocalScript, SavedScript, ScriptType};
+use crate::model::pine::script::{
+    CompileStatus, LocalScript, SavedScript, ScriptType, hash_source,
+};
 use degenview_market_core::lock::lock;
 use degenview_pine::compiler;
 use degenview_pine::syntax::token::Limits;

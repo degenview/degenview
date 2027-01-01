@@ -8,7 +8,6 @@ use super::search::{Listing, Scope};
 use crate::i18n::tr;
 use crate::service;
 use crate::service::provider_message;
-use crate::store::Store;
 use crate::ui::chart::picker_kit::widgets;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, dialog};
@@ -16,17 +15,6 @@ use crate::ui::theme;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Id, Rect, Stroke, Ui, Vec2, pos2, vec2};
-
-const OFFER_DISMISSED_KEY: &str = "symbolPicker.alpacaOfferDismissed";
-
-/// Whether the user closed the card advertising Alpaca.
-pub(super) fn offer_dismissed(store: &Store) -> bool {
-    store.setting(OFFER_DISMISSED_KEY).unwrap_or_default()
-}
-
-pub(super) fn dismiss_offer(store: &Store) {
-    let _ = store.set_setting(OFFER_DISMISSED_KEY, &true);
-}
 
 /// Whether the view is about `source` alone: its tab, or a `VENUE:` prefix or the pull-down
 /// naming it.

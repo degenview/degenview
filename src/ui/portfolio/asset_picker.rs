@@ -4,10 +4,10 @@
 //! chosen `SearchResult`; the host turns it into a `PortfolioAsset`.
 
 use crate::i18n::tr;
+use crate::model::picker::market::{MarketPickerPrefs, RecentMarket};
 use crate::service::provider_message;
 use crate::service::work_queue::{self, PendingAll};
-use crate::store::SharedStore;
-use crate::ui::chart::picker_kit::recents::{self, RecentMarket};
+use crate::ui::chart::picker_kit::recents;
 use crate::ui::chart::picker_kit::suggestions::{self, Chip, prediction_topics};
 use crate::ui::chart::picker_kit::{self, art, results, widgets};
 use crate::ui::icons::Icon;
@@ -340,15 +340,11 @@ const SEARCH_ID: &str = "portfolio_asset_search_field";
 pub fn show(
     ctx: &egui::Context,
     state: &mut AssetPickerState,
-    store: &SharedStore,
+    prefs: &dyn MarketPickerPrefs,
 ) -> Option<AssetPickerOutcome> {
     if !state.recents_loaded {
         state.recents_loaded = true;
-        state.recents = store
-            .lock()
-            .ok()
-            .map(|store| recents::load_recents(&store))
-            .unwrap_or_default();
+        state.recents = prefs.recent_markets();
     }
     state.receive();
     if state.is_due(Instant::now()) {
@@ -424,10 +420,8 @@ pub fn show(
     {
         state.recents_dirty = true;
     }
-    if std::mem::take(&mut state.recents_dirty)
-        && let Ok(store) = store.lock()
-    {
-        recents::store_recents(&store, &state.recents);
+    if std::mem::take(&mut state.recents_dirty) {
+        prefs.set_recent_markets(&state.recents);
     }
     outcome
 }
@@ -647,6 +641,7 @@ impl AssetPickerState {
 mod tests {
     use super::*;
     use crate::service::work_queue::wait_until;
+    use crate::store::SharedStore;
     use degenview_market::error::ErrorKind;
     use eframe::egui::Rect;
     use std::sync::Mutex;
@@ -846,7 +841,7 @@ mod tests {
                     screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 800.0))),
                     ..Default::default()
                 },
-                |ui| outcome = show(ui.ctx(), state, store),
+                |ui| outcome = show(ui.ctx(), state, &**store),
             );
             output.textures_delta.clear();
         }
@@ -910,7 +905,7 @@ mod tests {
         state.recents_dirty = false;
         // What the sheet does when a row is chosen.
         assert!(recents::record_recent(&mut state.recents, &btc));
-        recents::store_recents(&store.lock().unwrap(), &state.recents);
+        store.set_recent_markets(&state.recents);
 
         let mut next = AssetPickerState::new("Add Asset", "", "Continue");
         draw_with(&mut next, &store);
@@ -926,21 +921,21 @@ mod tests {
             let picked = hit(DataSource::Binance, symbol, symbol);
             assert!(recents::record_recent(&mut recents, &picked));
         }
-        recents::store_recents(&store.lock().unwrap(), &recents);
+        store.set_recent_markets(&recents);
 
         let mut state = AssetPickerState::new("Add Asset", "", "Continue").for_holdings();
         let mut screen = crate::ui::render_tests::Screen::new(vec2(1000.0, 800.0));
         let mut output = None;
         for _ in 0..2 {
             output = Some(screen.run(Vec::new(), |ui| {
-                show(ui.ctx(), &mut state, &store);
+                show(ui.ctx(), &mut state, &*store);
             }));
         }
         let words = crate::ui::render_tests::Screen::words(&output.expect("a frame"));
 
         assert!(words.iter().any(|word| word == "BTCUSDT"), "{words:?}");
         assert!(!words.iter().any(|word| word == "BTCUSDT.P"), "{words:?}");
-        assert_eq!(recents::load_recents(&store.lock().unwrap()).len(), 2);
+        assert_eq!(store.recent_markets().len(), 2);
     }
 
     #[test]
@@ -949,14 +944,14 @@ mod tests {
         let mut recents = Vec::new();
         let picked = hit(DataSource::Binance, "BTCUSDT.P", "BTCUSDT.P");
         assert!(recents::record_recent(&mut recents, &picked));
-        recents::store_recents(&store.lock().unwrap(), &recents);
+        store.set_recent_markets(&recents);
 
         let mut state = AssetPickerState::new("Match", "", "Use Market");
         let mut screen = crate::ui::render_tests::Screen::new(vec2(1000.0, 800.0));
         let mut output = None;
         for _ in 0..2 {
             output = Some(screen.run(Vec::new(), |ui| {
-                show(ui.ctx(), &mut state, &store);
+                show(ui.ctx(), &mut state, &*store);
             }));
         }
         let words = crate::ui::render_tests::Screen::words(&output.expect("a frame"));

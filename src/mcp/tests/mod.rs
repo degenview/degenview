@@ -3164,7 +3164,7 @@ const EDIT_V2: &str = "//@version=6\nindicator(\"E\")\nplot(open)\n";
 const EDIT_V3: &str = "//@version=6\nindicator(\"E\")\nplot(high)\n";
 
 fn sha(text: &str) -> String {
-    crate::store::scripts::hash_source(text)
+    crate::model::pine::script::hash_source(text)
 }
 
 #[test]

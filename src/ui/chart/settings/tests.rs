@@ -4,6 +4,7 @@ use super::appearance::{
 };
 use super::scripts::{RowEvent, action_for};
 use super::*;
+use crate::host::pine::script_catalog;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::command::{NewScript, ScriptCommand};
@@ -14,7 +15,6 @@ use crate::model::{
 use crate::store::SharedStore;
 use crate::store::Store;
 use crate::ui::chart::card::ChartCard;
-use crate::ui::pine::script_catalog;
 use degenview_market_core::DataSource;
 use eframe::egui;
 use std::sync::Arc;
@@ -182,7 +182,7 @@ fn the_compare_page_lists_every_market_however_many_and_says_what_is_wrong_with_
 }
 
 fn library() -> Vec<LocalScript> {
-    use crate::ui::pine::script_catalog::sample;
+    use crate::host::pine::script_catalog::sample;
     (0..9)
         .map(|i| {
             sample(
@@ -224,7 +224,7 @@ fn the_scripts_page_lists_saved_scripts_with_and_without_a_search_field() {
 
 #[test]
 fn each_row_asks_for_the_change_it_names() {
-    let script = Arc::new(crate::ui::pine::script_catalog::sample(
+    let script = Arc::new(crate::host::pine::script_catalog::sample(
         "abc",
         "Squeeze",
         ScriptType::Indicator,

@@ -61,7 +61,7 @@ pub fn legacy_origin<'a>(
     if row.snapshot.is_some()
         || !row.is_active()
         || row.source.is_empty()
-        || crate::store::scripts::hash_source(&row.source) != row.source_hash
+        || crate::model::pine::script::hash_source(&row.source) != row.source_hash
     {
         return None;
     }

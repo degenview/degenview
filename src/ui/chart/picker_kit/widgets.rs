@@ -3,9 +3,9 @@
 
 use super::art;
 use super::artwork::{prediction_icon, result_icon};
-use super::recents::RecentMarket;
 use super::results::{price_text, result_row, same_market};
 use crate::i18n::tr;
+use crate::model::picker::market::RecentMarket;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, BOLD, MEDIUM, SEMIBOLD, galley_words, size, text};
 use crate::ui::{kit::source_logo, theme};

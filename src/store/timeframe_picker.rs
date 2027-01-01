@@ -4,6 +4,7 @@
 //! buttons. A favorite is always listed in the picker.
 
 use super::Store;
+use crate::model::picker::timeframe::TimeframeEdit;
 use degenview_market_core::Timeframe;
 
 /// Where the custom list is kept (`sync::record::policy` lists all three as portable settings).
@@ -12,19 +13,6 @@ pub const PINNED_KEY: &str = "timeframePicker.pinned";
 pub const FAVORITES_KEY: &str = "timeframePicker.favorites";
 /// Where the removed presets are kept.
 pub const HIDDEN_KEY: &str = "timeframePicker.hidden";
-
-/// A change to the picker's lists.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum TimeframeEdit {
-    /// List it: add a custom timeframe, or bring a removed preset back.
-    Keep(Timeframe),
-    /// Take it out of the picker and off the bar.
-    Remove(Timeframe),
-    /// Star or unstar it; a star also lists it.
-    ToggleFavorite(Timeframe),
-    /// Bring every removed preset back. Custom ones stay.
-    RestoreDefaults,
-}
 
 impl Store {
     pub fn edit_timeframes(&self, edit: TimeframeEdit) -> rusqlite::Result<()> {

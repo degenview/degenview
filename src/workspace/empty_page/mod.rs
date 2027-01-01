@@ -2,10 +2,10 @@
 
 use super::ChartWorkspace;
 use crate::host::tradingview::Start;
+use crate::model::picker::market::{MarketPickerPrefs, RecentMarket};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::service::discovery::trend::TrendLoader;
 use crate::service::notify::Notify;
-use crate::ui::chart::picker_kit::recents;
 use crate::ui::workspace::empty_state::{self, EmptyStateAction, EmptyStateState};
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
@@ -56,7 +56,7 @@ impl EmptyPageCache {
 const EMPTY_PAGE_REVEAL_GAP: Duration = Duration::from_millis(900);
 
 pub(super) struct EmptyPageData {
-    recents: Vec<recents::RecentMarket>,
+    recents: Vec<RecentMarket>,
     layouts: Vec<empty_state::LayoutSummary>,
 }
 
@@ -163,11 +163,11 @@ impl ChartWorkspace {
                 }
                 EmptyStateAction::RemoveRecent(index) => {
                     page.recents.remove(index);
-                    self.store_recents(&page.recents);
+                    self.store.set_recent_markets(&page.recents);
                 }
                 EmptyStateAction::ClearRecents => {
                     page.recents.clear();
-                    self.store_recents(&page.recents);
+                    self.store.set_recent_markets(&page.recents);
                 }
                 EmptyStateAction::ShowFavorites => self.watchlist_pane.set_visible(true),
                 EmptyStateAction::SetAnimationPaused(paused) => {
@@ -184,11 +184,7 @@ impl ChartWorkspace {
     }
 
     fn load_empty_page(&self) -> EmptyPageData {
-        let recents = self
-            .store
-            .lock()
-            .map(|store| recents::load_recents(&store))
-            .unwrap_or_default();
+        let recents = self.store.recent_markets();
         let mut views = self.load_saved_views();
         views.sort_by_key(|view| std::cmp::Reverse(view.created_at_ms));
         let layouts = views
@@ -209,11 +205,5 @@ impl ChartWorkspace {
             })
             .collect();
         EmptyPageData { recents, layouts }
-    }
-
-    fn store_recents(&self, recents: &[recents::RecentMarket]) {
-        if let Ok(store) = self.store.lock() {
-            recents::store_recents(&store, recents);
-        }
     }
 }

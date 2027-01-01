@@ -20,8 +20,8 @@ use super::settings::templates::{TemplateAction, TemplateState};
 use crate::i18n::tr;
 use crate::model::IndicatorConfig;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::template::ChartTemplateShelf;
 use crate::model::pine::command::{NewScript, ScriptCommand};
-use crate::store::SharedStore;
 use crate::ui::icons::Icon;
 use crate::ui::kit::sheet;
 use crate::ui::kit::{self, TabItem};
@@ -153,7 +153,7 @@ pub struct ChartSettingsContext<'a> {
     /// Whether the price scale grows downward, also kept out of the appearance.
     pub scale_inverted: bool,
     /// Where chart templates are kept.
-    pub store: &'a SharedStore,
+    pub store: &'a dyn ChartTemplateShelf,
     /// Why some of the stock's corporate events could not be loaded.
     pub events_errors: &'a [degenview_fundamentals::Error],
     /// Whether the economic calendar's last fetch failed.

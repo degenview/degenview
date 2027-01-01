@@ -264,8 +264,8 @@ fn layouts(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::picker::market::RecentMarket;
     use crate::model::watchlist::WatchlistInstrument;
-    use crate::ui::chart::picker_kit::recents::RecentMarket;
     use crate::ui::workspace::empty_state::LayoutSummary;
     use degenview_market_core::{InstrumentId, Timeframe};
     use std::collections::HashMap;

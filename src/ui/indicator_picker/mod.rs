@@ -17,8 +17,7 @@ pub use host::{Activation, Host, Listing, Look, SidebarGroup, SidebarItem, Then,
 pub use sections::{BUILT_IN, LIBRARY, Section, YOURS};
 
 use crate::model::indicators::catalog::{CatalogEntry, Depth, EntryKey, Family};
-use crate::store::SharedStore;
-use crate::store::indicator_picker::PickerPlace;
+use crate::model::picker::indicator::{IndicatorPickerPrefs, PickerPlace};
 use crate::ui::kit::{self, SEMIBOLD, size};
 use crate::ui::theme;
 use eframe::egui::{self, Color32, Id, Key, Modifiers, Rect, Stroke, Ui, pos2, vec2};
@@ -81,7 +80,7 @@ pub struct IndicatorPicker {
     open: bool,
     /// Tells this picker's widgets from another's: several windows share one `Context`.
     salt: Id,
-    store: SharedStore,
+    prefs: Arc<dyn IndicatorPickerPrefs>,
     /// Which saved section is this picker's.
     place: PickerPlace,
     query: String,
@@ -102,11 +101,11 @@ pub struct IndicatorPicker {
 type Searched = ((String, u64), Arc<Vec<Block>>);
 
 impl IndicatorPicker {
-    pub fn new(store: SharedStore, place: PickerPlace, salt: Id) -> Self {
+    pub fn new(prefs: Arc<dyn IndicatorPickerPrefs>, place: PickerPlace, salt: Id) -> Self {
         Self {
             open: false,
             salt,
-            store,
+            prefs,
             place,
             query: String::new(),
             section: first_section(place),
@@ -135,13 +134,11 @@ impl IndicatorPicker {
         self.focus_frames = 0;
         self.selected = None;
         self.searched = None;
-        let (recents, section) = self
-            .store
-            .lock()
-            .map(|store| (store.recent_indicators(), store.picker_section(self.place)))
-            .unwrap_or_default();
-        self.recents = recents;
-        self.section = section.unwrap_or_else(|| first_section(self.place));
+        self.recents = self.prefs.recents();
+        self.section = self
+            .prefs
+            .section(self.place)
+            .unwrap_or_else(|| first_section(self.place));
     }
 
     /// [`Self::open`], with `selected` picked out and in view if the section lists it.
@@ -162,9 +159,7 @@ impl IndicatorPicker {
         self.section = section;
         self.query.clear();
         self.selected = None;
-        if let Ok(store) = self.store.lock() {
-            let _ = store.set_picker_section(self.place, &section);
-        }
+        self.prefs.set_section(self.place, section);
     }
 
     pub fn search_id(&self) -> Id {
@@ -172,11 +167,7 @@ impl IndicatorPicker {
     }
 
     fn lists(&self, entries: &[CatalogEntry]) -> Lists {
-        let starred = self
-            .store
-            .lock()
-            .map(|store| store.indicator_favorites_cached())
-            .unwrap_or_default();
+        let starred = self.prefs.favorites();
         let scripts = entries
             .iter()
             .filter(|entry| entry.script.as_ref().is_some_and(|s| s.is_favorite))
@@ -193,11 +184,7 @@ impl IndicatorPicker {
                 let starred = entry.script.as_ref().is_some_and(|s| s.is_favorite);
                 host.set_script_favorite(ctx, id, !starred);
             }
-            key => {
-                if let Ok(store) = self.store.lock() {
-                    let _ = store.toggle_indicator_favorite(key);
-                }
-            }
+            key => self.prefs.toggle_favorite(key),
         }
         // The panels were drawn before the star moved.
         ctx.request_repaint();
@@ -303,6 +290,7 @@ impl IndicatorPicker {
                     flat: &flat,
                     selected,
                     favorites: &lists.favorites,
+                    loading: listing.loading,
                 };
                 self.grid(ui, grid, &shown, host, &mut asked);
                 if detail_width > 0.0 {

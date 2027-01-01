@@ -6,6 +6,7 @@ use crate::service::discovery::names::Listed;
 use crate::service::watchlist_quotes::{
     Config, QuoteAccess, QuoteProvider, Supply, WatchlistQuoteBook, WatchlistQuoteCoordinator,
 };
+use crate::store::SharedStore;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::ports::http;
@@ -544,7 +545,7 @@ fn return_replaces_with_the_highlighted_market_and_closes() {
     };
     assert_eq!(result.symbol, "BTCUSDC");
     assert!(!rig.picker.is_open());
-    let recents = recents::load_recents(&rig.store.lock().unwrap());
+    let recents = rig.store.recent_markets();
     assert_eq!(recents[0].full_symbol, "BTCUSDC");
 }
 
@@ -1449,7 +1450,7 @@ fn return_on_a_lone_prediction_choice_uses_it_like_any_market() {
     assert_eq!(result.symbol, "Yes");
     assert_eq!(result.event.expect("event").title, "Rain tomorrow?");
     // Predictions are never remembered as recent markets.
-    assert!(recents::load_recents(&rig.store.lock().unwrap()).is_empty());
+    assert!(rig.store.recent_markets().is_empty());
 }
 
 #[test]
@@ -1677,7 +1678,7 @@ fn an_index_replaces_the_chart_like_a_market_and_a_view_adds_a_card() {
         result.full_symbol,
         degenview_market_core::market::cmc::CHART_TYPES[0].0
     );
-    assert!(recents::load_recents(&rig.store.lock().unwrap()).is_empty());
+    assert!(rig.store.recent_markets().is_empty());
 
     let mut rig = dashboards_rig(true);
     for _ in 0..4 {
@@ -1783,7 +1784,7 @@ fn the_watchlist_mode_follows_markets_and_stays_open_for_the_next() {
     let output = rig.frame(vec![press(Key::Enter, Modifiers::SHIFT)]);
     assert!(matches!(output, Some(Output::Watchlist(_))), "{output:?}");
     // What a watchlist follows is not a recent chart.
-    assert!(recents::load_recents(&rig.store.lock().unwrap()).is_empty());
+    assert!(rig.store.recent_markets().is_empty());
 }
 
 fn binance(symbol: &str) -> InstrumentId {

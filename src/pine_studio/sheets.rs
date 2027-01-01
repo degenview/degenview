@@ -172,8 +172,14 @@ impl PineStudio {
         ctx: &egui::Context,
         mut state: Box<PineAlertEditorState>,
     ) -> Option<Sheet> {
-        let endpoints = degenview_market_core::lock::lock(&self.shared).webhook_endpoints_cached();
-        match pine_editor::show_sheet(ctx, &mut state, &endpoints) {
+        let (endpoints, alerts) = {
+            let store = degenview_market_core::lock::lock(&self.shared);
+            (
+                store.webhook_endpoints_cached(),
+                store.pine_subscriptions_cached(),
+            )
+        };
+        match pine_editor::show_sheet(ctx, &mut state, &endpoints, &alerts) {
             Some(PineAlertEditorOutcome::Save(alert)) => {
                 self.actions.push(PineStudioAction::SavePineAlert(alert));
                 None

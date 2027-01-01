@@ -346,7 +346,8 @@ reports a failing provider without hiding the others. Stocks need an Alpaca key:
 (`ErrorKind::MissingKey`) shows a card pinned to the bottom of the list with an Open Settings
 button (`Output::OpenAlpacaSettings`); any other Alpaca failure shows its message without the button.
 On a broad search, where stocks still come from Yahoo Finance, the card only advertises Alpaca and has
-a close button: the choice is kept (`symbolPicker.alpacaOfferDismissed`, this machine only). The
+a close button: the choice is kept (`symbolPicker.alpacaOfferDismissed`, this machine only, through
+`MarketPickerPrefs`). The
 card still shows, without the close button, where Alpaca is what was asked for, since it explains the
 empty list, and after a pick was refused for want of a key.
 Forex has two venues, Tiingo and Oanda: a venue's key card shows where it is the venue chosen, or

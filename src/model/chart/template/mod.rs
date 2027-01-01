@@ -710,5 +710,45 @@ pub fn new_user_id() -> TemplateId {
     crate::model::watchlist::new_id().max(FIRST_USER_ID)
 }
 
+/// The saved templates as one sheet holds them: read when it was opened and again before every
+/// change, so a sheet open in another window is never overwritten. A change is shown only once it
+/// is saved; otherwise the answer says, in words for the sheet, why it was not.
+pub trait ChartTemplates: Send {
+    fn book(&self) -> &TemplateBook;
+    /// Why the saved templates could not be read. Nothing is written then.
+    fn load_error(&self) -> Option<&str>;
+    fn save(
+        &mut self,
+        name: &str,
+        description: &str,
+        appearance: &ChartAppearance,
+    ) -> Result<TemplateId, String>;
+    /// Saves over the template `id`: see [`TemplateBook::save_over`].
+    fn save_over(
+        &mut self,
+        id: TemplateId,
+        description: &str,
+        appearance: &ChartAppearance,
+    ) -> Result<(), String>;
+    fn rename(&mut self, id: TemplateId, name: &str, description: &str) -> Result<(), String>;
+    fn update_appearance(
+        &mut self,
+        id: TemplateId,
+        appearance: &ChartAppearance,
+    ) -> Result<(), String>;
+    fn duplicate(&mut self, id: TemplateId) -> Result<TemplateId, String>;
+    /// Deletes a saved template; if new charts started from it they go back to the app's look.
+    fn delete(&mut self, id: TemplateId) -> Result<(), String>;
+    /// The template new charts start from, as it is chosen now.
+    fn default_id(&self) -> Option<TemplateId>;
+    /// Makes `id` the look new charts start from, or with `None` the app's own.
+    fn set_default(&mut self, id: Option<TemplateId>) -> Result<(), String>;
+}
+
+/// Where the chart templates are kept: a sheet takes them from it when it first needs them.
+pub trait ChartTemplateShelf {
+    fn open(&self) -> Box<dyn ChartTemplates>;
+}
+
 #[cfg(test)]
 mod tests;

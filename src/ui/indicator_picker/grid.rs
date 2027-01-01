@@ -17,6 +17,8 @@ pub(super) struct Shown<'a> {
     pub flat: &'a [&'a CatalogEntry],
     pub selected: Option<usize>,
     pub favorites: &'a std::collections::HashSet<crate::model::indicators::catalog::EntryKey>,
+    /// More is being read: see [`Listing`](super::Listing).
+    pub loading: bool,
 }
 
 impl IndicatorPicker {
@@ -40,7 +42,7 @@ impl IndicatorPicker {
             .show(&mut child, |ui| {
                 ui.spacing_mut().item_spacing = vec2(GAP, GAP);
                 if shown.flat.is_empty() {
-                    self.nothing(ui, host);
+                    self.nothing(ui, shown.loading, host);
                     return;
                 }
                 let columns = columns_for(rect.width());
@@ -106,9 +108,11 @@ impl IndicatorPicker {
             });
     }
 
-    fn nothing(&self, ui: &mut Ui, host: &mut dyn Host) {
+    fn nothing(&self, ui: &mut Ui, loading: bool, host: &mut dyn Host) {
         let query = self.query.trim();
-        let message = if query.is_empty() {
+        let message = if loading {
+            tr!("Loading…").to_owned()
+        } else if query.is_empty() {
             if host.empty(ui, self.section) {
                 return;
             }

@@ -24,7 +24,7 @@ use super::{
 };
 use crate::i18n::tr;
 use crate::model::labels;
-use crate::store::timeframe_picker::TimeframeEdit;
+use crate::model::picker::timeframe::TimeframeEdit;
 use crate::ui::icons::Icon;
 use crate::ui::theme;
 pub use buttons::bar_buttons;

@@ -2,6 +2,7 @@
 //! adds it to the focused chart. A pick is reported as an [`Output`]; the workspace applies it.
 
 use super::indicator_action::Action;
+use crate::host::pine::script_catalog;
 use crate::i18n::tr;
 use crate::model::IndicatorConfig;
 use crate::model::indicators::catalog::{self, CatalogEntry, Depth, EntryKey};
@@ -11,7 +12,6 @@ use crate::ui::indicator_picker::{
     Activation, BUILT_IN, Host, IndicatorPicker, LIBRARY, Listing, Look, SidebarGroup, SidebarItem,
     Then, Wording, YOURS, family_sections,
 };
-use crate::ui::pine::script_catalog;
 use degenview_market_core::DataSource;
 use eframe::egui;
 
@@ -94,10 +94,8 @@ pub fn show(
     }
     let scripts = script_catalog::scripts(ctx);
     // Saved scripts only run on charts that take indicators, so the others list none.
-    let scripts: &[_] = match target {
-        Some(target) if !target.source.takes_indicators() => &[],
-        _ => &scripts[..],
-    };
+    let runs_scripts = target.is_none_or(|target| target.source.takes_indicators());
+    let scripts: &[_] = if runs_scripts { &scripts } else { &[] };
     let entries = catalog::all(scripts);
     let mut host = ChartHost {
         target,
@@ -106,6 +104,7 @@ pub fn show(
     let listing = Listing {
         entries: &entries,
         revision: 0,
+        loading: runs_scripts && script_catalog::is_loading(ctx),
     };
     picker.show(ctx, listing, &mut host);
     host.output
