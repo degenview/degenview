@@ -123,7 +123,7 @@ onto `beta` with `flatpak build-commit-from`, an install and a `flatpak update` 
 ## Secret storage
 
 API keys (Alpaca, CoinMarketCap, AI providers), the snapshot providers' keys and tokens and webhook secrets all go
-through `keychain::webhook_secrets::platform`. On Linux that is `service::keychain::secret_service`, built on
+through `service::keychain::platform`. On Linux that is its `secret_service`, built on
 the `oo7` crate: the desktop's Secret Service (GNOME Keyring, KWallet) outside a sandbox, and inside
 a Flatpak an app-private keyring file opened with a key from the Secret portal (no extra
 permission). `oo7` is async and this crate keeps async runtimes in `src/mcp/`, so the calls run on
@@ -141,7 +141,7 @@ one worker thread with a private current-thread runtime.
 
 ## Windows secret storage
 
-On Windows the same `platform::{read, exists, write, delete}` is `service::keychain::windows_credentials`: one
+On Windows the same `platform::{read, exists, write, delete}` is `service::keychain::platform::windows_credentials`: one
 Credential Manager generic credential per item (`CredWriteW`, `CredReadW`, `CredDeleteW`, through
 `windows-sys`, which was already in the tree), target name `<service>/<account>`, persisted with
 `CRED_PERSIST_LOCAL_MACHINE`. Credential Manager encrypts the blob with the signed-in user's DPAPI

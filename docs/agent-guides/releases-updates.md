@@ -138,7 +138,7 @@ until a candidate updates to the next one.
   zip. Secrets: README. Each bundle embeds its own Developer ID provisioning profile
   (`embedded.provisionprofile`); without it macOS kills the app at launch (`keychain-access-groups` is
   restricted). Profiles expire in 2044 or with the certificate. Access group
-  `<TEAMID>.es.nico.degenview.shared`; `keychain::webhook_secrets::ACCESS_GROUP_SUFFIX` must match.
+  `<TEAMID>.es.nico.degenview.shared`; `keychain::platform::ACCESS_GROUP_SUFFIX` must match.
 - After unpacking: `codesign --verify --deep --strict` with a Developer ID Application requirement
   pinned to the running app's Team ID (app and login item), then `spctl --assess` (`code_signature`).
   No Team ID (unsigned/ad-hoc) = not installable, **View Release**. Verified in the staging folder next

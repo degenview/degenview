@@ -105,8 +105,8 @@ src/store/scripts/mod.rs
 src/model/pine/script.rs
 src/ui/settings/window.rs
 src/ui/settings/card.rs
-src/service/keychain/api_keys.rs
-src/service/keychain/webhook_secrets.rs
+src/service/keychain/mod.rs
+src/service/keychain/api_keys/mod.rs
 ```
 
 Inspect actual APIs and invariants rather than assuming the names or example signatures below already exist.
