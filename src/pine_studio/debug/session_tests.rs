@@ -687,3 +687,13 @@ fn the_counts_of_a_session_are_not_another_scripts() {
     desk.toggle(10);
     assert!(hits(&desk.panel).is_empty());
 }
+
+#[test]
+fn a_condition_replaced_by_one_as_long_is_checked_again() {
+    let mut desk = Desk::new();
+    desk.toggle(9);
+    desk.edit(1, BreakpointEdit::Condition("close > ".into()));
+    assert_eq!(desk.verified(), [false]);
+    desk.edit(1, BreakpointEdit::Condition("close >1".into()));
+    assert_eq!(desk.verified(), [true]);
+}

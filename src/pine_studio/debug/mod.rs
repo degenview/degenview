@@ -313,12 +313,11 @@ pub struct DebugPanel {
     /// A stop has arrived that the editor has not been told to bring into view.
     reveal_stop: bool,
     map: Option<Arc<SourceMap>>,
-    /// Counts the maps set, so the statuses are recomputed when there is a new one.
-    map_serial: u64,
     /// The text the breakpoints' lines are those of.
     text: Option<String>,
     statuses: Vec<BreakpointStatus>,
-    statuses_key: Option<(u64, u64)>,
+    /// The breakpoints `statuses` is of; `None` when the map has changed since.
+    statuses_of: Option<Vec<StoredBreakpoint>>,
     pub ui: PanelUi,
 }
 
@@ -400,10 +399,9 @@ impl DebugPanel {
             pending: HashMap::new(),
             reveal_stop: false,
             map: None,
-            map_serial: 0,
             text: None,
             statuses: Vec::new(),
-            statuses_key: None,
+            statuses_of: None,
             ui: PanelUi::default(),
         }
     }
@@ -423,7 +421,7 @@ impl DebugPanel {
         self.saved = self.state.clone();
         self.map = None;
         self.text = None;
-        self.statuses_key = None;
+        self.statuses_of = None;
         self.notice = None;
         self.console.clear();
         self.bar_break = None;
@@ -471,8 +469,7 @@ impl DebugPanel {
     pub fn set_map(&mut self, map: Option<SourceMap>) {
         if let Some(map) = map {
             self.map = Some(Arc::new(map));
-            self.map_serial += 1;
-            self.statuses_key = None;
+            self.statuses_of = None;
         }
     }
 
@@ -496,47 +493,14 @@ impl DebugPanel {
 
     /// What became of each breakpoint against the current text. Recomputed when either changes.
     pub fn statuses(&mut self) -> &[BreakpointStatus] {
-        let key = (self.map_serial, self.revision());
-        if self.statuses_key != Some(key) {
+        if self.statuses_of.as_ref() != Some(&self.state.breakpoints) {
             self.statuses = match &self.map {
                 Some(map) => compile_breakpoints(&self.state.specs(), map).1,
                 None => Vec::new(),
             };
-            self.statuses_key = Some(key);
+            self.statuses_of = Some(self.state.breakpoints.clone());
         }
         &self.statuses
-    }
-
-    fn revision(&self) -> u64 {
-        // The breakpoints' content, cheaply: any edit changes the serialised length or order.
-        let mut hash = 0xcbf2_9ce4_8422_2325u64;
-        for stored in &self.state.breakpoints {
-            for part in [
-                stored.spec.id,
-                stored.spec.line as u64,
-                u64::from(stored.spec.enabled),
-                stored
-                    .spec
-                    .condition
-                    .as_ref()
-                    .map_or(0, |c| c.len() as u64 + 1),
-                stored
-                    .spec
-                    .log_message
-                    .as_ref()
-                    .map_or(0, |m| m.len() as u64 + 1),
-                match stored.spec.hit {
-                    HitRule::Always => 0,
-                    HitRule::Equals(n) => 1 + (n << 3),
-                    HitRule::EveryNth(n) => 2 + (n << 3),
-                    HitRule::GreaterThan(n) => 3 + (n << 3),
-                },
-            ] {
-                hash ^= part;
-                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-            }
-        }
-        hash
     }
 
     // MARK: Session
