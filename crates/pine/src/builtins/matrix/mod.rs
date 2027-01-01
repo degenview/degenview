@@ -1302,6 +1302,15 @@ mod tests {
         let error = run(&mut state, "matrix.sum", &[a, wide]).unwrap_err();
         assert_eq!(error.code, "PINE4037");
         assert!(error.message.contains("2×2 and 1×3"), "{}", error.message);
+        // Strings are joined, up to the longest one there may be.
+        let mut text = |length| {
+            let text = RuntimeValue::String("a".repeat(length));
+            ok(&mut state, "matrix.new", &[Int(1), Int(1), text])
+        };
+        let (half, longer) = (text(20_480), text(20_481));
+        ok(&mut state, "matrix.sum", &[half.clone(), half.clone()]);
+        let error = run(&mut state, "matrix.sum", &[half, longer]).unwrap_err();
+        assert_eq!(error.code, "PINE4043");
     }
 
     #[test]

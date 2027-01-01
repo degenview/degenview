@@ -98,8 +98,11 @@ impl Session {
                 name, mode, value, ..
             } => self.run_declaration(name, *mode, value, context),
             Statement::Assignment {
-                name, op, value, ..
-            } => self.run_assignment(name, *op, value, context),
+                name,
+                op,
+                value,
+                range,
+            } => self.run_assignment(name, *op, value, *range, context),
             Statement::Expression(expression) => Ok(Step::normal(self.eval(expression, context)?)),
             Statement::Conditional {
                 condition,
@@ -340,6 +343,7 @@ impl Session {
         name: &str,
         op: AssignmentOperator,
         expression: &Expression,
+        range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<Step, Diagnostic> {
         let rhs = self.eval(expression, context)?;
@@ -349,8 +353,8 @@ impl Session {
             .get(name)
             .cloned()
             .unwrap_or(RuntimeValue::Na);
-        let value = operators::apply_assignment(op, &old, &rhs)
-            .map_err(|too_long| too_long.at(expression.range()))?;
+        let value =
+            operators::apply_assignment(op, &old, &rhs).map_err(|too_long| too_long.at(range))?;
         self.set_variable(name, value.clone());
         self.assigned_slice(name, &value, context);
         if !self.loop_initialized.is_empty() {

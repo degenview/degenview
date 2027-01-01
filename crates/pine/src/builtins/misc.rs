@@ -3,7 +3,7 @@
 //! The feeds read as `na`, and `ignored_features` warns about every call, so none is silent.
 
 use super::number_format;
-use super::strings;
+use super::strings::{self, Filling};
 use crate::logs::LogLevel;
 use crate::runtime::session::Session;
 use crate::runtime::string_limit;
@@ -55,13 +55,11 @@ pub(crate) fn is_drawing_cast(name: &str) -> bool {
 
 /// The text of a `log.*()` call: the message as given, or the format string filled with the
 /// arguments after it, as `str.format()` does.
-fn log_message(values: &[RuntimeValue], mintick: f64) -> Result<String, String> {
-    let Some(first) = values.first() else {
-        return Ok(String::new());
-    };
-    let template = match first.text_value() {
-        Some(text) => text.to_owned(),
-        None => number_format::text(first, mintick),
+fn log_message(values: &[Filling], mintick: f64) -> Result<String, String> {
+    let template = match values.first() {
+        None => return Ok(String::new()),
+        Some(Filling::Value(first)) => number_format::text(first, mintick),
+        Some(Filling::Array(_)) => strings::format_message("{0}", &values[..1])?,
     };
     if values.len() == 1 {
         Ok(template)
@@ -99,7 +97,7 @@ impl Session {
                 if let Some(level) =
                     LogLevel::from_function(name).filter(|_| self.logs.is_enabled())
                 {
-                    let message = log_message(&self.arrays_as_text(values), self.mintick)
+                    let message = log_message(&self.fillings(&values), self.mintick)
                         .map_err(|message| strings::format_error(message, range))?;
                     self.logs
                         .record(level, message, context.scope.clone(), range);
@@ -107,7 +105,7 @@ impl Session {
                     && !rest.is_empty()
                     && let Some(template) = first.text_value()
                 {
-                    strings::check_template(template, rest)
+                    strings::check_template(template, &self.fillings(rest))
                         .map_err(|message| strings::format_error(message, range))?;
                 }
                 RuntimeValue::Void

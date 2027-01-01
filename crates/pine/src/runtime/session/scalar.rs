@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use super::Session;
 use crate::builtins::array::Bound;
 use crate::builtins::number_format::{self, Refused};
+use crate::builtins::strings::Filling;
 use crate::builtins::ta;
 use crate::runtime::string_limit;
 use crate::runtime::types::RuntimeContext;
@@ -438,16 +439,15 @@ impl Session {
 }
 
 impl Session {
-    /// Arguments of `str.format()` and `log.*()` with each array as the text TradingView writes
-    /// there (`[2.0, 0.3333333333333333]`, see [`number_format::message_items`]).
-    pub(crate) fn arrays_as_text(&self, values: Vec<RuntimeValue>) -> Vec<RuntimeValue> {
+    /// The arguments of `str.format()` and `log.*()`, each array with its items.
+    pub(crate) fn fillings<'a>(&'a self, values: &'a [RuntimeValue]) -> Vec<Filling<'a>> {
         values
-            .into_iter()
+            .iter()
             .map(|value| match value {
-                RuntimeValue::Ref(RefKind::Array, id) => RuntimeValue::String(
-                    number_format::message_items(self.working.arrays.items(id).unwrap_or_default()),
-                ),
-                other => other,
+                RuntimeValue::Ref(RefKind::Array, id) => {
+                    Filling::Array(self.working.arrays.items(*id).unwrap_or_default())
+                }
+                other => Filling::Value(other),
             })
             .collect()
     }

@@ -260,10 +260,21 @@ pub fn format_rows<'a>(
     Ok(text.finish())
 }
 
-/// An array as `str.format()` and `log.*()` write it, which is not how `str.tostring` does.
-pub fn message_items(items: &[RuntimeValue]) -> String {
-    let parts: Vec<String> = items.iter().map(message_item).collect();
-    format!("[{}]", parts.join(", "))
+/// Gives `write` an array piece by piece as `str.format()` and `log.*()` write it, which is not how
+/// `str.tostring` does, and stops where `write` refuses more: an array's text can be far longer than
+/// a string may be.
+pub fn write_message_items<E>(
+    items: &[RuntimeValue],
+    mut write: impl FnMut(&str) -> Result<(), E>,
+) -> Result<(), E> {
+    write("[")?;
+    for (index, item) in items.iter().enumerate() {
+        if index > 0 {
+            write(", ")?;
+        }
+        write(&message_item(item))?;
+    }
+    write("]")
 }
 
 /// One array item as `str.format()`, `log.*()` and `array.join()` write it (TradingView, measured
@@ -333,6 +344,12 @@ mod tests {
         mintick: f64,
     ) -> Result<String, Refused> {
         format_rows(rows, pattern, mintick)
+    }
+
+    fn message_items(items: &[RuntimeValue]) -> String {
+        let mut text = Text::default();
+        write_message_items(items, |part| text.push(part)).expect("a short array");
+        text.finish()
     }
 
     fn items_text(items: &[RuntimeValue], pattern: Option<&str>, mintick: f64) -> String {
@@ -726,5 +743,12 @@ mod tests {
             "[1234567, NaN, true]"
         );
         assert_eq!(message_items(&[]), "[]");
+        // No item is written after a refusal.
+        let mut pieces = 0;
+        let refused = write_message_items(&vec![Int(1); 1_000], |_| {
+            pieces += 1;
+            if pieces == 4 { Err(TooLong) } else { Ok(()) }
+        });
+        assert_eq!((refused, pieces), (Err(TooLong), 4));
     }
 }

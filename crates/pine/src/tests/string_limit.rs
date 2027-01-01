@@ -44,6 +44,7 @@ fn every_way_to_make_a_string_stops_at_the_limit() {
         ("s = array.join(array.from(LONG, \"b\"), \", \")", 3),
         ("s = array.join(array.from(\"b\", \"c\"), LONG)", 2),
         ("s = str.format(\"{0} {1}\", LONG, 1)", 2),
+        ("s = str.format(\"{0}\", array.from(LONG, \"b\"))", 5),
         ("s = str.repeat(LONG, 1, \"b\")", 0),
         ("s = str.replace(\"bc\", \"b\", LONG)", 1),
         ("s = str.replace_all(\"bc\", \"b\", LONG)", 1),

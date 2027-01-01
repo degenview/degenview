@@ -11,6 +11,9 @@ use crate::runtime::string_limit::{self, Text, TooLong};
 use crate::runtime::value::RuntimeValue;
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 
+/// TradingView's words for a number slot whose value is not one.
+const NOT_A_NUMBER: &str = "Cannot format given Object as a Number";
+
 const PREDICATES: [&str; 3] = ["str.contains", "str.startswith", "str.endswith"];
 
 /// Every `str.*` function this module computes.
@@ -114,9 +117,6 @@ pub fn call(
             .parse::<f64>()
             .ok()
             .map_or(RuntimeValue::Na, RuntimeValue::Float),
-        "str.format" => RuntimeValue::String(
-            format_template(subject, &values[1..]).map_err(|refused| refused.at(range))?,
-        ),
         _ => {
             return Err(Diagnostic::error(
                 "PINE4007",
@@ -194,23 +194,42 @@ fn substring(
     ))
 }
 
-/// The text of one slot's value, or why TradingView stops the script instead.
-fn fill_slot(values: &[RuntimeValue], slot: &Slot) -> Result<String, String> {
-    // A slot with no argument is written as its number alone.
-    let Some(value) = values.get(slot.index) else {
-        return Ok(format!("{{{}}}", slot.index));
+/// An argument of `str.format()` or `log.*()`. An array comes with its items, so that only a slot
+/// that names it writes them, as far as the text may go.
+pub enum Filling<'a> {
+    Value(&'a RuntimeValue),
+    Array(&'a [RuntimeValue]),
+}
+
+/// A part of a filled template.
+enum Piece<'a> {
+    Text(Cow<'a, str>),
+    Items(&'a [RuntimeValue]),
+}
+
+/// What one slot writes, or why TradingView stops the script instead.
+fn fill_slot<'a>(values: &[Filling<'a>], slot: &Slot) -> Result<Piece<'a>, String> {
+    let value = match values.get(slot.index) {
+        // A slot with no argument is written as its number alone.
+        None => return Ok(Piece::Text(format!("{{{}}}", slot.index).into())),
+        Some(Filling::Array(items)) if !matches!(slot.kind, SlotKind::Number(_)) => {
+            return Ok(Piece::Items(items));
+        }
+        Some(Filling::Array(_)) => return Err(NOT_A_NUMBER.to_owned()),
+        Some(Filling::Value(value)) => *value,
     };
-    match &slot.kind {
+    let text = match &slot.kind {
         SlotKind::Plain => Ok(number_format::message(value)),
         SlotKind::Number(pattern) => match value {
             RuntimeValue::Int(_) | RuntimeValue::Float(_) | RuntimeValue::Na => {
                 Ok(number_format::message_number(value, pattern))
             }
-            _ => Err("Cannot format given Object as a Number".to_owned()),
+            _ => Err(NOT_A_NUMBER.to_owned()),
         },
         // Not modelled: the value is written as it is.
         SlotKind::Other => Ok(number_format::text(value, 0.0)),
-    }
+    };
+    text.map(|text| Piece::Text(text.into()))
 }
 
 enum SlotKind<'a> {
@@ -328,24 +347,55 @@ impl<'a> Template<'a> {
     }
 }
 
+/// `str.format(formatString, arg0, …)`: `na` where the format string is.
+pub fn formatted(values: &[Filling]) -> Result<RuntimeValue, Refused> {
+    let text = match values.split_first() {
+        Some((Filling::Value(RuntimeValue::String(template)), rest)) => {
+            format_template(template, rest)?
+        }
+        Some((Filling::Array(_), rest)) => {
+            format_template(&format_template("{0}", &values[..1])?, rest)?
+        }
+        _ => return Ok(RuntimeValue::Na),
+    };
+    Ok(RuntimeValue::String(text))
+}
+
 /// `str.format("{0} of {1,number,#.##}", a, b)`: `{n}` inserts the n-th argument and
 /// `{n,number,style}` formats it with a style (`integer`, `percent`, `currency`) or a number
 /// pattern. `Err` is why TradingView stops the script.
-pub fn format_template(template: &str, values: &[RuntimeValue]) -> Result<String, Refused> {
+fn format_template(template: &str, values: &[Filling]) -> Result<String, Refused> {
     let mut text = Text::default();
-    fill::<Refused>(template, values, |part| Ok(text.push(part)?))?;
+    fill::<Refused>(template, values, |piece| {
+        match piece {
+            Piece::Text(part) => text.push(&part)?,
+            Piece::Items(items) => {
+                number_format::write_message_items(items, |part| text.push(part))?;
+            }
+        }
+        Ok(())
+    })?;
     Ok(text.finish())
 }
 
 /// [`format_template`] for a `log.*()` message, which is not a string a script keeps: a long one is
 /// cut (`logs::MESSAGE_LIMIT`) instead of stopping the script, so what comes after the part that is
 /// shown is not kept either.
-pub fn format_message(template: &str, values: &[RuntimeValue]) -> Result<String, String> {
+pub fn format_message(template: &str, values: &[Filling]) -> Result<String, String> {
     let mut message = String::new();
-    fill::<String>(template, values, |part| {
-        if message.len() <= string_limit::MAX_LENGTH {
-            message.push_str(part);
+    let mut keep = |part: &str| {
+        if message.len() > string_limit::MAX_LENGTH {
+            return Err(TooLong);
         }
+        message.push_str(part);
+        Ok(())
+    };
+    fill::<String>(template, values, |piece| {
+        // The rest of the template is still read, as it can stop the script.
+        let _ = match piece {
+            Piece::Text(part) => keep(&part),
+            Piece::Items(items) => number_format::write_message_items(items, &mut keep),
+        };
         Ok(())
     })?;
     Ok(message)
@@ -354,20 +404,20 @@ pub fn format_message(template: &str, values: &[RuntimeValue]) -> Result<String,
 /// Gives `write` a filled template piece by piece.
 fn fill<E: From<String>>(
     template: &str,
-    values: &[RuntimeValue],
-    mut write: impl FnMut(&str) -> Result<(), E>,
+    values: &[Filling],
+    mut write: impl FnMut(Piece) -> Result<(), E>,
 ) -> Result<(), E> {
     let template = Template::read(template)?;
     for (text, slot) in &template.slots {
-        write(text)?;
-        write(&fill_slot(values, slot)?)?;
+        write(Piece::Text(Cow::Borrowed(text)))?;
+        write(fill_slot(values, slot)?)?;
     }
-    write(&template.tail)
+    write(Piece::Text(template.tail))
 }
 
 /// What [`format_message`] would refuse, without writing the text. Only a slot that names a type
 /// can be refused for its value, so a plain one costs nothing more.
-pub fn check_template(template: &str, values: &[RuntimeValue]) -> Result<(), String> {
+pub fn check_template(template: &str, values: &[Filling]) -> Result<(), String> {
     for (_, slot) in Template::read(template)?.slots {
         if !matches!(slot.kind, SlotKind::Plain) {
             fill_slot(values, &slot)?;
@@ -406,6 +456,18 @@ mod tests {
 
     fn s(text: &str) -> RuntimeValue {
         RuntimeValue::String(text.to_owned())
+    }
+
+    fn fillings(values: &[RuntimeValue]) -> Vec<Filling<'_>> {
+        values.iter().map(Filling::Value).collect()
+    }
+
+    fn format_template(template: &str, values: &[RuntimeValue]) -> Result<String, Refused> {
+        super::format_template(template, &fillings(values))
+    }
+
+    fn format_message(template: &str, values: &[RuntimeValue]) -> Result<String, String> {
+        super::format_message(template, &fillings(values))
     }
 
     fn run(name: &str, values: &[RuntimeValue]) -> RuntimeValue {
@@ -666,6 +728,28 @@ mod tests {
         );
     }
 
+    #[test]
+    fn only_as_much_of_an_array_is_written_as_the_text_may_hold() {
+        let items = vec![s("abcd"); 100_000];
+        let array = || [Filling::Array(&items)];
+        let message = super::format_message("x{0}{0}", &array()).expect("a message is only cut");
+        assert!(message.starts_with("x[abcd, abcd, "));
+        assert!(message.len() < 2 * 40_960, "{}", message.len());
+        assert_eq!(
+            super::format_template("{0}", &array()),
+            Err(Refused::TooLong(TooLong))
+        );
+        // One that no slot names is never written.
+        assert_eq!(super::format_template("x", &array()), Ok("x".to_owned()));
+        // An array is no number, also past the part of a message that is kept.
+        let refused = NOT_A_NUMBER.to_owned();
+        assert_eq!(
+            super::format_message("{0}{0,number}", &array()),
+            Err(refused.clone())
+        );
+        assert_eq!(check_template("{0}{0,number}", &array()), Err(refused));
+    }
+
     /// A run that keeps no logs only checks the template, so both must read it alike.
     #[test]
     fn checking_a_template_refuses_what_writing_it_does() {
@@ -678,7 +762,7 @@ mod tests {
         ] {
             let values = [s("x")];
             assert_eq!(
-                check_template(template, &values),
+                check_template(template, &fillings(&values)),
                 format_message(template, &values).map(|_| ()),
                 "{template}"
             );
@@ -695,13 +779,8 @@ mod tests {
         let error = format_template("{0,integer}", &[Int(1)]).unwrap_err();
         let message = "unknown format type: integer".to_owned();
         assert_eq!(error, Refused::Pattern(message));
-        let error = call(
-            "str.format",
-            &[s("{0,number}"), s("[1.0]")],
-            SourceRange::ZERO,
-        )
-        .unwrap_err();
-        assert_eq!(error.code, "PINE4042");
+        let error = formatted(&fillings(&[s("{0,number}"), s("[1.0]")])).unwrap_err();
+        assert_eq!(error.at(SourceRange::ZERO).code, "PINE4042");
     }
 
     #[test]

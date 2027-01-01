@@ -414,7 +414,8 @@ workers that fetch candles.
     counts, which can only let more pass. Every operator and builtin that makes a string asks there:
     one that can multiply its input (`str.repeat`, `str.replace_all`, joins) before it builds or
     through `string_limit::Text`, the others with `string_limit::checked` on the result. A `log.*()`
-    message is cut instead and stops nothing.
+    message is cut instead and stops nothing. An array given to either is written only where a slot
+    names it, item by item, as far as the text may go.
   - Ints keep every digit here. TradingView's are doubles (`2^53 + 1` writes as `…992`), and its
     `format.mintick` of `1e307` saturates to a wrong number; ours keeps the value.
   - Open: TradingView formats `{0,date,…}` / `{0,time,…}` and picks a text for `{0,choice,…}` (ours
