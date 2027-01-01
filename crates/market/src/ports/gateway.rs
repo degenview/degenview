@@ -19,7 +19,7 @@ pub enum Stamp {
     Day(i64),
 }
 
-/// One bar as the program sends it. The prices are the trades' of the regular session.
+/// One bar as the program sends it. The prices are the trades' of the requested session.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bar {
     pub stamp: Stamp,
@@ -38,6 +38,8 @@ pub struct BarsRequest<'a> {
     pub ticker: &'a str,
     /// A length the program serves itself (`DataSource::natives`).
     pub length: Timeframe,
+    /// Regular or extended for intraday shares, regular for days and options.
+    pub session: degenview_market_core::market::session::SessionMode,
     /// Only the bars that opened before this moment (milliseconds), or the newest, which the app
     /// keeps current while a chart asks for them.
     pub before_ms: Option<i64>,
@@ -68,7 +70,7 @@ pub struct Price {
     /// The close of the session before the one the last price is in, where the program says.
     pub previous_close: Option<f64>,
     /// When the last price was made, in milliseconds since 1970.
-    pub at_ms: i64,
+    pub at_ms: Option<i64>,
     /// Whether the exchange is shut.
     pub closed: bool,
 }

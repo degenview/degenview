@@ -420,6 +420,7 @@ pub enum GatewayAsked {
     Bars {
         ticker: String,
         length: degenview_market_core::Timeframe,
+        session: degenview_market_core::market::session::SessionMode,
         before_ms: Option<i64>,
         count: usize,
     },
@@ -539,6 +540,7 @@ impl Gateway for FakeGateway {
         lock(&self.asked).push(GatewayAsked::Bars {
             ticker: request.ticker.to_owned(),
             length: request.length,
+            session: request.session,
             before_ms: request.before_ms,
             count: request.count,
         });

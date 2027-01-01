@@ -22,8 +22,9 @@ names `ibapi`.
 
 ## What it serves
 
-- **Stocks and ETFs on SMART, in USD, regular session only.** No pre or post market (`has_extended_hours`
-  is false), no non-US listings, forex or futures yet. Options are those of US shares and funds (see Options).
+- **US stocks and ETFs on SMART, in USD.** Intraday charts default to Regular. Extended asks
+  for trades with `useRTH=0` and keeps 04:00–20:00 New York (17:00 on half days), including
+  volume. Options and daily or longer charts stay regular. Overnight choices switch to Alpaca.
 - **Natives** 1m, 5m, 15m, 30m, 1D. Hours, weeks and months fold from half hours and days on the
   session grid. IBKR's own `1 hour`, `1 week` and `1 month` bars are **not** used: how they align with
   `Grid::UsEquities` was not measured.
@@ -35,7 +36,12 @@ names `ibapi`.
   and whether it is an ETF (`stockType`). Only USD listings on US primary exchanges are kept
   (`US_EXCHANGES`); OTC and Pink are not.
 - **Prices.** One short market data stream per share (not a snapshot: snapshots can be charged), the
-  last trade and the previous close, read for up to 3 s. The watchlist asks every 15 s.
+  last trade and the close tick. Each group of up to 16 streams shares a three-second deadline
+  so a slow symbol does not add a separate timeout to every row. The watchlist asks every 15 s.
+  A live or delayed last-trade timestamp identifies pre- and post-market trades. The close
+  tick has no date, so the venue reads the two regular daily closes in the background once
+  per share and break. A regular chart can show the timestamped trade on the first poll.
+  The watchlist shows the comparison once a poll has the matching dated close.
 
 ## Options
 
@@ -78,13 +84,13 @@ to the program that is its local symbol with the root padded to six (`bars::cont
 
 - History requests are spaced 450 ms apart (the program refuses identical requests inside 15 s, more
   than 6 per contract in 2 s, and 60 small-bar requests in 10 minutes).
-- The newest bars of a chart come from **one `keepUpToDate` request per chart and bar size**
+- The newest bars of a chart come from **one `keepUpToDate` request per symbol, session and bar size**
   (`bars::Live`): the first ask sends it and waits for the bars; later asks (the chart refreshes every
   5 s) are served from what it streamed since. At most 6 are kept, each dropped after 150 s unasked;
   asking for more bars than it holds replaces it.
 - TWS updates a kept request every 5 s while its market trades. Without real-time permission it
   sends the first bars and then nothing, with no error, so a request that has been silent for 60 s
-  while the market is open is replaced (`bars::Patience`).
+  while the selected session is open is replaced (`bars::Patience`).
 - Older pages are one request each, `ending` where the chart's oldest bar begins.
 - Duration is asked as whole days with two to spare for holidays (`bars::duration`); the venue keeps
   the newest `count`.
@@ -92,7 +98,7 @@ to the program that is its local symbol with the root padded to six (`bars::cont
 ## Trying it without an account: the fake Trader Workstation
 
 `service::wiring::gateway::fake_tws` is a TCP server that speaks the part of the API protocol the
-gateway uses (`ibapi` 6.2, protobuf frames, server version 228): handshake, client ids, symbol
+gateway uses (`ibapi` 6.3.1, protobuf frames, server version 228): handshake, client ids, symbol
 search, contract details, history with `keepUpToDate`, market data with delayed and refused cases,
 the program's error codes, a dropped connection. Its prices are a function of time, so every bar
 size is exactly made of the 1 minute bars it holds, in shares. `fake_tests.rs` runs the real
@@ -111,11 +117,26 @@ reaches the client as `TickTypes::PriceSize`, which the price reader ignored).
 Volumes are in shares: `ibapi` pins the program's `MARKET_DATA_VOLUMES_IN_SHARES` at server version
 220, and the client asks for 213 to 228, so a current program sends shares (lots only on older ones).
 
-## Not verified against a live program
+## Windows Gateway check, 2026-12-30
 
-This was written from `ibapi`'s documented wire facts and its source; no TWS or IB Gateway was
-available when it was built (the fake above stands in for the wire). **Check on first live run:** volume units against TradingView (shares,
-not lots, as the server version implies); the open of a daily bar; that the `DelayedFrozen` switch returns delayed prices without a
-subscription; history depth for 1m/5m; whether 1h/1W/1M could be native; the previous close tick
-(`Close`) before the open; the connection prompt wording; pacing under a long paged history.
-Compare candles with TradingView (`NASDAQ:AAPL`) before calling it done, as for any new market.
+A read-only Windows harness used the app's gateway and market venue on a separate client ID.
+The Gateway returned numeric history end markers. With `ibapi` 6.2.0 this ended the
+subscription with a parse error after the initial bars, failed older pages and left
+the watchlist without its regular closes. The fake now sends Unix seconds for intraday
+bars and `YYYYMMDD` for days, the formats the 6.3.1 decoder accepts.
+
+With 6.3.1, NVDA, AAPL and SPY each returned all 192 five-minute candles for December 29,
+from 04:00 through 19:55 New York, with volume in both extended periods. On December 30
+all 78 regular candles per symbol matched the same candles in Extended, including volume.
+An older NVDA page returned 400 candles. Post-market quotes for all three showed the
+dated regular close on the next round. The last trades were about 15 minutes delayed. On the delayed NVDA chart,
+the forming five-minute bar updated its high, close and volume at the 60-second retry.
+
+With a second login on the same Gateway, all three symbols reported `Realtime`
+both for an explicit live request and for the app's `DelayedFrozen` request. The
+watchlist received post-market prices and dated closes. NVDA's forming five-minute
+bar gained volume at each of three five-second checks.
+
+Still to verify: pre-market quote ticks,
+volume units against TradingView, depth of 1m and 5m history, whether 1h/1W/1M could
+be native, connection prompts and pacing under a long paged history.

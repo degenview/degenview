@@ -9,7 +9,9 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::custom;
-use degenview_market_core::market::quote::{ExtendedQuote, OwnReading, SourceQuote, VolumeKind};
+use degenview_market_core::market::quote::{
+    ExtendedQuote, ExtendedTrade, OwnReading, SourceQuote, VolumeKind,
+};
 use degenview_market_core::market::session::{self, SessionMode, forex};
 
 /// Text for a value the provider did not supply.
@@ -152,6 +154,21 @@ impl Default for WatchlistQuote {
 }
 
 impl WatchlistQuote {
+    /// The price tag needs only the trade. IBKR delivers its dated closes
+    /// separately, so waiting for a percentage would cost another quote round.
+    pub fn extended_trade(&self, source: DataSource, now_ms: i64) -> Option<ExtendedTrade> {
+        if !self.freshness.is_current() {
+            return None;
+        }
+        if let Some(quote) = self.extended {
+            return quote.holds_at(now_ms).then(|| quote.into());
+        }
+        if source == DataSource::Ibkr && self.freshness == Freshness::MarketClosed {
+            return ExtendedTrade::pre_or_post(self.last?, self.timestamp_ms?, now_ms);
+        }
+        None
+    }
+
     pub fn shown(&self) -> ShownFigures {
         let Some(extended) = &self.extended else {
             return ShownFigures {
@@ -1339,6 +1356,33 @@ mod tests {
             assert_eq!(compact_number(99_999_999.0), "1亿");
             assert_eq!(compact_number(9_999.999), "1万");
         });
+    }
+
+    #[test]
+    fn a_chart_can_show_an_ibkr_trade_before_the_dated_close_arrives() {
+        let close = session::close_ms(20_770); // Friday 2026-11-13
+        let at = close + 60_000;
+        let mut source = source_quote(135.87, Some(140.11));
+        source.market_closed = true;
+        source.timestamp_ms = Some(at);
+        let row = |q: &SourceQuote| WatchlistQuote::from_source(("NVDA", DataSource::Ibkr), q, at);
+        let quote = row(&source);
+        let trade = quote.extended_trade(DataSource::Ibkr, at).unwrap();
+        assert_eq!(trade.session, ExtendedSession::Post);
+        assert_eq!(trade.price, 135.87);
+        assert_eq!(trade.regular_close_ms, close);
+        assert!(extended_percent(Some(&quote)).is_none());
+        assert!(
+            quote
+                .extended_trade(DataSource::Ibkr, session::next_open_ms(close))
+                .is_none()
+        );
+        assert!(quote.extended_trade(DataSource::Yahoo, at).is_none());
+        source.trade_time_unknown = true;
+        assert!(row(&source).extended_trade(DataSource::Ibkr, at).is_none());
+        source.trade_time_unknown = false;
+        source.timestamp_ms = Some(close - 1);
+        assert!(row(&source).extended_trade(DataSource::Ibkr, at).is_none());
     }
 
     #[test]

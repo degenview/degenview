@@ -8,6 +8,7 @@ use super::{Connection, TwsGateway};
 use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Gateway, Stamp};
 use degenview_market_core::Timeframe;
 use degenview_market_core::market::option::{self, Right};
+use degenview_market_core::market::session::SessionMode;
 use std::time::{Duration, Instant};
 
 /// Wednesday 2026-12-16 10:31:30 in New York: an hour into a session, no holiday near.
@@ -31,6 +32,7 @@ fn newest(ticker: &str, length: Timeframe, count: usize) -> BarsRequest<'_> {
     BarsRequest {
         ticker,
         length,
+        session: SessionMode::Regular,
         before_ms: None,
         count,
     }
@@ -202,6 +204,7 @@ fn older_pages_end_where_the_chart_begins_and_fold_to_the_same_numbers() {
             .bars(&BarsRequest {
                 ticker: "AAPL",
                 length,
+                session: SessionMode::Regular,
                 before_ms: Some(end_ms),
                 count: 390,
             })
@@ -262,6 +265,15 @@ fn days_are_dated_by_their_trading_date_and_the_forming_day_is_last() {
             .all(|bar| matches!(bar.stamp, Stamp::Day(day) if day % 7 != 2 && day % 7 != 3)),
         "no weekend"
     );
+    // Watchlist closes are fetched as a completed history request. Its end
+    // marker carries bare trading dates even when minutes use epoch seconds.
+    let prior = gateway
+        .bars(&BarsRequest {
+            before_ms: Some((MIDSESSION - 86400 + 6 * 3600) * 1000),
+            ..newest("SPY", Timeframe::DAY_1, 2)
+        })
+        .unwrap();
+    assert_eq!(prior.last().unwrap().stamp, Stamp::Day(DAY - 1));
     // The forming day holds only the trading so far: an hour of the session.
     let full = bars[bars.len() - 2];
     assert!(last.volume.unwrap() < full.volume.unwrap());
@@ -274,12 +286,21 @@ fn prices_are_the_last_trade_and_the_close_before_it() {
     assert_eq!(prices.len(), 2);
     for price in &prices {
         assert!(price.last > 0.0);
+        assert_eq!(price.at_ms, Some(MIDSESSION * 1000));
         let close = price.previous_close.expect("the close before");
         assert_ne!(close, price.last);
     }
     // Each stream is cancelled when its answer is in.
     assert_eq!(fake.requests_of("market-data").len(), 2);
     assert_eq!(fake.wait_for("cancel-market-data", 2).len(), 2);
+    // A round starts both quotes before waiting for either to finish.
+    let requests = fake.requests();
+    let opened = requests
+        .iter()
+        .take_while(|r| r.kind != "cancel-market-data")
+        .filter(|r| r.kind == "market-data")
+        .count();
+    assert_eq!(opened, 2);
 }
 
 #[test]
@@ -288,6 +309,7 @@ fn delayed_data_serves_prices_to_an_account_without_a_subscription() {
     fake.options().delayed_only = true;
     let prices = gateway.prices(&["AAPL"]).expect("delayed prices");
     assert_eq!(prices.len(), 1);
+    assert_eq!(prices[0].at_ms, Some(MIDSESSION * 1000));
     assert!(prices[0].last > 0.0 && prices[0].previous_close.is_some());
 }
 
@@ -603,6 +625,17 @@ fn a_live_request_that_says_nothing_is_asked_again() {
     assert_eq!(fake.requests_of("historical").len(), 2);
     // The one replaced is given back: the program limits what a connection streams.
     fake.wait_for("cancel-historical", 1);
+
+    // After the regular close, silence is still a lost feed on an ETH chart.
+    let (fake, gateway) = silent_rig(|| AFTER_CLOSE * 1000);
+    let request = BarsRequest {
+        session: SessionMode::Extended,
+        ..newest("AAPL", Timeframe::MINUTE_5, 40)
+    };
+    gateway.bars(&request).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    gateway.bars(&request).unwrap();
+    assert_eq!(fake.requests_of("historical").len(), 2);
 }
 
 /// A shut market updates nothing, which is no reason to ask again: after the close, after a half
@@ -637,4 +670,39 @@ fn a_silent_request_that_cannot_be_replaced_keeps_its_bars() {
     // Not tried again until it has been quiet for as long once more.
     assert_eq!(newest_start(&gateway), first);
     assert_eq!(fake.requests_of("historical").len(), 2);
+}
+
+#[test]
+fn extended_and_regular_bars_keep_separate_streams_and_history() {
+    let (fake, gateway) = rig();
+    fake.set_now(AFTER_CLOSE + 30);
+    let regular = newest("AAPL", Timeframe::MINUTE_5, 200);
+    let extended = BarsRequest {
+        session: SessionMode::Extended,
+        ..regular
+    };
+    let last = |request: &BarsRequest<'_>| {
+        let bars = gateway.bars(request).unwrap();
+        let bar = bars.last().unwrap();
+        assert!(bar.volume.unwrap() > 0.0);
+        start_ms(bar)
+    };
+    let close = AFTER_CLOSE - 30 * 60;
+    assert_eq!(last(&regular), (close - 300) * 1000);
+    assert_eq!(last(&extended), AFTER_CLOSE * 1000);
+    fake.set_now(AFTER_CLOSE + 330);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while last(&extended) == AFTER_CLOSE * 1000 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(last(&extended), (AFTER_CLOSE + 300) * 1000);
+    assert_eq!(last(&regular), (close - 300) * 1000);
+    assert_eq!(fake.requests_of("historical").len(), 2);
+    assert_eq!(
+        last(&BarsRequest {
+            before_ms: Some(AFTER_CLOSE * 1000),
+            ..extended
+        }),
+        (AFTER_CLOSE - 300) * 1000
+    );
 }

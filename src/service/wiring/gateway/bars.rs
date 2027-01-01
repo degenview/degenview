@@ -10,7 +10,7 @@ use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Stamp};
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::option;
-use degenview_market_core::market::session;
+use degenview_market_core::market::session::SessionMode;
 use ibapi::contracts::{Contract, SecurityType};
 use ibapi::market_data::TradingHours;
 use ibapi::market_data::historical::{
@@ -23,7 +23,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use time::OffsetDateTime;
 
-/// Seconds of a regular US session: 09:30 to 16:00.
+/// Budget for regular hours even on extended requests. Thin stocks can go the
+/// entire pre- and post-market without a trade, and a short page ends history.
 const SESSION_SECONDS: u64 = 23_400;
 /// The longest the program lets a request be said in days.
 const MOST_DAYS: u64 = 365;
@@ -62,12 +63,20 @@ impl Default for Patience {
 }
 
 impl Patience {
-    fn lost(self, heard: Instant) -> bool {
-        heard.elapsed() >= self.quiet && session::is_trading((self.now_ms)())
+    fn lost(self, heard: Instant, session: SessionMode) -> bool {
+        heard.elapsed() >= self.quiet && session.grid().is_trading((self.now_ms)())
     }
 }
 
-pub(super) type LiveKey = (String, Timeframe);
+pub(super) type LiveKey = (String, Timeframe, SessionMode);
+
+fn trading_hours(session: SessionMode) -> TradingHours {
+    if session == SessionMode::Extended {
+        TradingHours::Extended
+    } else {
+        TradingHours::Regular
+    }
+}
 
 /// The newest bars of one chart, current while a thread reads the program's updates into them.
 pub(super) struct Live {
@@ -187,7 +196,7 @@ fn newest(
     size: BarSize,
     contract: &Contract,
 ) -> Result<Vec<Bar>, Error> {
-    let live_key = (request.ticker.to_owned(), request.length);
+    let live_key = (request.ticker.to_owned(), request.length, request.session);
     let held = lock(&gateway.live)
         .get(&live_key)
         .cloned()
@@ -196,7 +205,7 @@ fn newest(
         return ask(gateway, request, size, contract, live_key);
     };
     live.touch();
-    if !gateway.patience.lost(*lock(&live.heard)) {
+    if !gateway.patience.lost(*lock(&live.heard), request.session) {
         return Ok(live.newest(request.count));
     }
     match ask(gateway, request, size, contract, live_key) {
@@ -226,7 +235,7 @@ fn ask(
             .historical_data(contract, size)
             .duration(duration(request.length, reach(request.ticker, wanted)))
             .what_to_show(WhatToShow::Trades)
-            .trading_hours(TradingHours::Regular)
+            .trading_hours(trading_hours(request.session))
             .subscribe_with_updates()
     })?;
     let address = gateway.address();
@@ -333,7 +342,7 @@ fn older(
             ))
             .ending(end)
             .what_to_show(WhatToShow::Trades)
-            .trading_hours(TradingHours::Regular)
+            .trading_hours(trading_hours(request.session))
             .fetch()
     })?;
     Ok(data.bars.iter().filter_map(bar).collect())

@@ -634,7 +634,7 @@ impl ChartCard {
         painter: &egui::Painter,
         plot: Rect,
         scale: &PriceScale,
-        extended: Option<ExtendedQuote>,
+        extended: Option<ExtendedTrade>,
     ) -> Option<PriceTag> {
         let extended = extended?;
         let y = scale.y(extended.price);

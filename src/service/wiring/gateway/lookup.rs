@@ -71,61 +71,114 @@ fn details(gateway: &TwsGateway, ticker: &str, contract: &Contract) -> Option<De
 pub(super) fn prices(gateway: &TwsGateway, tickers: &[&str]) -> Result<Vec<Price>, Error> {
     let client = gateway.client()?;
     let mut prices = Vec::new();
-    for ticker in tickers {
-        let contract = super::bars::contract(ticker);
-        let subscription = match client.market_data(&contract).subscribe() {
-            Ok(subscription) => subscription,
-            Err(error) => {
-                let error = wire_error(error, || gateway.address());
-                if prices.is_empty() {
-                    return Err(error);
-                }
-                break;
-            }
-        };
-        let (mut last, mut close) = (None, None);
-        let asked = Instant::now();
-        while asked.elapsed() < PRICE_WITHIN && !(last.is_some() && close.is_some()) {
-            match subscription.next_timeout(PRICE_WITHIN.saturating_sub(asked.elapsed())) {
-                Some(Ok(SubscriptionItem::Data(tick))) => {
-                    use ibapi::contracts::tick_types::TickType;
-                    // The program sends a last price with the size of the trade, which the
-                    // client hands over as one item; the close comes alone.
-                    let (kind, price) = match tick {
-                        TickTypes::Price(tick) => (tick.tick_type, tick.price),
-                        TickTypes::PriceSize(tick) => (tick.price_tick_type, tick.price),
-                        _ => continue,
-                    };
-                    if price > 0.0 {
-                        match kind {
-                            TickType::Last | TickType::DelayedLast => last = Some(price),
-                            TickType::Close | TickType::DelayedClose => close = Some(price),
-                            _ => {}
-                        }
-                    }
-                }
-                Some(Ok(SubscriptionItem::Notice(notice))) if notice.is_error() => {
-                    // No subscription or no such share: this one has no price.
+    // Start a bounded group before waiting for any one share. The round
+    // otherwise takes one gateway round-trip (or timeout) per watchlist row.
+    for batch in tickers.chunks(16) {
+        let mut streams = Vec::with_capacity(batch.len());
+        let mut failure = None;
+        for &ticker in batch {
+            match client
+                .market_data(&super::bars::contract(ticker))
+                .subscribe()
+            {
+                Ok(subscription) => streams.push((ticker, subscription)),
+                Err(error) => {
+                    failure = Some(wire_error(error, || gateway.address()));
                     break;
                 }
-                Some(Ok(_)) => {}
-                Some(Err(_)) | None => break,
             }
         }
-        let now_ms = now_ms();
-        // The close the program streams is the one of the session before; with no trade yet it is
-        // the only price there is, and then it is no "close before" either.
-        if let Some(price) = last.or(close) {
-            prices.push(Price {
-                ticker: (*ticker).to_owned(),
-                last: price,
-                previous_close: close.filter(|_| last.is_some()),
-                at_ms: now_ms,
-                closed: !degenview_market_core::market::session::is_trading(now_ms),
-            });
+        let asked = Instant::now();
+        for (ticker, subscription) in streams {
+            if let Some(price) = read_price(ticker, &subscription, asked) {
+                prices.push(price);
+            }
+        }
+        if let Some(error) = failure {
+            if prices.is_empty() {
+                return Err(error);
+            }
+            break;
         }
     }
     Ok(prices)
+}
+
+fn read_price(
+    ticker: &str,
+    subscription: &ibapi::client::blocking::Subscription<TickTypes>,
+    asked: Instant,
+) -> Option<Price> {
+    let (mut last, mut close, mut at_ms) = (None, None, None);
+    loop {
+        // The timestamp may follow both prices. A missing optional tick must
+        // not cost the full timeout on every row of a watchlist.
+        let mut wait = PRICE_WITHIN.saturating_sub(asked.elapsed());
+        if last.is_some() && close.is_some() {
+            if at_ms.is_some() {
+                break;
+            }
+            wait = wait.min(Duration::from_millis(50));
+        }
+        // A quiet ticker may have used the whole deadline. Still read
+        // the responses already queued for the remaining tickers.
+        let item = subscription.try_next().or_else(|| {
+            if wait.is_zero() {
+                None
+            } else {
+                subscription.next_timeout(wait)
+            }
+        });
+        match item {
+            Some(Ok(SubscriptionItem::Data(tick))) => {
+                use ibapi::contracts::tick_types::TickType;
+                // The program sends a last price with the size of the trade, which the
+                // client hands over as one item; the close comes alone.
+                let (kind, price) = match tick {
+                    TickTypes::Price(tick) => (tick.tick_type, tick.price),
+                    TickTypes::PriceSize(tick) => (tick.price_tick_type, tick.price),
+                    TickTypes::String(tick)
+                        if matches!(
+                            tick.tick_type,
+                            TickType::LastTimestamp | TickType::DelayedLastTimestamp
+                        ) =>
+                    {
+                        at_ms = tick
+                            .value
+                            .parse::<i64>()
+                            .ok()
+                            .and_then(|seconds| seconds.checked_mul(1000))
+                            .filter(|&at| at > 0);
+                        continue;
+                    }
+                    _ => continue,
+                };
+                if price > 0.0 {
+                    match kind {
+                        TickType::Last | TickType::DelayedLast => last = Some(price),
+                        TickType::Close | TickType::DelayedClose => close = Some(price),
+                        _ => {}
+                    }
+                }
+            }
+            Some(Ok(SubscriptionItem::Notice(notice))) if notice.is_error() => {
+                // No subscription or no such share: this one has no price.
+                break;
+            }
+            Some(Ok(_)) => {}
+            Some(Err(_)) | None => break,
+        }
+    }
+    let now_ms = now_ms();
+    // The close the program streams is the one of the session before; with no trade yet it is
+    // the only price there is, and then it is no "close before" either.
+    last.or(close).map(|price| Price {
+        ticker: ticker.to_owned(),
+        last: price,
+        previous_close: close.filter(|_| last.is_some()),
+        at_ms: at_ms.filter(|_| last.is_some()),
+        closed: !degenview_market_core::market::session::is_trading(now_ms),
+    })
 }
 
 pub(super) fn now_ms() -> i64 {

@@ -1,4 +1,4 @@
-//! Interactive Brokers' bars of the regular session: minutes to the half hour, and days.
+//! Interactive Brokers' bars: minutes to the half hour, and days.
 //!
 //! The program answers the bars that end at a moment, counted in trading time, and is asked for
 //! more than are wanted so that a holiday cannot leave a page short of its count (`wire`): a page
@@ -28,7 +28,12 @@ const PAGING: Paging = Paging {
     history_start: HistoryStart::ShortPage,
 };
 
-impl KlineEndpoint for Ibkr {
+struct Klines<'a> {
+    venue: &'a Ibkr,
+    session: degenview_market_core::market::session::SessionMode,
+}
+
+impl KlineEndpoint for Klines<'_> {
     const SOURCE: DataSource = DataSource::Ibkr;
     const PAGING: Paging = PAGING;
 
@@ -43,10 +48,11 @@ impl KlineEndpoint for Ibkr {
         let request = BarsRequest {
             ticker: &ticker,
             length: base,
+            session: self.session,
             before_ms: before,
             count: limit,
         };
-        let bars = match self.gateway.bars(&request) {
+        let bars = match self.venue.gateway.bars(&request) {
             Ok(bars) => bars,
             // Nothing before what was held: the start of the history, not a failure.
             Err(error) if before.is_some() && is_no_data(&error) => return Ok(Vec::new()),
@@ -91,6 +97,18 @@ fn kline(bar: Bar, length: Timeframe) -> Option<Kline> {
 
 impl CandleSource for Ibkr {
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
-        kline_endpoint::candles(self, self.clock.now_ms(), request)
+        let symbol = request.symbol.clone().for_timeframe(request.timeframe);
+        let endpoint = Klines {
+            venue: self,
+            session: symbol.session(),
+        };
+        kline_endpoint::candles(
+            &endpoint,
+            self.clock.now_ms(),
+            &CandleRequest {
+                symbol: &symbol,
+                ..*request
+            },
+        )
     }
 }

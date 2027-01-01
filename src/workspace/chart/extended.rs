@@ -1,7 +1,6 @@
 //! The extended-hours price of the workspace's stock charts, from the watchlist quote book.
 
 use super::super::*;
-use degenview_market_core::market::quote::ExtendedQuote;
 use degenview_market_core::market::session;
 
 /// The quote-demand owner of workspace `workspace_id`'s stock charts: clear of the sidebar's (the
@@ -20,7 +19,7 @@ impl ChartWorkspace {
         // Inside the regular session there is no such price, and nothing is asked for one.
         let shut = !session::is_trading(now_ms);
         for chart in &mut self.charts {
-            let mut extended: Option<ExtendedQuote> = None;
+            let mut extended = None;
             // A chart whose candles are of those hours shows the price in them, as TradingView
             // does.
             if shut
@@ -32,9 +31,7 @@ impl ChartWorkspace {
                 extended = self
                     .quote_book
                     .get(&market)
-                    .filter(|quote| quote.freshness.is_current())
-                    .and_then(|quote| quote.extended)
-                    .filter(|extended| extended.holds_at(now_ms));
+                    .and_then(|quote| quote.extended_trade(chart.source, now_ms));
                 demand.push(market);
             }
             chart.chart.set_extended_quote(extended);

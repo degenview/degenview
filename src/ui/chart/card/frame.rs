@@ -70,7 +70,7 @@ pub(super) struct FrameData<'a> {
     /// it was taken with). `None` when there is nothing to promise.
     pub countdown: Option<Countdown>,
     /// The extended-hours price (a snapshot's is the one it was taken with).
-    pub extended: Option<ExtendedQuote>,
+    pub extended: Option<ExtendedTrade>,
     /// How late the market is published, for the "D" beside its price.
     pub delay: Option<std::time::Duration>,
 }

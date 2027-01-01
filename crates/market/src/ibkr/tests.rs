@@ -10,6 +10,7 @@ use crate::venue::options::{OptionChains, OptionQuote};
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::search::{NAME_SEPARATOR, SymbolSearch};
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Timeframe, VenueSymbol};
 
 const MINUTE: i64 = 60_000;
@@ -76,6 +77,7 @@ fn the_newest_minute_bars_are_asked_by_the_name_tws_writes_and_come_back_as_cand
         GatewayAsked::Bars {
             ticker: "BRK B".to_owned(),
             length: Timeframe::MINUTE_1,
+            session: SessionMode::Regular,
             before_ms: None,
             // The session's grid asks for three times the bars the chart shows.
             count: 9,
@@ -348,14 +350,14 @@ fn a_watchlist_round_is_one_question_and_a_share_without_a_price_is_left_out() {
             ticker: "AAPL".to_owned(),
             last: 200.0,
             previous_close: Some(198.0),
-            at_ms: OPEN,
+            at_ms: Some(OPEN),
             closed: false,
         },
         Price {
             ticker: "BRK B".to_owned(),
             last: 450.0,
             previous_close: None,
-            at_ms: OPEN,
+            at_ms: Some(OPEN),
             closed: true,
         },
     ]);
@@ -421,7 +423,7 @@ fn a_chain_lists_every_strike_and_marks_those_near_the_price() {
             ticker: "AAPL".to_owned(),
             last: 220.5,
             previous_close: None,
-            at_ms: OPEN,
+            at_ms: Some(OPEN),
             closed: false,
         }]);
 
@@ -474,4 +476,114 @@ fn the_chain_of_a_class_share_is_found_from_its_option_root() {
 
     assert_eq!(chain.underlying, "BRK.B");
     assert_eq!(chain.calls.len(), 1);
+}
+
+#[test]
+fn extended_hours_fold_on_the_four_am_grid_and_stop_at_eight_pm() {
+    let rig = Rig::new();
+    let stock = symbol("NVDA").in_session(SessionMode::Extended);
+    let first = OPEN - 330 * MINUTE;
+    let end = first + 960 * MINUTE;
+    for request in [
+        CandleRequest::latest(&stock, Timeframe::HOUR_1, 20),
+        CandleRequest::between(
+            &stock,
+            Timeframe::HOUR_1,
+            first - 60 * MINUTE,
+            end + 60 * MINUTE,
+            20,
+        ),
+    ] {
+        rig.gateway
+            .answer_bars(minute_bars(first - 30 * MINUTE, 30, 34));
+        let candles = venue(&rig).fetch_candles(&request).unwrap();
+        assert_eq!(candles.len(), 16);
+        for (index, candle) in candles.iter().enumerate() {
+            assert_eq!(candle.open_time, first + index as i64 * 60 * MINUTE);
+            assert_eq!(candle.volume, 200.0);
+        }
+    }
+    assert!(rig.gateway.asked().iter().all(|ask| matches!(
+        ask,
+        GatewayAsked::Bars {
+            session: SessionMode::Extended,
+            ..
+        }
+    )));
+    rig.gateway
+        .answer_bars(vec![bar(Stamp::Day(FRIDAY), 100.0)]);
+    venue(&rig)
+        .fetch_candles(&CandleRequest::latest(&stock, Timeframe::DAY_1, 1))
+        .unwrap();
+    assert!(matches!(
+        rig.gateway.asked().last(),
+        Some(GatewayAsked::Bars {
+            session: SessionMode::Regular,
+            ..
+        })
+    ));
+}
+
+#[test]
+fn pre_and_post_prices_share_the_dated_close_until_the_next_open() {
+    use degenview_market_core::market::quote::ExtendedSession;
+    let rig = Rig::new();
+    let ibkr = venue(&rig);
+    let fetch = |at_ms| {
+        rig.gateway.answer_prices(vec![Price {
+            ticker: "AAPL".into(),
+            last: 201.0,
+            previous_close: Some(123.0),
+            at_ms,
+            closed: true,
+        }]);
+        ibkr.fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(DataSource::Ibkr, "AAPL")],
+        )
+        .unwrap()
+    };
+    let post = Some(OPEN + 400 * MINUTE);
+    let pre = Some(Rig::NOON);
+    assert!(fetch(None).background.is_none());
+    assert!(fetch(Some(OPEN)).background.is_none());
+    assert!(
+        fetch(Some(Rig::NOON - 4 * 60 * MINUTE))
+            .background
+            .is_none(),
+        "03:00 is overnight"
+    );
+    assert!(
+        fetch(Some(Rig::NOON + MINUTE)).background.is_none(),
+        "a future timestamp is not a trade"
+    );
+    let first = fetch(post);
+    assert!(first.outcome.quotes["AAPL"].extended.is_none());
+    assert!(fetch(pre).background.is_none());
+    drop(first);
+    // A daily bar that has not caught up with the close cannot be the basis of a move.
+    rig.gateway
+        .answer_bars(vec![bar(Stamp::Day(FRIDAY - 1), 195.0)]);
+    fetch(post).background.unwrap().run();
+    let retry = fetch(pre);
+    assert!(retry.outcome.quotes["AAPL"].extended.is_none());
+    drop(retry);
+    rig.gateway.answer_bars(vec![
+        bar(Stamp::Day(FRIDAY - 1), 195.0),
+        bar(Stamp::Day(FRIDAY), 199.0),
+    ]);
+    fetch(post).background.unwrap().run();
+    for (at, expected) in [(post, ExtendedSession::Post), (pre, ExtendedSession::Pre)] {
+        let result = fetch(at);
+        assert!(result.background.is_none());
+        let ext = result.outcome.quotes["AAPL"].extended.unwrap();
+        assert_eq!(ext.session, expected);
+        assert_eq!(ext.timestamp_ms, at.unwrap());
+        assert_eq!(
+            (ext.price, ext.regular_close, ext.previous_close),
+            (201.0, 199.5, Some(195.5))
+        );
+    }
+    rig.clock.advance(std::time::Duration::from_secs(3 * 3600));
+    assert!(fetch(pre).outcome.quotes["AAPL"].extended.is_none());
 }

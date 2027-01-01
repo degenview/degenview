@@ -19,7 +19,7 @@ use crate::ui::chart::card::{
 use crate::ui::chart::snapshot_scene::Images;
 use crate::ui::kit;
 use degenview_market_core::market::emblem::{self, Emblem, Mark};
-use degenview_market_core::market::quote::ExtendedQuote;
+use degenview_market_core::market::quote::ExtendedTrade;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use eframe::egui::{self, ColorImage, Rect, Vec2, load::ImagePoll, load::SizeHint};
@@ -50,7 +50,7 @@ pub struct ChartParts {
     /// from these parts shows that, however long they take to draw.
     pub countdown: Option<Countdown>,
     /// The extended-hours price when the capture began.
-    pub extended: Option<ExtendedQuote>,
+    pub extended: Option<ExtendedTrade>,
     /// Draw the paper-trading orders and positions, if the chart shows them.
     pub include_trading: bool,
     pub scale_mode: PriceScaleMode,

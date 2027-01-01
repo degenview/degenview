@@ -46,7 +46,7 @@ use crate::ui::theme;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::StockListing;
 use degenview_market_core::market::bucket::Grid;
-use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+use degenview_market_core::market::quote::{ExtendedSession, ExtendedTrade};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
 use degenview_pine::compiler::program::ChartTheme;
@@ -514,7 +514,7 @@ pub struct ChartCard {
     scale_inverted: bool,
     /// The extended-hours price of a stock, which the workspace reads from the quote book.
     /// Drawn as a second price tag; not part of a replayed chart.
-    extended: Option<ExtendedQuote>,
+    extended: Option<ExtendedTrade>,
     /// What a stock is listed as (company, exchange), which the workspace reads from its listing
     /// book. Names the market in the header, as TradingView does.
     listing: Option<StockListing>,
@@ -880,7 +880,7 @@ impl ChartCard {
 
     /// The extended-hours price to show beside the chart's own, or `None` inside the regular
     /// session and for a market without one.
-    pub fn set_extended_quote(&mut self, extended: Option<ExtendedQuote>) {
+    pub fn set_extended_quote(&mut self, extended: Option<ExtendedTrade>) {
         self.extended = extended;
     }
 
@@ -944,7 +944,7 @@ impl ChartCard {
     }
 
     /// What of the extended price this chart shows: nothing while a replay cuts the series.
-    pub fn shown_extended_quote(&self) -> Option<ExtendedQuote> {
+    pub fn shown_extended_quote(&self) -> Option<ExtendedTrade> {
         self.extended.filter(|_| self.series_cutoff.is_none())
     }
 
