@@ -813,6 +813,8 @@ pub struct Options {
     /// History is answered and kept bars never update, without a word: what the program does with
     /// no real-time permission.
     pub silent_updates: bool,
+    /// EARLY has no history for this symbol, while SMART still answers.
+    pub no_early_data: bool,
     /// No data is served at all, as for an account with no subscription and no delayed data:
     /// requests for prices and for history are refused.
     pub refuse_market_data: bool,
@@ -832,6 +834,7 @@ impl Default for Options {
             delayed_only: false,
             untraded_options: false,
             silent_updates: false,
+            no_early_data: false,
             refuse_market_data: false,
             pacing_gap: None,
             update_every: Duration::from_millis(300),
@@ -1352,9 +1355,10 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                 shared.note(
                     "historical",
                     format!(
-                        "{} {size_text} {duration_text} end={:?} keep={keep}",
+                        "{} {size_text} {duration_text} end={:?} keep={keep} exchange={}",
                         contract.symbol.clone().unwrap_or_default(),
-                        request.end_date_time.clone().unwrap_or_default()
+                        request.end_date_time.clone().unwrap_or_default(),
+                        contract.exchange.as_deref().unwrap_or_default()
                     ),
                 );
                 let (gap, refused) = {
@@ -1416,6 +1420,16 @@ fn serve(mut stream: TcpStream, shared: Arc<Shared>) -> std::io::Result<()> {
                 } else {
                     Hours::Smart
                 };
+                if matches!(hours, Hours::Early) && shared.options.lock().unwrap().no_early_data {
+                    send_error(
+                        &writer,
+                        &shared,
+                        req_id,
+                        PACING_VIOLATION,
+                        "Historical Market Data Service error message:HMDS query returned no data",
+                    )?;
+                    continue;
+                }
                 let bars = history(stock, size, end, window, now, hours);
                 let start = bars.first().map_or(end, |(_, candle)| candle.start);
                 send(

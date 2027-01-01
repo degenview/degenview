@@ -253,6 +253,13 @@ fn what_the_program_refuses_is_told_by_kind() {
         ErrorKind::NoData
     );
     assert_eq!(
+        kind(refused(
+            162,
+            "Historical Market Data Service error message:No data permissions"
+        )),
+        ErrorKind::NotInPlan
+    );
+    assert_eq!(
         kind(refused(321, "Error validating request")),
         ErrorKind::Refused(Some("Error validating request".to_owned()))
     );

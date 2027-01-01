@@ -50,7 +50,7 @@ names `ibapi`.
   pacing with charts. A failed lookup waits a minute before retrying. Work that has waited
   past the next regular open is discarded.
 - **Delayed quotes.** The gateway's reported market data type and delayed tick IDs identify
-  delayed US quotes per symbol. The watchlist and MCP report a 15-minute delay. Price alerts
+  delayed US quotes per symbol. The watchlist, price alert editor, alert centre and MCP report a 15-minute delay. Price alerts
   allow that delay plus the usual minute of tolerance, retaining the original trade time.
   Live quotes still have a one-minute limit. A missing trade time never becomes the poll time
   for alerts.
@@ -102,7 +102,15 @@ to the program that is its local symbol with the root padded to six (`bars::cont
   asking for more bars than it holds replaces it.
 - TWS updates a kept request every 5 s while its market trades. Without real-time permission it
   sends the first bars and then nothing, with no error, so a request that has been silent for 60 s
-  while that feed is open is replaced (`bars::Patience`).
+  while that feed is open is replaced (`bars::Patience`). History has no entitlement flag of its
+  own. For a request that never streamed an update, keep asking while the clock 15 minutes
+  behind is inside the feed's session. Refresh once more after that clock passes the close
+  if the last successful request could still have held a partial bar. Each feed follows
+  its own calendar, including early closes.
+- An EARLY latest request that returns no data keeps SMART bars available. Calls for the same
+  ticker and bar size share one attempt. Wait a minute before retrying, then double the wait
+  up to five minutes. The next EARLY open can shorten the wait after the 15-second pacing
+  window. Success and reconnection clear the backoff. Dated pages are independent.
 - Older pages are one request per feed, `ending` where the chart's oldest bar begins.
 - Duration is asked as whole days with two to spare for holidays (`bars::duration`); the venue keeps
   the newest `count`.

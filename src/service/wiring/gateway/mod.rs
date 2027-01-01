@@ -68,6 +68,7 @@ pub struct TwsGateway {
     link: Mutex<Option<Link>>,
     last_history: Mutex<Option<Instant>>,
     live: Mutex<HashMap<bars::LiveKey, Arc<bars::Live>>>,
+    early: bars::EarlyRequests,
     patience: bars::Patience,
     details: Mutex<HashMap<String, lookup::Details>>,
 }
@@ -103,6 +104,10 @@ impl TwsGateway {
             }) if *held == wanted && since.elapsed() < RETRY_AFTER => return Err(why.clone()),
             _ => {}
         }
+        if matches!(link.as_ref(), Some(Link::Up { .. })) {
+            lock(&self.live).clear();
+            self.early.clear();
+        }
         match connect(&wanted) {
             Ok((client, address)) => {
                 let client = Arc::new(client);
@@ -132,6 +137,7 @@ impl TwsGateway {
             *link = Some(Link::Idle);
         }
         lock(&self.live).clear();
+        self.early.clear();
     }
 
     /// Runs `ask` on the connection, and reads its failure the way the venue does.

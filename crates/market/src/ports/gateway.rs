@@ -10,6 +10,9 @@
 
 use degenview_market_core::Timeframe;
 
+/// The publication lag for delayed US equity data from TWS and IB Gateway.
+pub const US_EQUITY_DELAY: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+
 /// When a bar opened, as the program states it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Stamp {
@@ -116,7 +119,11 @@ pub enum Error {
 impl Error {
     /// The history farm has no rows for the requested period on this exchange.
     pub fn is_no_data(&self) -> bool {
-        matches!(self, Self::Refused {code: 162, message} if message.to_ascii_lowercase().contains("no data"))
+        let Self::Refused { code: 162, message } = self else {
+            return false;
+        };
+        let lower = message.to_ascii_lowercase();
+        lower.contains("no data") && !lower.contains("permission") && !lower.contains("pacing")
     }
 }
 

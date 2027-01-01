@@ -78,6 +78,7 @@ impl AlertTab {
 /// The market price an alert row compares against.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct QuoteSummary {
+    pub feed_delay: Option<std::time::Duration>,
     pub price: f64,
     pub unit: PriceUnit,
     pub fresh: bool,
@@ -1172,7 +1173,10 @@ fn rule_row(
                 (Icon::Repeat, tr!("Triggers every time"))
             };
             let mut width = mark(ui, at, frequency, Id::unique(("alert-frequency", id)), tip);
-            if let Some(delay) = alert.asset.data_delay() {
+            if let Some(delay) = quote
+                .and_then(|q| q.feed_delay)
+                .or_else(|| alert.asset.data_delay())
+            {
                 width += late_mark(ui, at + Vec2::new(width, 0.0), delay, id);
             }
             if !alert.webhook_endpoint_ids.is_empty() {
@@ -1908,10 +1912,9 @@ mod tests {
     #[test]
     fn a_late_markets_alert_row_is_marked() {
         use crate::ui::render_tests::Screen;
-        let rows = |symbol: &str| {
+        let rows = |source, symbol: &str, feed_delay| {
             let mut late = alert(symbol, symbol, AlertState::Active, 0);
-            late.asset =
-                AlertAsset::new(InstrumentId::new(DataSource::Yahoo, symbol), symbol, symbol);
+            late.asset = AlertAsset::new(InstrumentId::new(source, symbol), symbol, symbol);
             let alerts = [late];
             let health = AlertRuntimeHealth::default();
             let muted = Default::default();
@@ -1923,7 +1926,14 @@ mod tests {
                 history: &[],
                 health: &health,
                 service_state: health.service_state,
-                quote: &|_| None,
+                quote: &|_| {
+                    Some(QuoteSummary {
+                        price: 95.0,
+                        fresh: true,
+                        unit: PriceUnit::Quote,
+                        feed_delay,
+                    })
+                },
                 webhook_summary: &|_| None,
                 script_alerts: &[],
                 muted: &muted,
@@ -1941,14 +1951,34 @@ mod tests {
             }
             Screen::words(&output.expect("ran"))
         };
-        assert!(rows("^VIX").iter().any(|word| word == "D"));
-        assert!(!rows("^GSPC").iter().any(|word| word == "D"));
+        assert!(
+            rows(DataSource::Yahoo, "^VIX", None)
+                .iter()
+                .any(|word| word == "D")
+        );
+        assert!(
+            !rows(DataSource::Yahoo, "^GSPC", None)
+                .iter()
+                .any(|word| word == "D")
+        );
+        let delayed = Some(std::time::Duration::from_secs(900));
+        assert!(
+            rows(DataSource::Ibkr, "NVDA", delayed)
+                .iter()
+                .any(|word| word == "D")
+        );
+        assert!(
+            !rows(DataSource::Ibkr, "NVDA", None)
+                .iter()
+                .any(|word| word == "D")
+        );
     }
 
     #[test]
     fn the_live_price_is_used_only_when_fresh_and_in_the_alerts_unit() {
         let a = alert("BTC", "Bitcoin", AlertState::Active, 0);
         let quote = QuoteSummary {
+            feed_delay: None,
             price: 95.0,
             unit: PriceUnit::Quote,
             fresh: true,

@@ -6,7 +6,7 @@
 //! where the chart's oldest bar begins.
 
 use super::{TwsGateway, wire_error};
-use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Stamp};
+use degenview_market::ports::gateway::{Bar, BarsRequest, Error, Stamp, US_EQUITY_DELAY};
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::option;
@@ -17,9 +17,9 @@ use ibapi::market_data::historical::{
     BarSize, BarTimestamp, HistoricalDataFrame, ToDuration, WhatToShow,
 };
 use ibapi::subscriptions::SubscriptionItem;
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use time::OffsetDateTime;
 
@@ -63,8 +63,18 @@ impl Default for Patience {
 }
 
 impl Patience {
-    fn lost(self, heard: Instant, feed: Feed) -> bool {
-        heard.elapsed() >= self.quiet && feed.trading((self.now_ms)())
+    fn lost(self, live: &Live, feed: Feed) -> bool {
+        if lock(&live.heard).elapsed() < self.quiet {
+            return false;
+        }
+        let now = (self.now_ms)();
+        if feed.trading(now) {
+            return true;
+        }
+        // A history subscription has no quote entitlement flag. A streaming
+        // one has provided updates. A silent one may still be publishing
+        // delayed bars even when no watchlist has asked about this symbol.
+        !live.streamed.load(Ordering::Relaxed) && feed.awaiting_close(live.requested_ms, now)
     }
 }
 
@@ -87,6 +97,14 @@ impl Feed {
                     && !SessionMode::Hours23.grid().is_trading(at)
             }
         }
+    }
+
+    fn awaiting_close(self, requested_ms: i64, now_ms: i64) -> bool {
+        let lag = US_EQUITY_DELAY.as_millis() as i64;
+        // Keep polling during delayed publication. Once that clock also
+        // closes, reconcile once more if the last request could be partial.
+        // A successful request past the cutoff satisfies neither condition.
+        self.trading(now_ms - lag) || self.trading(requested_ms - lag) || self.trading(requested_ms)
     }
 
     fn hours(self) -> TradingHours {
@@ -117,7 +135,10 @@ pub(super) struct Live {
     /// How many bars the first answer held at most: a chart asking for more asks again.
     held: AtomicUsize,
     touched: std::sync::Mutex<Instant>,
-    /// When the program last sent a bar.
+    /// Time the successful history request started, before any network wait.
+    requested_ms: i64,
+    streamed: AtomicBool,
+    /// When the program last sent a bar or a failed refresh was throttled.
     heard: std::sync::Mutex<Instant>,
     stopped: AtomicBool,
 }
@@ -253,6 +274,51 @@ fn reach(ticker: &str, count: usize) -> usize {
     }
 }
 
+/// A latest EARLY request can legitimately have no history. Keep retries
+/// separate from live slots and from dated pages. Only callers asking for
+/// the same series wait on one another while a subscription is opening.
+type EarlySlot = Arc<Mutex<Option<Miss>>>;
+
+#[derive(Default)]
+pub(super) struct EarlyRequests(Mutex<HashMap<(String, Timeframe), EarlySlot>>);
+
+struct Miss {
+    at: i64,
+    wait_ms: i64,
+}
+
+impl Miss {
+    fn blocks(&self, now: i64) -> bool {
+        let elapsed = now - self.at;
+        // A new EARLY session can now have data, but an identical request
+        // must still be at least 15 seconds after the last one.
+        let just_opened = Feed::Early.trading(now) && !Feed::Early.trading(self.at);
+        elapsed < 15_000 || (elapsed < self.wait_ms && !just_opened)
+    }
+}
+
+impl EarlyRequests {
+    pub(super) fn clear(&self) {
+        lock(&self.0).clear();
+    }
+
+    fn slot(&self, request: &BarsRequest<'_>, now: i64) -> EarlySlot {
+        let mut slots = lock(&self.0);
+        slots.retain(|_, slot| {
+            // Only inspect idle slots. A caller may be reconnecting while
+            // holding its own slot, and reconnecting clears the map.
+            Arc::strong_count(slot) > 1
+                || lock(slot)
+                    .as_ref()
+                    .is_some_and(|miss| now - miss.at < 600_000)
+        });
+        slots
+            .entry((request.ticker.to_owned(), request.length))
+            .or_default()
+            .clone()
+    }
+}
+
 fn newest(
     gateway: &TwsGateway,
     request: &BarsRequest<'_>,
@@ -260,26 +326,54 @@ fn newest(
     contract: &Contract,
     feed: Feed,
 ) -> Result<Vec<Bar>, Error> {
+    let now = gateway.patience.now_ms;
+    let slot = (feed == Feed::Early).then(|| gateway.early.slot(request, now()));
+    let retry = slot.as_ref().map(|s| lock(s));
     let live_key = (request.ticker.to_owned(), request.length, feed);
     let held = lock(&gateway.live)
         .get(&live_key)
         .cloned()
         .filter(|live| live.usable_for(request.count));
-    let Some(live) = held else {
-        return ask(gateway, request, size, contract, live_key);
+    if let Some(live) = &held {
+        live.touch();
+        if !gateway.patience.lost(live, feed) {
+            return Ok(live.newest(request, feed));
+        }
+    }
+    let cached = || {
+        held.as_ref()
+            .map(|live| live.newest(request, feed))
+            .unwrap_or_default()
     };
-    live.touch();
-    if !gateway.patience.lost(*lock(&live.heard), feed) {
-        return Ok(live.newest(request, feed));
+    if let Some(state) = &retry
+        && state.as_ref().is_some_and(|miss| miss.blocks(now()))
+    {
+        return Ok(cached());
     }
     match ask(gateway, request, size, contract, live_key) {
-        // A program that will not answer just now leaves the chart the bars it has, and is asked
-        // again after as long a silence.
-        Err(Error::Refused { .. } | Error::TimedOut) => {
+        Ok(rows) => {
+            if let Some(mut state) = retry {
+                *state = None;
+            }
+            Ok(rows)
+        }
+        Err(error) if error.is_no_data() && feed == Feed::Early => {
+            if let Some(mut state) = retry {
+                let wait_ms = state
+                    .as_ref()
+                    .map_or(60_000, |miss| (miss.wait_ms * 2).min(300_000));
+                *state = Some(Miss { at: now(), wait_ms });
+            }
+            Ok(cached())
+        }
+        Err(error @ (Error::Refused { .. } | Error::TimedOut)) => {
+            let Some(live) = held else {
+                return Err(error);
+            };
             *lock(&live.heard) = Instant::now();
             Ok(live.newest(request, feed))
         }
-        answer => answer,
+        Err(error) => Err(error),
     }
 }
 
@@ -295,6 +389,7 @@ fn ask(
     gateway.wait_for_history_turn();
     let feed = live_key.2;
     let wanted = request.count.max(1);
+    let requested_ms = (gateway.patience.now_ms)();
     let subscription = gateway.call(|client| {
         client
             .historical_data(contract, size)
@@ -324,6 +419,8 @@ fn ask(
     };
     let live = Arc::new(Live {
         bars: std::sync::Mutex::new(BTreeMap::new()),
+        requested_ms,
+        streamed: AtomicBool::new(false),
         held: AtomicUsize::new(wanted),
         touched: std::sync::Mutex::new(Instant::now()),
         heard: std::sync::Mutex::new(Instant::now()),
@@ -373,6 +470,7 @@ fn keep(
                 match subscription.next_timeout(Duration::from_secs(2)) {
                     Some(Ok(SubscriptionItem::Data(HistoricalDataFrame::Update(update)))) => {
                         if let Some(update) = bar(&update) {
+                            live.streamed.store(true, Ordering::Relaxed);
                             live.put(update);
                         }
                     }
@@ -440,6 +538,17 @@ fn bar(bar: &ibapi::market_data::historical::Bar) -> Option<Bar> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_early_open_ends_backoff_but_still_respects_identical_request_pacing() {
+        let open = SessionMode::Hours24.grid().day_open_ms(20_803);
+        let miss = Miss {
+            at: open - 5000,
+            wait_ms: 300_000,
+        };
+        assert!(miss.blocks(open));
+        assert!(!miss.blocks(open + 10_000));
+    }
 
     #[test]
     fn minute_bars_are_never_asked_more_than_a_year_of_days() {

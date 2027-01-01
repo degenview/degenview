@@ -747,3 +747,93 @@ fn overnight_history_joins_early_and_smart_without_leaking_into_extended() {
         .unwrap();
     assert_eq!(start_ms(extended.last().unwrap()), (evening - 300) * 1000);
 }
+
+#[test]
+fn silent_feeds_reconcile_their_last_delayed_bars_once() {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    static NOW: AtomicI64 = AtomicI64::new(0);
+    let regular_close = AFTER_CLOSE - 30 * 60;
+    for (session, offset, exchange) in [
+        (SessionMode::Regular, 0, "SMART"),
+        (SessionMode::Hours24, 4, "SMART"),
+        (SessionMode::Hours24, 5, "EARLY"),
+    ] {
+        let (fake, mut gateway) = silent_rig(|| NOW.load(Ordering::Relaxed));
+        gateway.patience.quiet = Duration::ZERO;
+        let close = regular_close + offset * 3600;
+        let request = BarsRequest {
+            session,
+            ..newest("AAPL", Timeframe::MINUTE_5, 20)
+        };
+        let poll = |seconds: i64| {
+            NOW.store((close + seconds) * 1000, Ordering::Relaxed);
+            fake.set_now(close + seconds - 900);
+            gateway.bars(&request).unwrap()
+        };
+        let calls = || {
+            fake.requests_of("historical")
+                .iter()
+                .filter(|r| r.detail.ends_with(exchange))
+                .count()
+        };
+        let final_bar = |rows: &[Bar]| {
+            rows.iter()
+                .find(|b| start_ms(b) == (close - 300) * 1000)
+                .and_then(|bar| bar.volume)
+        };
+        assert_eq!(final_bar(&poll(-60)), None);
+        let partial = final_bar(&poll(13 * 60)).expect("late partial bar");
+        let complete = poll(16 * 60);
+        assert!(final_bar(&complete).unwrap() > partial);
+        for n in 1..=3 {
+            assert!(
+                complete
+                    .iter()
+                    .any(|bar| start_ms(bar) == (close - n * 300) * 1000)
+            );
+        }
+        assert_eq!(calls(), 3);
+        poll(17 * 60);
+        assert_eq!(calls(), 3, "no more requests to the reconciled feed");
+    }
+}
+
+#[test]
+fn early_no_data_preserves_smart_and_backs_off_until_recovery() {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    static NOW: AtomicI64 = AtomicI64::new(0);
+    let (fake, mut gateway) = rig();
+    gateway.patience.now_ms = || NOW.load(Ordering::Relaxed);
+    fake.options().no_early_data = true;
+    let evening = AFTER_CLOSE + 210 * 60;
+    let request = BarsRequest {
+        session: SessionMode::Hours24,
+        ..newest("AAPL", Timeframe::MINUTE_5, 10)
+    };
+    let poll = |elapsed: i64| {
+        let now = evening + 300 + elapsed;
+        NOW.store(now * 1000, Ordering::Relaxed);
+        fake.set_now(now);
+        let bars = gateway.bars(&request).unwrap();
+        start_ms(bars.last().unwrap())
+    };
+    let early_calls = || {
+        fake.requests_of("historical")
+            .iter()
+            .filter(|r| r.detail.ends_with("EARLY"))
+            .count()
+    };
+    for elapsed in (0..60).step_by(5) {
+        assert_eq!(poll(elapsed), (evening - 300) * 1000);
+    }
+    assert_eq!(early_calls(), 1);
+    poll(60);
+    assert_eq!(early_calls(), 2);
+    fake.options().no_early_data = false;
+    poll(175);
+    assert_eq!(early_calls(), 2);
+    assert!(poll(180) >= evening * 1000);
+    assert_eq!(early_calls(), 3);
+    poll(185);
+    assert_eq!(early_calls(), 3);
+}

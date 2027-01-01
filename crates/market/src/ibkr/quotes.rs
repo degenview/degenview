@@ -5,7 +5,7 @@
 use super::Ibkr;
 use super::wire::{self, provider_error};
 use crate::error::ProviderError;
-use crate::ports::gateway::{BarsRequest, Gateway, Stamp};
+use crate::ports::gateway::{BarsRequest, Gateway, Stamp, US_EQUITY_DELAY};
 use crate::venue::quotes::{Background, Fetched, QuoteRequest, QuoteSource};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedTrade, SourceQuote};
@@ -61,9 +61,7 @@ impl QuoteSource for Ibkr {
                         previous_day_price: price.previous_close,
                         timestamp_ms: Some(price.at_ms.unwrap_or(now)),
                         trade_time_unknown: price.at_ms.is_none(),
-                        feed_delay: price
-                            .delayed
-                            .then_some(std::time::Duration::from_secs(15 * 60)),
+                        feed_delay: price.delayed.then_some(US_EQUITY_DELAY),
                         extended,
                         market_closed: price.closed,
                         ..SourceQuote::default()
