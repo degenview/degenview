@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "MCP backtests can test up to 300,000 bars per market and keep the history they load on disk, so a later backtest over the same period starts at once and downloads only the bars it lacks.",
+      "de": "MCP-Backtests können bis zu 300.000 Bars pro Markt testen und speichern die geladene Historie auf der Festplatte, sodass ein späterer Backtest über denselben Zeitraum sofort startet und nur die fehlenden Bars herunterlädt.",
+      "es": "Los backtests por MCP pueden probar hasta 300.000 barras por mercado y guardan en disco el historial que cargan, así que un backtest posterior del mismo periodo empieza al instante y solo descarga las barras que le faltan.",
+      "hi": "MCP बैकटेस्ट अब हर बाज़ार में 300,000 बार तक टेस्ट कर सकते हैं और लोड किया गया इतिहास डिस्क पर रखते हैं, इसलिए उसी अवधि का अगला बैकटेस्ट तुरंत शुरू होता है और सिर्फ़ छूटे हुए बार डाउनलोड करता है।",
+      "pl": "Backtesty MCP mogą testować do 300 000 słupków na rynek i zapisują wczytaną historię na dysku, więc kolejny backtest tego samego okresu startuje od razu i pobiera tylko brakujące słupki.",
+      "ru": "MCP-бэктесты могут проверять до 300 000 баров на рынок и сохраняют загруженную историю на диске, поэтому следующий бэктест за тот же период запускается сразу и докачивает только недостающие бары.",
+      "zh": "MCP 回测每个市场最多可测试 300,000 根K线，并把加载的历史数据保存在磁盘上，之后对同一时段的回测会立即开始，只下载缺少的K线。",
+      "zh-Hant": "MCP 回測每個市場最多可測試 300,000 根 K 線，並把載入的歷史資料保存在磁碟上，之後對同一時段的回測會立即開始，只下載缺少的 K 線。"
+    }
+  }
+]
