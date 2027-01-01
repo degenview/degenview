@@ -106,14 +106,14 @@ identities are demanded.
 The shared HTTP adapter maps every 400–499 response except 429 to `QuoteFailure::Rejected`
 ([provider.rs](../../src/service/watchlist_quotes/provider.rs#L100)). The engine interprets that as
 evidence that one or more symbols are invalid and recursively bisects the request until individual
-symbols are isolated ([engine.rs](../../src/service/watchlist_quotes/engine.rs#L546)).
+symbols are isolated ([engine.rs](../../src/service/watchlist_quotes/engine/mod.rs)).
 
 That classification is unsafe for batch-global failures such as Alpaca 401/403 credentials,
 Binance regional denial, an unavailable endpoint, or a provider rejecting the request shape. A
 batch of 100 symbols can become many repeated requests carrying the same invalid authorization or
 regional condition. If every leaf is rejected, `Outcome.failure` is empty and `apply` sees an empty
 successful response, clears backoff, and retries on the normal source interval
-([engine.rs](../../src/service/watchlist_quotes/engine.rs#L401)). The existing
+([engine.rs](../../src/service/watchlist_quotes/engine/mod.rs)). The existing
 `CredentialsMissing` handling covers absent Alpaca keys, not invalid/revoked keys.
 
 Impact: a persistent account or regional failure can produce a request storm and repeated provider
@@ -133,9 +133,9 @@ an entire rejected batch.
 
 Large source batches are split into provider-sized pages. `fetch_chunked` merges successful quotes
 but also retains the first page failure in the aggregate outcome
-([engine.rs](../../src/service/watchlist_quotes/engine.rs#L556)). `Engine::apply` branches on that
+([engine.rs](../../src/service/watchlist_quotes/engine/mod.rs)). `Engine::apply` branches on that
 single failure before inspecting `outcome.quotes`, marks every requested key stale/unavailable, and
-does not publish the successful pages ([engine.rs](../../src/service/watchlist_quotes/engine.rs#L370)).
+does not publish the successful pages ([engine.rs](../../src/service/watchlist_quotes/engine/mod.rs)).
 
 Impact: one transient failure in a 251-coin CoinGecko list, or one failed Binance page in a large
 library, blanks or stales all pages rather than preserving the majority that succeeded. Provider
@@ -279,7 +279,7 @@ bounded iterator and report truncation/refusal explicitly. Test boundary and ove
 
 `Engine::known`, `received`, `rejected`, `chains`, `unresolved_chains`, and
 `coinbase_subscribed_at`, plus the shared `WatchlistQuoteBook`, retain keys after every consumer
-stops requesting them ([engine.rs](../../src/service/watchlist_quotes/engine.rs#L94)). Reconciliation
+stops requesting them ([engine.rs](../../src/service/watchlist_quotes/engine/mod.rs)). Reconciliation
 clears the active Coinbase product set but does not evict per-market state.
 
 Impact: repeated imports, deletions, and browsing of many markets make session memory grow. Old
