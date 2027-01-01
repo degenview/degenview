@@ -111,7 +111,7 @@ fn draw(
             pos2(full.left(), top),
             pos2(full.right(), top + STRIP_HEIGHT),
         );
-        bar_strip(ui, strip, bar, &panel.label, panel.shown.is_some());
+        bar_strip(ui, strip, bar, &panel.label);
         top = strip.bottom();
     }
     let body = Rect::from_min_max(pos2(full.left(), top), full.max);
@@ -360,7 +360,7 @@ fn headline(panel: &DebugPanel) -> (eframe::egui::Color32, String) {
     }
 }
 
-fn bar_strip(ui: &mut Ui, rect: Rect, bar: &BarContext, label: &str, stopped: bool) {
+fn bar_strip(ui: &mut Ui, rect: Rect, bar: &BarContext, label: &str) {
     ui.painter().rect_filled(rect, 0.0, theme::ink(4));
     ui.painter().line_segment(
         [rect.left_bottom(), rect.right_bottom()],
@@ -433,9 +433,6 @@ fn bar_strip(ui: &mut Ui, rect: Rect, bar: &BarContext, label: &str, stopped: bo
             10.5,
             theme::text_secondary(),
         ));
-    }
-    if !stopped {
-        row.label(dim(tr!("last stop").to_owned()));
     }
 }
 
@@ -574,7 +571,6 @@ fn variables_pane(ui: &mut Ui, context: &mut Context<'_>, with_header: bool) {
             })
         })
         .inner;
-    context.state.list_extent = output.content_size.y;
     if context.actions[before..]
         .iter()
         .any(|action| matches!(action, PanelAction::Cursor(_)))

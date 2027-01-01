@@ -21278,10 +21278,6 @@ msgstr "अभी-अभी"
 msgid "known {when}"
 msgstr "{when} को ज्ञात"
 
-#: src/pine_studio/debug/panel/mod.rs
-msgid "last stop"
-msgstr "पिछला पड़ाव"
-
 #: src/host/mcp/confirmation.rs
 msgid "limit"
 msgstr "लिमिट"

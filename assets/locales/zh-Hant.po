@@ -22178,10 +22178,6 @@ msgstr "剛剛"
 msgid "known {when}"
 msgstr "{when} 公布"
 
-#: src/pine_studio/debug/panel/mod.rs
-msgid "last stop"
-msgstr "上次停止"
-
 #: src/host/mcp/confirmation.rs
 msgid "limit"
 msgstr "限價"

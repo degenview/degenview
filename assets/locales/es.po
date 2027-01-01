@@ -19708,10 +19708,6 @@ msgstr "ahora mismo"
 msgid "known {when}"
 msgstr "conocido {when}"
 
-#: src/pine_studio/debug/panel/mod.rs
-msgid "last stop"
-msgstr "última parada"
-
 #: src/host/mcp/confirmation.rs
 msgid "limit"
 msgstr "limit"
