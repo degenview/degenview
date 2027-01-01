@@ -1245,7 +1245,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - `pine_studio::editor::syntax` is the sole per-text classification: strings from the lexer, comment
   scanning respects strings, names match whole tokens. Never use lexer indent/dedent for editor
   indentation (incomplete parentheses erase them). Outputs `SyntaxRole`s, never colours;
-  `classify(source, Some(&table))` takes cached `EditorState::symbols()` (scope-aware, authoritative
+  `classify(source, Some(&table))` takes the cached symbols of `EditorState::analysis()` (scope-aware, authoritative
   for names), `classify(source, None)` is the lexical fallback for snippets outside the editor.
   - Colours: `ui::editor_appearance` (`current()` editor, `chrome()` code on app background); never
     `theme::syntax` or hard-coded colours in editor code. New role/surface → `model/editor_theme/roles.rs`
@@ -1272,9 +1272,16 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   for parameters, loop variables, tuple names, aliases; drops unparsable statements), so it works
   mid-edit. Scopes from each statement's raw leading whitespace; declarations visible from the end of
   their statement and block; values and callables separate namespaces; members, fields, `lib.fn`
-  unresolved. Cache `EditorState::symbols()` by text hash. Renames are never reasoned about:
+  unresolved. Read them from `EditorState::analysis()`. Renames are never reasoned about:
   `SymbolTable::rename` applies, re-analyses, refuses unless every name resolves to the same
   declaration. Test with CRLF and astral characters; ranges are char indexes.
+- `editor::analysis::Analysis`: spans, symbols and constant colours of one text, made together once
+  per text. Typing is analysed while the field lays it out (`text_view::layout`) and handed over, so
+  nothing computes it again that frame or the next; never call `analyze`/`classify` on the
+  editor's own text from a view.
+- `editor::text_view`: what is painted around the text is one function per mark, in `behind`, `over`
+  and `values`; `paint_behind` and `paint_over` are the order. Turn characters and lines into places
+  with `editor::page::Page`; read or move the field's cursor with `editor::cursor`.
 - Multiple carets: egui owns the *primary* caret; `editor/carets.rs` keeps others in
   `CaretState::extra`. With extras, `carets::apply` takes editing/moving keys before egui into pure
   `pine_studio::editor::multi_cursor` (`edit_ops` per caret, one shared scan, edits applied together;
@@ -1285,10 +1292,10 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   `resolve` on laid-out text after; ⌘/Ctrl-click jumps on a defined name, else adds a caret; ⌥-click
   always adds one.
 - Suggestion list and signature panel: `egui::Area`s on their own layer (outside the editor's clip
-  rect) following `caret_rect`. `EditorState::caret_hidden` (caret outside visible text, set in
-  `show`) hides both and drops the list so Enter/Tab cannot accept an invisible row. Never
+  rect) following `Placement::caret`. `Placement::caret_hidden` (caret outside visible text) hides
+  both and drops the list so Enter/Tab cannot accept an invisible row. Never
   `Area::constrain_to` (pins to the edge instead of hiding).
-- Jump flash: `Flash`, the landed character or (`show_line`: profile hot lines, debugger frames) a
+- Jump flash: `reveal::Flash`, the landed character or (`show_line`: profile hot lines, debugger frames) a
   whole-line band behind text that holds, then fades over 700ms.
 - Constant colours get a swatch (`editor/swatches.rs`, [Pine colour picker](../pine-color-picker.md)),
   its room a section's `leading_space` from `syntax::layout_job_with_gaps`: text and offsets
@@ -1299,7 +1306,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   assistant, debugger) and holds the assistant, profiler and debugger buttons, the preview chart's
   position menu and toggle. It is drawn by `kit::bar::show_column` (the bar's buttons, vertical,
   icon only); add a panel's button there, not to the top bar, whose right run is empty.
-- Right-click menu, ⌘-hover cue, inline rename box: `editor/navigation.rs`. An egui `Area` takes no
+- Right-click menu, ⌘-hover cue, list of calls, inline rename box: `editor/navigation/`. An egui `Area` takes no
   focus on its first frame (only measures), so the rename field asks on the second.
 - `pine_studio/menu_bar/` draws File, Edit, View and Theme across the entire editor column,
   with `ProblemsChip` at the right. Menus produce `Entry` rows and `Cmd` actions. Size with
