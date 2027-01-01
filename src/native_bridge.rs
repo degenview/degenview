@@ -1298,7 +1298,7 @@ pub fn intercept_quit(on: bool) {
 /// from window-relative pointer events would chase its own tail.
 #[cfg(target_os = "macos")]
 pub fn global_cursor(_pixels_per_point: f32) -> Option<egui::Pos2> {
-    use std::ffi::c_void;
+    use crate::service::system::core_foundation::{CFTypeRef, Owned};
 
     #[repr(C)]
     struct CGPoint {
@@ -1308,26 +1308,18 @@ pub fn global_cursor(_pixels_per_point: f32) -> Option<egui::Pos2> {
 
     #[link(name = "CoreGraphics", kind = "framework")]
     unsafe extern "C" {
-        fn CGEventCreate(source: *const c_void) -> *mut c_void;
-        fn CGEventGetLocation(event: *const c_void) -> CGPoint;
-    }
-    #[link(name = "CoreFoundation", kind = "framework")]
-    unsafe extern "C" {
-        fn CFRelease(object: *const c_void);
+        fn CGEventCreate(source: CFTypeRef) -> CFTypeRef;
+        fn CGEventGetLocation(event: CFTypeRef) -> CGPoint;
     }
 
     // SAFETY: `CGEventCreate(NULL)` returns a +1 event describing the current mouse state (or
     // null); `CGEventGetLocation` reads it in display points with a top-left origin, matching
-    // winit's window coordinates; the event is released once.
-    unsafe {
-        let event = CGEventCreate(std::ptr::null());
-        if event.is_null() {
-            return None;
-        }
-        let location = CGEventGetLocation(event);
-        CFRelease(event);
-        Some(egui::pos2(location.x as f32, location.y as f32))
-    }
+    // winit's window coordinates; `Owned` releases the event once.
+    let location = unsafe {
+        let event = Owned::new(CGEventCreate(std::ptr::null()))?;
+        CGEventGetLocation(event.as_raw())
+    };
+    Some(egui::pos2(location.x as f32, location.y as f32))
 }
 
 #[cfg(windows)]

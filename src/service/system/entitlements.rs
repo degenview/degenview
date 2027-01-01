@@ -1,4 +1,5 @@
-//! Whether this copy of DegenView is signed to use iCloud. Creating a CloudKit container without
+//! What this copy of DegenView was signed to do: its entitlements, and whether they let it use
+//! iCloud. Creating a CloudKit container without
 //! the entitlement raises an Objective-C exception that Swift cannot catch, so the answer comes
 //! from the signature first and CloudKit is never touched when it is "no".
 
@@ -70,40 +71,7 @@ pub fn read_self(_name: &str) -> Option<EntitlementValue> {
 #[cfg(target_os = "macos")]
 mod platform {
     use super::EntitlementValue;
-    use std::ffi::c_void;
-
-    type CFTypeRef = *const c_void;
-    type CFIndex = isize;
-    const CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
-
-    #[link(name = "CoreFoundation", kind = "framework")]
-    unsafe extern "C" {
-        fn CFRelease(value: CFTypeRef);
-        fn CFGetTypeID(value: CFTypeRef) -> usize;
-        fn CFStringGetTypeID() -> usize;
-        fn CFArrayGetTypeID() -> usize;
-        fn CFStringCreateWithBytes(
-            allocator: CFTypeRef,
-            bytes: *const u8,
-            length: CFIndex,
-            encoding: u32,
-            is_external: u8,
-        ) -> CFTypeRef;
-        fn CFStringGetLength(string: CFTypeRef) -> CFIndex;
-        fn CFStringGetBytes(
-            string: CFTypeRef,
-            range_location: CFIndex,
-            range_length: CFIndex,
-            encoding: u32,
-            loss_byte: u8,
-            is_external: u8,
-            buffer: *mut u8,
-            max_buffer: CFIndex,
-            used: *mut CFIndex,
-        ) -> CFIndex;
-        fn CFArrayGetCount(array: CFTypeRef) -> CFIndex;
-        fn CFArrayGetValueAtIndex(array: CFTypeRef, index: CFIndex) -> CFTypeRef;
-    }
+    use crate::service::system::core_foundation::{CFTypeRef, Owned, string};
 
     #[link(name = "Security", kind = "framework")]
     unsafe extern "C" {
@@ -115,85 +83,22 @@ mod platform {
         ) -> CFTypeRef;
     }
 
-    /// Releases a +1 Core Foundation object on drop. Never wraps NULL.
-    struct Owned(CFTypeRef);
-
-    impl Owned {
-        fn new(raw: CFTypeRef) -> Option<Self> {
-            (!raw.is_null()).then(|| Self(raw))
-        }
-    }
-
-    impl Drop for Owned {
-        fn drop(&mut self) {
-            // SAFETY: a non-null object this wrapper owns exactly once.
-            unsafe { CFRelease(self.0) };
-        }
-    }
-
-    fn cf_string(text: &str) -> Option<Owned> {
-        // SAFETY: the pointer and length describe `text`, which outlives the call.
-        Owned::new(unsafe {
-            CFStringCreateWithBytes(
-                std::ptr::null(),
-                text.as_ptr(),
-                text.len() as CFIndex,
-                CF_STRING_ENCODING_UTF8,
-                0,
-            )
-        })
-    }
-
-    fn rust_string(raw: CFTypeRef) -> Option<String> {
-        // SAFETY: `raw` is a CFString; the buffer fits four bytes per UTF-16 unit.
-        unsafe {
-            let length = CFStringGetLength(raw);
-            let capacity = (length as usize).saturating_mul(4).max(1);
-            let mut buffer = vec![0u8; capacity];
-            let mut used: CFIndex = 0;
-            let converted = CFStringGetBytes(
-                raw,
-                0,
-                length,
-                CF_STRING_ENCODING_UTF8,
-                0,
-                0,
-                buffer.as_mut_ptr(),
-                capacity as CFIndex,
-                &mut used,
-            );
-            (converted == length).then(|| {
-                buffer.truncate(used as usize);
-                String::from_utf8_lossy(&buffer).into_owned()
-            })
-        }
-    }
-
     pub fn read(name: &str) -> Option<EntitlementValue> {
+        let key = string(name)?;
         // SAFETY: standard Core Foundation ownership: the task and the copied value are +1 and
-        // wrapped to be released; array elements are borrowed while the array lives.
-        unsafe {
+        // wrapped to be released; the task and the key live through the call.
+        let value = unsafe {
             let task = Owned::new(SecTaskCreateFromSelf(std::ptr::null()))?;
-            let key = cf_string(name)?;
-            let value = Owned::new(SecTaskCopyValueForEntitlement(
-                task.0,
-                key.0,
+            Owned::new(SecTaskCopyValueForEntitlement(
+                task.as_raw(),
+                key.as_raw(),
                 std::ptr::null_mut(),
-            ))?;
-            let type_id = CFGetTypeID(value.0);
-            if type_id == CFStringGetTypeID() {
-                rust_string(value.0).map(EntitlementValue::Text)
-            } else if type_id == CFArrayGetTypeID() {
-                let count = CFArrayGetCount(value.0);
-                Some(EntitlementValue::List(
-                    (0..count)
-                        .filter_map(|i| rust_string(CFArrayGetValueAtIndex(value.0, i)))
-                        .collect(),
-                ))
-            } else {
-                None
-            }
-        }
+            ))?
+        };
+        value
+            .text()
+            .map(EntitlementValue::Text)
+            .or_else(|| value.texts().map(EntitlementValue::List))
     }
 
     #[cfg(test)]

@@ -10,66 +10,16 @@
 
 use super::shared_access_group;
 use crate::service::keychain::backend::{Scope, SecretStoreError};
-use std::ffi::c_void;
+use crate::service::system::core_foundation::{
+    Borrowed, CFTypeRef, Owned, data, dictionary, string, yes,
+};
+use crate::service::system::entitlements::{EntitlementValue, read_self};
 
-type CFTypeRef = *const c_void;
-type CFIndex = isize;
 type OSStatus = i32;
 
 const ERR_SEC_SUCCESS: OSStatus = 0;
 const ERR_SEC_ITEM_NOT_FOUND: OSStatus = -25300;
 const ERR_SEC_INTERACTION_NOT_ALLOWED: OSStatus = -25308;
-const CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
-
-#[repr(C)]
-struct CFDictionaryKeyCallBacks {
-    _private: [u8; 0],
-}
-#[repr(C)]
-struct CFDictionaryValueCallBacks {
-    _private: [u8; 0],
-}
-
-#[link(name = "CoreFoundation", kind = "framework")]
-unsafe extern "C" {
-    static kCFTypeDictionaryKeyCallBacks: CFDictionaryKeyCallBacks;
-    static kCFTypeDictionaryValueCallBacks: CFDictionaryValueCallBacks;
-    static kCFBooleanTrue: CFTypeRef;
-
-    fn CFRelease(value: CFTypeRef);
-    fn CFDictionaryCreate(
-        allocator: CFTypeRef,
-        keys: *const CFTypeRef,
-        values: *const CFTypeRef,
-        count: CFIndex,
-        key_callbacks: *const CFDictionaryKeyCallBacks,
-        value_callbacks: *const CFDictionaryValueCallBacks,
-    ) -> CFTypeRef;
-    fn CFStringCreateWithBytes(
-        allocator: CFTypeRef,
-        bytes: *const u8,
-        length: CFIndex,
-        encoding: u32,
-        is_external: u8,
-    ) -> CFTypeRef;
-    fn CFStringGetLength(string: CFTypeRef) -> CFIndex;
-    fn CFStringGetBytes(
-        string: CFTypeRef,
-        range_location: CFIndex,
-        range_length: CFIndex,
-        encoding: u32,
-        loss_byte: u8,
-        is_external: u8,
-        buffer: *mut u8,
-        max_buffer: CFIndex,
-        used: *mut CFIndex,
-    ) -> CFIndex;
-    fn CFDataCreate(allocator: CFTypeRef, bytes: *const u8, length: CFIndex) -> CFTypeRef;
-    fn CFDataGetBytePtr(data: CFTypeRef) -> *const u8;
-    fn CFDataGetLength(data: CFTypeRef) -> CFIndex;
-    fn CFArrayGetCount(array: CFTypeRef) -> CFIndex;
-    fn CFArrayGetValueAtIndex(array: CFTypeRef, index: CFIndex) -> CFTypeRef;
-}
 
 #[link(name = "Security", kind = "framework")]
 unsafe extern "C" {
@@ -90,118 +40,26 @@ unsafe extern "C" {
     fn SecItemAdd(attributes: CFTypeRef, result: *mut CFTypeRef) -> OSStatus;
     fn SecItemUpdate(query: CFTypeRef, attributes: CFTypeRef) -> OSStatus;
     fn SecItemDelete(query: CFTypeRef) -> OSStatus;
-    fn SecTaskCreateFromSelf(allocator: CFTypeRef) -> CFTypeRef;
-    fn SecTaskCopyValueForEntitlement(
-        task: CFTypeRef,
-        entitlement: CFTypeRef,
-        error: *mut CFTypeRef,
-    ) -> CFTypeRef;
 }
 
-/// An owned Core Foundation object, released on drop.
-struct Owned(CFTypeRef);
-
-impl Owned {
-    fn new(raw: CFTypeRef) -> Option<Self> {
-        // Lazily: `then_some(Self(raw))` would build — and so drop, and `CFRelease` — a
-        // wrapper around NULL whenever a Security call returned nothing, which crashes.
-        (!raw.is_null()).then(|| Self(raw))
-    }
-    fn as_raw(&self) -> CFTypeRef {
-        self.0
-    }
-}
-
-impl Drop for Owned {
-    fn drop(&mut self) {
-        // SAFETY: `self.0` is a non-null object this wrapper owns exactly once.
-        unsafe { CFRelease(self.0) };
-    }
-}
-
-fn string(text: &str) -> Option<Owned> {
-    // SAFETY: the pointer and length describe `text`, which outlives the call.
-    Owned::new(unsafe {
-        CFStringCreateWithBytes(
-            std::ptr::null(),
-            text.as_ptr(),
-            text.len() as CFIndex,
-            CF_STRING_ENCODING_UTF8,
-            0,
-        )
-    })
-}
-
-fn data(bytes: &[u8]) -> Option<Owned> {
-    // SAFETY: the pointer and length describe `bytes`, which outlives the call.
-    Owned::new(unsafe { CFDataCreate(std::ptr::null(), bytes.as_ptr(), bytes.len() as CFIndex) })
-}
-
-/// A dictionary of borrowed keys to borrowed values (both stay alive for the call).
-fn dictionary(pairs: &[(CFTypeRef, CFTypeRef)]) -> Option<Owned> {
-    let keys: Vec<CFTypeRef> = pairs.iter().map(|(key, _)| *key).collect();
-    let values: Vec<CFTypeRef> = pairs.iter().map(|(_, value)| *value).collect();
-    // SAFETY: the arrays hold `pairs.len()` valid CF objects; the standard CFType
-    // callbacks retain them, so the dictionary owns its own references.
-    Owned::new(unsafe {
-        CFDictionaryCreate(
-            std::ptr::null(),
-            keys.as_ptr(),
-            values.as_ptr(),
-            pairs.len() as CFIndex,
-            &raw const kCFTypeDictionaryKeyCallBacks,
-            &raw const kCFTypeDictionaryValueCallBacks,
-        )
-    })
-}
-
-fn string_from(raw: CFTypeRef) -> Option<String> {
-    // SAFETY: `raw` is a CFString the caller got from Core Foundation; the buffer is
-    // sized for the worst case of four bytes per UTF-16 unit.
-    unsafe {
-        let length = CFStringGetLength(raw);
-        let capacity = (length as usize).saturating_mul(4).max(1);
-        let mut buffer = vec![0u8; capacity];
-        let mut used: CFIndex = 0;
-        let converted = CFStringGetBytes(
-            raw,
-            0,
-            length,
-            CF_STRING_ENCODING_UTF8,
-            0,
-            0,
-            buffer.as_mut_ptr(),
-            capacity as CFIndex,
-            &mut used,
-        );
-        (converted == length).then(|| {
-            buffer.truncate(used as usize);
-            String::from_utf8_lossy(&buffer).into_owned()
-        })
-    }
-}
-
-/// The `keychain-access-groups` entitlement of this process, if it has one.
+/// The shared group out of this process's `keychain-access-groups` entitlement, if it has one.
 fn access_group() -> Option<String> {
-    // SAFETY: standard CF ownership: both the task and the copied value are +1 and are
-    // wrapped to be released; array elements are borrowed while the array lives.
-    unsafe {
-        let task = Owned::new(SecTaskCreateFromSelf(std::ptr::null()))?;
-        let entitlement = string("keychain-access-groups")?;
-        let value = Owned::new(SecTaskCopyValueForEntitlement(
-            task.as_raw(),
-            entitlement.as_raw(),
-            std::ptr::null_mut(),
-        ))?;
-        let count = CFArrayGetCount(value.as_raw());
-        let groups: Vec<String> = (0..count)
-            .filter_map(|index| string_from(CFArrayGetValueAtIndex(value.as_raw(), index)))
-            .collect();
-        shared_access_group(&groups).map(str::to_owned)
+    match read_self("keychain-access-groups")? {
+        EntitlementValue::List(groups) => shared_access_group(&groups).map(str::to_owned),
+        EntitlementValue::Text(_) => None,
     }
 }
 
-/// The attributes that identify an endpoint's item. Reads never prompt.
+/// What a lookup is to give back.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Wanted {
+    /// The secret itself.
+    Value,
+    /// That the item is there, without its secret.
+    Attributes,
+}
+
+/// The attributes that identify an item.
 struct Query {
     service: Owned,
     account: Owned,
@@ -210,95 +68,88 @@ struct Query {
 
 impl Query {
     fn new(scope: Scope, account: &str) -> Option<Self> {
+        let group = scope.shared_group.then(access_group).flatten();
+        Self::in_group(scope.service, account, group.as_deref())
+    }
+
+    fn in_group(service: &str, account: &str, group: Option<&str>) -> Option<Self> {
         Some(Self {
-            service: string(scope.service)?,
+            service: string(service)?,
             account: string(account)?,
-            group: if scope.shared_group {
-                access_group().and_then(|group| string(&group))
-            } else {
-                None
-            },
+            group: group.and_then(string),
         })
     }
 
     /// Identity attributes, plus `extra` pairs, as a dictionary.
-    fn dictionary(&self, extra: &[(CFTypeRef, CFTypeRef)]) -> Option<Owned> {
+    fn dictionary(&self, extra: &[(Borrowed<'_>, Borrowed<'_>)]) -> Option<Owned> {
         // SAFETY: reading the framework's constant keys/values.
         let mut pairs = unsafe {
             vec![
-                (kSecClass, kSecClassGenericPassword),
-                (kSecAttrService, self.service.as_raw()),
-                (kSecAttrAccount, self.account.as_raw()),
+                (
+                    Borrowed::constant(kSecClass),
+                    Borrowed::constant(kSecClassGenericPassword),
+                ),
+                (Borrowed::constant(kSecAttrService), self.service.borrow()),
+                (Borrowed::constant(kSecAttrAccount), self.account.borrow()),
             ]
         };
         if let Some(group) = &self.group {
             // SAFETY: as above.
-            pairs.push((unsafe { kSecAttrAccessGroup }, group.as_raw()));
+            let key = unsafe { Borrowed::constant(kSecAttrAccessGroup) };
+            pairs.push((key, group.borrow()));
         }
         pairs.extend_from_slice(extra);
         dictionary(&pairs)
     }
+
+    /// The query that looks the item up. It always fails rather than ask the user for access.
+    fn lookup(&self, wanted: Wanted) -> Option<Owned> {
+        // SAFETY: constants from the framework.
+        unsafe {
+            let wanted = match wanted {
+                Wanted::Value => kSecReturnData,
+                Wanted::Attributes => kSecReturnAttributes,
+            };
+            self.dictionary(&[
+                (Borrowed::constant(wanted), yes()),
+                (
+                    Borrowed::constant(kSecMatchLimit),
+                    Borrowed::constant(kSecMatchLimitOne),
+                ),
+                (
+                    Borrowed::constant(kSecUseAuthenticationUI),
+                    Borrowed::constant(kSecUseAuthenticationUIFail),
+                ),
+            ])
+        }
+    }
+}
+
+/// Runs a lookup: its status, and what it found.
+fn copy_matching(query: &Owned) -> (OSStatus, Option<Owned>) {
+    let mut result: CFTypeRef = std::ptr::null();
+    // SAFETY: `query` is a valid query; `result` receives an object that is ours, or stays NULL.
+    unsafe {
+        let status = SecItemCopyMatching(query.as_raw(), &mut result);
+        (status, Owned::new(result))
+    }
 }
 
 pub fn read(scope: Scope, account: &str) -> Option<String> {
-    let query = Query::new(scope, account)?;
-    // SAFETY: constants from the framework.
-    let (return_data, limit_one, ui_key, ui_fail, yes) = unsafe {
-        (
-            kSecReturnData,
-            kSecMatchLimitOne,
-            kSecUseAuthenticationUI,
-            kSecUseAuthenticationUIFail,
-            kCFBooleanTrue,
-        )
-    };
-    let dict = query.dictionary(&[
-        (return_data, yes),
-        // SAFETY: constant from the framework.
-        (unsafe { kSecMatchLimit }, limit_one),
-        (ui_key, ui_fail),
-    ])?;
-    let mut result: CFTypeRef = std::ptr::null();
-    // SAFETY: `dict` is a valid query; `result` receives a +1 CFData on success.
-    let status = unsafe { SecItemCopyMatching(dict.as_raw(), &mut result) };
+    let query = Query::new(scope, account)?.lookup(Wanted::Value)?;
+    let (status, found) = copy_matching(&query);
     if status != ERR_SEC_SUCCESS {
         return None;
     }
-    let bytes = Owned::new(result)?;
-    // SAFETY: `bytes` is a CFData; the pointer is valid for `length` bytes while it lives.
-    let value = unsafe {
-        let length = CFDataGetLength(bytes.as_raw()).max(0) as usize;
-        std::slice::from_raw_parts(CFDataGetBytePtr(bytes.as_raw()), length).to_vec()
-    };
-    String::from_utf8(value).ok()
+    String::from_utf8(found?.bytes()?).ok()
 }
 
 pub fn exists(scope: Scope, account: &str) -> bool {
-    let Some(query) = Query::new(scope, account) else {
+    let Some(query) = Query::new(scope, account).and_then(|query| query.lookup(Wanted::Attributes))
+    else {
         return false;
     };
-    // SAFETY: constants from the framework.
-    let (return_attributes, limit, limit_one, ui_key, ui_fail, yes) = unsafe {
-        (
-            kSecReturnAttributes,
-            kSecMatchLimit,
-            kSecMatchLimitOne,
-            kSecUseAuthenticationUI,
-            kSecUseAuthenticationUIFail,
-            kCFBooleanTrue,
-        )
-    };
-    let Some(dict) = query.dictionary(&[
-        (return_attributes, yes),
-        (limit, limit_one),
-        (ui_key, ui_fail),
-    ]) else {
-        return false;
-    };
-    let mut result: CFTypeRef = std::ptr::null();
-    // SAFETY: as in `read`.
-    let status = unsafe { SecItemCopyMatching(dict.as_raw(), &mut result) };
-    drop(Owned::new(result));
+    let (status, _) = copy_matching(&query);
     // An item that exists but would need to prompt still exists.
     status == ERR_SEC_SUCCESS || status == ERR_SEC_INTERACTION_NOT_ALLOWED
 }
@@ -308,13 +159,13 @@ pub fn write(scope: Scope, account: &str, secret: &str) -> Result<(), SecretStor
     let query = Query::new(scope, account).ok_or_else(|| fail("Keychain unavailable"))?;
     let value = data(secret.as_bytes()).ok_or_else(|| fail("Keychain unavailable"))?;
     // SAFETY: constant from the framework.
-    let value_key = unsafe { kSecValueData };
+    let value_key = unsafe { Borrowed::constant(kSecValueData) };
 
     let key = query
         .dictionary(&[])
         .ok_or_else(|| fail("Keychain unavailable"))?;
     let update =
-        dictionary(&[(value_key, value.as_raw())]).ok_or_else(|| fail("Keychain unavailable"))?;
+        dictionary(&[(value_key, value.borrow())]).ok_or_else(|| fail("Keychain unavailable"))?;
     // SAFETY: both dictionaries are valid for the call.
     let status = unsafe { SecItemUpdate(key.as_raw(), update.as_raw()) };
     if status == ERR_SEC_SUCCESS {
@@ -324,7 +175,7 @@ pub fn write(scope: Scope, account: &str, secret: &str) -> Result<(), SecretStor
         return Err(SecretStoreError(format!("Keychain error {status}")));
     }
     let item = query
-        .dictionary(&[(value_key, value.as_raw())])
+        .dictionary(&[(value_key, value.borrow())])
         .ok_or_else(|| fail("Keychain unavailable"))?;
     // SAFETY: `item` is a valid attribute dictionary; no result is requested.
     let added = unsafe { SecItemAdd(item.as_raw(), std::ptr::null_mut()) };
@@ -355,26 +206,78 @@ pub fn delete(scope: Scope, account: &str) -> Result<(), SecretStoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::system::core_foundation::dictionary_holds;
 
+    /// The whole of what identifies an item and of how it is looked up. Building a query reaches
+    /// no Keychain. A lookup without "fail rather than ask" would raise a dialog, in the alert
+    /// helper with nobody to answer it.
     #[test]
-    fn a_null_result_is_never_released() {
-        // Before the fix this aborted the process with "CFRelease() called with NULL".
-        assert!(Owned::new(std::ptr::null()).is_none());
-        // An entitlement the process does not have reads as none, without crashing.
-        // SAFETY: as in `access_group`.
-        let missing = unsafe {
-            let task = Owned::new(SecTaskCreateFromSelf(std::ptr::null()));
-            let key = string("com.degenview.test.no-such-entitlement");
-            match (task, key) {
-                (Some(task), Some(key)) => Owned::new(SecTaskCopyValueForEntitlement(
-                    task.as_raw(),
-                    key.as_raw(),
-                    std::ptr::null_mut(),
-                )),
-                _ => None,
+    fn a_lookup_names_the_item_and_never_asks_the_user() {
+        // SAFETY: constants from the framework.
+        let constant = |raw| unsafe { Borrowed::constant(raw) };
+        let (service, account) = (string("a.service").unwrap(), string("an-account").unwrap());
+        let group = string("TEAMID.a.group").unwrap();
+        for (wanted, in_group) in [
+            (Wanted::Value, true),
+            (Wanted::Value, false),
+            (Wanted::Attributes, true),
+            (Wanted::Attributes, false),
+        ] {
+            let query = Query::in_group(
+                "a.service",
+                "an-account",
+                in_group.then_some("TEAMID.a.group"),
+            )
+            .unwrap();
+            // SAFETY: as above.
+            let mut expected = unsafe {
+                vec![
+                    (constant(kSecClass), constant(kSecClassGenericPassword)),
+                    (constant(kSecAttrService), service.borrow()),
+                    (constant(kSecAttrAccount), account.borrow()),
+                ]
+            };
+            if in_group {
+                // SAFETY: as above.
+                expected.push((constant(unsafe { kSecAttrAccessGroup }), group.borrow()));
             }
+            let identity = query.dictionary(&[]).unwrap();
+            let all = |count: usize| (count, vec![true; count]);
+            assert_eq!(dictionary_holds(&identity, &expected), all(expected.len()));
+            // SAFETY: as above.
+            expected.extend(unsafe {
+                [
+                    (
+                        constant(match wanted {
+                            Wanted::Value => kSecReturnData,
+                            Wanted::Attributes => kSecReturnAttributes,
+                        }),
+                        yes(),
+                    ),
+                    (constant(kSecMatchLimit), constant(kSecMatchLimitOne)),
+                    (
+                        constant(kSecUseAuthenticationUI),
+                        constant(kSecUseAuthenticationUIFail),
+                    ),
+                ]
+            });
+            let lookup = query.lookup(wanted).unwrap();
+            assert_eq!(
+                dictionary_holds(&lookup, &expected),
+                all(expected.len()),
+                "{wanted:?}, in a group: {in_group}"
+            );
+        }
+    }
+
+    /// A test binary carries no entitlement, so even a shared scope names no group.
+    #[test]
+    fn without_the_entitlement_no_group_is_named() {
+        let scope = Scope {
+            service: "a.service",
+            shared_group: true,
         };
-        assert!(missing.is_none());
+        assert!(Query::new(scope, "an-account").unwrap().group.is_none());
     }
 
     /// A round trip through the real Keychain, for a human to run once after changing the
