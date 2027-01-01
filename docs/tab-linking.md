@@ -113,9 +113,10 @@ button), and the glyphs are the app's own set. It is 332 pt wide to fit the cont
 - The model, hub, persistence, the workspace's apply and probation, the viewport path through real
   pointer events (`ui/chart/card/tab_link_tests.rs`: two tabs, the four combinations of the
   switches, different intervals, a chart that has no bars yet, no echo) and the menu section's
-  clicks (`the_tab_menu_ends_with_the_tab_linking_section`) are covered by tests. `render_grid`'s
-  own wiring of the same calls (`follow_sync` on the focused chart, `link_change` into the
-  outbox) is covered only by review and by driving the app. The menu was drawn headlessly in both
+  clicks (`the_tab_menu_ends_with_the_tab_linking_section`) are covered by tests. The
+  grid's own wiring of the same calls (`workspace/grid/navigation.rs`: `link_change` of the focused
+  chart into the outbox) is covered by `workspace/grid/card_tests.rs`; its `follow_sync` from the
+  group's hub only by review and by driving the app. The menu was drawn headlessly in both
   themes (`gallery_of_the_tab_menu`, `gallery_of_the_tab_linking`) and looked at.
 - **Not run in the real app** in a first pass of this document; see the end of the PR for what was
   driven by hand. Not verified at all: several physical monitors, Retina and non-Retina side by

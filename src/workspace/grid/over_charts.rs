@@ -58,6 +58,19 @@ impl ChartWorkspace {
         egui::Id::unique(("typing-over-charts", self.id))
     }
 
+    /// Ends a frame of the grid: an Esc that nothing in it took is the charts' own.
+    pub(super) fn answer_escape(&mut self, ctx: &egui::Context) {
+        if ui::kit::focus::escape_uncovered(ctx)
+            && !self.replay.is_choosing_date()
+            && !self.context_menu_open()
+            && !self.sheet_over_charts()
+            // A question about drawings takes the key itself.
+            && !self.tools.has_dialog()
+        {
+            self.escape_over_charts(ctx);
+        }
+    }
+
     /// One press of Esc that no drawing or menu took lets go of one thing, the one taken up last:
     /// a pick of bars, a tool in hand, a script's setup, then the cursor mode or the selection.
     pub(in crate::workspace) fn escape_over_charts(&mut self, ctx: &egui::Context) {

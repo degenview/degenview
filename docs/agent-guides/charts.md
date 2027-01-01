@@ -74,7 +74,7 @@ with what is known of their arrival.
 ## The header over the plot
 
 - Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it
-  after the body in `workspace/grid/mod.rs`, via `ChartCard::set_top_inset`. It is one row
+  after the body in `workspace/grid/market.rs`, via `ChartCard::set_top_inset`. It is one row
   (`ChartCard::header_height`), two where the change wraps under the title or a CoinMarketCap index
   series writes its value there. A "Latest" gauge card (`card::body::draws_gauge`) writes its
   reading itself, in the plot below the header (`ChartCard::paint_gauge`), so its header does not.
