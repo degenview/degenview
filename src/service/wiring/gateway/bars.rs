@@ -14,11 +14,11 @@ use degenview_market_core::market::session::SessionMode;
 use ibapi::contracts::{Contract, SecurityType};
 use ibapi::market_data::TradingHours;
 use ibapi::market_data::historical::{
-    BarSize, BarTimestamp, HistoricalDataFrame, ToDuration, WhatToShow,
+    BarSize, BarTimestamp, Duration as HistoryDuration, HistoricalDataFrame, ToDuration, WhatToShow,
 };
 use ibapi::subscriptions::SubscriptionItem;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use time::OffsetDateTime;
@@ -43,7 +43,8 @@ const KEPT_IDLE: Duration = Duration::from_secs(150);
 /// program updates one every five seconds, traded or not; without real-time permission it sends
 /// the first bars and then nothing, not even an error.
 const QUIET: Duration = Duration::from_secs(60);
-/// The most requests kept at once: the program limits what a connection streams.
+/// Six primary feeds and up to six companion EARLY feeds. Opening overnight
+/// charts must not halve the number of charts that can stay subscribed.
 const KEPT: usize = 6;
 
 /// When a kept request that says nothing is given up on.
@@ -132,8 +133,9 @@ pub(super) type LiveKey = (String, Timeframe, Feed);
 /// The newest bars of one chart, current while a thread reads the program's updates into them.
 pub(super) struct Live {
     bars: std::sync::Mutex<BTreeMap<i64, Bar>>,
-    /// How many bars the first answer held at most: a chart asking for more asks again.
-    held: AtomicUsize,
+    /// Counts are rounded to whole days or years on the wire.
+    held: usize,
+    span: HistoryDuration,
     touched: std::sync::Mutex<Instant>,
     /// Time the successful history request started, before any network wait.
     requested_ms: i64,
@@ -148,8 +150,8 @@ impl Live {
         *lock(&self.touched) = Instant::now();
     }
 
-    fn usable_for(&self, count: usize) -> bool {
-        !self.stopped.load(Ordering::Relaxed) && self.held.load(Ordering::Relaxed) >= count
+    fn usable_for(&self, count: usize, span: HistoryDuration) -> bool {
+        !self.stopped.load(Ordering::Relaxed) && (self.held >= count || self.span == span)
     }
 
     fn newest(&self, request: &BarsRequest<'_>, feed: Feed) -> Vec<Bar> {
@@ -250,7 +252,7 @@ fn bar_size(length: Timeframe) -> Result<BarSize, Error> {
 
 /// How far back the program is asked for `count` bars: whole days, with two to spare for the
 /// holidays and half days that hold fewer.
-fn duration(length: Timeframe, count: usize) -> ibapi::market_data::historical::Duration {
+fn duration(length: Timeframe, count: usize) -> HistoryDuration {
     if length == Timeframe::DAY_1 {
         // Calendar days: five of every seven are sessions.
         let days = count * 7 / 5 + 7;
@@ -277,7 +279,9 @@ fn reach(ticker: &str, count: usize) -> usize {
 /// A latest EARLY request can legitimately have no history. Keep retries
 /// separate from live slots and from dated pages. Only callers asking for
 /// the same series wait on one another while a subscription is opening.
-type EarlySlot = Arc<Mutex<Option<Miss>>>;
+// Serialize opens per series, but only back off the duration that had no
+// data. A longer window can include older trades in a thin market.
+type EarlySlot = Arc<Mutex<HashMap<HistoryDuration, Miss>>>;
 
 #[derive(Default)]
 pub(super) struct EarlyRequests(Mutex<HashMap<(String, Timeframe), EarlySlot>>);
@@ -307,10 +311,12 @@ impl EarlyRequests {
         slots.retain(|_, slot| {
             // Only inspect idle slots. A caller may be reconnecting while
             // holding its own slot, and reconnecting clears the map.
-            Arc::strong_count(slot) > 1
-                || lock(slot)
-                    .as_ref()
-                    .is_some_and(|miss| now - miss.at < 600_000)
+            if Arc::strong_count(slot) > 1 {
+                return true;
+            }
+            let mut misses = lock(slot);
+            misses.retain(|_, miss| now - miss.at < 600_000);
+            !misses.is_empty()
         });
         slots
             .entry((request.ticker.to_owned(), request.length))
@@ -329,11 +335,12 @@ fn newest(
     let now = gateway.patience.now_ms;
     let slot = (feed == Feed::Early).then(|| gateway.early.slot(request, now()));
     let retry = slot.as_ref().map(|s| lock(s));
+    let span = duration(request.length, reach(request.ticker, request.count.max(1)));
     let live_key = (request.ticker.to_owned(), request.length, feed);
     let held = lock(&gateway.live)
         .get(&live_key)
         .cloned()
-        .filter(|live| live.usable_for(request.count));
+        .filter(|live| live.usable_for(request.count, span));
     if let Some(live) = &held {
         live.touch();
         if !gateway.patience.lost(live, feed) {
@@ -346,23 +353,23 @@ fn newest(
             .unwrap_or_default()
     };
     if let Some(state) = &retry
-        && state.as_ref().is_some_and(|miss| miss.blocks(now()))
+        && state.get(&span).is_some_and(|miss| miss.blocks(now()))
     {
         return Ok(cached());
     }
-    match ask(gateway, request, size, contract, live_key) {
+    match ask(gateway, request, size, contract, live_key, span) {
         Ok(rows) => {
             if let Some(mut state) = retry {
-                *state = None;
+                state.remove(&span);
             }
             Ok(rows)
         }
         Err(error) if error.is_no_data() && feed == Feed::Early => {
             if let Some(mut state) = retry {
                 let wait_ms = state
-                    .as_ref()
+                    .get(&span)
                     .map_or(60_000, |miss| (miss.wait_ms * 2).min(300_000));
-                *state = Some(Miss { at: now(), wait_ms });
+                state.insert(span, Miss { at: now(), wait_ms });
             }
             Ok(cached())
         }
@@ -385,15 +392,15 @@ fn ask(
     size: BarSize,
     contract: &Contract,
     live_key: LiveKey,
+    span: HistoryDuration,
 ) -> Result<Vec<Bar>, Error> {
     gateway.wait_for_history_turn();
     let feed = live_key.2;
-    let wanted = request.count.max(1);
     let requested_ms = (gateway.patience.now_ms)();
     let subscription = gateway.call(|client| {
         client
             .historical_data(contract, size)
-            .duration(duration(request.length, reach(request.ticker, wanted)))
+            .duration(span)
             .what_to_show(WhatToShow::Trades)
             .trading_hours(feed.hours())
             .subscribe_with_updates()
@@ -421,7 +428,8 @@ fn ask(
         bars: std::sync::Mutex::new(BTreeMap::new()),
         requested_ms,
         streamed: AtomicBool::new(false),
-        held: AtomicUsize::new(wanted),
+        held: request.count,
+        span,
         touched: std::sync::Mutex::new(Instant::now()),
         heard: std::sync::Mutex::new(Instant::now()),
         stopped: AtomicBool::new(false),
@@ -446,9 +454,12 @@ fn keep(
         if let Some(old) = kept.remove(&live_key) {
             old.stopped.store(true, Ordering::Relaxed);
         }
-        while kept.len() >= KEPT {
+        let companion = live_key.2 == Feed::Early;
+        let same_pool = |key: &LiveKey| (key.2 == Feed::Early) == companion;
+        while kept.keys().filter(|key| same_pool(key)).count() >= KEPT {
             let Some(oldest) = kept
                 .iter()
+                .filter(|(key, _)| same_pool(key))
                 .min_by_key(|(_, held)| *lock(&held.touched))
                 .map(|(key, _)| key.clone())
             else {

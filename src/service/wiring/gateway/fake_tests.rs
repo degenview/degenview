@@ -837,3 +837,60 @@ fn early_no_data_preserves_smart_and_backs_off_until_recovery() {
     poll(185);
     assert_eq!(early_calls(), 3);
 }
+
+#[test]
+fn an_empty_early_tail_does_not_hide_older_trades() {
+    let (fake, gateway) = rig();
+    let evening = AFTER_CLOSE + 210 * 60;
+    fake.set_now(evening + 310);
+    let short = BarsRequest {
+        session: SessionMode::Hours24,
+        ..newest("AAPL", Timeframe::MINUTE_5, 10)
+    };
+    fake.options().no_early_data = true;
+    gateway.bars(&short).unwrap();
+    fake.options().no_early_data = false;
+    // Another count asking the same three days should stay backed off.
+    gateway.bars(&BarsRequest { count: 12, ..short }).unwrap();
+    let early_calls = || {
+        fake.requests_of("historical")
+            .iter()
+            .filter(|r| r.detail.ends_with("EARLY"))
+            .count()
+    };
+    assert_eq!(early_calls(), 1);
+    assert_eq!(
+        fake.requests_of("historical").len(),
+        2,
+        "same SMART duration"
+    );
+    let wider = gateway
+        .bars(&BarsRequest {
+            count: 500,
+            ..short
+        })
+        .unwrap();
+    assert_eq!(early_calls(), 2);
+    assert!(
+        wider
+            .iter()
+            .any(|bar| start_ms(bar) == (evening - 86_400) * 1000)
+    );
+}
+
+#[test]
+fn four_around_the_clock_charts_keep_both_feeds_across_refreshes() {
+    let (fake, gateway) = rig();
+    for _ in 0..2 {
+        for symbol in ["AAPL", "MSFT", "SPY", "BRK B"] {
+            let bars = gateway
+                .bars(&BarsRequest {
+                    session: SessionMode::Hours24,
+                    ..newest(symbol, Timeframe::MINUTE_5, 10)
+                })
+                .unwrap();
+            assert!(!bars.is_empty());
+        }
+        assert_eq!(fake.requests_of("historical").len(), 8);
+    }
+}

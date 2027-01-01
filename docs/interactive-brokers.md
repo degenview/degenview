@@ -98,8 +98,9 @@ to the program that is its local symbol with the root padded to six (`bars::cont
   than 6 per contract in 2 s, and 60 small-bar requests in 10 minutes).
 - The newest bars of a chart come from **one `keepUpToDate` request per symbol, feed and bar size**
   (`bars::Live`): the first ask sends it and waits for the bars; later asks (the chart refreshes every
-  5 s) are served from what it streamed since. At most 6 are kept, each dropped after 150 s unasked;
-  asking for more bars than it holds replaces it.
+  5 s) are served from what it streamed since. Up to six primary subscriptions and six
+  EARLY companions are kept, each dropped after 150 s unasked. A larger request reuses
+  the subscription if both counts translate to the same duration.
 - TWS updates a kept request every 5 s while its market trades. Without real-time permission it
   sends the first bars and then nothing, with no error, so a request that has been silent for 60 s
   while that feed is open is replaced (`bars::Patience`). History has no entitlement flag of its
@@ -108,7 +109,8 @@ to the program that is its local symbol with the root padded to six (`bars::cont
   if the last successful request could still have held a partial bar. Each feed follows
   its own calendar, including early closes.
 - An EARLY latest request that returns no data keeps SMART bars available. Calls for the same
-  ticker and bar size share one attempt. Wait a minute before retrying, then double the wait
+  ticker, bar size and history duration share one attempt. A longer window can still
+  find older trades. Wait a minute before retrying, then double the wait
   up to five minutes. The next EARLY open can shorten the wait after the 15-second pacing
   window. Success and reconnection clear the backoff. Dated pages are independent.
 - Older pages are one request per feed, `ending` where the chart's oldest bar begins.
