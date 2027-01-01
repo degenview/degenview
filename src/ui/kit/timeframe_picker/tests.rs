@@ -1,7 +1,7 @@
 use super::grid::{COLUMNS, Grid, Step, title};
 use super::state::{State, Typed};
 use super::*;
-use crate::store::timeframe_picker::TimeframeEdit;
+use crate::model::picker::timeframe::TimeframeEdit;
 use degenview_market_core::{Section, TimeUnit, TimeframeParseError};
 use eframe::egui::accesskit::{Action, ActionRequest, NodeId, TreeId};
 use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, pos2};

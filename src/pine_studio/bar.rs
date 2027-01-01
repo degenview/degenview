@@ -8,7 +8,7 @@ use super::PineStudio;
 use super::commands::Cmd;
 use super::preview::{self, BacktestRange};
 use crate::i18n::tr;
-use crate::store::timeframe_picker::TimeframeEdit;
+use crate::model::picker::timeframe::TimeframeEdit;
 use crate::ui::icons::Icon;
 use crate::ui::kit::bar::{self, Button, Item};
 use crate::ui::kit::timeframe_picker::{self, TimeframePick};

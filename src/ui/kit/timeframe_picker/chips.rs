@@ -5,7 +5,7 @@ use super::grid::{COLUMNS, title};
 use super::state::State;
 use super::{Body, CHIP_GAP, TimeframePick, chip_menu};
 use crate::model::labels;
-use crate::store::timeframe_picker::TimeframeEdit;
+use crate::model::picker::timeframe::TimeframeEdit;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{
     ChipMark, HEADING_INSET, SEMIBOLD, StarredChip, galley, size, tile_chip_starred,

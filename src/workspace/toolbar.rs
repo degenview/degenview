@@ -6,7 +6,7 @@ use super::{ChartWorkspace, WorkspaceAction};
 use crate::host::tradingview::Start;
 use crate::i18n::tr;
 use crate::model::ChartType;
-use crate::store::timeframe_picker::TimeframeEdit;
+use crate::model::picker::timeframe::TimeframeEdit;
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::grid::menu::{GridMenu, Linking};
 use crate::ui::workspace::layout_prompts::NamePrompt;
@@ -277,7 +277,7 @@ mod tests {
 
     #[test]
     fn the_picker_edits_the_shared_lists() {
-        use crate::store::timeframe_picker::TimeframeEdit;
+        use crate::model::picker::timeframe::TimeframeEdit;
         use degenview_market_core::{TimeUnit, Timeframe};
         let workspace = empty_workspace(1);
         let custom = Timeframe::new(22, TimeUnit::Minute).unwrap();

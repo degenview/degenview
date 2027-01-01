@@ -23,6 +23,7 @@ pub mod news;
 pub mod overlay;
 pub mod paper;
 pub mod pattern;
+pub mod picker;
 pub mod pine;
 pub mod portfolio;
 pub mod session_stats;

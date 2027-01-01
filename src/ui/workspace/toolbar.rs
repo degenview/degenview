@@ -6,8 +6,8 @@
 //! chart settings act on the focused chart.
 
 use crate::i18n::tr;
+use crate::model::picker::timeframe::TimeframeEdit;
 use crate::model::{ChartSyncSettings, ChartType};
-use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::chart::type_menu;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::bar::{self, Glyph};
