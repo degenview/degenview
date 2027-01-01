@@ -10,7 +10,7 @@ const HOUR: i64 = 3_600_000;
 /// runs them, so a test can change the world between a request and its answer.
 #[derive(Default)]
 struct Fake {
-    jobs: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
+    jobs: Mutex<Vec<Job>>,
     calls: Mutex<Vec<String>>,
     answers: Mutex<HashMap<String, Result<Vec<Kline>, ProviderError>>>,
     pages: Mutex<HashMap<String, Vec<Kline>>>,
@@ -41,7 +41,7 @@ impl Fake {
 }
 
 impl OverlayBackend for Fake {
-    fn submit(&self, _: DataSource, _: &str, job: Box<dyn FnOnce() + Send>) {
+    fn submit(&self, _: DataSource, _: &str, job: Job) {
         self.jobs.lock().unwrap().push(job);
     }
 
@@ -845,7 +845,7 @@ fn hours(hub: &OverlayHub) -> Vec<i64> {
 fn a_page_asked_on_another_feed_is_not_put_before_the_candles() {
     let (mut hub, fake, now) = paging_hub();
     for series in hub.series.values_mut() {
-        series.older_feed = u64::MAX;
+        series.load.page_is_of_another_feed();
     }
     fake.run_jobs();
     hub.poll(&egui::Context::default(), now);
@@ -858,8 +858,8 @@ fn a_page_asked_on_another_feed_is_not_put_before_the_candles() {
 fn an_overlay_still_paging_is_refreshed_after_the_feed_moved() {
     let (mut hub, fake, now) = paging_hub();
     for series in hub.series.values_mut() {
-        series.older_feed = u64::MAX;
-        series.candles_feed = Some(u64::MAX);
+        series.load.page_is_of_another_feed();
+        series.load.hold_another_feed();
     }
     fake.run_jobs();
     hub.poll(&egui::Context::default(), now);
@@ -878,7 +878,7 @@ fn an_overlay_of_another_feed_keeps_nothing_of_the_one_held() {
     hub.poll(&egui::Context::default(), now);
     assert_eq!(hours(&hub).first(), Some(&2));
     for series in hub.series.values_mut() {
-        series.candles_feed = Some(u64::MAX);
+        series.load.hold_another_feed();
     }
     // No page is asked while the candles held are of a feed no longer served.
     hub.poll(&egui::Context::default(), now);
