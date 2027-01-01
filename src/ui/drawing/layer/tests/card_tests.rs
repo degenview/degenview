@@ -4,7 +4,7 @@
 use super::*;
 use crate::model::annotation::link_card::{CARD_SIZE_RANGE, DEFAULT_CARD_SIZE, Link, LinkCard};
 use crate::ui::LinkRequest;
-use menu::Action;
+use actions::Action;
 
 fn card_of(rig: &Rig) -> (Anchor, LinkCard) {
     match rig.last().geometry() {
@@ -225,7 +225,7 @@ fn the_preview_chip_is_offered_only_while_the_card_has_no_preview() {
     use crate::model::annotation::link_card::LinkMeta;
     let (mut rig, _) = placed_card(Tool::Post);
     let labels = |rig: &Rig| -> Vec<&'static str> {
-        menu::link_chips(&rig.drawings[0])
+        toolbar::link_chips(&rig.drawings[0])
             .into_iter()
             .map(|(label, _)| label)
             .collect()

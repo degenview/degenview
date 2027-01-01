@@ -7,10 +7,10 @@ use crate::model::{CursorMode, DrawingStyle, PriceFormat, Visibility, Visibility
 use crate::ui::chart::card::PriceScale;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::render::TimeIndex;
+use actions::Action;
 use degenview_market_core::Kline;
 use edit::BoxHandle;
 use eframe::egui::{Color32, Event, Key, Modifiers, RawInput, Sense, pos2, vec2};
-use menu::Action;
 
 mod card_tests;
 mod erase_tests;

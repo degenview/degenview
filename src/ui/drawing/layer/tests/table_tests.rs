@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::model::annotation::table::{DEFAULT_COLUMN_WIDTH, DEFAULT_ROW_HEIGHT, TableData};
-use menu::TableOp;
+use actions::TableOp;
 
 fn table_of(rig: &Rig) -> TableData {
     match rig.last().geometry() {

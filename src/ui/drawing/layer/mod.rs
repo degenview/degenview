@@ -7,6 +7,7 @@
 //! gesture); its [`Caps`](crate::model::Caps) say which style controls it has. Nothing below
 //! branches on the tool for pointer handling.
 
+mod actions;
 mod arrow_shapes;
 mod content;
 mod draw;
@@ -42,6 +43,7 @@ mod pick;
 mod projection;
 mod shape;
 mod snap;
+mod style_controls;
 mod table_shapes;
 #[cfg(test)]
 mod tests;
@@ -49,6 +51,7 @@ mod text;
 mod text_edit;
 #[cfg(test)]
 mod text_gap_tests;
+mod toolbar;
 mod volume_shapes;
 
 use super::geometry as geo;
@@ -67,7 +70,6 @@ use degenview_market_core::Timeframe;
 use degenview_market_core::market::bucket::Grid;
 use edit::Part;
 use eframe::egui::{self, CursorIcon, PointerButton, Pos2, Rect, Response};
-pub(in crate::ui) use menu::toolbar_layer;
 pub(in crate::ui) use paint::Pass;
 use pick::Hit;
 pub(in crate::ui) use projection::Projection;
@@ -77,6 +79,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 pub(in crate::ui) use text::TextMeasure;
+pub(in crate::ui) use toolbar::toolbar_layer;
 
 /// Brush samples closer than this (px) to the previous one are dropped. TradingView takes one every
 /// 2 px (measured 2026-12-05); just under, so that a 2 px move still counts after the trip through
