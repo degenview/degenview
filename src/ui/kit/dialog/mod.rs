@@ -13,7 +13,7 @@
 //! never destroys or approves anything. A held Return or Space answers nothing: each answer takes a
 //! press of its own.
 //!
-//! What opened a dialog can never answer it: the action takes neither a press nor a key until
+//! What opened a dialog can never accept it: the action takes neither a press nor a key until
 //! everything has been let go of for a moment ([`QUIET`]). The second click of a double click lands
 //! where the first one was, which may be on the action, or outside, where it would close the dialog
 //! before it was read.
@@ -142,7 +142,7 @@ struct Opened {
     first: u64,
     /// The last frame it was drawn in: a dialog that was not drawn in the one before is a new one.
     frame: u64,
-    /// Since when nothing is held down.
+    /// Since when nothing was pressed, held or let go of.
     quiet_since: f64,
     ready: bool,
 }
@@ -153,25 +153,28 @@ fn opened_key(id: Id) -> Id {
 }
 
 /// Whether the question `id` has been on the screen and left alone long enough for its action to be
-/// pressed. Every press starts the wait over, so clicking on and on never gets through. Call it once
+/// pressed. Every press starts the wait over, and so does
+/// letting go of it: clicking on and on never gets through, nor does a press that began too early,
+/// however late it ends. Call it once
 /// a frame while the question is drawn. A question drawn without [`show`] asks this too, with an id
 /// that changes when another question takes its place; `id` is of one window ([`kit::sheet::window_id`]),
 /// since each counts its own frames.
 pub(in crate::ui) fn takes_answers(ctx: &egui::Context, id: Id) -> bool {
     let key = opened_key(id);
     let frame = ctx.cumulative_frame_nr();
-    let (now, is_held) = ctx.input(|input| {
+    let (now, is_busy) = ctx.input(|input| {
         let keys = [egui::Key::Enter, egui::Key::Space];
-        let is_held = input.pointer.any_down()
+        let is_busy = input.pointer.any_down()
             || input.pointer.any_pressed()
-            || keys
-                .iter()
-                .any(|key| input.key_down(*key) || input.key_pressed(*key));
-        (input.time, is_held)
+            || input.pointer.any_released()
+            || keys.iter().any(|key| {
+                input.key_down(*key) || input.key_pressed(*key) || input.key_released(*key)
+            });
+        (input.time, is_busy)
     });
     let mut opened = ctx
         .data(|data| data.get_temp::<Opened>(key))
-        .filter(|opened| frame <= opened.frame + 1)
+        .filter(|opened| kit::focus::is_still_up(opened.frame, frame))
         .unwrap_or(Opened {
             first: frame,
             frame,
@@ -182,7 +185,7 @@ pub(in crate::ui) fn takes_answers(ctx: &egui::Context, id: Id) -> bool {
     if !opened.ready {
         // A frame's time is when it began, so the first one's says nothing of when the question could
         // be seen: that frame may have taken long. The wait is counted from the one after it.
-        if is_held || frame <= opened.first + 1 {
+        if is_busy || frame <= opened.first + 1 {
             opened.quiet_since = now;
         }
         let left = opened.quiet_since + QUIET - now;
@@ -215,7 +218,8 @@ pub fn show(
     } else {
         Some(accept_id)
     };
-    let ring = kit::focus::start_on(ctx, id, first.filter(|_| !spec.focus_body));
+    let first = first.filter(|_| !spec.focus_body);
+    let ring = kit::focus::start_on(ctx, id, first);
     ignore_held_presses(ctx);
     // By window: frames are counted for each, and one dialog can be open in two.
     let wait_id = kit::sheet::window_id(ctx, id);
@@ -370,6 +374,15 @@ pub fn show(
     if outcome.is_none() && is_closed {
         outcome = Some(Outcome::Dismissed);
     }
+    // egui takes the focus off a button on a press elsewhere. One that came too early does nothing,
+    // so Return still answers from where the dialog starts.
+    if let Some(first) = first
+        && !is_ready
+        && ctx.input(|input| input.pointer.any_pressed() || input.pointer.any_released())
+        && ctx.memory(|memory| memory.focused().is_none())
+    {
+        ctx.memory_mut(|memory| memory.request_focus(first));
+    }
     if outcome.is_some() {
         // What is asked next under the same id is another question, with a wait of its own.
         ctx.data_mut(|data| data.remove::<Opened>(opened_key(wait_id)));
@@ -461,7 +474,7 @@ fn button(
         id,
         match state {
             State::On => Sense::click(),
-            // It keeps the focus it starts with.
+            // It can hold the focus it starts with.
             State::NotYet => Sense::focusable_noninteractive(),
             State::Off => Sense::hover(),
         },

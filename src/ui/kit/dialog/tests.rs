@@ -257,6 +257,128 @@ fn a_slow_opening_frame_is_not_time_to_read() {
     assert_eq!(rig.click(at, &dialog), Some(Outcome::Accepted));
 }
 
+/// A press that began before the question was ready says nothing when it ends, however late that is:
+/// a stalled window can draw nothing in between.
+#[test]
+fn a_press_from_before_the_wait_was_over_is_no_answer_when_it_ends() {
+    let button = |pressed| Event::PointerButton {
+        pos: Pos2::new(50.0, 50.0),
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    let enter = |pressed| Event::Key {
+        key: Key::Enter,
+        physical_key: Some(Key::Enter),
+        pressed,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    for [down, up] in [[button(true), button(false)], [enter(true), enter(false)]] {
+        let ctx = egui::Context::default();
+        let ready = |time: f64, events: Vec<Event>| {
+            let raw = RawInput {
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let mut ready = false;
+            let mut output = ctx.run_ui(raw, |ui| {
+                ready = takes_answers(ui.ctx(), Id::unique(ID));
+            });
+            output.textures_delta.clear();
+            ready
+        };
+        ready(0.0, Vec::new());
+        ready(0.1, Vec::new());
+        assert!(!ready(0.2, vec![down.clone()]));
+        assert!(!ready(2.0, vec![up]), "{down:?} ends");
+        assert!(ready(2.5, Vec::new()), "left alone since {down:?}");
+    }
+}
+
+/// A click that came too early does nothing, so Return still answers from where the dialog starts.
+#[test]
+fn a_click_that_came_too_early_leaves_the_focus_where_the_dialog_starts() {
+    for (dialog, starts_on, answer) in [
+        (destructive(), "dismiss", Outcome::Dismissed),
+        (spec(), "accept", Outcome::Accepted),
+    ] {
+        let mut rig = Rig::new();
+        rig.settle(&dialog);
+        let at = rig.rect("accept").center();
+        for _ in 0..3 {
+            rig.frame(Vec::new(), None);
+        }
+        rig.frame(Vec::new(), Some(&dialog));
+        assert_eq!(rig.click(at, &dialog), None);
+        rig.settle(&dialog);
+        assert!(rig.focused(starts_on), "still on {starts_on}");
+        assert_eq!(rig.key(Key::Enter, &dialog), Some(answer));
+    }
+}
+
+/// A window closed with a dialog up and opened again counts its frames from zero: the dialog in it is
+/// a new one, which waits and starts on its button.
+#[test]
+fn a_dialog_in_a_window_opened_again_is_a_new_one() {
+    use egui::ViewportId;
+    let dialog = spec();
+    let child = ViewportId::from_hash_of("settings");
+    let accept = Id::unique(ID).with("accept");
+    let ctx = egui::Context::default();
+    // A dialog stands at the same place in every window of one size.
+    let mut rig = Rig::new();
+    rig.settle(&dialog);
+    let at = rig.rect("accept").center();
+    let mut time = 0.0;
+    let mut frame = |window: ViewportId, events: Vec<Event>, is_open: bool| {
+        time += 0.1;
+        let raw = RawInput {
+            viewport_id: window,
+            viewports: std::iter::once((window, egui::ViewportInfo::default())).collect(),
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0))),
+            time: Some(time),
+            events,
+            ..Default::default()
+        };
+        let (mut outcome, mut number, mut is_focused) = (None, 0, false);
+        let mut output = ctx.run_ui(raw, |ui| {
+            number = ui.ctx().cumulative_frame_nr();
+            if is_open {
+                outcome = show(ui.ctx(), Id::unique(ID), &dialog, |_| {});
+            }
+            is_focused = ui.memory(|memory| memory.has_focus(accept));
+        });
+        output.textures_delta.clear();
+        (outcome, number, is_focused)
+    };
+    for _ in 0..40 {
+        frame(child, Vec::new(), true);
+    }
+    // The child window is gone, then opened again.
+    frame(ViewportId::ROOT, Vec::new(), false);
+    assert!(frame(child, Vec::new(), false).1 < 5, "it counts anew");
+    frame(child, vec![Event::PointerMoved(at)], true);
+    for pressed in [true, false] {
+        let event = Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        assert_eq!(frame(child, vec![event], true).0, None, "unread");
+    }
+    for _ in 0..8 {
+        frame(child, Vec::new(), true);
+    }
+    // Once more, with nothing pressed.
+    frame(ViewportId::ROOT, Vec::new(), false);
+    frame(child, Vec::new(), false);
+    let focused = [0; 3].map(|_| frame(child, Vec::new(), true).2);
+    assert_eq!(focused, [false, true, true], "it starts on its action");
+}
+
 /// The same dialog open in two windows of the app, which count their frames apart: each waits for
 /// itself, and neither keeps the other from being answered.
 #[test]

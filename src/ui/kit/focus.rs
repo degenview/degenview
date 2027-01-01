@@ -16,6 +16,13 @@ pub fn left_by_escape(response: &Response) -> bool {
             .input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
 }
 
+/// Whether what was last drawn in frame `last` of this window is still up in `frame`: drawn in this
+/// very frame (egui may run one twice) or the one before. A window closed and opened again under the
+/// same id counts its frames from zero, so a later `last` is not of this window's life.
+pub fn is_still_up(last: u64, frame: u64) -> bool {
+    frame.checked_sub(last).is_some_and(|passed| passed <= 1)
+}
+
 /// Puts the focus on `first` from the frame after a modal opens, and leaves it alone afterwards.
 /// The request repeats until the button has the focus. A modal that was not drawn on the previous
 /// frame is a new one, so call this on every frame it is drawn and on no other.
@@ -33,7 +40,7 @@ pub fn start_on(ctx: &egui::Context, id: Id, first: Option<Id>) -> bool {
     let (last, mut placed, mut keyboard): (u64, bool, bool) = ctx
         .data(|data| data.get_temp(key))
         .unwrap_or((u64::MAX, false, false));
-    let opening = last == u64::MAX || frame > last + 1;
+    let opening = !is_still_up(last, frame);
     if opening {
         (placed, keyboard) = (false, false);
     }
@@ -120,7 +127,7 @@ pub fn note_typing(ctx: &egui::Context, id: Id) {
 /// the very press of Esc, before anything is drawn, so only this says the press ended typing.
 pub fn was_typing(ctx: &egui::Context, id: Id) -> bool {
     let noted: Option<(u64, bool)> = ctx.data(|data| data.get_temp(id.with("typing")));
-    noted.is_some_and(|(frame, typing)| typing && ctx.cumulative_frame_nr() <= frame + 1)
+    noted.is_some_and(|(frame, typing)| typing && is_still_up(frame, ctx.cumulative_frame_nr()))
 }
 
 /// Remembers that the modal `id` was drawn this frame, and whether it was the one on top, for
