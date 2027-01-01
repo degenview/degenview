@@ -5,6 +5,7 @@ pub(super) mod breakpoints;
 pub(super) mod changes;
 pub(super) mod profile;
 
+use super::diff::DiffHunk;
 use super::{FONT_SIZE, GutterRows};
 use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
 use crate::pine_studio::debug::marks::DebugMarks;
@@ -12,6 +13,17 @@ use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::theme;
 use breakpoints::{paint_breakpoint, paint_stop_arrow};
 use eframe::egui::{self, Align2, Rect, Ui};
+
+/// What is open or pointed at in the gutter.
+#[derive(Default)]
+pub(super) struct GutterState {
+    /// The change whose comparison popover is open.
+    pub(super) preview: Option<DiffHunk>,
+    /// The line whose breakpoint menu is open.
+    pub(super) menu_line: Option<usize>,
+    /// The lines the pointer is over in the profile column: the code block to wash.
+    pub(super) profile_hover: Option<(usize, usize)>,
+}
 
 pub(super) const GUTTER_WIDTH: f32 = 64.0;
 

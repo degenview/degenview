@@ -2,11 +2,12 @@
 //! builds: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib gallery_of_the_editor -- --ignored`.
 
 use super::navigation_tests::{cmd, key};
+use super::reveal::Flash;
 use super::*;
-use crate::pine_studio::debug::marks::{BreakpointMark, MarkKind, StopMark};
+use crate::pine_studio::debug::marks::{BreakpointMark, DebugMarks, MarkKind, StopMark};
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::theme::AppTheme;
-use eframe::egui::{PointerButton, Pos2};
+use eframe::egui::{PointerButton, Pos2, Vec2};
 
 const SCRIPT: &str = "//@version=6
 indicator(\"States\", overlay = true) // a \"note\"
@@ -139,11 +140,11 @@ impl Picture {
 }
 
 fn caret_rect(state: &EditorState) -> Option<Rect> {
-    state.caret_rect
+    state.placement.caret
 }
 
 fn flash_mut(state: &mut EditorState) -> &mut Option<Flash> {
-    &mut state.flash
+    &mut state.reveal.flash
 }
 
 fn stopped(innermost: bool, error: bool) -> DebugMarks {

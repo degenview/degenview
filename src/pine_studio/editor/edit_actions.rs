@@ -5,14 +5,12 @@
 use super::assists::line_edit;
 use super::edit_ops::Context;
 use super::gutter::changes::{ChangeCommand, run_change};
-use super::navigation::{caret_index, clipboard};
-use super::{EditorState, Undoer, apply_undoable, open_find, step_match};
+use super::{EditorState, Undoer, apply_undoable, cursor, open_find, step_match};
 use eframe::egui::{
     self,
     text::{CCursor, CCursorRange},
     text_edit::TextEditState,
 };
-use std::ops::Range;
 
 /// An item of an Edit menu.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -38,29 +36,27 @@ pub enum EditAction {
     Change(ChangeCommand),
 }
 
-/// The selection as an ordered range of characters; a bare caret is an empty range.
-pub(super) fn selection(ctx: &egui::Context, state: &EditorState) -> Range<usize> {
-    TextEditState::load(ctx, state.id)
-        .and_then(|edit| edit.cursor.char_range())
-        .map(|range| {
-            let (a, b) = (range.primary.index.0, range.secondary.index.0);
-            a.min(b)..a.max(b)
-        })
-        .unwrap_or(0..0)
+/// Cut, Copy or Paste: the platform answers with the matching event next frame, which the text
+/// field (or `carets`) handles like the key.
+pub(super) fn clipboard(ctx: &egui::Context, state: &EditorState, action: EditAction) {
+    ctx.send_viewport_cmd(match action {
+        EditAction::Cut => egui::ViewportCommand::RequestCut,
+        EditAction::Copy => egui::ViewportCommand::RequestCopy,
+        _ => egui::ViewportCommand::RequestPaste,
+    });
+    ctx.memory_mut(|memory| memory.request_focus(state.id));
 }
 
 /// The cursor the field holds, or the start of the text when it holds none yet.
 pub(super) fn stored_cursor(ctx: &egui::Context, state: &EditorState) -> CCursorRange {
-    TextEditState::load(ctx, state.id)
-        .and_then(|edit| edit.cursor.char_range())
-        .unwrap_or_else(|| CCursorRange::one(CCursor::new(0)))
+    cursor::stored(ctx, state.id).unwrap_or_else(|| CCursorRange::one(CCursor::new(0)))
 }
 
 /// Runs `action`. Returns whether the text changed. Except for the actions that hand the keyboard
 /// to a field of their own (Find, Rename), the editor takes it back: the click that chose the item
 /// took it away, and typing should go on where it was.
 pub(super) fn run(ctx: &egui::Context, state: &mut EditorState, action: EditAction) -> bool {
-    let caret = caret_index(ctx, state.id);
+    let caret = cursor::caret(ctx, state.id);
     let mut changed = false;
     let mut refocus = true;
     match action {
@@ -82,7 +78,7 @@ pub(super) fn run(ctx: &egui::Context, state: &mut EditorState, action: EditActi
         | EditAction::DuplicateLineDown
         | EditAction::MoveLineUp
         | EditAction::MoveLineDown => {
-            let context = Context::new(&state.source, selection(ctx, state));
+            let context = Context::new(&state.source, cursor::selection(ctx, state.id));
             if let Some(edit) = line_edit(&context, action) {
                 apply_undoable(ctx, state, &edit);
                 changed = true;
@@ -96,7 +92,8 @@ pub(super) fn run(ctx: &egui::Context, state: &mut EditorState, action: EditActi
         EditAction::FindUsages => {
             if let Some(caret) = caret {
                 let at = state
-                    .caret_rect
+                    .placement
+                    .caret
                     .map_or_else(|| ctx.content_rect().center(), |rect| rect.left_bottom());
                 state.find_usages(ctx, caret, at);
             }
@@ -125,7 +122,7 @@ pub(super) fn hunk_at_caret(
     ctx: &egui::Context,
     state: &mut EditorState,
 ) -> Option<super::diff::DiffHunk> {
-    let line = caret_line(&state.source, caret_index(ctx, state.id)?);
+    let line = caret_line(&state.source, cursor::caret(ctx, state.id)?);
     state.changes().hunk_at(line - 1).cloned()
 }
 
@@ -135,12 +132,7 @@ pub(super) fn caret_line(source: &str, index: usize) -> usize {
 }
 
 fn select_all(ctx: &egui::Context, state: &EditorState) {
-    let mut edit_state = TextEditState::load(ctx, state.id).unwrap_or_default();
-    edit_state.cursor.set_char_range(Some(CCursorRange::two(
-        CCursor::new(0),
-        CCursor::new(state.source.chars().count()),
-    )));
-    edit_state.store(ctx, state.id);
+    cursor::select(ctx, state.id, 0, state.source.chars().count());
 }
 
 /// The field's own undo history, stepped as its ⌘Z / ⇧⌘Z would: the text field feeds the history
@@ -161,7 +153,7 @@ fn step_history(ctx: &egui::Context, state: &mut EditorState, redo: bool) -> boo
     if let Some((cursor, text)) = stepped {
         state.source = text;
         edit_state.cursor.set_char_range(Some(cursor));
-        state.select_to = None;
+        state.reveal.select_to = None;
     }
     edit_state.store(ctx, state.id);
     changed

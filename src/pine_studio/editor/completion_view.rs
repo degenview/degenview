@@ -2,22 +2,63 @@
 //! the caret.
 
 use super::edit_ops::Edit;
-use super::{CompletionView, EditorState, completion};
+use super::{EditorState, completion, cursor};
 use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
 use crate::ui::chart::price_text::on_color;
 use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::{shortcut, theme};
-use eframe::egui::{
-    self, Align2, Event, FontId, Id, Key, Margin, Rect, Sense, Stroke, Ui, Vec2,
-    text::{CCursor, CCursorRange},
-    text_edit::TextEditState,
-};
+use eframe::egui::{self, Align2, Event, FontId, Id, Key, Margin, Rect, Sense, Stroke, Ui, Vec2};
 
 /// Suggestion rows visible at once; longer lists scroll.
 pub(super) const COMPLETION_ROWS: usize = 10;
 /// The width of the suggestion list's rows.
 const COMPLETION_WIDTH: f32 = 412.0;
 pub(super) const COMPLETION_ROW_HEIGHT: f32 = 22.0;
+
+/// The suggestions, and whether there should be any.
+#[derive(Default)]
+pub(super) struct Suggestions {
+    /// The list on screen.
+    pub(super) list: Option<CompletionView>,
+    /// Typing (or `shortcut::COMPLETE`) asked for suggestions; a caret that moves on its own ends
+    /// that.
+    pub(super) wanted: bool,
+    /// They were asked for by key, so they show even where typing alone would show none.
+    explicit: bool,
+    pub(super) last_caret: Option<usize>,
+}
+
+/// The suggestion list as drawn.
+pub(super) struct CompletionView {
+    pub(super) completion: completion::Completion,
+    pub(super) selected: usize,
+    pub(super) scroll_to_selected: bool,
+}
+
+impl Suggestions {
+    /// Closes the list and asks for none until there is typing again.
+    pub(super) fn dismiss(&mut self) {
+        self.list = None;
+        self.wanted = false;
+        self.explicit = false;
+    }
+
+    /// Shows `next`, with the highlighted row kept while the rows are the same.
+    fn replace(&mut self, next: completion::Completion) {
+        self.list = Some(match self.list.take() {
+            Some(old) if old.completion.items == next.items => CompletionView {
+                selected: old.selected.min(next.items.len() - 1),
+                completion: next,
+                scroll_to_selected: old.scroll_to_selected,
+            },
+            old => CompletionView {
+                completion: next,
+                selected: 0,
+                scroll_to_selected: old.is_some(),
+            },
+        });
+    }
+}
 
 /// Handles the keys the suggestion list owns while it is open (↑ ↓ Return Tab Esc), and the
 /// explicit invocations (`shortcut::COMPLETE`) always. Returns whether the text changed.
@@ -42,11 +83,11 @@ pub(super) fn completion_keys(ctx: &egui::Context, state: &mut EditorState) -> b
             };
             let plain = !modifiers.command && !modifiers.alt && !modifiers.ctrl && !modifiers.shift;
             if shortcut::COMPLETE.matches_for(shortcut::is_mac(), *key, *modifiers) {
-                state.completion_wanted = true;
-                state.completion_explicit = true;
+                state.suggestions.wanted = true;
+                state.suggestions.explicit = true;
                 continue;
             }
-            let Some(view) = state.completion.as_mut().filter(|_| plain) else {
+            let Some(view) = state.suggestions.list.as_mut().filter(|_| plain) else {
                 input.events.push(event);
                 continue;
             };
@@ -61,11 +102,7 @@ pub(super) fn completion_keys(ctx: &egui::Context, state: &mut EditorState) -> b
                     view.scroll_to_selected = true;
                 }
                 Key::Enter | Key::Tab => accept = true,
-                Key::Escape => {
-                    state.completion = None;
-                    state.completion_wanted = false;
-                    state.completion_explicit = false;
-                }
+                Key::Escape => state.suggestions.dismiss(),
                 _ => input.events.push(event),
             }
         }
@@ -75,11 +112,10 @@ pub(super) fn completion_keys(ctx: &egui::Context, state: &mut EditorState) -> b
 
 /// Replaces the typed prefix with the highlighted suggestion. Returns whether the text changed.
 pub(super) fn accept_completion(ctx: &egui::Context, state: &mut EditorState) -> bool {
-    let Some(view) = state.completion.take() else {
+    let Some(view) = state.suggestions.list.take() else {
         return false;
     };
-    state.completion_wanted = false;
-    state.completion_explicit = false;
+    state.suggestions.dismiss();
     let Some(item) = view.completion.items.get(view.selected) else {
         return false;
     };
@@ -101,12 +137,7 @@ pub(super) fn accept_completion(ctx: &egui::Context, state: &mut EditorState) ->
         },
     };
     state.source = edit.apply(&state.source);
-    if let Some(mut edit_state) = TextEditState::load(ctx, state.id) {
-        edit_state
-            .cursor
-            .set_char_range(Some(CCursorRange::one(CCursor::new(edit.selection.start))));
-        edit_state.store(ctx, state.id);
-    }
+    cursor::place(ctx, state.id, edit.selection.start);
     true
 }
 
@@ -125,55 +156,35 @@ pub(super) fn update_completion(
     let ctx = ui.ctx().clone();
     if !state.carets.extra.is_empty() {
         // Suggestions follow one caret.
-        state.completion = None;
-        state.completion_wanted = false;
-        state.completion_explicit = false;
+        state.suggestions.dismiss();
         return false;
     }
     let focused = ctx.memory(|memory| memory.has_focus(state.id));
-    let caret = TextEditState::load(&ctx, state.id)
-        .and_then(|edit| edit.cursor.char_range())
-        .filter(|range| range.primary == range.secondary)
-        .map(|range| range.primary.index.0);
+    let caret = cursor::bare_caret(&ctx, state.id);
     if edited {
-        state.completion_wanted = true;
-    } else if caret != state.last_caret && !state.completion_explicit {
+        state.suggestions.wanted = true;
+    } else if caret != state.suggestions.last_caret && !state.suggestions.explicit {
         // The caret moved on its own (click, arrows): the suggestions no longer apply.
-        state.completion_wanted = false;
+        state.suggestions.wanted = false;
     }
-    state.last_caret = caret;
-    if state.caret_hidden {
+    state.suggestions.last_caret = caret;
+    if state.placement.caret_hidden() {
         // Scrolled away: nothing to draw, and Enter or Tab must not take an invisible row.
-        state.completion = None;
+        state.suggestions.list = None;
         return false;
     }
-    let Some(caret) = caret.filter(|_| focused && state.completion_wanted) else {
-        state.completion = None;
+    let Some(caret) = caret.filter(|_| focused && state.suggestions.wanted) else {
+        state.suggestions.list = None;
         return false;
     };
-    let table = state.symbols();
-    let fresh = completion::complete_with(&state.source, caret, state.completion_explicit, &table);
-    state.completion = match (fresh, state.completion.take()) {
-        (Some(next), Some(old)) => {
-            let same = old.completion.items == next.items;
-            Some(CompletionView {
-                selected: if same {
-                    old.selected.min(next.items.len() - 1)
-                } else {
-                    0
-                },
-                scroll_to_selected: old.scroll_to_selected || !same,
-                completion: next,
-            })
-        }
-        (Some(next), None) => Some(CompletionView {
-            completion: next,
-            selected: 0,
-            scroll_to_selected: false,
-        }),
-        (None, _) => None,
-    };
-    let (Some(view), Some(caret_rect)) = (state.completion.as_ref(), state.caret_rect) else {
+    let analysis = state.analysis();
+    let explicit = state.suggestions.explicit;
+    match completion::complete_with(&state.source, caret, explicit, &analysis.symbols) {
+        Some(next) => state.suggestions.replace(next),
+        None => state.suggestions.list = None,
+    }
+    let (Some(view), Some(caret_rect)) = (state.suggestions.list.as_ref(), state.placement.caret)
+    else {
         return false;
     };
     let mut clicked = None;
@@ -185,7 +196,7 @@ pub(super) fn update_completion(
     let list_height = visible_height + 10.0;
     let below = caret_rect.bottom() + 4.0;
     let mut position = egui::pos2(caret_rect.left(), below);
-    if let Some(visible) = state.text_visible {
+    if let Some(visible) = state.placement.text {
         let above = caret_rect.top() - 4.0 - list_height;
         if below + list_height > visible.bottom() && above >= visible.top() {
             position.y = above;
@@ -278,12 +289,12 @@ pub(super) fn update_completion(
                         });
                 });
         });
-    if let Some(view) = state.completion.as_mut() {
+    if let Some(view) = state.suggestions.list.as_mut() {
         view.scroll_to_selected = false;
     }
     match clicked {
         Some(index) => {
-            if let Some(view) = state.completion.as_mut() {
+            if let Some(view) = state.suggestions.list.as_mut() {
                 view.selected = index;
             }
             accept_completion(&ctx, state)

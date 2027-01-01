@@ -17,24 +17,18 @@ pub(in crate::pine_studio) mod signature;
 pub mod symbols;
 pub mod syntax;
 
-use super::debug::marks::{DebugMarks, GutterEvent};
-use super::profiler::marks::ProfileColumn;
+use super::debug::marks::GutterEvent;
 use crate::model::pine::script::CompileStatus;
-use completion::Completion;
-use diff::{DiffHunk, DiffSnapshot};
 use edit_ops::Edit;
 use find::{FindEvent, FindState};
 
 use crate::model::editor_theme::SurfaceColor;
-use crate::ui::editor_appearance::{self, Appearance, EditorFont};
-use crate::ui::icons::Icon;
-use crate::ui::kit;
+use crate::ui::editor_appearance;
 use crate::ui::shortcut;
 use crate::ui::theme;
 use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{
-    self, Align2, Event, FontId, Id, Key, Margin, Modifiers, Rect, RichText, Sense, Shape, Stroke,
-    Ui, Vec2,
+    self, Event, Id, Key, Modifiers, Rect, Sense, Shape, Stroke, Ui,
     text::{CCursor, CCursorRange},
     text_edit::TextEditState,
 };
@@ -42,16 +36,19 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use syntax::Span;
 
+mod analysis;
 mod assists;
 mod carets;
 mod completion_view;
+mod cursor;
 mod edit_actions;
 mod gutter;
 mod indent_guides;
 mod menu_state;
 mod navigation;
+mod page;
+mod reveal;
 mod signature_view;
 mod state;
 pub(in crate::pine_studio) mod status;
@@ -92,116 +89,41 @@ pub const DRAFT_DELAY: Duration = Duration::from_secs(1);
 /// The text is compiled this long after the last keystroke, so a name still being typed is not
 /// reported as undefined. Shorter than the preview's own apply delay, which waits for the compile.
 pub const COMPILE_DELAY: Duration = Duration::from_millis(500);
-const FLASH: Duration = Duration::from_millis(700);
-
-/// A brief highlight of where a jump landed: the character it landed on, or the whole line.
-#[derive(Clone, Copy)]
-struct Flash {
-    /// The character offset the jump landed on.
-    index: usize,
-    at: Instant,
-    whole_line: bool,
-}
-
-impl Flash {
-    fn at(index: usize) -> Self {
-        Self {
-            index,
-            at: Instant::now(),
-            whole_line: false,
-        }
-    }
-
-    fn line(index: usize) -> Self {
-        Self {
-            whole_line: true,
-            ..Self::at(index)
-        }
-    }
-
-    /// 1 when it starts, 0 when it is over; the line holds its strength before it fades.
-    fn strength(&self) -> f32 {
-        let age = (self.at.elapsed().as_secs_f32() / FLASH.as_secs_f32()).clamp(0.0, 1.0);
-        if self.whole_line {
-            1.0 - age * age
-        } else {
-            1.0 - age
-        }
-    }
-}
 
 pub struct EditorState {
     id: Id,
     pub source: String,
-    saved_source: String,
-    saved_key: u64,
-    /// The comparison of `saved_source` and `source`, kept while neither has changed.
-    diff: Option<((u64, u64), Arc<DiffSnapshot>)>,
-    /// The change whose comparison popover is open.
-    preview: Option<DiffHunk>,
-    /// A line to bring into view next frame (stepping between changes).
-    scroll_to_line: Option<usize>,
-    /// The line a stopped script is at, to bring into view next frame unless it already is.
-    reveal_stop: Option<usize>,
+    saved: state::Saved,
+    /// What is worked out from `source` alone, as last needed: read it through
+    /// [`EditorState::analysis`], which makes it anew when the text has changed.
+    analysis: Option<Arc<analysis::Analysis>>,
     pub diagnostics: Vec<Diagnostic>,
     /// Failures of text that compiled but failed when it ran, drawn and counted like `diagnostics`
     /// (the workspace sets them each frame; they are never part of the compile result).
     runtime_problems: Vec<Diagnostic>,
+    pub status: CompileStatus,
     /// The editor is a sample (Settings' theme preview): it has no script to save.
     sample: bool,
-    pub status: CompileStatus,
-    highlighted: Option<(u64, Arc<Vec<Span>>)>,
-    /// A UTF-16 offset to move the caret to on the next frame (a Problems row was clicked).
-    jump_to: Option<usize>,
-    flash: Option<Flash>,
     last_edit: Option<Instant>,
     /// When the text last changed without being compiled; `diagnostics` is that much out of date.
     compile_requested: Option<Instant>,
     pub(super) find: FindState,
-    completion: Option<CompletionView>,
-    /// Typing (or an explicit request) asked for suggestions; moving the caret withdraws it.
-    completion_wanted: bool,
-    completion_explicit: bool,
-    last_caret: Option<usize>,
-    caret_rect: Option<Rect>,
-    /// The caret is scrolled out of the text area. The suggestion list and the signature panel are
-    /// areas of their own, which the editor's clip does not reach, so they hide instead of drawing
-    /// over whatever sits next to the editor.
-    caret_hidden: bool,
-    /// The part of the text area on screen, which the suggestion list and the signature panel stay
-    /// inside. Set each frame by `show`.
-    text_visible: Option<Rect>,
-    /// The caret position last scrolled to, so only a caret move scrolls (not a mouse wheel).
-    caret_seen: Option<usize>,
-    /// How far down the text the editor was scrolled when last drawn.
-    #[cfg(test)]
-    scroll_y: f32,
-    /// A match to select (char range) on the next frame.
-    select_to: Option<std::ops::Range<usize>>,
-    /// What a debugging session shows in the text and the gutter, set by the host each frame.
-    debug: DebugMarks,
-    /// The line whose breakpoint menu is open.
-    menu_line: Option<usize>,
-    /// The profiler's column, while the profiler is on.
-    profile: Option<ProfileColumn>,
-    /// The lines the pointer is over in the profile column: the code block to wash.
-    profile_hover: Option<(usize, usize)>,
+    suggestions: completion_view::Suggestions,
+    /// What to bring into view, and the flash where it landed.
+    reveal: reveal::Reveal,
+    placement: state::Placement,
+    marks: state::HostMarks,
+    gutter: gutter::GutterState,
     /// The extra carets (Sublime-style multiple cursors) and the click that may add one.
     carets: carets::CaretState,
     /// Go to definition, the right-click menu and the rename box.
     nav: navigation::NavState,
+    /// The Edit menus: what they may do and the item chosen from one.
+    menus: menu_state::EditMenus,
     /// A short note for the status strip ("Reloaded: …"), and when it was made.
     notice: Option<(String, Instant)>,
     /// Colour swatches in front of constant colours, and the picker they open.
     swatches: swatches::SwatchState,
-}
-
-/// The open suggestion list and its highlighted row.
-struct CompletionView {
-    completion: Completion,
-    selected: usize,
-    /// An arrow key moved the highlight: scroll it into view when the list is next drawn.
-    scroll_to_selected: bool,
 }
 
 #[derive(Default)]
@@ -233,7 +155,7 @@ pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
         0.0
     };
     let code = Rect::from_min_max(egui::pos2(area.min.x, area.min.y + find_height), area.max);
-    let profile_width = if state.profile.is_some() {
+    let profile_width = if state.marks.profile.is_some() {
         PROFILE_WIDTH
     } else {
         0.0
@@ -271,15 +193,11 @@ pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
     let mut edited = completion_keys(ui.ctx(), state);
     navigation::keys(ui.ctx(), state);
     navigation::call_list_keys(ui.ctx(), state);
-    edited |= navigation::edit_menu(ui.ctx(), state);
+    edited |= menu_state::edit_menu(ui.ctx(), state);
     edited |= carets::apply(ui.ctx(), state, text_area, ui.layer_id());
     edited |= apply_assists(ui.ctx(), state);
     let rows = text_view(ui, state, text_area, &look, &font, &mut edited);
-    let visible = text_area.intersect(ui.clip_rect());
-    state.text_visible = Some(visible);
-    state.caret_hidden = state
-        .caret_rect
-        .is_some_and(|rect| !visible.intersects(rect));
+    state.placement.text = Some(text_area.intersect(ui.clip_rect()));
     // A rename changes the text but is not typing: no suggestions follow it.
     let renamed = navigation::rename_box(ui.ctx(), state);
     navigation::call_list(ui, state, &look, &font);
@@ -289,8 +207,8 @@ pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
     if state.swatches.open.is_none() {
         draw_signature(ui, state, &look, &font);
     }
-    paint_gutter(ui, gutter, &rows, &state.debug, &look, &font);
-    if state.profile.is_some() {
+    paint_gutter(ui, gutter, &rows, &state.marks.debug, &look, &font);
+    if state.marks.profile.is_some() {
         profile_gutter(ui, profile_column, &rows, state);
     }
     let changes = state.changes();
@@ -328,18 +246,14 @@ fn handle_find_shortcuts(ctx: &egui::Context, state: &mut EditorState) {
 
 /// Opens the find bar. Like Xcode: Find with a single-line selection searches for that text.
 fn open_find(ctx: &egui::Context, state: &mut EditorState) {
-    let selected = TextEditState::load(ctx, state.id)
-        .and_then(|edit| edit.cursor.char_range())
-        .map(|range| {
-            let (a, b) = (range.primary.index.0, range.secondary.index.0);
-            state
-                .source
-                .chars()
-                .skip(a.min(b))
-                .take(a.abs_diff(b))
-                .collect::<String>()
-        })
-        .filter(|text| !text.is_empty() && !text.contains('\n'));
+    let selection = cursor::selection(ctx, state.id);
+    let selected: String = state
+        .source
+        .chars()
+        .skip(selection.start)
+        .take(selection.len())
+        .collect();
+    let selected = Some(selected).filter(|text| !text.is_empty() && !text.contains('\n'));
     if let Some(text) = selected {
         state.find.query = text;
         state.find.current = 0;
@@ -356,7 +270,7 @@ fn step_match(state: &mut EditorState, forward: bool) {
         forward,
     ) {
         state.find.current = index;
-        state.select_to = Some(found[index].clone());
+        state.reveal.select_to = Some(found[index].clone());
     }
 }
 
@@ -366,13 +280,9 @@ fn run_find_bar(ui: &mut Ui, rect: Rect, state: &mut EditorState) {
         FindEvent::None => {}
         FindEvent::QueryChanged => {
             let found = find::matches(&state.source, &state.find.query);
-            let caret = TextEditState::load(ui.ctx(), state.id)
-                .and_then(|edit| edit.cursor.char_range())
-                .map_or(0, |range| {
-                    range.primary.index.0.min(range.secondary.index.0)
-                });
+            let caret = cursor::selection(ui.ctx(), state.id).start;
             state.find.current = find::nearest(&found, caret);
-            state.select_to = found.get(state.find.current).cloned();
+            state.reveal.select_to = found.get(state.find.current).cloned();
         }
         FindEvent::Next => step_match(state, true),
         FindEvent::Previous => step_match(state, false),
@@ -394,7 +304,7 @@ struct GutterRows {
 /// exactly what was here. The caret goes to the first line that differs, so the change is where the
 /// editor looks.
 pub(super) fn apply_script(ctx: &egui::Context, state: &mut EditorState, script: &str) {
-    state.preview = None;
+    state.gutter.preview = None;
     let first = state
         .source
         .chars()
@@ -428,10 +338,8 @@ fn apply_undoable(ctx: &egui::Context, state: &mut EditorState, edit: &Edit) {
     )));
     edit_state.store(ctx, state.id);
     // Whatever pointed into the old text is stale now.
-    state.completion = None;
-    state.completion_wanted = false;
-    state.completion_explicit = false;
-    state.select_to = None;
+    state.suggestions.dismiss();
+    state.reveal.select_to = None;
     ctx.memory_mut(|memory| memory.request_focus(state.id));
     ctx.request_repaint();
 }
@@ -511,10 +419,8 @@ pub(super) fn apply_site_text(
     cursor: CCursorRange,
 ) {
     state.source = source;
-    let mut edit_state = TextEditState::load(ctx, state.id).unwrap_or_default();
-    edit_state.cursor.set_char_range(Some(cursor));
-    edit_state.store(ctx, state.id);
-    state.select_to = None;
+    cursor::set(ctx, state.id, cursor);
+    state.reveal.select_to = None;
     ctx.request_repaint();
 }
 

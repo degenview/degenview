@@ -1,41 +1,28 @@
 //! The text itself: laying out and colouring it, the caret line, flashes and debugger values,
 //! diagnostic underlines and their tooltips, and the rows the gutter is drawn against.
 
-use super::color_sites::ColorMap;
-use super::indent_guides::indent_guides;
-use super::symbols::SymbolTable;
-use super::syntax::Span;
+use super::analysis::Analysis;
+use super::page::Page;
 use super::{
-    EditorState, FLASH, Flash, GutterRows, TEXT_INSET, carets, color_sites, edit_ops, find,
-    navigation, swatches, symbols, syntax, text_hash,
+    EditorState, GutterRows, TEXT_INSET, carets, edit_ops, find, indent_guides, navigation,
+    swatches, syntax, text_hash,
 };
 use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
 use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::theme;
 use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use eframe::egui::{
-    self, Align, Align2, Margin, Rect, Shape, Stroke, SurrenderFocusOn, TextBuffer, Ui, UiBuilder,
-    Vec2,
-    text::{CCursor, CCursorRange},
-    text_edit::{TextEditOutput, TextEditState},
+    self, Align2, Margin, Rect, Shape, Stroke, SurrenderFocusOn, TextBuffer, Ui, UiBuilder, Vec2,
+    text::CCursor, text_edit::TextEditOutput,
 };
 use std::cell::RefCell;
 use std::sync::Arc;
-use std::time::Duration;
 
 /// Room kept under the last line, so it can be scrolled clear of the status bar and the
 /// horizontal scrollbar.
 const END_CLEARANCE: f32 = 28.0;
 /// How far below the caret's line a scroll to the caret keeps visible.
 const CARET_CLEARANCE: f32 = 14.0;
-
-/// A text's classification, done while laying it out.
-struct Classified {
-    key: u64,
-    spans: Arc<Vec<Span>>,
-    table: Arc<SymbolTable>,
-    colors: Arc<ColorMap>,
-}
 
 /// Shows the editor's field so that a click elsewhere takes its keyboard only once it has been
 /// drawn. egui 0.37 drops the focus before the field reads it and collapses the selection in the
@@ -73,39 +60,13 @@ pub(super) fn text_view(
     let id = state.id;
     let font = code.code(ui.ctx());
     let line_height = code.line_height_points();
-    let spans = state.spans();
-    let colors = state.colors();
-    let current = text_hash(&state.source);
+    let start = state.analysis();
     let char_width = ui.fonts_mut(|fonts| fonts.glyph_width(&font, ' '));
     let metrics = swatches::Metrics::new(font.size, char_width);
-    state.swatches.gap = metrics.gap;
+    state.swatches.metrics = metrics;
 
-    if let Some(offset) = state.jump_to.take() {
-        let index = syntax::compiled_utf16_to_char_index(&state.source, offset);
-        let mut edit_state = TextEditState::load(ui.ctx(), id).unwrap_or_default();
-        edit_state
-            .cursor
-            .set_char_range(Some(CCursorRange::one(CCursor::new(index))));
-        edit_state.store(ui.ctx(), id);
-        ui.memory_mut(|memory| memory.request_focus(id));
-        state.flash = Some(Flash::at(index));
-        ui.ctx().request_repaint();
-    }
-    if let Some(range) = state.select_to.take() {
-        let mut edit_state = TextEditState::load(ui.ctx(), id).unwrap_or_default();
-        edit_state.cursor.set_char_range(Some(CCursorRange::two(
-            CCursor::new(range.start),
-            CCursor::new(range.end),
-        )));
-        edit_state.store(ui.ctx(), id);
-        // The find field keeps focus so typing refines the search; the match is selected and
-        // scrolled into view.
-        state.flash = Some(Flash::at(range.start));
-        ui.ctx().request_repaint();
-    }
-    let flash = state.flash;
-    let mut scroll_to = state.scroll_to_line.take();
-    let mut reveal_stop = state.reveal_stop.take();
+    let targets = state.reveal.begin(ui.ctx(), id, &state.source);
+    let flash = targets.flash;
     let find_matches = if state.find.open {
         find::matches(&state.source, &state.find.query)
     } else {
@@ -113,43 +74,36 @@ pub(super) fn text_view(
     };
     let find_current = state.find.current;
 
-    // Text typed this frame is classified here, once however often the field asks for a layout,
-    // and handed to the state afterwards, so the next frame finds it cached.
-    let typed: RefCell<Option<Classified>> = RefCell::new(None);
-    // The colours of the text the field last laid out, which is the text its galley shows.
-    let laid_out: RefCell<Arc<ColorMap>> = RefCell::new(Arc::clone(&colors));
+    // Text typed this frame is analysed here, once however often the field asks for a layout,
+    // and handed to the state afterwards, so the next frame finds it done.
+    let typed: RefCell<Option<Arc<Analysis>>> = RefCell::new(None);
+    // The analysis of the text the field last laid out, which is the text its galley shows.
+    let laid_out: RefCell<Arc<Analysis>> = RefCell::new(Arc::clone(&start));
     let mut layouter = |ui: &Ui, text: &dyn TextBuffer, _wrap: f32| {
         let key = text_hash(text.as_str());
         let mut typed = typed.borrow_mut();
-        let (spans, text_colors): (Arc<Vec<Span>>, Arc<ColorMap>) = if key == current {
-            (Arc::clone(&spans), Arc::clone(&colors))
-        } else if let Some(done) = typed.as_ref().filter(|done| done.key == key) {
-            (Arc::clone(&done.spans), Arc::clone(&done.colors))
+        let analysis = if start.is_of(key) {
+            Arc::clone(&start)
+        } else if let Some(done) = typed.as_ref().filter(|done| done.is_of(key)) {
+            Arc::clone(done)
         } else {
-            let table = Arc::new(symbols::analyze(text.as_str()));
-            let spans = Arc::new(syntax::classify(text.as_str(), Some(&table)));
-            let found = Arc::new(color_sites::map(text.as_str()));
-            *typed = Some(Classified {
-                key,
-                spans: Arc::clone(&spans),
-                table,
-                colors: Arc::clone(&found),
-            });
-            (spans, found)
+            let done = Arc::new(Analysis::of(text.as_str(), key));
+            *typed = Some(Arc::clone(&done));
+            done
         };
         let mut job = syntax::layout_job_with_gaps(
             text.as_str(),
-            &spans,
+            &analysis.spans,
             font.clone(),
             line_height,
             look,
             look.role(SyntaxRole::Default),
             syntax::Gaps {
-                at: &text_colors.bytes,
+                at: &analysis.colors.bytes,
                 width: metrics.gap,
             },
         );
-        *laid_out.borrow_mut() = text_colors;
+        *laid_out.borrow_mut() = analysis;
         job.wrap.max_width = f32::INFINITY;
         ui.fonts_mut(|fonts| fonts.layout_job(job))
     };
@@ -192,67 +146,37 @@ pub(super) fn text_view(
             }
             let galley = &text_edit.galley;
             let origin = text_edit.galley_pos;
-            carets::resolve(ui.ctx(), state, galley, origin, char_width);
-            navigation::hover(ui, state, &text_edit.response.response, galley, origin);
-            navigation::context_menu(
-                ui.ctx(),
-                state,
-                &text_edit.response.response,
-                galley,
+            let page = Page {
+                galley: Arc::clone(galley),
                 origin,
-            );
-            for placed in &galley.rows {
-                rows.rows.push((origin.y + placed.pos.y, placed.row.size.y));
-            }
+                char_width,
+            };
+            carets::resolve(ui.ctx(), state, &page);
+            navigation::hover(ui, state, &text_edit.response.response, &page);
+            navigation::context_menu(ui.ctx(), state, &text_edit.response.response, &page);
+            rows.rows = page.rows();
 
-            if let Some(line) = scroll_to.take()
-                && let Some(row) = galley
-                    .rows
-                    .get(line.min(galley.rows.len().saturating_sub(1)))
-            {
-                let top = origin.y + row.pos.y;
-                ui.scroll_to_rect(
-                    Rect::from_min_size(egui::pos2(origin.x, top), Vec2::new(1.0, row.row.size.y))
-                        .expand2(Vec2::new(0.0, 40.0)),
-                    Some(Align::Center),
-                );
-            }
-            if let Some(line) = reveal_stop.take()
-                && let Some(row) = galley.rows.get(line)
-            {
-                let top = origin.y + row.pos.y;
-                let target =
-                    Rect::from_min_size(egui::pos2(origin.x, top), Vec2::new(1.0, row.row.size.y))
-                        .expand2(Vec2::new(0.0, 40.0));
-                if !ui.clip_rect().contains_rect(target) {
-                    ui.scroll_to_rect(target, Some(Align::Center));
-                }
-            }
             let caret = text_edit.cursor_range;
-            state.caret_rect = caret.map(|range| {
-                galley
-                    .pos_from_cursor(range.primary)
-                    .translate(origin.to_vec2())
-            });
+            state.placement.caret = caret.map(|range| page.caret_rect(range.primary));
             // A caret move keeps its line, and some room under it, in view: egui alone stops at
             // the viewport's edge, which leaves the last line cut off.
             let caret_index = caret.map(|range| range.primary.index.0);
-            if caret_index != state.caret_seen {
-                state.caret_seen = caret_index;
-                if let Some(rect) = state.caret_rect
-                    && text_edit.response.response.has_focus()
-                {
-                    let target =
-                        Rect::from_min_max(rect.min, rect.max + Vec2::new(0.0, CARET_CLEARANCE));
-                    ui.scroll_to_rect(target, None);
-                }
-            }
+            let moved = caret_index != state.placement.caret_index;
+            state.placement.caret_index = caret_index;
+            let follow = state
+                .placement
+                .caret
+                .filter(|_| moved && text_edit.response.response.has_focus())
+                .map(|rect| {
+                    Rect::from_min_max(rect.min, rect.max + Vec2::new(0.0, CARET_CLEARANCE))
+                });
+            targets.scroll(ui, &page, follow);
             let mut under = Vec::new();
             let clip = ui.clip_rect();
             let band_x = clip.x_range();
             // Current-line band (caret only) and indent guides, behind the text.
             let mut behind_shapes = Vec::new();
-            if let Some(stop) = state.debug.stop
+            if let Some(stop) = state.marks.debug.stop
                 && let Some(row) = galley.rows.get(stop.line.saturating_sub(1))
             {
                 let top = origin.y + row.pos.y;
@@ -270,7 +194,7 @@ pub(super) fn text_view(
                 ));
             }
             // The code the pointer is on in the profile column, first line to last.
-            if let Some((first, last)) = state.profile_hover
+            if let Some((first, last)) = state.gutter.profile_hover
                 && let Some(first_row) = galley.rows.get(first.saturating_sub(1))
                 && let Some(last_row) = galley.rows.get(
                     last.saturating_sub(1)
@@ -368,20 +292,16 @@ pub(super) fn text_view(
                     }
                 }
             }
-            behind_shapes.extend(indent_guides(
+            behind_shapes.extend(indent_guides::shapes(
                 &state.source,
-                galley,
-                origin,
-                char_width,
+                &page,
                 caret.map(|c| c.primary.index.0),
                 look,
             ));
-            let (extra_behind, extra_over) =
-                carets::shapes(state, galley, origin, ui.visuals(), char_width);
-            behind_shapes.extend(extra_behind);
+            behind_shapes.extend(carets::selections(state, &page, ui.visuals()));
             if let Some(flash) = flash
                 && flash.whole_line
-                && flash.at.elapsed() < FLASH
+                && !flash.is_over()
             {
                 let placed = galley
                     .pos_from_cursor(CCursor::new(flash.index))
@@ -393,9 +313,10 @@ pub(super) fn text_view(
                 ));
             }
             ui.painter().set(behind, Shape::Vec(behind_shapes));
-            ui.painter().extend(extra_over);
-            let shown_colors = Arc::clone(&laid_out.borrow());
-            swatches::paint(ui, state, &shown_colors, galley, origin, look, metrics);
+            ui.painter()
+                .extend(carets::heads(state, &page, ui.visuals()));
+            let shown = Arc::clone(&laid_out.borrow());
+            swatches::paint(ui, state, &page, &shown.colors, look);
 
             // Diagnostic underlines and their merged hover messages (over the text).
             let marked = state
@@ -439,7 +360,7 @@ pub(super) fn text_view(
             }
 
             // A name under the pointer shows its value while the script is stopped.
-            if !state.debug.values.is_empty()
+            if !state.marks.debug.values.is_empty()
                 && under.is_empty()
                 && let Some(pointer) = ui.input(|i| i.pointer.hover_pos())
                 && text_edit.response.response.hovered()
@@ -449,7 +370,7 @@ pub(super) fn text_view(
                     .index
                     .0;
                 if let Some(word) = word_at(&state.source, index)
-                    && let Some((value, type_name)) = state.debug.values.get(&word.text)
+                    && let Some((value, type_name)) = state.marks.debug.values.get(&word.text)
                 {
                     let a = galley.pos_from_cursor(CCursor::new(word.range.start));
                     let b = galley.pos_from_cursor(CCursor::new(word.range.end));
@@ -466,12 +387,12 @@ pub(super) fn text_view(
                 }
             }
             // The values of the stopped line's names, after its text.
-            if let Some(stop) = state.debug.stop
-                && !state.debug.values.is_empty()
+            if let Some(stop) = state.marks.debug.stop
+                && !state.marks.debug.values.is_empty()
                 && let Some(row) = galley.rows.get(stop.line.saturating_sub(1))
                 && let Some(text) = state.source.split('\n').nth(stop.line.saturating_sub(1))
             {
-                let inline = inline_values(text, &state.debug.values);
+                let inline = inline_values(text, &state.marks.debug.values);
                 if !inline.is_empty() {
                     ui.painter().text(
                         egui::pos2(
@@ -486,46 +407,28 @@ pub(super) fn text_view(
                 }
             }
 
-            // Flash the revealed position, and bring it into view.
-            if let Some(flash) = flash {
-                let age = flash.at.elapsed();
-                let cursor_rect = galley.pos_from_cursor(CCursor::new(flash.index));
-                let placed = cursor_rect.translate(origin.to_vec2());
-                if age < FLASH {
-                    if age.is_zero() || age < Duration::from_millis(40) {
-                        ui.scroll_to_rect(
-                            placed.expand2(Vec2::new(0.0, 40.0)),
-                            Some(Align::Center),
-                        );
-                    }
-                    // A whole line is painted behind the text, with the other bands.
-                    if !flash.whole_line {
-                        let size = Vec2::new(char_width * 1.2, placed.height());
-                        ui.painter().rect_filled(
-                            Rect::from_min_size(placed.min - Vec2::new(2.0, 0.0), size).expand(3.0),
-                            4.0,
-                            theme::with_alpha(theme::YELLOW, 0.35 * flash.strength()),
-                        );
-                    }
-                    ui.ctx().request_repaint();
-                }
+            // Flash the revealed position. A whole line is painted behind the text, with the
+            // other bands.
+            if let Some(flash) = flash
+                && !flash.is_over()
+                && !flash.whole_line
+            {
+                let placed = page.caret_rect(CCursor::new(flash.index));
+                let size = Vec2::new(char_width * 1.2, placed.height());
+                ui.painter().rect_filled(
+                    Rect::from_min_size(placed.min - Vec2::new(2.0, 0.0), size).expand(3.0),
+                    4.0,
+                    theme::with_alpha(theme::YELLOW, 0.35 * flash.strength()),
+                );
             }
         });
-    if state.flash.is_some_and(|flash| flash.at.elapsed() >= FLASH) {
-        state.flash = None;
-    }
-    // Text typed this frame was classified for its layout: keep that for the next frame, when it
-    // is still the text (the layouter may have seen a half-applied edit).
-    if let Some(done) = typed.take()
-        && done.key == text_hash(&state.source)
-    {
-        state.highlighted = Some((done.key, done.spans));
-        state.nav.table = Some((done.key, done.table));
-        state.swatches.cache(done.key, done.colors);
+    state.reveal.finish();
+    if let Some(typed) = typed.take() {
+        state.keep_analysis(typed);
     }
     #[cfg(test)]
     {
-        state.scroll_y = scroll.state.clamped_offset().y;
+        state.placement.scroll_y = scroll.state.clamped_offset().y;
     }
     #[cfg(not(test))]
     let _ = scroll;

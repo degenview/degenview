@@ -1,12 +1,12 @@
 //! The signature panel over the caret line while the caret is inside a call.
 
-use super::{EditorState, signature};
+use super::{EditorState, cursor, signature};
 use crate::i18n::tr_n;
 use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
 use crate::ui::chart::price_text::on_color;
 use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::theme;
-use eframe::egui::{self, Color32, Id, Margin, Stroke, Ui, Vec2, text_edit::TextEditState};
+use eframe::egui::{self, Color32, Id, Margin, Stroke, Ui, Vec2};
 
 /// The signature panel over the caret line: `ta.sma(source, length) → series float`, the
 /// argument under the caret underlined. Quiet while the suggestion list is open.
@@ -17,24 +17,19 @@ pub(super) fn draw_signature(
     code: &EditorFont,
 ) {
     let ctx = ui.ctx().clone();
-    if state.completion.is_some()
-        || state.caret_hidden
+    if state.suggestions.list.is_some()
+        || state.placement.caret_hidden()
         || !ctx.memory(|memory| memory.has_focus(state.id))
     {
         return;
     }
-    let Some(caret_rect) = state.caret_rect else {
-        return;
-    };
-    let Some(range) = TextEditState::load(&ctx, state.id).and_then(|edit| edit.cursor.char_range())
+    let (Some(caret_rect), Some(caret)) =
+        (state.placement.caret, cursor::bare_caret(&ctx, state.id))
     else {
         return;
     };
-    if range.primary != range.secondary {
-        return;
-    }
-    let table = state.symbols();
-    let Some(help) = signature::help_with(&state.source, range.primary.index.0, &table) else {
+    let analysis = state.analysis();
+    let Some(help) = signature::help_with(&state.source, caret, &analysis.symbols) else {
         return;
     };
     let text = look.role(SyntaxRole::Default);
@@ -81,7 +76,8 @@ pub(super) fn draw_signature(
     const GAP: f32 = 4.0;
     // Inside the editor's text, never over what is around it (the find bar, the panel below).
     let bounds = state
-        .text_visible
+        .placement
+        .text
         .unwrap_or_else(|| ctx.content_rect())
         .shrink(EDGE);
     // The frame's margin plus its one-point border on each side.

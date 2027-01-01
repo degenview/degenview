@@ -2,8 +2,7 @@
 
 use super::*;
 use crate::ui::kit::color_picker::inline;
-use eframe::egui::Color32;
-use eframe::egui::PointerButton;
+use eframe::egui::{Color32, FontId, PointerButton, Vec2};
 
 const SCRIPT: &str = "//@version=6\nindicator(\"Color Picker Test\", overlay=true)\n\nbaseColor = input.color(color.red, \"Base Color\")\n\nratioColor1 = input.color(\n    color.new(color.rgb(128, 0, 192), 40),\n    \"Ratio 1 Color\"\n)\n\nratioColor2 = input.color(\n    color.new(#8000C0, 40),\n    \"Ratio 2 Color\"\n)\n\nplot(close, color=ratioColor1)\n";
 
@@ -231,8 +230,8 @@ fn dragging_the_hue_strip_rewrites_only_that_colour() {
     let rewritten = &after[after.find("color.rgb(").unwrap()..after.find(", \"Base").unwrap()];
     assert_eq!(after.replacen(rewritten, "color.red", 1), SCRIPT);
     // The swatch shows the new colour at once.
-    let map = h.state.colors();
-    assert_ne!(map.sites[0].rgba, 0xF236_45FF);
+    let analysis = h.state.analysis();
+    assert_ne!(analysis.colors.sites[0].rgba, 0xF236_45FF);
 }
 
 #[test]
@@ -413,8 +412,8 @@ fn replacing_the_script_drops_the_picker() {
 fn room_before_counts_only_the_room_a_pointer_has_passed() {
     let mut h = Harness::new("c = color.red\n");
     h.frame(vec![]);
-    let gap = h.state.swatches.gap;
-    let map = h.state.colors();
+    let gap = h.state.swatches.metrics.gap;
+    let analysis = h.state.analysis();
     let ctx = h.ctx.clone();
     let mut room = Vec::new();
     let screen = h.screen;
@@ -440,7 +439,7 @@ fn room_before_counts_only_the_room_a_pointer_has_passed() {
                 x_of_colour - gap / 2.0,
                 x_of_colour + 50.0,
             ] {
-                room.push(swatches::room_before(&map, &galley, 0, x, gap));
+                room.push(swatches::room_before(&analysis.colors, &galley, 0, x, gap));
             }
         },
     );

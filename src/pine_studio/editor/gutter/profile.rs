@@ -23,7 +23,7 @@ pub(in crate::pine_studio::editor) fn profile_gutter(
     rows: &GutterRows,
     state: &mut EditorState,
 ) {
-    let Some(content) = state.profile.clone() else {
+    let Some(content) = state.marks.profile.clone() else {
         return;
     };
     let painter = ui.painter().with_clip_rect(column);
@@ -53,7 +53,7 @@ pub(in crate::pine_studio::editor) fn profile_gutter(
             if response.hovered() {
                 response.on_hover_text(*why);
             }
-            if state.profile_hover.take().is_some() {
+            if state.gutter.profile_hover.take().is_some() {
                 ui.ctx().request_repaint();
             }
             return;
@@ -121,8 +121,8 @@ pub(in crate::pine_studio::editor) fn profile_gutter(
         hovered = marks.mark(line);
     }
     let next = hovered.and_then(|mark| mark.block.or(Some((mark.line, mark.line))));
-    if state.profile_hover != next {
-        state.profile_hover = next;
+    if state.gutter.profile_hover != next {
+        state.gutter.profile_hover = next;
         ui.ctx().request_repaint();
     }
     if let Some(mark) = hovered

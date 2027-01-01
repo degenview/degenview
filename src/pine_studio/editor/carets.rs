@@ -8,9 +8,10 @@
 //! An extra caret is only meaningful for the text it was made in, so `hash` remembers that text
 //! and any other change (egui typing, undo, find and replace, rename, a sync) drops the extras.
 
+use super::page::Page;
 use super::*;
 use crate::pine_studio::editor::multi_cursor::{self, Cell, Motion, Sel, Selections};
-use eframe::egui::{Galley, LayerId, PointerButton, Pos2};
+use eframe::egui::{LayerId, PointerButton, Pos2};
 
 /// A modifier-click, seen before egui moved the caret for it.
 struct Press {
@@ -49,19 +50,14 @@ impl CaretState {
 }
 
 fn primary_sel(ctx: &egui::Context, id: Id) -> Option<Sel> {
-    let range = TextEditState::load(ctx, id)?.cursor.char_range()?;
+    let range = cursor::stored(ctx, id)?;
     Some(Sel::new(range.secondary.index.0, range.primary.index.0))
 }
 
 /// Puts `selections` where they live: the primary into egui's state, the rest here.
 fn write(ctx: &egui::Context, state: &mut EditorState, selections: &Selections) {
     let primary = selections.primary_sel();
-    let mut edit_state = TextEditState::load(ctx, state.id).unwrap_or_default();
-    edit_state.cursor.set_char_range(Some(CCursorRange::two(
-        CCursor::new(primary.anchor),
-        CCursor::new(primary.head),
-    )));
-    edit_state.store(ctx, state.id);
+    cursor::select(ctx, state.id, primary.anchor, primary.head);
     state.carets.extra = selections.extras();
     state.carets.hash = text_hash(&state.source);
     ctx.request_repaint();
@@ -357,82 +353,71 @@ fn note_pointer(ctx: &egui::Context, state: &mut EditorState, text_area: Rect, l
     }
 }
 
-fn cell_at(
-    state: &mut EditorState,
-    galley: &Galley,
-    origin: Pos2,
-    char_width: f32,
-    pos: Pos2,
-) -> Cell {
-    let index = galley
-        .cursor_from_pos(Vec2::new(0.0, pos.y - origin.y))
-        .index
-        .0;
+fn cell_at(state: &mut EditorState, page: &Page, pos: Pos2) -> Cell {
+    let index = page.index_at(Pos2::new(page.origin.x, pos.y));
     let line = multi_cursor::cell_of(&state.source, index).line;
     // A line with colour swatches is wider than its characters: take the room out of the column.
-    let map = state.colors();
-    let room =
-        super::swatches::room_before(&map, galley, line, pos.x - origin.x, state.swatches.gap);
+    let x = pos.x - page.origin.x;
+    let room = super::swatches::room_before(
+        &state.analysis().colors,
+        &page.galley,
+        line,
+        x,
+        state.swatches.metrics.gap,
+    );
     Cell {
         line,
-        column: ((pos.x - origin.x - room) / char_width).round().max(0.0) as usize,
+        column: ((x - room) / page.char_width).round().max(0.0) as usize,
     }
 }
 
 /// After the text field: finishes this frame's clicks against the laid-out text, and follows a
 /// column selection while its button is down.
-pub(super) fn resolve(
-    ctx: &egui::Context,
-    state: &mut EditorState,
-    galley: &Galley,
-    origin: Pos2,
-    char_width: f32,
-) {
+pub(super) fn resolve(ctx: &egui::Context, state: &mut EditorState, page: &Page) {
     if !state.carets.extra.is_empty() && state.carets.hash != text_hash(&state.source) {
         state.carets.clear();
     }
     if let Some(press) = state.carets.press.take() {
-        let index = galley
-            .cursor_from_pos(press.pos.to_vec2() - origin.to_vec2())
-            .index
-            .0;
-        let definition = press
-            .command
-            .then(|| state.symbols().definition_of(index))
-            .flatten();
-        // ⌘-click on a function's or method's declaration goes to where it is called.
-        let calls = match definition {
-            None if press.command => state.call_sites_at(index, true),
-            _ => None,
-        };
-        match (definition, calls) {
-            (Some(range), _) => state.go_to_range(ctx, range),
-            (None, Some((name, sites))) => state.open_call_list(ctx, press.pos, name, sites),
-            (None, None) => {
-                if let Some(prior) = press.prior {
-                    state.carets.extra.push(prior);
-                    let selections = Selections::with_extras(
-                        primary_sel(ctx, state.id).unwrap_or(prior),
-                        &state.carets.extra,
-                    );
-                    state.carets.extra = selections.extras();
-                    state.carets.hash = text_hash(&state.source);
-                }
-            }
-        }
+        finish_press(ctx, state, page, press);
     }
     if let Some((pos, prior)) = state.carets.secondary.take() {
-        let index = galley
-            .cursor_from_pos(pos.to_vec2() - origin.to_vec2())
-            .index
-            .0;
         let range = prior.range();
-        if !range.is_empty() && range.contains(&index) {
+        if !range.is_empty() && range.contains(&page.index_at(pos)) {
             write(ctx, state, &Selections::single(prior));
         }
     }
+    follow_column(ctx, state, page);
+}
+
+/// What a modifier-click does: a jump, a list of calls, or a new caret.
+fn finish_press(ctx: &egui::Context, state: &mut EditorState, page: &Page, press: Press) {
+    if press.command {
+        let index = page.index_at(press.pos);
+        if state.go_to_definition(ctx, index) {
+            return;
+        }
+        // ⌘-click on a function's or method's declaration goes to where it is called.
+        if let Some((name, sites)) = state.call_sites_at(index, true) {
+            state.open_call_list(ctx, press.pos, name, sites);
+            return;
+        }
+    }
+    if let Some(prior) = press.prior {
+        state.carets.extra.push(prior);
+        let selections = Selections::with_extras(
+            primary_sel(ctx, state.id).unwrap_or(prior),
+            &state.carets.extra,
+        );
+        state.carets.extra = selections.extras();
+        state.carets.hash = text_hash(&state.source);
+    }
+}
+
+/// Starts a column selection where its button went down and stretches it to the pointer while the
+/// button is held.
+fn follow_column(ctx: &egui::Context, state: &mut EditorState, page: &Page) {
     if let Some(pos) = state.carets.column_press.take() {
-        state.carets.column = Some(cell_at(state, galley, origin, char_width, pos));
+        state.carets.column = Some(cell_at(state, page, pos));
     }
     let Some(anchor) = state.carets.column else {
         return;
@@ -446,66 +431,76 @@ pub(super) fn resolve(
         state.carets.column = None;
         return;
     };
-    let head = cell_at(state, galley, origin, char_width, pointer);
+    let head = cell_at(state, page, pointer);
     let selections = multi_cursor::column_select(&state.source, anchor, head);
     write(ctx, state, &selections);
 }
 
-/// The extra carets as shapes: selections to go behind the text, carets over it.
-pub(super) fn shapes(
-    state: &EditorState,
-    galley: &Galley,
-    origin: Pos2,
-    visuals: &egui::Visuals,
-    char_width: f32,
-) -> (Vec<Shape>, Vec<Shape>) {
-    let (mut behind, mut over) = (Vec::new(), Vec::new());
+/// What the extra carets have selected, to go behind the text.
+pub(super) fn selections(state: &EditorState, page: &Page, visuals: &egui::Visuals) -> Vec<Shape> {
+    let mut shapes = Vec::new();
     if state.carets.extra.is_empty() {
-        return (behind, over);
+        return shapes;
     }
     let length = state.source.chars().count();
-    let row_of = |index: usize| galley.layout_from_cursor(CCursor::new(index)).row;
+    let (galley, origin) = (&page.galley, page.origin);
     for sel in &state.carets.extra {
         let range = sel.range();
-        let (start, end) = (range.start.min(length), range.end.min(length));
-        if start < end {
-            let (first, last) = (row_of(start), row_of(end));
-            for row in first..=last {
-                let Some(placed) = galley.rows.get(row) else {
-                    continue;
-                };
-                let left = if row == first {
-                    galley.pos_from_cursor(CCursor::new(start)).min.x
-                } else {
-                    placed.pos.x
-                };
-                let right = if row == last {
-                    galley.pos_from_cursor(CCursor::new(end)).min.x
-                } else {
-                    placed.pos.x + placed.row.size.x + char_width * 0.5
-                };
-                let top = placed.pos.y;
-                let rect = Rect::from_min_max(
-                    egui::pos2(left, top),
-                    egui::pos2(right.max(left + 1.0), top + placed.row.size.y),
-                )
-                .translate(origin.to_vec2());
-                behind.push(Shape::rect_filled(rect, 0.0, visuals.selection.bg_fill));
-            }
+        let (start, end) = (
+            CCursor::new(range.start.min(length)),
+            CCursor::new(range.end.min(length)),
+        );
+        if start.index >= end.index {
+            continue;
         }
-        let head = sel.head.min(length);
-        let caret = galley
-            .pos_from_cursor(CCursor::new(head))
+        let (first, last) = (page.line_of(start), page.line_of(end));
+        for row in first..=last {
+            let Some(placed) = galley.rows.get(row) else {
+                continue;
+            };
+            let left = if row == first {
+                galley.pos_from_cursor(start).min.x
+            } else {
+                placed.pos.x
+            };
+            let right = if row == last {
+                galley.pos_from_cursor(end).min.x
+            } else {
+                placed.pos.x + placed.row.size.x + page.char_width * 0.5
+            };
+            let top = placed.pos.y;
+            let rect = Rect::from_min_max(
+                egui::pos2(left, top),
+                egui::pos2(right.max(left + 1.0), top + placed.row.size.y),
+            )
             .translate(origin.to_vec2());
-        over.push(Shape::line_segment(
-            [
-                egui::pos2(caret.min.x, caret.min.y),
-                egui::pos2(caret.min.x, caret.max.y),
-            ],
-            visuals.text_cursor.stroke,
-        ));
+            shapes.push(Shape::rect_filled(rect, 0.0, visuals.selection.bg_fill));
+        }
     }
-    (behind, over)
+    shapes
+}
+
+/// The extra carets themselves, to go over the text.
+pub(super) fn heads(state: &EditorState, page: &Page, visuals: &egui::Visuals) -> Vec<Shape> {
+    if state.carets.extra.is_empty() {
+        return Vec::new();
+    }
+    let length = state.source.chars().count();
+    state
+        .carets
+        .extra
+        .iter()
+        .map(|sel| {
+            let caret = page.caret_rect(CCursor::new(sel.head.min(length)));
+            Shape::line_segment(
+                [
+                    egui::pos2(caret.min.x, caret.min.y),
+                    egui::pos2(caret.min.x, caret.max.y),
+                ],
+                visuals.text_cursor.stroke,
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]

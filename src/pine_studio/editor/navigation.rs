@@ -3,30 +3,26 @@
 //! The resolver is pure and cached by text; this is the egui side: the ⌘-hover cue, the menu,
 //! the inline rename box and the keys that open them.
 
+use super::edit_actions::clipboard;
+use super::page::Page;
+use super::reveal::Flash;
 use super::*;
 use crate::i18n::{tr, tr_n};
-use crate::native_bridge::EditMenu;
 use crate::pine_studio::editor::call_sites::{self, CallSite};
-use crate::pine_studio::editor::symbols::{self, Kind, SymbolId, SymbolTable};
-use eframe::egui::Galley;
+use crate::pine_studio::editor::symbols::{Kind, SymbolId};
+use crate::ui::editor_appearance::{Appearance, EditorFont};
+use crate::ui::icons::Icon;
+use crate::ui::kit;
+use eframe::egui::{Align2, FontId, Margin, RichText, Vec2};
 use std::ops::Range;
 
 #[derive(Default)]
 pub(super) struct NavState {
-    pub(super) table: Option<(u64, Arc<SymbolTable>)>,
     /// The character under the pointer when the context menu opened.
     menu_target: Option<usize>,
     pub(super) rename: Option<RenameBox>,
     /// Where the rename box hangs, set while the text is laid out.
     anchor: Option<Rect>,
-    /// An Edit-menu item chosen since the last frame.
-    pending: Option<EditAction>,
-    /// What the Edit menu may do, worked out each frame the editor has the keyboard.
-    menu: EditMenu,
-    /// The text and caret `menu`'s name checks were made for.
-    menu_key: Option<(u64, usize)>,
-    /// What the Edit menu over the editor may do, for the text and selection it was worked out for.
-    pub(super) strip: menu_state::Cache,
     /// Where the context menu was opened, for a list its "Find Usages" opens.
     menu_pos: Option<egui::Pos2>,
     /// The lines a function is called on, listed after ⌘-clicking its declaration.
@@ -81,37 +77,19 @@ enum MenuAction {
 }
 
 impl EditorState {
-    /// The symbols of the current text, analysed once per change.
-    pub(super) fn symbols(&mut self) -> Arc<SymbolTable> {
-        let key = text_hash(&self.source);
-        if let Some((cached, table)) = &self.nav.table
-            && *cached == key
-        {
-            return Arc::clone(table);
-        }
-        let table = Arc::new(symbols::analyze(&self.source));
-        self.nav.table = Some((key, Arc::clone(&table)));
-        table
-    }
-
     /// Selects `range`, focuses the editor and flashes the spot (which also scrolls to it).
     pub(super) fn go_to_range(&mut self, ctx: &egui::Context, range: Range<usize>) {
         self.carets.clear();
         self.nav.rename = None;
-        let mut edit_state = TextEditState::load(ctx, self.id).unwrap_or_default();
-        edit_state.cursor.set_char_range(Some(CCursorRange::two(
-            CCursor::new(range.start),
-            CCursor::new(range.end),
-        )));
-        edit_state.store(ctx, self.id);
+        cursor::select(ctx, self.id, range.start, range.end);
         ctx.memory_mut(|memory| memory.request_focus(self.id));
-        self.flash = Some(super::Flash::at(range.start));
+        self.reveal.flash = Some(Flash::at(range.start));
         ctx.request_repaint();
     }
 
     /// Jumps from the name at `index` to its declaration. Returns whether it had one.
     pub(super) fn go_to_definition(&mut self, ctx: &egui::Context, index: usize) -> bool {
-        match self.symbols().definition_of(index) {
+        match self.analysis().symbols.definition_of(index) {
             Some(range) => {
                 self.go_to_range(ctx, range);
                 true
@@ -129,7 +107,8 @@ impl EditorState {
         index: usize,
         declaration_only: bool,
     ) -> Option<(String, Vec<CallSite>)> {
-        let table = self.symbols();
+        let analysis = self.analysis();
+        let table = &analysis.symbols;
         let name = table
             .name_at(index)
             .map(|(id, _)| table.symbol(id).name.clone())?;
@@ -195,19 +174,10 @@ impl EditorState {
         }
     }
 
-    /// Runs an Edit-menu item on the next frame (the menu lives outside the window's frames).
-    pub fn request_edit(&mut self, action: EditAction) {
-        self.nav.pending = Some(action);
-    }
-
-    /// What the Edit menu may do now.
-    pub fn edit_menu(&self) -> EditMenu {
-        self.nav.menu
-    }
-
     /// Opens the rename box on the name at `index`. Returns whether there was a name.
     pub(super) fn begin_rename(&mut self, index: usize) -> bool {
-        let table = self.symbols();
+        let analysis = self.analysis();
+        let table = &analysis.symbols;
         let Some((id, range)) = table.name_at(index) else {
             return false;
         };
@@ -273,69 +243,6 @@ impl EditorState {
     }
 }
 
-/// Cut, Copy or Paste: the platform answers with the matching event next frame, which the text
-/// field (or `carets`) handles like the key.
-pub(super) fn clipboard(ctx: &egui::Context, state: &EditorState, action: EditAction) {
-    ctx.send_viewport_cmd(match action {
-        EditAction::Cut => egui::ViewportCommand::RequestCut,
-        EditAction::Copy => egui::ViewportCommand::RequestCopy,
-        _ => egui::ViewportCommand::RequestPaste,
-    });
-    ctx.memory_mut(|memory| memory.request_focus(state.id));
-}
-
-/// The Edit menus' side of a frame: runs the item chosen since the last one, then works out what
-/// the native menu may do next. Its items are on only while this editor has the keyboard. Returns
-/// whether the item changed the text.
-pub(super) fn edit_menu(ctx: &egui::Context, state: &mut EditorState) -> bool {
-    let changed = state
-        .nav
-        .pending
-        .take()
-        .is_some_and(|action| edit_actions::run(ctx, state, action));
-    let caret = caret_index(ctx, state.id);
-    let viewport_focused = ctx.input(|input| input.focused);
-    let focused = ctx.memory(|memory| memory.has_focus(state.id)) && viewport_focused;
-    update_menu(ctx, state, caret.filter(|_| focused));
-    // Published from here as well as by the app, so a change of focus or caret is in the menu bar
-    // at once rather than at the root window's next frame. A window without the keyboard leaves
-    // it to the one that has it.
-    if viewport_focused {
-        crate::native_bridge::set_edit_menu(state.nav.menu);
-    }
-    changed
-}
-
-/// Works out what the Edit menu may do; `caret` is `None` unless this editor has the keyboard.
-fn update_menu(ctx: &egui::Context, state: &mut EditorState, caret: Option<usize>) {
-    let Some(caret) = caret else {
-        state.nav.menu = EditMenu::default();
-        state.nav.menu_key = None;
-        return;
-    };
-    let selected = TextEditState::load(ctx, state.id)
-        .and_then(|edit| edit.cursor.char_range())
-        .is_some_and(|range| range.primary != range.secondary);
-    state.nav.menu.cut = selected;
-    state.nav.menu.copy = selected;
-    state.nav.menu.paste = true;
-    // Worked out once per text and caret, not per frame.
-    let key = (text_hash(&state.source), caret);
-    if state.nav.menu_key != Some(key) {
-        let table = state.symbols();
-        state.nav.menu.go_to_definition = table.definition_of(caret).is_some();
-        state.nav.menu.rename = table.name_at(caret).is_some();
-        state.nav.menu_key = Some(key);
-    }
-}
-
-pub(super) fn caret_index(ctx: &egui::Context, id: Id) -> Option<usize> {
-    TextEditState::load(ctx, id)?
-        .cursor
-        .char_range()
-        .map(|range| range.primary.index.0)
-}
-
 /// F12 and F2 while the editor has the keyboard.
 pub(super) fn keys(ctx: &egui::Context, state: &mut EditorState) {
     if !ctx.memory(|memory| memory.has_focus(state.id)) {
@@ -347,7 +254,7 @@ pub(super) fn keys(ctx: &egui::Context, state: &mut EditorState) {
             shortcut::RENAME_SYMBOL.consume(input),
         )
     });
-    let Some(caret) = caret_index(ctx, state.id) else {
+    let Some(caret) = cursor::caret(ctx, state.id) else {
         return;
     };
     if go {
@@ -358,34 +265,18 @@ pub(super) fn keys(ctx: &egui::Context, state: &mut EditorState) {
     }
 }
 
-fn name_rect(galley: &Galley, origin: egui::Pos2, range: &Range<usize>) -> Option<Rect> {
-    let a = galley.pos_from_cursor(CCursor::new(range.start));
-    let b = galley.pos_from_cursor(CCursor::new(range.end));
-    ((a.min.y - b.min.y).abs() < 1.0).then(|| {
-        Rect::from_min_max(a.min, egui::pos2(b.min.x, a.max.y)).translate(origin.to_vec2())
-    })
-}
-
 /// While ⌘ (Ctrl off the Mac) is held: underlines the name under the pointer if it has a
 /// definition to jump to, and shows the hand.
-pub(super) fn hover(
-    ui: &Ui,
-    state: &mut EditorState,
-    response: &egui::Response,
-    galley: &Galley,
-    origin: egui::Pos2,
-) {
+pub(super) fn hover(ui: &Ui, state: &mut EditorState, response: &egui::Response, page: &Page) {
     if !ui.input(|input| input.modifiers.command) || !response.hovered() {
         return;
     }
     let Some(pointer) = ui.input(|input| input.pointer.hover_pos()) else {
         return;
     };
-    let index = galley
-        .cursor_from_pos(pointer.to_vec2() - origin.to_vec2())
-        .index
-        .0;
-    let table = state.symbols();
+    let index = page.index_at(pointer);
+    let analysis = state.analysis();
+    let table = &analysis.symbols;
     let Some((_, range)) = table.name_at(index) else {
         return;
     };
@@ -394,7 +285,7 @@ pub(super) fn hover(
     if table.definition_of(index).is_none() && !has_calls() {
         return;
     }
-    if let Some(rect) = name_rect(galley, origin, &range)
+    if let Some(rect) = page.span_rect(&range)
         && rect.expand2(Vec2::new(0.0, 1.0)).contains(pointer)
     {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -411,29 +302,25 @@ pub(super) fn context_menu(
     ctx: &egui::Context,
     state: &mut EditorState,
     response: &egui::Response,
-    galley: &Galley,
-    origin: egui::Pos2,
+    page: &Page,
 ) {
-    state.nav.anchor = state.nav.rename.as_ref().map(|rename| {
-        galley
-            .pos_from_cursor(CCursor::new(rename.at))
-            .translate(origin.to_vec2())
-    });
+    state.nav.anchor = state
+        .nav
+        .rename
+        .as_ref()
+        .map(|rename| page.caret_rect(CCursor::new(rename.at)));
     if response.secondary_clicked()
         && let Some(pos) = response.interact_pointer_pos()
         && !ctx.input(|input| input.modifiers.shift)
     {
-        let index = galley
-            .cursor_from_pos(pos.to_vec2() - origin.to_vec2())
-            .index
-            .0;
-        state.nav.menu_target = Some(index);
+        state.nav.menu_target = Some(page.index_at(pos));
         state.nav.menu_pos = Some(pos);
     }
     let mut action = None;
     kit::context_popup(response).show(|ui| {
         // Analysed when the menu is open, not on every frame the editor is drawn.
-        let table = state.symbols();
+        let analysis = state.analysis();
+        let table = &analysis.symbols;
         let target = state.nav.menu_target;
         let named = target.and_then(|index| table.name_at(index)).is_some();
         let definition = target.and_then(|index| table.definition_of(index));
@@ -461,9 +348,7 @@ pub(super) fn context_menu(
                 (tr!("Rename Symbol…"), Some(&rename_hint)),
             ],
         );
-        let selected = TextEditState::load(ctx, state.id)
-            .and_then(|edit| edit.cursor.char_range())
-            .is_some_and(|range| range.primary != range.secondary);
+        let selected = cursor::has_selection(ctx, state.id);
         for (icon, label, shortcut, enabled, chosen) in [
             (
                 Some(Icon::Scissors),
@@ -841,11 +726,12 @@ pub(super) fn rename_box(ctx: &egui::Context, state: &mut EditorState) -> bool {
         return false;
     };
     if rename.checked.as_deref() != Some(rename.text.as_str()) {
-        let table = state.symbols();
+        let analysis = state.analysis();
         rename.error = if rename.text == rename.original {
             None
         } else {
-            table
+            analysis
+                .symbols
                 .rename(&state.source, rename.symbol, &rename.text)
                 .err()
                 .map(|why| why.message())
@@ -946,8 +832,11 @@ fn finish(ctx: &egui::Context, state: &mut EditorState, rename: &RenameBox) -> b
     if rename.text == rename.original {
         return false;
     }
-    let table = state.symbols();
-    let Ok(edits) = table.rename(&state.source, rename.symbol, &rename.text) else {
+    let analysis = state.analysis();
+    let Ok(edits) = analysis
+        .symbols
+        .rename(&state.source, rename.symbol, &rename.text)
+    else {
         return false;
     };
     let mut chars: Vec<char> = state.source.chars().collect();
@@ -986,9 +875,7 @@ fn finish(ctx: &egui::Context, state: &mut EditorState, rename: &RenameBox) -> b
         .set_char_range(Some(CCursorRange::one(CCursor::new(caret.max(0) as usize))));
     edit_state.store(ctx, state.id);
     state.carets.clear();
-    state.completion = None;
-    state.completion_wanted = false;
-    state.completion_explicit = false;
+    state.suggestions.dismiss();
     ctx.request_repaint();
     true
 }
