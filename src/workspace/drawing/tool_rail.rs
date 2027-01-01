@@ -17,31 +17,24 @@ impl ChartWorkspace {
         let (has_drawings, all_locked) = self.drawing_lock_state();
         let favorites = self.favorites();
         let input = tool_sidebar::ToolSidebarInput {
-            active_tool: self.tools.active,
-            cursor: self.tools.chosen_cursor(),
-            values_tooltip: self.tools.values_tooltip(),
-            zoom_armed: self.tools.zoom_armed,
-            can_zoom_out: self
-                .focused
-                .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
-                .is_some_and(|chart| chart.chart.can_zoom_out()),
-            group_tool: self.tools.prefs.group_tool,
-            line_tool: self.tools.prefs.line_tool,
-            note_tool: self.tools.prefs.note_tool,
-            pattern_tool: self.tools.prefs.pattern_tool,
-            forecast_tool: self.tools.prefs.forecast_tool,
-            fib_tool: self.tools.prefs.fib_tool,
-            magnet: self.tools.prefs.magnet,
-            keep_drawing: self.tools.prefs.keep_drawing,
-            drawing_sync: self.tools.prefs.sync,
-            hide_all: self.tools.hide_all,
-            all_locked,
-            has_drawings,
+            hand: self.tools.hand(),
+            prefs: self.tools.prefs,
+            zoom: tool_sidebar::ZoomState {
+                has_market: self
+                    .charts
+                    .iter()
+                    .any(|chart| chart.is_market() && chart.source != DataSource::CoinMarketCap),
+                can_zoom_out: self
+                    .focused
+                    .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
+                    .is_some_and(|chart| chart.chart.can_zoom_out()),
+            },
+            drawings: tool_sidebar::DrawingsState {
+                any: has_drawings,
+                all_locked,
+                hidden: self.tools.hide_all,
+            },
             paper_open: self.trade.is_panel_open(),
-            has_market: self
-                .charts
-                .iter()
-                .any(|chart| chart.is_market() && chart.source != DataSource::CoinMarketCap),
             unseen_alerts: self.alerts.unseen(),
             favorites,
         };

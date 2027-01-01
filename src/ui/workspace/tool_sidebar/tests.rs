@@ -1,4 +1,9 @@
+use super::flyout::{FLYOUT_CORNER, Flyout};
+use super::layout::{BUTTON, SPACING};
 use super::*;
+use crate::model::ToolGroup;
+use crate::model::drawings::tool_menu::ToolMenu;
+use eframe::egui::{self, Id, Pos2, Rect, Vec2, pos2, vec2};
 
 #[test]
 fn the_strip_draws_headlessly_in_every_state() {
@@ -8,31 +13,14 @@ fn the_strip_draws_headlessly_in_every_state() {
         (Tool::FibRetracement, true, true, 3),
         (Tool::Ruler, false, false, 120),
     ] {
-        let state = ToolSidebarInput {
-            cursor: CursorMode::Cross,
-            values_tooltip: true,
-            zoom_armed: false,
-            can_zoom_out: false,
-            active_tool: tool,
-            group_tool: Tool::Brush,
-            line_tool: Tool::TrendLine,
-            note_tool: Tool::Text,
-            pattern_tool: Tool::XabcdPattern,
-            forecast_tool: Tool::LongPosition,
-            fib_tool: Tool::FibRetracement,
-            magnet: MagnetMode::Weak,
-            keep_drawing: true,
-            drawing_sync: None,
-            hide_all: false,
-            all_locked: false,
-            has_drawings: true,
-            paper_open: paper,
-            has_market: market,
-            unseen_alerts: unseen,
-            favorites: Arc::default(),
-        };
+        let mut input = state();
+        input.hand.tool = tool;
+        input.prefs.magnet = MagnetMode::Weak;
+        input.paper_open = paper;
+        input.zoom.has_market = market;
+        input.unseen_alerts = unseen;
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            assert!(show(ui, &state).is_empty(), "nothing was clicked");
+            assert!(show(ui, &input).is_empty(), "nothing was clicked");
         });
         output.textures_delta.clear();
     }
@@ -45,27 +33,40 @@ fn favs(tools: &[Tool]) -> Arc<Vec<Favorite>> {
 
 fn state() -> ToolSidebarInput {
     ToolSidebarInput {
-        cursor: CursorMode::Cross,
-        values_tooltip: true,
-        zoom_armed: false,
-        can_zoom_out: false,
-        active_tool: Tool::Cursor,
-        group_tool: Tool::Brush,
-        line_tool: Tool::TrendLine,
-        note_tool: Tool::Text,
-        pattern_tool: Tool::XabcdPattern,
-        forecast_tool: Tool::LongPosition,
-        fib_tool: Tool::FibRetracement,
-        magnet: MagnetMode::Off,
-        keep_drawing: true,
-        drawing_sync: None,
-        hide_all: false,
-        all_locked: false,
-        has_drawings: true,
+        hand: Hand {
+            tool: Tool::Cursor,
+            zoom_armed: false,
+            cursor: CursorMode::Cross,
+        },
+        prefs: DrawingPrefs {
+            keep_drawing: true,
+            sync: None,
+            ..DrawingPrefs::default()
+        },
+        zoom: ZoomState {
+            has_market: true,
+            can_zoom_out: false,
+        },
+        drawings: DrawingsState {
+            any: true,
+            all_locked: false,
+            hidden: false,
+        },
         paper_open: false,
-        has_market: true,
         unseen_alerts: 0,
         favorites: Arc::default(),
+    }
+}
+
+/// The resting strip with this in hand.
+fn holding(tool: Tool, zoom_armed: bool, cursor: CursorMode) -> ToolSidebarInput {
+    ToolSidebarInput {
+        hand: Hand {
+            tool,
+            zoom_armed,
+            cursor,
+        },
+        ..state()
     }
 }
 
@@ -352,7 +353,7 @@ fn a_menu_of_the_strip_takes_the_place_of_its_own_tiles_label() {
     let ctx = egui::Context::default();
     let open = |ctx: &egui::Context| {
         if !egui::Popup::is_any_open(ctx) {
-            egui::Popup::open_id(ctx, tile_id(CURSOR_KEY).with("popup"));
+            egui::Popup::open_id(ctx, Flyout::Cursors.popup_id());
         }
     };
     assert!(!label_after_resting_on(
@@ -369,7 +370,7 @@ fn a_menu_of_the_strip_leaves_the_labels_of_tiles_away_from_it() {
     let ctx = egui::Context::default();
     let open = |ctx: &egui::Context| {
         if !egui::Popup::is_any_open(ctx) {
-            egui::Popup::open_id(ctx, tile_id(CURSOR_KEY).with("popup"));
+            egui::Popup::open_id(ctx, Flyout::Cursors.popup_id());
         }
     };
     let bell = pos2(WIDTH / 2.0, 900.0 - 10.0 - BUTTON / 2.0);
@@ -379,17 +380,14 @@ fn a_menu_of_the_strip_leaves_the_labels_of_tiles_away_from_it() {
         "View Price Alerts",
         open
     ));
-    assert!(egui::Popup::is_id_open(
-        &ctx,
-        tile_id(CURSOR_KEY).with("popup")
-    ));
+    assert!(egui::Popup::is_id_open(&ctx, Flyout::Cursors.popup_id()));
 }
 
 #[test]
 fn a_click_on_the_cursor_tile_with_the_cursor_in_hand_opens_its_menu_and_picks_nothing() {
     let size = vec2(900.0, 700.0);
     for cursor in CursorMode::ALL {
-        let input = ToolSidebarInput { cursor, ..state() };
+        let input = holding(Tool::Cursor, false, cursor);
         let ctx = egui::Context::default();
         let mut time = 0.0;
         let (actions, _) = frame(&ctx, &mut time, size, Vec::new(), &input);
@@ -408,12 +406,7 @@ fn a_click_on_the_cursor_tile_with_the_cursor_in_hand_opens_its_menu_and_picks_n
 #[test]
 fn a_click_on_the_cursor_tile_with_a_tool_armed_asks_for_the_cursor_back() {
     let size = vec2(900.0, 700.0);
-    let input = ToolSidebarInput {
-        active_tool: Tool::TrendLine,
-        cursor: CursorMode::Dot,
-        zoom_armed: true,
-        ..state()
-    };
+    let input = holding(Tool::TrendLine, true, CursorMode::Dot);
     let ctx = egui::Context::default();
     let mut time = 0.0;
     for _ in 0..3 {
@@ -429,7 +422,7 @@ fn a_click_on_the_cursor_tile_with_a_tool_armed_asks_for_the_cursor_back() {
 fn the_cursor_tiles_arrow_opens_the_menu_without_picking_anything() {
     let size = vec2(900.0, 700.0);
     for cursor in CursorMode::ALL {
-        let input = ToolSidebarInput { cursor, ..state() };
+        let input = holding(Tool::Cursor, false, cursor);
         let ctx = egui::Context::default();
         let mut time = 0.0;
         for _ in 0..3 {
@@ -563,10 +556,7 @@ fn a_tile_whose_tool_is_in_hand_opens_its_menu_and_shuts_it_again_instead_of_arm
         (220.0, Tool::Brush),
         (260.0, Tool::Text),
     ] {
-        let input = ToolSidebarInput {
-            active_tool: tool,
-            ..state()
-        };
+        let input = holding(tool, false, CursorMode::Cross);
         let ctx = egui::Context::default();
         let mut time = 0.0;
         for _ in 0..3 {
@@ -592,11 +582,7 @@ fn a_tile_arms_a_tool_that_is_not_in_hand_and_opens_nothing() {
     // Another tool, Zoom In and nothing at all are in hand: the tile arms what it shows.
     for held in [Tool::Rectangle, Tool::Cursor] {
         for zoom_armed in [false, true] {
-            let input = ToolSidebarInput {
-                active_tool: held,
-                zoom_armed,
-                ..state()
-            };
+            let input = holding(held, zoom_armed, CursorMode::Cross);
             let ctx = egui::Context::default();
             let mut time = 0.0;
             for _ in 0..3 {
@@ -613,10 +599,7 @@ fn a_tile_arms_a_tool_that_is_not_in_hand_and_opens_nothing() {
 fn the_arrow_opens_the_menu_without_arming_whatever_is_in_hand() {
     let size = vec2(900.0, 900.0);
     for held in [Tool::Cursor, Tool::Rectangle, Tool::TrendLine] {
-        let input = ToolSidebarInput {
-            active_tool: held,
-            ..state()
-        };
+        let input = holding(held, false, CursorMode::Cross);
         let ctx = egui::Context::default();
         let mut time = 0.0;
         for _ in 0..3 {
@@ -683,19 +666,13 @@ fn a_click_on_another_tile_with_a_menu_open_closes_it_and_arms_that_tile() {
 
 #[test]
 fn the_cursor_tile_is_lit_while_nothing_else_is_in_hand() {
-    assert!(holds_cursor(&state()));
+    assert!(state().hand.is_at_rest());
     for held in [Tool::TrendLine, Tool::Ruler, Tool::Brush] {
-        let input = ToolSidebarInput {
-            active_tool: held,
-            ..state()
-        };
-        assert!(!holds_cursor(&input), "{held:?}");
+        let input = holding(held, false, CursorMode::Cross);
+        assert!(!input.hand.is_at_rest(), "{held:?}");
     }
-    let zooming = ToolSidebarInput {
-        zoom_armed: true,
-        ..state()
-    };
-    assert!(!holds_cursor(&zooming));
+    let zooming = holding(Tool::Cursor, true, CursorMode::Cross);
+    assert!(!zooming.hand.is_at_rest());
 }
 
 #[test]
@@ -769,12 +746,11 @@ fn gallery_of_the_cursor_menu() {
             },
         );
         let input = ToolSidebarInput {
-            cursor,
             favorites: Arc::new(vec![
                 Favorite::Cursor(CursorMode::Cross),
                 Favorite::Cursor(CursorMode::Eraser),
             ]),
-            ..state()
+            ..holding(Tool::Cursor, false, cursor)
         };
         let run = |screen: &mut Screen, events: Vec<egui::Event>| {
             screen.run(events, |ui| {
@@ -809,11 +785,11 @@ fn gallery_of_the_cursor_menu() {
 
 /// A menu is as wide as its longest row needs, no more and no less: nothing is cut and no width
 /// is guessed.
-fn assert_menu_fits_its_rows(menu: Rect, which: Menu) {
+fn assert_menu_fits_its_rows(menu: Rect, which: ToolMenu) {
     let ctx = egui::Context::default();
     let mut wanted = 0.0;
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-        wanted = which.width(ui);
+        wanted = Flyout::Tools(which).width(ui);
     });
     output.textures_delta.clear();
     assert!(
@@ -836,7 +812,7 @@ fn the_lines_menu_lists_lines_channels_and_pitchforks_in_order() {
     assert_eq!(armed[9], Tool::ParallelChannel);
     assert_eq!(armed[13], Tool::Pitchfork);
     assert!(menu.left() >= WIDTH);
-    assert_menu_fits_its_rows(menu, Menu::Lines);
+    assert_menu_fits_its_rows(menu, ToolMenu::Lines);
 }
 
 #[test]
@@ -850,7 +826,7 @@ fn the_fibonacci_menu_lists_fibonacci_then_gann_in_order() {
     assert_eq!(armed.len(), Tool::fib_tools().count());
     assert_eq!(armed[0], Tool::FibRetracement);
     assert!(menu.left() >= WIDTH);
-    assert_menu_fits_its_rows(menu, Menu::Fib);
+    assert_menu_fits_its_rows(menu, ToolMenu::Fib);
 }
 
 #[test]
@@ -866,7 +842,7 @@ fn the_patterns_menu_lists_patterns_waves_and_cycles_in_order() {
     assert_eq!(armed[6], Tool::ElliottImpulse);
     assert_eq!(armed[11], Tool::CyclicLines);
     assert!(menu.left() >= WIDTH);
-    assert_menu_fits_its_rows(menu, Menu::Patterns);
+    assert_menu_fits_its_rows(menu, ToolMenu::Patterns);
 }
 
 #[test]
@@ -882,7 +858,7 @@ fn the_forecast_menu_lists_forecasting_volume_and_measurement_in_order() {
     assert_eq!(armed[6], Tool::AnchoredVwap);
     assert_eq!(armed[9], Tool::PriceRange);
     assert!(menu.left() >= WIDTH);
-    assert_menu_fits_its_rows(menu, Menu::Forecast);
+    assert_menu_fits_its_rows(menu, ToolMenu::Forecast);
 }
 
 #[test]
@@ -895,14 +871,16 @@ fn the_forecast_tile_shows_its_last_tool_and_a_click_arms_it() {
     }
     let actions = click(&ctx, &mut time, size, pos2(14.0, 180.0), &input);
     assert_eq!(actions, vec![ToolSidebarAction::Arm(Tool::LongPosition)]);
-    input.forecast_tool = Tool::DateAndPriceRange;
+    input.prefs.remember_tool(Tool::DateAndPriceRange);
     let actions = click(&ctx, &mut time, size, pos2(14.0, 180.0), &input);
     assert_eq!(
         actions,
         vec![ToolSidebarAction::Arm(Tool::DateAndPriceRange)]
     );
-    assert!(Menu::Forecast.contains(Tool::AnchoredVolumeProfile));
-    assert!(!Menu::Forecast.contains(Tool::SineLine) && !Menu::Patterns.contains(Tool::Sector));
+    assert!(ToolMenu::Forecast.contains(Tool::AnchoredVolumeProfile));
+    assert!(
+        !ToolMenu::Forecast.contains(Tool::SineLine) && !ToolMenu::Patterns.contains(Tool::Sector)
+    );
 }
 
 #[test]
@@ -915,11 +893,11 @@ fn the_patterns_tile_shows_its_last_tool_and_a_click_arms_it() {
     }
     let actions = click(&ctx, &mut time, size, pos2(14.0, 140.0), &input);
     assert_eq!(actions, vec![ToolSidebarAction::Arm(Tool::XabcdPattern)]);
-    input.pattern_tool = Tool::SineLine;
+    input.prefs.remember_tool(Tool::SineLine);
     let actions = click(&ctx, &mut time, size, pos2(14.0, 140.0), &input);
     assert_eq!(actions, vec![ToolSidebarAction::Arm(Tool::SineLine)]);
-    assert!(Menu::Patterns.contains(Tool::ElliottTripleCombo));
-    assert!(!Menu::Patterns.contains(Tool::Arc) && !Menu::Shapes.contains(Tool::SineLine));
+    assert!(ToolMenu::Patterns.contains(Tool::ElliottTripleCombo));
+    assert!(!ToolMenu::Patterns.contains(Tool::Arc) && !ToolMenu::Shapes.contains(Tool::SineLine));
 }
 
 #[test]
@@ -927,7 +905,7 @@ fn zoom_in_sits_under_the_ruler_and_a_click_arms_the_mode() {
     let ctx = egui::Context::default();
     let (mut time, size) = (0.0, vec2(900.0, 900.0));
     let mut input = state();
-    input.has_market = true;
+    input.zoom.has_market = true;
     for _ in 0..3 {
         frame(&ctx, &mut time, size, Vec::new(), &input);
     }
@@ -939,7 +917,7 @@ fn zoom_in_sits_under_the_ruler_and_a_click_arms_the_mode() {
     let actions = click(&ctx, &mut time, size, pos2(22.0, zoom), &input);
     assert_eq!(actions, vec![ToolSidebarAction::ArmZoomIn]);
     // The mode is its own state: lit from it, whatever drawing tool is armed.
-    input.zoom_armed = true;
+    input.hand.zoom_armed = true;
     let actions = click(&ctx, &mut time, size, pos2(22.0, zoom), &input);
     assert_eq!(actions, vec![ToolSidebarAction::ArmZoomIn]);
 }
@@ -949,7 +927,7 @@ fn zoom_out_appears_under_zoom_in_only_with_a_zoom_to_go_back_from() {
     let ctx = egui::Context::default();
     let (mut time, size) = (0.0, vec2(900.0, 900.0));
     let mut input = state();
-    input.has_market = true;
+    input.zoom.has_market = true;
     let zoom_out = 10.0 + 40.0 * 9.0 + BUTTON / 2.0;
     for _ in 0..3 {
         frame(&ctx, &mut time, size, Vec::new(), &input);
@@ -957,7 +935,7 @@ fn zoom_out_appears_under_zoom_in_only_with_a_zoom_to_go_back_from() {
     // Nothing there: the row below Zoom in is the magnet, whose click is not Zoom out.
     let actions = click(&ctx, &mut time, size, pos2(22.0, zoom_out), &input);
     assert!(!actions.contains(&ToolSidebarAction::ZoomOut));
-    input.can_zoom_out = true;
+    input.zoom.can_zoom_out = true;
     for _ in 0..3 {
         frame(&ctx, &mut time, size, Vec::new(), &input);
     }
@@ -965,13 +943,52 @@ fn zoom_out_appears_under_zoom_in_only_with_a_zoom_to_go_back_from() {
     assert_eq!(actions, vec![ToolSidebarAction::ZoomOut]);
 }
 
+/// The options are dropped from the last up, then Zoom out, then Zoom in; the tools and the foot
+/// never are.
+#[test]
+fn a_shorter_window_drops_the_options_before_the_zoom_and_never_a_tool() {
+    let mut input = state();
+    input.zoom.can_zoom_out = true;
+    let (head, foot) = (entries::head(&input), entries::foot(&input));
+    let drawn = |height: f32| -> Vec<Id> {
+        let strip = Rect::from_min_size(Pos2::ZERO, vec2(WIDTH, height));
+        layout::arrange(strip, &head, &foot)
+            .iter()
+            .filter_map(|(_, entry)| match &entry.content {
+                Content::Tile(tile, _) => Some(tile.id()),
+                Content::Rule => None,
+            })
+            .collect()
+    };
+    let optional = [
+        "zoom-in", "zoom-out", "magnet", "keep", "sync", "lock", "hide",
+    ]
+    .map(tile::tile_id);
+    let all = drawn(1000.0);
+    assert!(optional.iter().all(|id| all.contains(id)));
+    let mut kept = optional.len();
+    for height in (200..1000).rev() {
+        let now = drawn(height as f32);
+        let left = optional.iter().filter(|id| now.contains(id)).count();
+        assert!(left <= kept, "{height}: a shorter window shows no more");
+        kept = left;
+        let expected: Vec<Id> = all
+            .iter()
+            .copied()
+            .filter(|id| !optional[kept..].contains(id))
+            .collect();
+        assert_eq!(now, expected, "{height}");
+    }
+    assert_eq!(kept, 0, "the shortest window has none of them");
+}
+
 #[test]
 fn on_a_short_window_zoom_out_gives_way_to_the_bottom_group() {
     let ctx = egui::Context::default();
     let (mut time, size) = (0.0, vec2(900.0, 520.0));
     let mut input = state();
-    input.has_market = true;
-    input.can_zoom_out = true;
+    input.zoom.has_market = true;
+    input.zoom.can_zoom_out = true;
     for _ in 0..3 {
         frame(&ctx, &mut time, size, Vec::new(), &input);
     }
@@ -989,7 +1006,7 @@ fn zoom_in_is_inert_without_a_market_chart() {
     let ctx = egui::Context::default();
     let (mut time, size) = (0.0, vec2(900.0, 900.0));
     let mut input = state();
-    input.has_market = false;
+    input.zoom.has_market = false;
     for _ in 0..3 {
         frame(&ctx, &mut time, size, Vec::new(), &input);
     }
@@ -1007,18 +1024,21 @@ fn the_lines_tile_shows_its_last_tool_and_a_click_arms_it() {
     }
     let actions = click(&ctx, &mut time, size, pos2(14.0, 60.0), &input);
     assert_eq!(actions, vec![ToolSidebarAction::Arm(Tool::TrendLine)]);
-    input.line_tool = Tool::SchiffPitchfork;
+    input.prefs.remember_tool(Tool::SchiffPitchfork);
     let actions = click(&ctx, &mut time, size, pos2(14.0, 60.0), &input);
     assert_eq!(actions, vec![ToolSidebarAction::Arm(Tool::SchiffPitchfork)]);
     // The Fibonacci tile is the next one down, and arming its tool lights neither of the others.
     let actions = click(&ctx, &mut time, size, pos2(14.0, 100.0), &input);
     assert_eq!(actions, vec![ToolSidebarAction::Arm(Tool::FibRetracement)]);
-    assert!(Menu::Fib.contains(Tool::FibRetracement));
+    assert!(ToolMenu::Fib.contains(Tool::FibRetracement));
     assert!(
-        !Menu::Lines.contains(Tool::FibRetracement) && !Menu::Shapes.contains(Tool::FibRetracement)
+        !ToolMenu::Lines.contains(Tool::FibRetracement)
+            && !ToolMenu::Shapes.contains(Tool::FibRetracement)
     );
-    assert!(Menu::Lines.contains(Tool::Pitchfork) && !Menu::Shapes.contains(Tool::Pitchfork));
-    assert!(Menu::Shapes.contains(Tool::Arc) && !Menu::Lines.contains(Tool::Arc));
+    assert!(
+        ToolMenu::Lines.contains(Tool::Pitchfork) && !ToolMenu::Shapes.contains(Tool::Pitchfork)
+    );
+    assert!(ToolMenu::Shapes.contains(Tool::Arc) && !ToolMenu::Lines.contains(Tool::Arc));
 }
 
 /// Opens the grouped menu, clicks `at` (relative to the menu's top-left) and returns what
@@ -1286,9 +1306,9 @@ fn gallery_of_zoom_in() {
             let mut screen = Screen::new(vec2(300.0, 640.0));
             theme::apply(&screen.ctx, appearance);
             let mut input = state();
-            input.has_market = true;
-            input.zoom_armed = armed;
-            input.can_zoom_out = zoom_out;
+            input.zoom.has_market = true;
+            input.hand.zoom_armed = armed;
+            input.zoom.can_zoom_out = zoom_out;
             let mut last = None;
             for _ in 0..5 {
                 theme::sync(&screen.ctx);
@@ -1338,8 +1358,7 @@ fn gallery_of_the_menus() {
                 Tool::XabcdPattern,
                 Tool::LongPosition,
             ]),
-            active_tool: Tool::Brush,
-            ..state()
+            ..holding(Tool::Brush, false, CursorMode::Cross)
         };
         let run = |screen: &mut Screen, events: Vec<egui::Event>| {
             screen.run(events, |ui| {

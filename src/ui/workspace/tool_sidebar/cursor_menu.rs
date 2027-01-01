@@ -5,14 +5,14 @@
 //! Rows are as wide as their longest label (`width`), the picked one is a light plate with dark
 //! text (the menu's own fill, so it reads in both themes), never an accent colour.
 
-use super::{ROW_STAR, STAR_TARGET, row_star_target};
+use super::menu_parts::{Landing, ROW_STAR, STAR_TARGET, name_width, row_star_target};
 use crate::i18n::tr;
 use crate::model::CursorMode;
 use crate::model::drawings::favorites::Favorite;
 use crate::ui::drawing::tool_icon::cursor_icon;
 use crate::ui::icons;
 use crate::ui::{accessibility, kit, theme};
-use eframe::egui::{self, Color32, Id, Sense, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Id, Sense, Ui, Vec2, pos2, vec2};
 
 /// The switch under the rows: holding the button still shows the values of the bar.
 pub fn toggle_label() -> &'static str {
@@ -43,25 +43,13 @@ pub enum CursorMenuAction {
 
 /// The popup's width: the longest row, and the toggle's label with its switch, plus the frame.
 pub fn width(ui: &Ui) -> f32 {
-    let text = |text: &str| {
-        kit::galley(
-            ui,
-            text,
-            kit::size::BODY,
-            kit::REGULAR,
-            Color32::PLACEHOLDER,
-            f32::INFINITY,
-        )
-        .size()
-        .x
-    };
     let rows = CursorMode::ALL
         .iter()
-        .map(|mode| text(mode.label()))
+        .map(|mode| name_width(ui, mode.label()))
         .fold(0.0, f32::max)
         + LABEL_X
         + STAR_ROOM;
-    let toggle = text(toggle_label()) + TOGGLE_X + SWITCH_GAP + SWITCH.x + END_PAD / 2.0;
+    let toggle = name_width(ui, toggle_label()) + TOGGLE_X + SWITCH_GAP + SWITCH.x + END_PAD / 2.0;
     (rows.max(toggle) + kit::MENU_FRAME_MARGIN).ceil()
 }
 
@@ -75,7 +63,7 @@ pub fn show(
 ) -> Vec<CursorMenuAction> {
     ui.spacing_mut().item_spacing = Vec2::ZERO;
     let mut actions = Vec::new();
-    let landed_id = Id::unique("cursor-menu-focused");
+    let landing = Landing::new(Id::unique("cursor-menu-focused"));
     for mode in CursorMode::ALL {
         let selected = mode == cursor;
         let favorite = favorites.contains(&Favorite::Cursor(mode));
@@ -84,14 +72,12 @@ pub fn show(
             actions.push(CursorMenuAction::ToggleFavorite(mode));
         }
         // Land the keyboard on the chosen cursor when the menu opens.
-        let landed = ui.data(|data| data.get_temp::<bool>(landed_id).unwrap_or(false));
-        if !landed && selected {
-            response.request_focus();
-            ui.data_mut(|data| data.insert_temp(landed_id, true));
+        if selected {
+            landing.land(ui, &response);
         }
         if response.clicked() {
             actions.push(CursorMenuAction::Set(mode));
-            ui.data_mut(|data| data.remove::<bool>(landed_id));
+            landing.reset(ui);
             ui.close();
         }
     }
@@ -99,10 +85,7 @@ pub fn show(
     if toggle_row(ui, values_tooltip).clicked() {
         actions.push(CursorMenuAction::ToggleValuesTooltip);
     }
-    if !ui.ctx().memory(|memory| memory.focused().is_some()) {
-        // Nothing took the focus: allow the next opening to place it again.
-        ui.data_mut(|data| data.remove::<bool>(landed_id));
-    }
+    landing.settle(ui);
     actions
 }
 

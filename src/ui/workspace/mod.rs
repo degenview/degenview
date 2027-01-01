@@ -4,6 +4,7 @@ pub mod chart_typing;
 pub mod empty_state;
 pub mod favorites_bar;
 pub mod grid;
+pub mod hand;
 pub mod interval_jump;
 pub mod layout_prompts;
 pub mod link_charts;
