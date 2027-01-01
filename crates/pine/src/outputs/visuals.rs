@@ -55,22 +55,19 @@ impl FromName for MarkerLocation {
     }
 }
 
-/// Whether `name` is a visual function this module handles.
-pub fn handles(name: &str) -> bool {
-    matches!(
-        name,
-        "plot"
-            | "hline"
-            | "plotshape"
-            | "plotchar"
-            | "plotarrow"
-            | "plotcandle"
-            | "plotbar"
-            | "fill"
-            | "bgcolor"
-            | "barcolor"
-    )
-}
+/// Every function this module handles.
+pub const NAMES: [&str; 10] = [
+    "plot",
+    "hline",
+    "plotshape",
+    "plotchar",
+    "plotarrow",
+    "plotcandle",
+    "plotbar",
+    "fill",
+    "bgcolor",
+    "barcolor",
+];
 
 /// Runs one visual call for call-site key `site`.
 pub fn call(

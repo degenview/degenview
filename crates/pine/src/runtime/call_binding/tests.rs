@@ -1,18 +1,21 @@
-//! `call_binding` against the chain it shortcuts: a routed run must give exactly what the chain gives.
+//! `call_binding` against the lookup it saves: a routed run must give exactly what one that looks
+//! every call up by name gives (called chained here).
 //!
-//! `Session::ignore_routes` (tests only) makes a session take the chain for every call, so each test
+//! `Session::ignore_routes` (tests only) makes a session look every call up, so each test
 //! runs a script both ways and compares everything the script produced.
 
 use std::collections::HashMap;
 
-use super::total::{self, is_total};
-use super::{INLINE, MORE_SCALAR_NAMES, SCALAR_NAMES, bind, route_of};
-use crate::builtins::ta::extra;
+use super::bind;
+use super::total::is_total;
+use crate::builtins::table::{Misc, Request, Route, Scalar, TaExtra, TaInline, Ticker};
+use crate::compiler::registry::route_of;
 use crate::compiler::{self, LibraryResolver, NoLibraries};
 use crate::fixtures;
 use crate::fixtures::{bars, limits, symbol};
+use crate::logs::LogLevel;
 use crate::runtime::session::{RunError, Session};
-use crate::syntax::ast::{Expression, Route, Statement};
+use crate::syntax::ast::{Expression, Statement};
 use crate::syntax::traversal::{children, expressions, nested_blocks};
 use crate::tests::bench::{self as bench};
 
@@ -89,60 +92,45 @@ fn route_in(source: &str, name: &str) -> Option<Route> {
 #[test]
 fn names_route_to_the_family_that_evaluates_them() {
     let expected = [
-        ("nz", Some(Route::Scalar)),
-        ("str.tostring", Some(Route::Scalar)),
-        ("year", Some(Route::Scalar)),
-        ("array.push", Some(Route::Collection)),
-        ("array.new_float", Some(Route::Collection)),
-        ("map.get", Some(Route::Collection)),
-        ("matrix.set", Some(Route::Collection)),
+        ("nz", Some(Route::Scalar(Scalar::Nz))),
+        ("str.tostring", Some(Route::Scalar(Scalar::ToString))),
+        ("year", Some(Route::CalendarPart)),
+        ("array.push", Some(Route::Array)),
+        ("array.new_float", Some(Route::Array)),
+        ("map.get", Some(Route::Map)),
+        ("matrix.set", Some(Route::Matrix)),
         ("math.max", Some(Route::Math)),
         ("math.sum", Some(Route::TaTable)),
         ("str.length", Some(Route::Strings)),
-        ("str.split", None),
+        ("str.split", Some(Route::Misc(Misc::Split))),
         ("ta.sma", Some(Route::TaTable)),
         ("ta.highest", Some(Route::TaTable)),
-        ("ta.alma", Some(Route::TaExtra)),
-        ("ta.atr", Some(Route::TaInline)),
-        ("ta.linreg", Some(Route::TaInline)),
-        ("fixnan", Some(Route::TaInline)),
+        ("ta.alma", Some(Route::TaExtra(TaExtra::Alma))),
+        ("ta.atr", Some(Route::TaInline(TaInline::Atr))),
+        (
+            "ta.linreg",
+            Some(Route::TaInline(TaInline::LinearRegression)),
+        ),
+        ("fixnan", Some(Route::TaInline(TaInline::Fixnan))),
         ("line.new", Some(Route::Drawings)),
         ("line.set_x1", Some(Route::Drawings)),
-        ("chart.point.new", None),
+        ("chart.point.new", Some(Route::Drawings)),
         ("plot", Some(Route::Visuals)),
         ("strategy.entry", Some(Route::Strategy)),
         ("strategy.closedtrades.profit", Some(Route::StrategyTrade)),
         ("alert", Some(Route::Alert)),
         ("input.int", Some(Route::Input)),
-        ("indicator", Some(Route::Input)),
-        ("request.security", None),
-        ("log.info", None),
-        ("ticker.new", None),
+        ("indicator", Some(Route::Declaration)),
+        ("request.security", Some(Route::Request(Request::Security))),
+        ("request.nosuch", None),
+        ("log.info", Some(Route::Log(LogLevel::Info))),
+        ("ticker.new", Some(Route::Ticker(Ticker::New))),
         ("array.nosuch", None),
         ("my_function", None),
     ];
     for (name, route) in expected {
         assert_eq!(route_of(name), route, "{name}");
     }
-}
-
-#[test]
-fn every_registered_function_without_a_route_is_known_to_be_one() {
-    // A function added to the interpreter and not routed still runs, through the chain, only
-    // slower. This list makes leaving one out a decision rather than an accident.
-    let unrouted: Vec<&str> = crate::compiler::registry::all_functions()
-        .iter()
-        .map(String::as_str)
-        .filter(|name| route_of(name).is_none())
-        .collect();
-    let surprising: Vec<&&str> = unrouted
-        .iter()
-        .filter(|name| !super::is_by_value(name))
-        .collect();
-    assert!(
-        surprising.is_empty(),
-        "registered, runs, but has no route: {surprising:?}"
-    );
 }
 
 #[test]
@@ -306,7 +294,10 @@ plot(holder.items.size() + color.get(0) + value.doubled() + (na(missing) ? 100 :
     ] {
         assert_eq!(route_in(source, name), Some(Route::Receiver), "{name}");
     }
-    assert_eq!(route_in(source, "log.info"), None);
+    assert_eq!(
+        route_in(source, "log.info"),
+        Some(Route::Log(LogLevel::Info))
+    );
     let output = same_both_ways(source);
     assert!(
         output.contains("10708") && output.contains("154"),
@@ -375,7 +366,7 @@ plot(math.max(close, open))
     bind(&mut program);
     let found = calls(&program.statements);
     let route = |name: &str| found.iter().find(|(call, _)| call == name).unwrap().1;
-    // The alias is captured, so every `ta.` call stays on the chain; `math.max` is not affected.
+    // The alias is captured, so every `ta.` call is looked up when it runs; `math.max` is not affected.
     assert_eq!(route("ta.sma"), None);
     assert_eq!(route("math.max"), Some(Route::Math));
     assert_eq!(outcome(source, &One, false), outcome(source, &One, true));
@@ -396,7 +387,7 @@ plot(array.get(a, 0) + array)
 #[test]
 fn a_call_in_a_debugger_expression_is_not_bound_and_still_runs() {
     // A watch expression is parsed on its own and never passes through `bind`: its calls have no
-    // route, and run the chain.
+    // route, and are looked up by name.
     let mut program = compiler::compile(
         "//@version=6\nindicator(\"T\")\nplot(math.max(1, 2))\n",
         limits(),
@@ -605,6 +596,9 @@ fn a_call_that_could_fail_or_change_something_stays_where_it_is() {
         "x = close > 0 ? runtime.error(\"x\")[1] : na",
         "x = close > 0 ? time(\"nonsense\")[1] : na",
         "x = close > 0 ? time_close(\"nonsense\")[1] : na",
+        // A method, whether or not its variable and the method are called like a builtin.
+        "method twice(float this) => this * 2\nvar u = 1.0\nx = close > 0 ? u.twice()[1] : na",
+        "type Foo\n    float v\nmethod info(Foo this, string s) => ta.sma(close, 3)\nvar log = Foo.new(1.0)\nx = close > 0 ? log.info(\"x\")[1] : na",
     ] {
         assert!(hoisted_calls(body).is_empty(), "{body}");
     }
@@ -743,33 +737,6 @@ fn the_builtins_that_can_raise_or_draw_on_a_generator_are_not_total() {
         "ta.sma", "ta.ema", "ta.atr", "math.abs", "math.max", "nz", "na", "fixnan",
     ] {
         assert!(is_total(name), "{name}");
-    }
-}
-
-#[test]
-fn every_name_that_is_total_is_a_builtin_the_compiler_knows() {
-    for name in total::NAMES.iter().chain(total::REFUSED) {
-        assert!(route_of(name).is_some(), "{name} has no route");
-    }
-}
-
-#[test]
-fn a_builtin_has_to_be_decided_before_it_may_run_ahead() {
-    // Every name the families that can raise answer is listed as total or as refused: a builtin
-    // added to one of them is neither until someone reads its evaluator, and until then it stays.
-    let answered = INLINE
-        .iter()
-        .chain(&extra::FUNCTIONS)
-        .chain(&SCALAR_NAMES)
-        .chain(&MORE_SCALAR_NAMES)
-        .chain(&crate::time::PART_NAMES);
-    for name in answered {
-        let listed = total::NAMES.contains(name) as usize + total::REFUSED.contains(name) as usize;
-        assert_eq!(
-            listed, 1,
-            "{name} must be in exactly one of NAMES and REFUSED"
-        );
-        assert_eq!(is_total(name), total::NAMES.contains(name), "{name}");
     }
 }
 

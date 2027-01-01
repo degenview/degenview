@@ -21,8 +21,9 @@ fn unary(name: &str) -> Option<fn(f64) -> f64> {
     })
 }
 
-/// Every `math.*` function this module computes (`math.sum` is a windowed `ta` function).
-pub const SUPPORTED: [&str; 24] = [
+/// Every `math.*` function this module computes. Not `math.sum`, which keeps a window
+/// (`ta::SUPPORTED`), nor `math.random`, which draws on the run's state (`table::Misc`).
+pub const SUPPORTED: [&str; 22] = [
     "math.sqrt",
     "math.log",
     "math.exp",
@@ -45,8 +46,6 @@ pub const SUPPORTED: [&str; 24] = [
     "math.avg",
     "math.round_to_mintick",
     "math.pow",
-    "math.random",
-    "math.sum",
 ];
 
 pub fn call(name: &str, values: &[RuntimeValue], mintick: f64) -> RuntimeValue {
@@ -367,12 +366,7 @@ mod tests {
             Float(10.0)
         );
         assert_eq!(call("math.nope", &[Int(1)]), Na);
-        // `math.random` draws on the run's state (`builtins::random`, through `Session::math_call`)
-        // and `math.sum` keeps a window, so neither is this function's.
-        for name in SUPPORTED
-            .iter()
-            .filter(|n| **n != "math.random" && **n != "math.sum")
-        {
+        for name in SUPPORTED {
             assert_ne!(
                 super::call(name, &[Float(0.5), Float(2.0)], 0.01),
                 Na,

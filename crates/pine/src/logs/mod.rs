@@ -32,14 +32,19 @@ pub enum LogLevel {
     Error,
 }
 
+/// The `log.*` functions, with the level each writes at.
+pub const FUNCTIONS: [(&str, LogLevel); 3] = [
+    ("log.info", LogLevel::Info),
+    ("log.warning", LogLevel::Warning),
+    ("log.error", LogLevel::Error),
+];
+
 impl LogLevel {
     pub fn from_function(name: &str) -> Option<Self> {
-        match name {
-            "log.info" => Some(Self::Info),
-            "log.warning" => Some(Self::Warning),
-            "log.error" => Some(Self::Error),
-            _ => None,
-        }
+        FUNCTIONS
+            .iter()
+            .find(|(function, _)| *function == name)
+            .map(|(_, level)| *level)
     }
 }
 

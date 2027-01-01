@@ -721,7 +721,7 @@ pub fn signature_of(name: &str) -> Option<(Vec<String>, &'static str)> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::accepted;
+    use super::{SIGNATURES, UNOFFERED, accepted};
 
     /// Each function's parameter lists as TradingView's v6 reference gives them (`a|b` for two
     /// forms), checked against its compiler. The form signature help shows first is written first.
@@ -733,6 +733,16 @@ mod tests {
             .filter(|p| !p.is_empty() && !matches!(*p, "…" | "...") && !p.starts_with("arg"))
             .filter(|p| !p.starts_with("number0") && !p.starts_with("number1"))
             .collect()
+    }
+
+    #[test]
+    fn every_described_function_is_declared() {
+        // Pine has these two as functions of a symbol as well; the engine has only the variables.
+        let not_run = ["syminfo.prefix", "syminfo.ticker"];
+        for (name, _, _) in SIGNATURES.iter().chain(UNOFFERED) {
+            let declared = crate::compiler::registry::is_callable(name);
+            assert_eq!(declared, !not_run.contains(name), "{name}");
+        }
     }
 
     #[test]

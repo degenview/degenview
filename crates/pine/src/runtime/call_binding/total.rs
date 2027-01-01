@@ -1,108 +1,116 @@
 //! Which builtins are *total*: running one cannot fail and changes nothing the script can see, so
 //! the session may run it on a bar its branch skips (`hoist`).
 //!
-//! Whether a call can fail is a fact about its evaluator, not about the family it is dispatched
-//! with, so it is decided here and nowhere else:
-//!
-//! - `math` and the `ta` table (`Route::Math`, `Route::TaTable`) return a bare `RuntimeValue`
-//!   (`call_routes.rs`): they have no error to raise. `math.random` is the exception, and not
-//!   because it fails: it draws on the session's generator, so running it early would change every
-//!   later draw.
-//! - The inline and extra `ta` functions and the scalars answer with a `Result`, and some of them
-//!   do raise: `runtime.error` always, `ta.pivot_point_levels` for an unknown type (and it fills an
-//!   array), `time` and `time_close` for a timeframe they cannot read. These are opt-in, by name:
-//!   [`NAMES`] is what has been read and found total, [`REFUSED`] the rest of those families. A
-//!   name in neither is not total, and a test makes every name those families answer be in one of
-//!   the two, so a builtin added to them has to be decided.
-//! - Everything else (collections, strings, drawings, requests, strategy, user methods, anything
-//!   unknown) is not total.
+//! Whether a call can fail is a fact about its evaluator, so it is decided here for each route, and
+//! for each function of a family whose functions differ. The matches are exhaustive: a builtin added
+//! to one of those families does not compile until someone has read its evaluator and decided.
 
-use super::{Route, route_of};
-
-/// The inline and extra `ta` functions and the scalars whose evaluators cannot fail.
-pub(crate) const NAMES: &[&str] = &[
-    // `INLINE`, but `runtime.error`.
-    "ta.sar",
-    "ta.supertrend",
-    "fixnan",
-    "ta.tr",
-    "ta.barssince",
-    "ta.vwap",
-    "ta.dmi",
-    "ta.cum",
-    "ta.correlation",
-    "ta.atr",
-    "ta.bb",
-    "ta.pivothigh",
-    "ta.pivotlow",
-    "ta.linreg",
-    "ta.macd",
-    "ta.stdev",
-    "ta.variance",
-    // `extra::FUNCTIONS`, but `ta.pivot_point_levels`.
-    "ta.alma",
-    "ta.cog",
-    "ta.mode",
-    "ta.percentile_nearest_rank",
-    "ta.percentile_linear_interpolation",
-    "ta.valuewhen",
-    "ta.mfi",
-    "ta.vwma",
-    "ta.stoch",
-    "ta.wpr",
-    "ta.kc",
-    "ta.kcw",
-    "ta.bbw",
-    "ta.tsi",
-    "ta.rci",
-    // The scalars that only look at their arguments.
-    "na",
-    "nz",
-    "int",
-    "float",
-    "bool",
-];
-
-/// The names of those families that are not total: they raise (`runtime.error`,
-/// `ta.pivot_point_levels`, `time`, `time_close`), or have not been read for a failure yet. Only the
-/// test that makes every name be decided reads it: a name not in [`NAMES`] is refused either way.
-#[cfg(test)]
-pub(crate) const REFUSED: &[&str] = &[
-    "runtime.error",
-    "ta.pivot_point_levels",
-    "time",
-    "time_close",
-    "timestamp",
-    "str.tostring",
-    "str.format_time",
-    "string",
-    "color",
-    "color.new",
-    "color.r",
-    "color.g",
-    "color.b",
-    "color.t",
-    "color.rgb",
-    "color.from_gradient",
-    "timeframe.in_seconds",
-    "timeframe.change",
-    "timeframe.from_seconds",
-    "year",
-    "month",
-    "dayofmonth",
-    "hour",
-    "minute",
-    "second",
-    "dayofweek",
-    "weekofyear",
-];
+use crate::builtins::table::{Route, Scalar, TaExtra, TaInline};
+use crate::compiler::registry;
 
 /// Whether running the builtin `name` on a bar its branch skips is harmless.
 pub fn is_total(name: &str) -> bool {
-    match route_of(name) {
-        Some(Route::TaTable) => true,
-        Some(Route::Math) => name != "math.random",
-        Some(Route::TaInline | Route::TaExtra | Route::Scalar) => NAMES.contains(&name),
-        _ => false,
+    match registry::route_of(name) {
+        // Both return a bare `RuntimeValue`: they have no error to raise.
+        Some(Route::Math | Route::TaTable) => true,
+        Some(Route::Scalar(function)) => scalar_is_total(function),
+        Some(Route::TaInline(function)) => ta_inline_is_total(function),
+        Some(Route::TaExtra(function)) => ta_extra_is_total(function),
+        // These can raise, have an effect (`math.random` draws on the session's generator, so
+        // running it early would change every later draw), or have not been read for a failure.
+        Some(
+            Route::CalendarPart
+            | Route::DrawingCast(_)
+            | Route::Array
+            | Route::Map
+            | Route::Matrix
+            | Route::Strings
+            | Route::Drawings
+            | Route::Visuals
+            | Route::Strategy
+            | Route::StrategyTrade
+            | Route::CurrencyConversion
+            | Route::Alert
+            | Route::Log(_)
+            | Route::Ticker(_)
+            | Route::Misc(_)
+            | Route::Input
+            | Route::Declaration
+            | Route::Request(_)
+            | Route::FootprintMember
+            | Route::Stub
+            | Route::Receiver,
+        )
+        | None => false,
+    }
+}
+
+fn scalar_is_total(function: Scalar) -> bool {
+    match function {
+        // These only look at their arguments.
+        Scalar::Na | Scalar::Nz | Scalar::Int | Scalar::Float | Scalar::Bool => true,
+        // `time` and `time_close` raise for a timeframe they cannot read; the others have not been
+        // read for a failure yet.
+        Scalar::Time
+        | Scalar::TimeClose
+        | Scalar::Timestamp
+        | Scalar::String
+        | Scalar::ToString
+        | Scalar::FormatTime
+        | Scalar::Color
+        | Scalar::ColorNew
+        | Scalar::ColorRgb
+        | Scalar::ColorFromGradient
+        | Scalar::ColorRed
+        | Scalar::ColorGreen
+        | Scalar::ColorBlue
+        | Scalar::ColorTransparency
+        | Scalar::TimeframeInSeconds
+        | Scalar::TimeframeChange
+        | Scalar::TimeframeFromSeconds => false,
+    }
+}
+
+fn ta_inline_is_total(function: TaInline) -> bool {
+    match function {
+        TaInline::Fixnan
+        | TaInline::TrueRange
+        | TaInline::Atr
+        | TaInline::Dmi
+        | TaInline::Sar
+        | TaInline::Supertrend
+        | TaInline::BarsSince
+        | TaInline::Cum
+        | TaInline::Correlation
+        | TaInline::Vwap
+        | TaInline::Macd
+        | TaInline::StandardDeviation
+        | TaInline::Variance
+        | TaInline::BollingerBands
+        | TaInline::LinearRegression
+        | TaInline::PivotHigh
+        | TaInline::PivotLow => true,
+    }
+}
+
+fn ta_extra_is_total(function: TaExtra) -> bool {
+    match function {
+        TaExtra::Alma
+        | TaExtra::Cog
+        | TaExtra::Mode
+        | TaExtra::PercentileNearestRank
+        | TaExtra::PercentileLinearInterpolation
+        | TaExtra::ValueWhen
+        | TaExtra::Mfi
+        | TaExtra::Vwma
+        | TaExtra::Stoch
+        | TaExtra::Wpr
+        | TaExtra::Keltner
+        | TaExtra::KeltnerWidth
+        | TaExtra::BollingerWidth
+        | TaExtra::Tsi
+        | TaExtra::Rci => true,
+        // It raises for an unknown type, and it fills an array.
+        TaExtra::PivotPointLevels => false,
     }
 }

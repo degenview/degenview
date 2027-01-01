@@ -25,10 +25,8 @@ use crate::syntax::traversal::{
     blocks_within, expressions, for_each_call, for_each_identifier, nested_blocks,
 };
 use crate::{
-    Diagnostic, DiagnosticCategory, SourceRange, builtins, builtins::alert, builtins::array,
-    builtins::map, builtins::math, builtins::matrix, builtins::misc, builtins::strings,
-    builtins::ta, builtins::ta::extra, compiler, compiler::registry, compiler::symbol_catalog,
-    outputs::drawings, outputs::visuals, strategy::builtins as strategy_builtins,
+    Diagnostic, DiagnosticCategory, SourceRange, builtins, compiler, compiler::registry,
+    compiler::symbol_catalog,
 };
 
 pub const UNDEFINED_VARIABLE: &str = "PINE3050";
@@ -213,7 +211,7 @@ fn is_function_read(name: &str, site: Site, declared: &Declared) -> bool {
         && !declared.is_head(head(name), site.at)
         && !registry::is_value(name)
         && !matches!(name, "true" | "false" | "na" | "ask" | "bid")
-        && is_builtin_function(name)
+        && registry::is_function(name)
 }
 
 /// The message for a call into a closed namespace (see `registry`) when `name` is not one of its
@@ -428,7 +426,7 @@ fn method_is_below(member: &str, site: Site, declared: &Declared) -> bool {
         && !declared.is_function(member, site.at)
         && !BUILTIN_METHOD_HEADS
             .iter()
-            .any(|namespace| is_builtin_function(&format!("{namespace}.{member}")))
+            .any(|namespace| registry::is_function(&format!("{namespace}.{member}")))
 }
 
 /// The namespaces whose functions a dot calls on a value of theirs.
@@ -448,38 +446,10 @@ const BUILTIN_METHOD_HEADS: &[&str] = &[
 
 /// Whether `name(…)` can be a call of something builtin, whatever the script declares.
 pub(super) fn is_builtin_call(name: &str) -> bool {
-    is_builtin_function(name)
-        || misc::is_drawing_cast(name)
-        || symbol_catalog::FUNCTIONS.contains(&name)
+    registry::is_callable(name)
         || symbol_catalog::is_unimplemented_function(name)
         || symbol_catalog::OBJECT_TYPES.contains(&name)
-        || misc::UNAVAILABLE_FEEDS.contains(&name)
-        || misc::UNIMPLEMENTED_FUNCTIONS.contains(&name)
 }
-
-/// Whether `name` is a function DegenView runs. Not the functions it knows only by name (the
-/// unimplemented and unavailable ones, the object types): a script that reads one of those may
-/// be reading a variable of a newer Pine release.
-fn is_builtin_function(name: &str) -> bool {
-    symbol_catalog::is_function(name)
-        || registry::is_function(name)
-        || UNDOTTED_BUILTINS.contains(&name)
-        || visuals::handles(name)
-        || drawings::handles(name)
-        || strategy_builtins::handles(name)
-        || alert::handles(name)
-        || array::handles(name)
-        || map::handles(name)
-        || matrix::handles(name)
-        || math::SUPPORTED.contains(&name)
-        || strings::SUPPORTED.contains(&name)
-        || ta::is_supported(name)
-        || extra::FUNCTIONS.contains(&name)
-        || crate::logs::LogLevel::from_function(name).is_some()
-}
-
-/// Callable names without a namespace that the runtime dispatches inline rather than from a table.
-const UNDOTTED_BUILTINS: &[&str] = &["time", "time_close", "max_bars_back", "fixnan"];
 
 #[cfg(test)]
 mod tests {

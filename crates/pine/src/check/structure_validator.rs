@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::identifier_rules;
-use crate::compiler::symbol_catalog;
+use crate::compiler::{registry, symbol_catalog};
 use crate::syntax::ast::{Expression, Literal, Parameter, Statement};
 use crate::syntax::scopes::{self, Binding, span};
 use crate::syntax::traversal::{for_each_call, for_each_identifier, nested_blocks, value_blocks};
@@ -36,12 +36,7 @@ pub fn validate(
     for_each_call(statements, &mut |name, range| {
         // The data feeds the app lacks read as `na` (and warn); anything else under `request.` has no
         // meaningful stand-in, since its result is an object or a series the app cannot build.
-        if name.starts_with("request.")
-            && name != "request.security"
-            && name != "request.security_lower_tf"
-            && name != "request.footprint"
-            && !crate::builtins::misc::UNAVAILABLE_FEEDS.contains(&name)
-        {
+        if name.starts_with("request.") && !registry::is_function(name) {
             validator.report(
                 "PINE9003",
                 DiagnosticCategory::Unsupported,

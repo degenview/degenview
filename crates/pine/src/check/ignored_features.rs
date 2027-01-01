@@ -163,7 +163,6 @@ fn stubbed_functions() -> Vec<(&'static str, &'static str)> {
         .iter()
         .map(|name| (*name, feed))
         .collect();
-    table.retain(|(name, _)| *name != "request.currency_rate");
     table.push((
         "request.currency_rate",
         "Exchange rates are not available here: it returns 1 for the same currency and `na` otherwise.",

@@ -369,6 +369,26 @@ pub fn is_unimplemented_function(name: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// `FUNCTIONS` leaves out the names a script may use for something of its own: the variables
+    /// `time` and `time_close`, the drawing types, and `max_bars_back`.
+    #[test]
+    fn the_functions_without_a_namespace_are_the_declared_ones() {
+        use crate::builtins::table::{Route, declared};
+        let mut expected: Vec<String> = declared()
+            .into_iter()
+            .filter(|(name, route)| {
+                !name.contains('.')
+                    && !matches!(route, Route::DrawingCast(_))
+                    && !matches!(name.as_str(), "time" | "time_close" | "max_bars_back")
+            })
+            .map(|(name, _)| name)
+            .collect();
+        expected.sort();
+        let mut listed = FUNCTIONS.to_vec();
+        listed.sort_unstable();
+        assert_eq!(listed, expected);
+    }
+
     #[test]
     fn variables_and_functions_are_listed() {
         assert!(

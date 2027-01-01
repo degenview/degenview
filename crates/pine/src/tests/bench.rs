@@ -150,7 +150,7 @@ u = nz(t[100]) + nz(close[500])
 plot(u)
 ";
 
-/// Twelve `math.*` calls per bar: the end of the dispatch chain `many_ta` never reaches.
+/// Twelve `math.*` calls per bar, a family `many_ta` never reaches.
 pub(crate) const MANY_MATH: &str = "//@version=6
 indicator(\"Many math\")
 a = math.max(close, open)
@@ -243,8 +243,7 @@ tail = str.substring(quote, 0, 1)
 plot(n + has + str.length(swapped) + str.length(tail))
 ";
 
-/// Plots, a fill, shapes and (every 50th bar) drawings: the visual and drawing families sit at the
-/// far end of the dispatch chain.
+/// Plots, a fill, shapes and (every 50th bar) drawings: the visual and drawing families.
 pub(crate) const PLOTS_AND_DRAWINGS: &str = "//@version=6
 indicator(\"Plots and drawings\", overlay = true)
 plot(close, \"close\")

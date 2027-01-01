@@ -23,10 +23,8 @@ use frequency::AlertFrequency;
 
 const ALERT_LIMIT: usize = 200;
 
-/// Whether `name` is an alert function this module handles.
-pub fn handles(name: &str) -> bool {
-    matches!(name, "alert" | "alertcondition")
-}
+/// The alert functions.
+pub const NAMES: [&str; 2] = ["alert", "alertcondition"];
 
 /// Where the script called the alert function.
 pub struct CallOrigin {

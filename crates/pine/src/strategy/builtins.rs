@@ -30,11 +30,6 @@ pub const NAMES: [&str; 14] = [
     "strategy.risk.max_cons_loss_days",
 ];
 
-/// Whether `name` is a `strategy.*` function this module handles.
-pub fn handles(name: &str) -> bool {
-    NAMES.contains(&name)
-}
-
 /// Runs one `strategy.*` call. `is_strategy` is the session's `is_strategy()` flag.
 pub fn call(
     name: &str,
@@ -746,7 +741,5 @@ mod tests {
             Some(Na)
         );
         assert_eq!(strategy_value("strategy.nope", &broker, 0.0), None);
-        assert!(handles("strategy.entry") && handles("strategy.risk.max_position_size"));
-        assert!(!handles("strategy.position_size") && !handles("plot"));
     }
 }

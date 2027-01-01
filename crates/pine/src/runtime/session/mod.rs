@@ -149,8 +149,8 @@ pub struct Session {
     /// The builtin functions' names that a function of the script or a library has: a bare call of
     /// one is the builtin. Empty for most scripts.
     pub(crate) builtin_named: HashSet<String>,
-    /// Tests only: ignore every call's `route` and `target`, so a run can be compared with the
-    /// chain's, which finds functions and methods by name.
+    /// Tests only: ignore every call's `route` and `target`, so a run can be compared with one
+    /// that finds everything by name.
     #[cfg(any(test, feature = "corpus"))]
     pub(crate) ignore_routes: bool,
     /// How many `request.*` expressions the running code is inside of.

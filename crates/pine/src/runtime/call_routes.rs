@@ -1,159 +1,191 @@
-//! What evaluates a call (the families of builtins, and the variable a method is called on), as
-//! methods the interpreter reaches two ways: the long chain in `Session::call` asks each in turn, and
-//! a call that `call_binding` gave a `Route` goes straight there. Both run the same code, so a routed call can only be faster,
-//! never different.
+//! Runs a builtin call: [`Session::call_routed`] hands it to the handler of its [`Route`]. A call
+//! that `call_binding` gave a route comes straight here; `Session::call_by_name` looks the route of
+//! any other up (`registry::route_of`), once nothing of the script's has taken the call.
+//!
+//! The handlers of the families that compute everything from their evaluated arguments are here. The
+//! others are next to what they compute: `session::scalar`, `ta::inline`, `ta::call`, `misc`.
 
 use super::session::Session;
 use super::types::RuntimeContext;
 use super::value::RuntimeValue;
-use crate::syntax::ast::{Argument, Route};
+use crate::builtins::table::{Request, Route};
+use crate::compiler::registry;
+use crate::syntax::ast::Argument;
 use crate::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::{
-    builtins::alert, builtins::market_values, builtins::math, builtins::strings, builtins::ta,
-    outputs::drawings, outputs::visuals, strategy::builtins,
+    builtins::alert, builtins::array, builtins::map, builtins::math, builtins::matrix,
+    builtins::strings, builtins::ta, outputs::drawings, outputs::visuals, strategy::builtins,
 };
 
-/// Whether the call passed parameter `name`, the `position`th, by name or by position.
-fn is_passed(arguments: &[Argument], name: &str, position: usize) -> bool {
-    arguments.iter().any(|a| a.name.as_deref() == Some(name))
-        || arguments.iter().filter(|a| a.name.is_none()).count() > position
+/// A call as the script wrote it: what a handler needs to know besides the bar it runs on.
+#[derive(Clone, Copy)]
+pub(crate) struct BuiltinCall<'a> {
+    pub name: &'a str,
+    pub arguments: &'a [Argument],
+    /// Keys the state the call keeps from bar to bar (`Session::site_key`).
+    pub site: usize,
+    pub range: SourceRange,
 }
 
 impl Session {
-    /// Evaluates a call that was routed to `route`. `None` means the family does not take it after
-    /// all (only the families that can say so, which are the ones that answer `Option` themselves),
-    /// and the caller falls back to the chain.
+    /// Evaluates a call with the handler of `route`.
+    ///
+    /// A nested call recurses through here, so the handlers are never inlined (each would add its
+    /// locals to the stack every level takes), and each arm hands its result on as it is.
     pub(crate) fn call_routed(
         &mut self,
         route: Route,
-        name: &str,
-        arguments: &[Argument],
-        site: usize,
-        range: SourceRange,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
-    ) -> Result<Option<RuntimeValue>, Diagnostic> {
+    ) -> Result<RuntimeValue, Diagnostic> {
         debug_assert_eq!(
-            super::call_binding::route_of(name).unwrap_or(Route::Receiver),
+            registry::route_of(call.name).unwrap_or(Route::Receiver),
             route,
-            "{name} is routed to a family that does not own it"
+            "{} is routed to a family that does not own it",
+            call.name
         );
         match route {
-            Route::Receiver => self.receiver_call(name, arguments, site, range, context),
-            Route::Scalar => self.scalar_call(name, arguments, site, range, context),
-            Route::Collection => self.collection_call(name, arguments, range, context),
-            Route::Math => self.math_call(name, arguments, site, context).map(Some),
-            Route::Strings => self.strings_call(name, arguments, range, context).map(Some),
-            Route::TaTable => self.ta_table_call(name, arguments, site, context).map(Some),
-            Route::TaExtra => self.extra_ta_call(name, arguments, site, range, context),
-            Route::TaInline => self
-                .inline_call(name, arguments, site, range, context)
-                .map(Some),
-            Route::StrategyTrade => self
-                .strategy_trade_call(name, arguments, range, context)
-                .map(Some),
-            Route::Input => self.input_call(name, site, range, context).map(Some),
-            Route::Drawings => self
-                .drawings_call(name, arguments, range, context)
-                .map(Some),
-            Route::Visuals => self
-                .visuals_call(name, arguments, site, range, context)
-                .map(Some),
-            Route::Strategy => self
-                .strategy_call(name, arguments, range, context)
-                .map(Some),
-            Route::Alert => self
-                .alert_call(name, arguments, site, range, context)
-                .map(Some),
+            Route::Receiver => self.head_receiver_call(call, context),
+            Route::Scalar(function) => self.scalar_call(function, call, context),
+            Route::CalendarPart => self.calendar_part(call, context),
+            Route::DrawingCast(kind) => self.drawing_cast(kind, call, context),
+            Route::Array => self.array_call(call, context),
+            Route::Map => self.map_call(call, context),
+            Route::Matrix => self.matrix_call(call, context),
+            Route::Math => self.math_call(call, context),
+            Route::Strings => self.strings_call(call, context),
+            Route::TaTable => self.ta_table_call(call, context),
+            Route::TaInline(function) => self.inline_ta_call(function, call, context),
+            Route::TaExtra(function) => self.extra_ta_call(function, call, context),
+            Route::Drawings => self.drawings_call(call, context),
+            Route::Visuals => self.visuals_call(call, context),
+            Route::Strategy => self.strategy_call(call, context),
+            Route::StrategyTrade => self.strategy_trade_call(call, context),
+            Route::CurrencyConversion => self.currency_conversion(call, context),
+            Route::Alert => self.alert_call(call, context),
+            Route::Log(level) => self.log_call(level, call, context),
+            Route::Ticker(function) => self.ticker_call(function, call, context),
+            Route::Misc(function) => self.misc_call(function, call, context),
+            Route::Input => self.input_value(call.site, call.range, context),
+            // Their arguments are read at compile time.
+            Route::Declaration => Ok(RuntimeValue::Na),
+            Route::Request(function) => self.request_call(function, call, context),
+            Route::FootprintMember => self.footprint_call(call, context),
+            Route::Stub => Ok(RuntimeValue::Na),
         }
     }
 
-    pub(crate) fn math_call(
+    /// `levels.push(x)`: a method of the variable at the call's head. When that holds nothing the
+    /// member can be called on, nothing answers the call.
+    #[inline(never)]
+    fn head_receiver_call(
         &mut self,
-        name: &str,
-        arguments: &[Argument],
-        site: usize,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        if name == "math.random" {
-            return self.random_call(arguments, site, context);
-        }
-        let values = self.eval_all(arguments, context)?;
-        Ok(math::call(name, &values, self.mintick))
+        self.receiver_call(call.name, call.arguments, call.site, call.range, context)?
+            .ok_or_else(|| unknown_function(call.name, call.range))
     }
 
-    /// `math.random(min, max, seed)`, by position or by name: `min` and `max` default to 0 and 1.
-    /// Which generator a seed (or none) draws on is in `builtins::random`.
-    fn random_call(
+    #[inline(never)]
+    fn array_call(
         &mut self,
-        arguments: &[Argument],
-        site: usize,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        const NAMES: [&str; 3] = ["min", "max", "seed"];
-        let mut values = [None, None, None];
-        let mut position = 0;
-        for argument in arguments {
-            let slot = match argument.name.as_deref() {
-                Some(name) => NAMES.iter().position(|known| *known == name),
-                None => {
-                    position += 1;
-                    Some(position - 1)
-                }
-            };
-            let value = self.eval(&argument.value, context)?;
-            if let Some(slot) = slot.filter(|slot| *slot < NAMES.len()) {
-                values[slot] = Some(value);
-            }
+        let (name, arguments, range) = (call.name, call.arguments, call.range);
+        // `array.from` is variadic, so it cannot use the named-parameter binder. Evaluate its
+        // arguments exactly once, in source order, and construct the array directly.
+        if name == "array.from" {
+            let values = self.eval_all(arguments, context)?;
+            return array::call(
+                name,
+                &array::Bound::default(),
+                &values,
+                &mut self.working,
+                self.mintick,
+                range,
+            );
         }
-        let [min, max, seed] = values;
-        let bound = |value: Option<RuntimeValue>, default: f64| {
-            value
-                .map_or(Some(default), |value| value.raw_number())
-                .filter(|bound| bound.is_finite())
-        };
-        let (Some(min), Some(max)) = (bound(min, 0.0), bound(max, 1.0)) else {
-            return Ok(RuntimeValue::Na);
-        };
-        // An na seed is seed 0's sequence, a seed of 0 is none.
-        let seed = seed.map(|seed| match seed {
-            RuntimeValue::Int(seed) => (seed != 0).then_some(seed),
-            other => match other.raw_number().filter(|seed| seed.is_finite()) {
-                Some(seed) => (seed as i64 != 0).then_some(seed as i64),
-                None => Some(0),
-            },
-        });
-        let value = match seed.flatten() {
-            Some(seed) => {
-                let key = self.site_key(site, context);
-                self.working.random.draw(key, seed, min, max)
-            }
-            None => self.unseeded.draw(min, max),
-        };
-        Ok(RuntimeValue::Float(value))
+        if let Some(read) = name.strip_prefix("array.").and_then(array::Read::of)
+            && let Some(value) =
+                self.array_read_positional(read, None, arguments, range, context)?
+        {
+            return Ok(value);
+        }
+        let bound = self.bind_named(arguments, array::parameters(name), context)?;
+        array::call(name, &bound, &[], &mut self.working, self.mintick, range)
     }
 
-    pub(crate) fn strings_call(
+    #[inline(never)]
+    fn map_call(
         &mut self,
-        name: &str,
-        arguments: &[Argument],
-        range: SourceRange,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let mut values = self.eval_all(arguments, context)?;
-        if name == "str.format" {
+        let (name, arguments, range) = (call.name, call.arguments, call.range);
+        let parameters = map::parameters(name);
+        // With only positional arguments there is nothing to bind by name.
+        if let Some(slots) = self.positional_operands(None, arguments, parameters.len(), context)? {
+            return map::call_positional(
+                name,
+                &slots[..parameters.len()],
+                &mut self.working,
+                range,
+            );
+        }
+        let bound = self.bind_named(arguments, parameters, context)?;
+        map::call(name, &bound, &mut self.working, range)
+    }
+
+    #[inline(never)]
+    fn matrix_call(
+        &mut self,
+        call: &BuiltinCall<'_>,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        let parameters = matrix::parameters(call.name);
+        let bound = self.bind_named(call.arguments, parameters, context)?;
+        matrix::call(
+            call.name,
+            &bound,
+            &mut self.working,
+            self.mintick,
+            call.range,
+        )
+    }
+
+    #[inline(never)]
+    fn math_call(
+        &mut self,
+        call: &BuiltinCall<'_>,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        let values = self.eval_all(call.arguments, context)?;
+        Ok(math::call(call.name, &values, self.mintick))
+    }
+
+    #[inline(never)]
+    fn strings_call(
+        &mut self,
+        call: &BuiltinCall<'_>,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        let mut values = self.eval_all(call.arguments, context)?;
+        if call.name == "str.format" {
             values = self.arrays_as_text(values);
         }
-        strings::call(name, &values, range)
+        strings::call(call.name, &values, call.range)
     }
 
-    /// The `ta.*` functions `ta::evaluate` computes from one source and a length.
-    pub(crate) fn ta_table_call(
+    /// The functions `ta::evaluate` computes from one source and a length.
+    #[inline(never)]
+    fn ta_table_call(
         &mut self,
-        name: &str,
-        arguments: &[Argument],
-        site: usize,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
+        let (name, arguments) = (call.name, call.arguments);
         let default_source = match name {
             "ta.highest" | "ta.highestbars" => Some("high"),
             "ta.lowest" | "ta.lowestbars" => Some("low"),
@@ -177,61 +209,70 @@ impl Session {
             )
         };
         let length = second.int_value().unwrap_or(0);
-        let key = self.site_key(site, context);
-        let state = self.ta_state(key);
+        let state = self.ta_site(call, context);
         Ok(ta::evaluate(name, &source, &second, length, state))
     }
 
-    pub(crate) fn drawings_call(
+    #[inline(never)]
+    fn drawings_call(
         &mut self,
-        name: &str,
-        arguments: &[Argument],
-        range: SourceRange,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let args = self.eval_args(arguments, context)?;
+        let args = self.eval_args(call.arguments, context)?;
         drawings::call(
-            name,
+            call.name,
             &args,
             &mut self.working,
             context,
             &self.drawing_limits,
-            range,
+            call.range,
         )
     }
 
-    pub(crate) fn visuals_call(
+    #[inline(never)]
+    fn visuals_call(
         &mut self,
-        name: &str,
-        arguments: &[Argument],
-        site: usize,
-        range: SourceRange,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let args = self.eval_args(arguments, context)?;
-        let key = self.site_key(site, context);
-        visuals::call(name, &args, key, &mut self.working, range)
+        let args = self.eval_args(call.arguments, context)?;
+        let key = self.site_key(call.site, context);
+        visuals::call(call.name, &args, key, &mut self.working, call.range)
     }
 
-    pub(crate) fn strategy_call(
+    #[inline(never)]
+    fn strategy_call(
         &mut self,
-        name: &str,
-        arguments: &[Argument],
-        range: SourceRange,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let args = self.eval_args(arguments, context)?;
+        let args = self.eval_args(call.arguments, context)?;
         let is_strategy =
             self.program.declaration.script_type == crate::compiler::program::ScriptType::Strategy;
-        builtins::call(name, &args, &mut self.working, is_strategy, range)
+        builtins::call(call.name, &args, &mut self.working, is_strategy, call.range)
     }
 
-    pub(crate) fn alert_call(
+    #[inline(never)]
+    fn strategy_trade_call(
         &mut self,
-        name: &str,
-        arguments: &[Argument],
-        site: usize,
-        range: SourceRange,
+        call: &BuiltinCall<'_>,
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        let number = self.arg_value(call.arguments, 0, Some("trade_num"), context)?;
+        builtins::trade_property(
+            call.name,
+            number.int_value(),
+            &self.working.broker,
+            context.bar.close,
+        )
+        .ok_or_else(|| unknown_function(call.name, call.range))
+    }
+
+    #[inline(never)]
+    fn alert_call(
+        &mut self,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         // A request evaluates another series, and the chart's own run is what fires alerts: an event
@@ -240,14 +281,14 @@ impl Session {
         if self.security_depth > 0 {
             return Ok(RuntimeValue::Void);
         }
-        let args = self.eval_args(arguments, context)?;
-        let key = self.site_key(site, context);
+        let args = self.eval_args(call.arguments, context)?;
+        let key = self.site_key(call.site, context);
         if let Some(event) = alert::call(
-            name,
+            call.name,
             &args,
             alert::CallOrigin {
                 site: key,
-                range,
+                range: call.range,
                 from_library: context.scope.is_some(),
             },
             &mut self.working,
@@ -264,295 +305,65 @@ impl Session {
         Ok(RuntimeValue::Void)
     }
 
-    /// The declaration and input builtins are no-ops here (their values are read at compile time).
-    pub(crate) fn input_call(
+    #[inline(never)]
+    fn request_call(
         &mut self,
-        name: &str,
-        site: usize,
-        range: SourceRange,
+        function: Request,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        match name {
-            "indicator" | "strategy" | "library" => Ok(RuntimeValue::Na),
-            _ => self.input_value(site, range, context),
+        let (arguments, site, range) = (call.arguments, call.site, call.range);
+        match function {
+            Request::Security => {
+                // Sites are numbered per source: a library's are looked up under the library.
+                let blank = match &context.scope {
+                    None => self.program.request_blanks.get(&site),
+                    Some(library) => self
+                        .linkage
+                        .request_blanks
+                        .get(library)
+                        .and_then(|blanks| blanks.get(&site)),
+                }
+                .copied();
+                let outer = std::mem::replace(&mut self.request_scope, context.scope.clone());
+                let value = self.security_call(arguments, site, range, context);
+                self.request_scope = outer;
+                let value = value?;
+                self.run_on_chart(arguments, context)?;
+                Ok(value.or_blank(blank.unwrap_or_default()))
+            }
+            Request::SecurityLowerTf => {
+                let outer = std::mem::replace(&mut self.request_scope, context.scope.clone());
+                let value = self.security_lower_tf_call(arguments, site, range, context);
+                self.request_scope = outer;
+                let value = value?;
+                self.run_on_chart(arguments, context)?;
+                Ok(value)
+            }
+            Request::Footprint => self.footprint_request(arguments, range, context),
         }
     }
 
-    pub(crate) fn strategy_trade_call(
+    #[inline(never)]
+    fn footprint_call(
         &mut self,
-        name: &str,
-        arguments: &[Argument],
-        range: SourceRange,
+        call: &BuiltinCall<'_>,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let number = self.arg_value(arguments, 0, Some("trade_num"), context)?;
-        builtins::trade_property(
-            name,
-            number.int_value(),
-            &self.working.broker,
-            context.bar.close,
-        )
-        .ok_or_else(|| {
-            Diagnostic::error(
-                "PINE4007",
-                DiagnosticCategory::Runtime,
-                format!(
-                    "Unknown or unsupported function '{}'.",
-                    crate::syntax::rename::display_text(name)
-                ),
-                range,
-            )
-        })
+        let (namespace, member) = call.name.split_once('.').unwrap_or((call.name, ""));
+        self.footprint_function(namespace, member, call.arguments, call.range, context)
     }
+}
 
-    /// The functions `call_binding::INLINE` lists: computed here rather than in a table of their own.
-    pub(crate) fn inline_call(
-        &mut self,
-        name: &str,
-        arguments: &[Argument],
-        site: usize,
-        range: SourceRange,
-        context: &mut RuntimeContext,
-    ) -> Result<RuntimeValue, Diagnostic> {
-        if name == "ta.macd" {
-            let bound = self.bind_named(
-                arguments,
-                &["source", "fastlen", "slowlen", "siglen"],
-                context,
-            )?;
-            let source = bound.get("source").cloned().unwrap_or(RuntimeValue::Na);
-            let [fast, slow, signal] = ta::MACD_DEFAULTS;
-            let length = |parameter: &str, default: i64| {
-                bound
-                    .get(parameter)
-                    .and_then(RuntimeValue::int_value)
-                    .unwrap_or(default)
-            };
-            let (fast, slow, signal) = (
-                length("fastlen", fast),
-                length("slowlen", slow),
-                length("siglen", signal),
-            );
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_macd(&source, fast, slow, signal, state));
-        }
-        if matches!(name, "ta.stdev" | "ta.variance") {
-            let bound = self.bind_named(arguments, &["source", "length", "biased"], context)?;
-            let source = bound.get("source").cloned().unwrap_or(RuntimeValue::Na);
-            let length = bound
-                .get("length")
-                .and_then(RuntimeValue::int_value)
-                .unwrap_or(0);
-            let biased = bound
-                .get("biased")
-                .and_then(RuntimeValue::bool)
-                .unwrap_or(true);
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_dispersion(
-                name, &source, length, biased, state,
-            ));
-        }
-        if matches!(name, "ta.sar" | "ta.supertrend") {
-            let parameters: &[&'static str] = if name == "ta.sar" {
-                &["start", "inc", "max"]
-            } else {
-                &["factor", "atrPeriod"]
-            };
-            let bound = self.bind_named(arguments, parameters, context)?;
-            let values: Vec<RuntimeValue> = parameters
-                .iter()
-                .map(|parameter| bound.get(parameter).cloned().unwrap_or(RuntimeValue::Na))
-                .collect();
-            let previous_close = market_values::previous_close(&self.working);
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_price(
-                name,
-                &values,
-                &context.bar,
-                previous_close,
-                state,
-            ));
-        }
-        if name == "fixnan" {
-            let source = self.arg_value(arguments, 0, Some("source"), context)?;
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_fixnan(&source, state));
-        }
-        if name == "ta.tr" {
-            let handle_na = self
-                .arg_value(arguments, 0, Some("handle_na"), context)?
-                .bool()
-                .unwrap_or(false);
-            let range = ta::true_range_checked(
-                &context.bar,
-                market_values::previous_close(&self.working),
-                handle_na,
-            );
-            return Ok(range.map_or(RuntimeValue::Na, RuntimeValue::Float));
-        }
-        if name == "runtime.error" {
-            let message = self.arg_value(arguments, 0, Some("message"), context)?;
-            let text = match message {
-                RuntimeValue::String(text) => text,
-                _ => "runtime.error()".to_owned(),
-            };
-            return Err(Diagnostic::error(
-                "PINE4030",
-                DiagnosticCategory::Runtime,
-                text,
-                range,
-            ));
-        }
-        if name == "ta.barssince" {
-            let condition = self.arg_value(arguments, 0, Some("condition"), context)?;
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_barssince(&condition, state));
-        }
-        if name == "ta.vwap" {
-            let parameters = ["source", "anchor", "stdev_mult"];
-            let bound = self.bind_named(arguments, &parameters, context)?;
-            // An argument left out binds as `na`, which is not the same as passing one: `source`
-            // then is the close and `anchor` the new day.
-            let passed = |position| is_passed(arguments, parameters[position], position);
-            let price = match bound.get("source").filter(|_| passed(0)) {
-                Some(source) => source.number().unwrap_or(f64::NAN),
-                None => context.bar.close,
-            };
-            let anchor =
-                passed(1).then(|| bound.get("anchor").and_then(RuntimeValue::bool) == Some(true));
-            let multiplier = bound.get("stdev_mult").and_then(RuntimeValue::number);
-            let grid = self.request_grid.unwrap_or(self.symbol.grid);
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_vwap(
-                price,
-                &context.bar,
-                grid,
-                anchor,
-                multiplier,
-                state,
-            ));
-        }
-        if name == "ta.dmi" {
-            let di = self.arg_value(arguments, 0, Some("diLength"), context)?;
-            let smoothing = self.arg_value(arguments, 1, Some("adxSmoothing"), context)?;
-            let previous_close = market_values::previous_close(&self.working);
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_dmi(
-                state,
-                &context.bar,
-                previous_close,
-                di.int_value().unwrap_or(0),
-                smoothing.int_value().unwrap_or(0),
-            ));
-        }
-        if name == "ta.cum" {
-            let source = self.arg_value(arguments, 0, Some("source"), context)?;
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_cum(&source, state));
-        }
-        if name == "ta.correlation" {
-            let first = self.arg_value(arguments, 0, Some("source1"), context)?;
-            let second = self.arg_value(arguments, 1, Some("source2"), context)?;
-            let length = self.arg_value(arguments, 2, Some("length"), context)?;
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_correlation(
-                &first,
-                &second,
-                length.int_value().unwrap_or(0),
-                state,
-            ));
-        }
-        if name == "ta.atr" {
-            let length = self.arg_value(arguments, 0, Some("length"), context)?;
-            let previous_close = market_values::previous_close(&self.working);
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_atr(
-                state,
-                &context.bar,
-                previous_close,
-                length.int_value().unwrap_or(14),
-            ));
-        }
-        if name == "ta.bb" {
-            let source = self.arg_value(arguments, 0, Some("series"), context)?;
-            let length = self.arg_value(arguments, 1, Some("length"), context)?;
-            let multiplier = self.arg_value(arguments, 2, Some("mult"), context)?;
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_bb(
-                &source,
-                length.int_value().unwrap_or(0),
-                multiplier.number().unwrap_or(2.0),
-                state,
-            ));
-        }
-        if matches!(name, "ta.pivothigh" | "ta.pivotlow") {
-            let high = name == "ta.pivothigh";
-            // `(source, leftbars, rightbars)`, or `(leftbars, rightbars)` reading the bar's own
-            // high or low.
-            let positional = arguments.iter().filter(|a| a.name.is_none()).count();
-            let (source, left, right) = if positional >= 3
-                || arguments
-                    .iter()
-                    .any(|a| a.name.as_deref() == Some("source"))
-            {
-                (
-                    self.arg_value(arguments, 0, Some("source"), context)?,
-                    self.arg_value(arguments, 1, Some("leftbars"), context)?,
-                    self.arg_value(arguments, 2, Some("rightbars"), context)?,
-                )
-            } else {
-                let own = if high {
-                    context.bar.high
-                } else {
-                    context.bar.low
-                };
-                (
-                    RuntimeValue::Float(own),
-                    self.arg_value(arguments, 0, Some("leftbars"), context)?,
-                    self.arg_value(arguments, 1, Some("rightbars"), context)?,
-                )
-            };
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate_pivot(
-                &source,
-                left.int_value().unwrap_or(0),
-                right.int_value().unwrap_or(0),
-                high,
-                state,
-            ));
-        }
-        if name == "ta.linreg" {
-            let bound = self.bind_named(arguments, &["source", "length", "offset"], context)?;
-            let source = bound.get("source").cloned().unwrap_or(RuntimeValue::Na);
-            let length = bound
-                .get("length")
-                .and_then(RuntimeValue::int_value)
-                .unwrap_or(0);
-            let offset = bound.get("offset").cloned().unwrap_or(RuntimeValue::Na);
-            let key = self.site_key(site, context);
-            let state = self.ta_state(key);
-            return Ok(ta::evaluate(name, &source, &offset, length, state));
-        }
-        Err(Diagnostic::error(
-            "PINE4007",
-            DiagnosticCategory::Runtime,
-            format!(
-                "Unknown or unsupported function '{}'.",
-                crate::syntax::rename::display_text(name)
-            ),
-            range,
-        ))
-    }
+/// The error of a call nothing answers.
+pub(crate) fn unknown_function(name: &str, range: SourceRange) -> Diagnostic {
+    Diagnostic::error(
+        "PINE4007",
+        DiagnosticCategory::Runtime,
+        format!(
+            "Unknown or unsupported function '{}'.",
+            crate::syntax::rename::display_text(name)
+        ),
+        range,
+    )
 }

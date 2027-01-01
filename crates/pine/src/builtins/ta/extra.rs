@@ -14,26 +14,6 @@ use crate::runtime::value::RuntimeValue;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
 
-/// The `ta.*` functions this module computes (parameters in `builtins::ta::call::parameters`).
-pub const FUNCTIONS: [&str; 16] = [
-    "ta.alma",
-    "ta.cog",
-    "ta.mode",
-    "ta.percentile_nearest_rank",
-    "ta.percentile_linear_interpolation",
-    "ta.valuewhen",
-    "ta.mfi",
-    "ta.vwma",
-    "ta.stoch",
-    "ta.wpr",
-    "ta.kc",
-    "ta.kcw",
-    "ta.bbw",
-    "ta.tsi",
-    "ta.rci",
-    "ta.pivot_point_levels",
-];
-
 /// How a `ta.*` variable is computed on a bar.
 #[derive(Clone, Copy)]
 pub enum Fold {
