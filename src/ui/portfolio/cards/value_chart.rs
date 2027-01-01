@@ -2,7 +2,7 @@
 //! above what was put in, with a live point, a dashed line at today's value and a snapped
 //! crosshair. The range switch and the headline figures are the card's controls row.
 
-use super::{axis_text, dashed_h, dashed_v, loading_pill, reveal, tone_color, tooltip};
+use super::{Instead, axis_text, dashed_h, dashed_v, loaded, reveal, tone_color, tooltip};
 use crate::i18n::tr;
 use crate::model::portfolio::PortfolioCurrency;
 use crate::model::portfolio::card::{CardData, PortfolioCard};
@@ -12,7 +12,6 @@ use crate::ui::kit::{
     self,
     time_text::{clock_time, date_text},
 };
-use crate::ui::portfolio::charts::empty_message;
 use crate::ui::portfolio::charts::history::{
     HistoryPlot, prepared_points, profit_color, value_bounds,
 };
@@ -42,7 +41,7 @@ pub(super) fn plot_rect(area: Rect, label_width: f32) -> Rect {
 }
 
 /// The headline: today's total and what the range gained or lost.
-pub(super) fn paint_summary(ui: &Ui, row: Rect, card: &PortfolioCard, data: &CardData) {
+pub(super) fn paint_summary(ui: &Ui, row: Rect, data: &CardData) {
     let centre_y = row.center().y;
     let total = if data.loading {
         "—".to_owned()
@@ -107,7 +106,6 @@ pub(super) fn paint_summary(ui: &Ui, row: Rect, card: &PortfolioCard, data: &Car
             remaining,
         );
     }
-    let _ = card;
 }
 
 pub(super) fn paint(
@@ -117,14 +115,10 @@ pub(super) fn paint(
     card: &PortfolioCard,
     data: &CardData,
     pointer: Option<Pos2>,
-) {
-    if data.loading {
-        loading_pill(ui, area, tr!("Loading market data…"));
-        return;
-    }
+) -> Result<(), Instead> {
+    loaded(data)?;
     if data.loading_history && data.history.is_empty() {
-        loading_pill(ui, area, tr!("Building history…"));
-        return;
+        return Err(Instead::Loading(tr!("Building history…")));
     }
     let points = prepared_points(
         &data.history,
@@ -133,16 +127,11 @@ pub(super) fn paint(
         data.now_ms,
         false,
     );
-    let Some(bounds) = value_bounds(&points) else {
-        empty_message(
-            ui,
-            area,
-            Icon::ChartUptrend,
-            tr!("No History Yet"),
-            tr!("History builds from transaction dates and market candles."),
-        );
-        return;
-    };
+    let bounds = value_bounds(&points).ok_or(Instead::Nothing {
+        icon: Icon::ChartUptrend,
+        title: tr!("No History Yet"),
+        detail: tr!("History builds from transaction dates and market candles."),
+    })?;
     let scale = ValueScale::new(area, bounds, data.formatter);
     let plot = HistoryPlot::new(plot_rect(area, scale.label_width(ui)), &points, bounds);
     let painter = ui.painter_at(area);
@@ -168,6 +157,7 @@ pub(super) fn paint(
     if let Some(index) = plot.hovered(pointer) {
         paint_crosshair(ui, &painter, &plot, index, data);
     }
+    Ok(())
 }
 
 /// The value axis: a tick every so often, with its value in the gutter unless values are hidden.

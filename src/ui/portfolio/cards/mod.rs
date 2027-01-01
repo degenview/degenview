@@ -22,6 +22,7 @@ use crate::ui::accessibility;
 use crate::ui::chart::card::header_buttons;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
+use crate::ui::portfolio::charts::empty_message;
 use crate::ui::theme;
 use crate::ui::{ChartCardAction, WatchlistMembership};
 use eframe::egui::{
@@ -165,6 +166,26 @@ pub fn header(
 
 // MARK: Body
 
+/// What a card shows while it has no figures to draw.
+enum Instead {
+    /// A spinner and a message.
+    Loading(&'static str),
+    Nothing {
+        icon: Icon,
+        title: &'static str,
+        detail: &'static str,
+    },
+}
+
+/// Goes on only once the card's holdings and prices are here.
+fn loaded(data: &CardData) -> Result<(), Instead> {
+    if data.loading {
+        Err(Instead::Loading(tr!("Loading market data…")))
+    } else {
+        Ok(())
+    }
+}
+
 /// Draws the card's body into what is left of `ui`. `data` is `None` when the workspace has no
 /// portfolio access (a test, or before the app wires it). Returns whether the card was clicked.
 pub fn body(ui: &mut Ui, card: &mut PortfolioCard, data: Option<&CardData>, chart_id: u64) -> bool {
@@ -224,11 +245,20 @@ pub fn body(ui: &mut Ui, card: &mut PortfolioCard, data: Option<&CardData>, char
     };
 
     let pointer = response.hover_pos();
-    match card.kind {
+    let painted = match card.kind {
         CardKind::ValueChart => value_chart::paint(ui, content, id, card, data, pointer),
-        CardKind::Value => value::paint(ui, content, id, data, pointer),
+        CardKind::Value => value::paint(ui, content, id, data),
         CardKind::Allocation => allocation::paint(ui, content, id, data, pointer),
-        CardKind::TopPerformers => top_performers::paint(ui, content, id, card, data, pointer),
+        CardKind::TopPerformers => top_performers::paint(ui, content, card, data, pointer),
+    };
+    match painted {
+        Ok(()) => {}
+        Err(Instead::Loading(message)) => loading_pill(ui, content, message),
+        Err(Instead::Nothing {
+            icon,
+            title,
+            detail,
+        }) => empty_message(ui, content, icon, title, detail),
     }
 
     if card.kind.has_range() {
@@ -284,7 +314,7 @@ fn paint_controls(ui: &mut Ui, row: Rect, id: Id, card: &mut PortfolioCard, data
     };
     card.range = range;
     match card.kind {
-        CardKind::ValueChart => value_chart::paint_summary(ui, summary, card, data),
+        CardKind::ValueChart => value_chart::paint_summary(ui, summary, data),
         CardKind::TopPerformers => top_performers::paint_summary(ui, summary, card, data),
         CardKind::Value | CardKind::Allocation => {}
     }

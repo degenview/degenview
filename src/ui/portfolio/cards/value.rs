@@ -1,9 +1,10 @@
 //! The Portfolio Value card: today's total as one big number, what it did in the last day, and
 //! a month of history faint behind it when the card is tall enough to carry it.
 
-use super::{chip, fitted, loading_pill, reveal, tone_color};
+use super::{Instead, chip, fitted, loaded, reveal, tone_color};
 use crate::i18n::{tr, tr_n};
 use crate::model::portfolio::card::CardData;
+use crate::model::portfolio::statistics::PortfolioValueChange;
 use crate::ui::kit;
 use crate::ui::portfolio::charts::{fill_under, line_in};
 use crate::ui::theme;
@@ -52,18 +53,15 @@ pub(super) fn layout(area: Rect) -> Layout {
     }
 }
 
-pub(super) fn paint(ui: &Ui, area: Rect, id: Id, data: &CardData, _pointer: Option<Pos2>) {
-    if data.loading {
-        loading_pill(ui, area, tr!("Loading market data…"));
-        return;
-    }
+pub(super) fn paint(ui: &Ui, area: Rect, id: Id, data: &CardData) -> Result<(), Instead> {
+    loaded(data)?;
     let layout = layout(area);
     if let Some(band) = layout.spark {
         paint_sparkline(ui, band, id, data);
     }
     let text = layout.text;
     let width = text.width().max(40.0);
-    let galley = fitted(
+    let total = fitted(
         ui,
         &data.formatter.money(data.total_value),
         40.0,
@@ -72,62 +70,29 @@ pub(super) fn paint(ui: &Ui, area: Rect, id: Id, data: &CardData, _pointer: Opti
         theme::text_primary(),
         width,
     );
+    let (caption, caption_color) = caption(data);
+    let caption = kit::galley(ui, &caption, 11.5, kit::REGULAR, caption_color, width);
 
     // The number, the change chip and the caption are one block, centred in the text area when
     // the card has no history to fill the rest of it.
-    let caption = if data.unpriced > 0 {
-        tr_n!(
-            data.unpriced,
-            "{count} asset could not be priced",
-            "{count} assets could not be priced"
-        )
-    } else {
-        tr_n!(
-            data.holdings.len(),
-            "{scope} · {count} asset",
-            "{scope} · {count} assets",
-            scope = data.scope_name
-        )
-    };
-    let caption_color = if data.unpriced > 0 {
-        kit::ORANGE
-    } else {
-        theme::text_secondary()
-    };
-    let caption = kit::galley(ui, &caption, 11.5, kit::REGULAR, caption_color, width);
     let chip_row = if data.day_change.is_some() {
         20.0 + 10.0
     } else {
         0.0
     };
-    let block = galley.size().y + 10.0 + chip_row + caption.size().y;
+    let block = total.size().y + 10.0 + chip_row + caption.size().y;
     let mut y = if layout.spark.is_some() {
         text.top() + 6.0
     } else {
         text.center().y - block / 2.0
     };
-    ui.painter().galley(
-        Pos2::new(text.left(), y),
-        galley.clone(),
-        Color32::PLACEHOLDER,
-    );
-    y += galley.size().y + 10.0;
+    let total_height = total.size().y;
+    ui.painter()
+        .galley(Pos2::new(text.left(), y), total, Color32::PLACEHOLDER);
+    y += total_height + 10.0;
     if let Some(change) = data.day_change {
         let color = tone_color(data.formatter.tone(Some(change.amount)));
-        let arrow = if change.amount >= 0.0 { "↗" } else { "↘" };
-        let label = match change.percentage {
-            Some(fraction) => tr!(
-                "{arrow} {amount} · {percent}  24h",
-                arrow = arrow,
-                amount = data.formatter.signed_money(change.amount),
-                percent = data.formatter.signed_percent(fraction, 2)
-            ),
-            None => tr!(
-                "{arrow} {amount}  24h",
-                arrow = arrow,
-                amount = data.formatter.signed_money(change.amount)
-            ),
-        };
+        let label = day_change_text(data, change);
         chip(ui, Pos2::new(text.left(), y + 10.0), &label, color, width);
         y += 30.0;
     }
@@ -136,6 +101,45 @@ pub(super) fn paint(ui: &Ui, area: Rect, id: Id, data: &CardData, _pointer: Opti
         caption,
         Color32::PLACEHOLDER,
     );
+    Ok(())
+}
+
+/// What the total covers, or a warning that it leaves assets out.
+fn caption(data: &CardData) -> (String, Color32) {
+    if data.unpriced > 0 {
+        let text = tr_n!(
+            data.unpriced,
+            "{count} asset could not be priced",
+            "{count} assets could not be priced"
+        );
+        (text, kit::ORANGE)
+    } else {
+        let text = tr_n!(
+            data.holdings.len(),
+            "{scope} · {count} asset",
+            "{scope} · {count} assets",
+            scope = data.scope_name
+        );
+        (text, theme::text_secondary())
+    }
+}
+
+/// "↗ +$120.00 · +1.20%  24h"
+fn day_change_text(data: &CardData, change: PortfolioValueChange) -> String {
+    let arrow = if change.amount >= 0.0 { "↗" } else { "↘" };
+    match change.percentage {
+        Some(fraction) => tr!(
+            "{arrow} {amount} · {percent}  24h",
+            arrow = arrow,
+            amount = data.formatter.signed_money(change.amount),
+            percent = data.formatter.signed_percent(fraction, 2)
+        ),
+        None => tr!(
+            "{arrow} {amount}  24h",
+            arrow = arrow,
+            amount = data.formatter.signed_money(change.amount)
+        ),
+    }
 }
 
 fn paint_sparkline(ui: &Ui, band: Rect, id: Id, data: &CardData) {
