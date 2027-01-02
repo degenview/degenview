@@ -453,6 +453,12 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     // Two-line rows carry the change under the price, unless it has a column of its own.
     let change_under_price =
         row.display.shows_description && !row.display.columns.contains(&WatchlistColumn::Change);
+    // A prediction market's move is one figure: with the percentage's column shown, it is there.
+    let move_beside_price = item.instrument.source.is_prediction_market()
+        && row
+            .display
+            .columns
+            .contains(&WatchlistColumn::ChangePercent);
     let (edges, values_left) = column_edges(row.display, rect.right() - TRAILING_INSET);
     let mut warning = None;
     for &(column, right) in &edges {
@@ -476,22 +482,27 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                             text_color,
                             column_width,
                         );
-                        let change = kit::digits(
-                            ui,
-                            &watchlist::quote::change_text(quote, source, format),
-                            size::SUBHEADLINE,
-                            kit::REGULAR,
-                            change_color,
-                            column_width,
-                        );
-                        let top = body.center().y - (price.size().y + change.size().y) / 2.0;
+                        let change = (!move_beside_price).then(|| {
+                            kit::digits(
+                                ui,
+                                &watchlist::quote::change_text(quote, source, format),
+                                size::SUBHEADLINE,
+                                kit::REGULAR,
+                                change_color,
+                                column_width,
+                            )
+                        });
+                        let change_height = change.as_ref().map_or(0.0, |line| line.size().y);
+                        let top = body.center().y - (price.size().y + change_height) / 2.0;
                         let change_top = top + price.size().y;
                         painter.galley(Pos2::new(right - price.size().x, top), price, text_color);
-                        painter.galley(
-                            Pos2::new(right - change.size().x, change_top),
-                            change,
-                            change_color,
-                        );
+                        if let Some(change) = change {
+                            painter.galley(
+                                Pos2::new(right - change.size().x, change_top),
+                                change,
+                                change_color,
+                            );
+                        }
                         continue;
                     }
                     (price, text_color)
@@ -1173,12 +1184,21 @@ mod tests {
         let share = item(DataSource::Yahoo, "AAPL", "Apple Inc.", "AAPL");
         assert_eq!(title(&share, company), "Apple Inc.");
     }
-    /// One row as drawn: its height and every piece of text on it.
+    /// A stock's row as drawn: its height and every piece of text on it.
     fn drawn(
         display: &WatchlistDisplaySettings,
         quote: &WatchlistQuote,
     ) -> (f32, Vec<(String, f32)>) {
-        let (height, shapes) = painted(display, quote);
+        drawn_for(&apple(), display, quote)
+    }
+
+    /// The row of `item` as drawn: its height and every piece of text on it.
+    fn drawn_for(
+        item: &WatchlistInstrument,
+        display: &WatchlistDisplaySettings,
+        quote: &WatchlistQuote,
+    ) -> (f32, Vec<(String, f32)>) {
+        let (height, shapes) = painted(item, display, quote);
         let texts = shapes
             .iter()
             .filter_map(|shape| match shape {
@@ -1192,12 +1212,16 @@ mod tests {
         (height, texts)
     }
 
-    /// One row as drawn: its height and every shape on it.
+    fn apple() -> WatchlistInstrument {
+        item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL")
+    }
+
+    /// The row of `item` as drawn: its height and every shape on it.
     fn painted(
+        item: &WatchlistInstrument,
         display: &WatchlistDisplaySettings,
         quote: &WatchlistQuote,
     ) -> (f32, Vec<egui::Shape>) {
-        let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
         let flags = Flags::default();
         let lookup = |_: &InstrumentId| Some(quote.clone());
         let mut height = 0.0;
@@ -1216,7 +1240,7 @@ mod tests {
                 dragged: false,
                 divider: false,
             };
-            height = instrument_row(ui, &stock, &style).rect.height();
+            height = instrument_row(ui, item, &style).rect.height();
         });
         output.textures_delta.clear();
         let shapes = output.shapes.into_iter().map(|clipped| clipped.shape);
@@ -1246,6 +1270,72 @@ mod tests {
             .collect()
     }
 
+    /// A row's quote at `last`, moved there from `previous`.
+    fn moved(source: DataSource, last: f64, previous: f64) -> WatchlistQuote {
+        let (change, percent) = (last - previous, (last / previous - 1.0) * 100.0);
+        WatchlistQuote {
+            last: Some(last),
+            change: Some(change),
+            change_percent: Some(if source.is_prediction_market() {
+                change * 100.0
+            } else {
+                percent
+            }),
+            ..WatchlistQuote::default()
+        }
+    }
+
+    fn prediction() -> WatchlistInstrument {
+        item(DataSource::Kalshi, "KXRAIN/KXRAIN-26", "Will it rain?", "")
+    }
+
+    #[test]
+    fn a_prediction_markets_move_is_written_once() {
+        let quote = moved(DataSource::Kalshi, 0.14, 0.50);
+        let mut display = WatchlistDisplaySettings::default();
+        let (height, texts) = drawn_for(&prediction(), &display, &quote);
+        assert_eq!(height, ROW_HEIGHT_WITH_SUBTITLE);
+        // In the percentage's column, right of the price.
+        let (price, change) = (ends(&texts, "14.0%"), ends(&texts, "-36.0 pp"));
+        assert_eq!((price.len(), change.len()), (1, 1), "{texts:?}");
+        assert!(change[0] > price[0] + 40.0, "{texts:?}");
+
+        // Without that column it goes under the price.
+        display.set_column(WatchlistColumn::ChangePercent, false);
+        let (_, texts) = drawn_for(&prediction(), &display, &quote);
+        let (price, change) = (ends(&texts, "14.0%"), ends(&texts, "-36.0 pp"));
+        assert_eq!((price.len(), change.len()), (1, 1), "{texts:?}");
+        assert!((change[0] - price[0]).abs() < 0.5, "{texts:?}");
+
+        // And into a column of its own, where there is one.
+        display.set_column(WatchlistColumn::Change, true);
+        let (_, texts) = drawn_for(&prediction(), &display, &quote);
+        assert_eq!(ends(&texts, "-36.0 pp").len(), 1, "{texts:?}");
+    }
+
+    #[test]
+    fn a_prediction_market_with_no_move_has_one_dash() {
+        let quote = WatchlistQuote {
+            last: Some(0.14),
+            ..WatchlistQuote::default()
+        };
+        let display = WatchlistDisplaySettings::default();
+        let (_, texts) = drawn_for(&prediction(), &display, &quote);
+        assert_eq!(ends(&texts, "14.0%").len(), 1, "{texts:?}");
+        let dashes = ends(&texts, watchlist::quote::MISSING);
+        assert_eq!(dashes.len(), 1, "{texts:?}");
+    }
+
+    #[test]
+    fn another_markets_amount_stays_under_the_price_beside_its_percentage() {
+        let quote = moved(DataSource::Alpaca, 110.0, 100.0);
+        let (_, texts) = drawn(&WatchlistDisplaySettings::default(), &quote);
+        let (price, change) = (ends(&texts, "110.00"), ends(&texts, "+10.00"));
+        assert_eq!((price.len(), change.len()), (1, 1), "{texts:?}");
+        assert!((change[0] - price[0]).abs() < 0.5, "{texts:?}");
+        assert_eq!(ends(&texts, "+10.00%").len(), 1, "{texts:?}");
+    }
+
     #[test]
     fn an_extended_price_goes_under_last_and_its_move_under_the_change_columns() {
         let mut display = WatchlistDisplaySettings::default();
@@ -1262,7 +1352,11 @@ mod tests {
 
     #[test]
     fn an_icon_not_a_word_leads_the_extended_price() {
-        let (_, shapes) = painted(&WatchlistDisplaySettings::default(), &pre_market());
+        let (_, shapes) = painted(
+            &apple(),
+            &WatchlistDisplaySettings::default(),
+            &pre_market(),
+        );
         let words = shapes.iter().any(
             |shape| matches!(shape, egui::Shape::Text(text) if text.galley.text().contains("Pre")),
         );
@@ -1284,7 +1378,11 @@ mod tests {
 
     /// Where a pre-market row draws the sun's disc.
     fn sun_centre() -> Pos2 {
-        let (_, shapes) = painted(&WatchlistDisplaySettings::default(), &pre_market());
+        let (_, shapes) = painted(
+            &apple(),
+            &WatchlistDisplaySettings::default(),
+            &pre_market(),
+        );
         shapes
             .iter()
             .find_map(|shape| match shape {

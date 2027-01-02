@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "A prediction market's row in the watchlist shows its move once, not under the price and again in the Chg% column.",
+      "de": "Die Zeile eines Prognosemarkts in der Watchlist zeigt die Veränderung nur noch einmal, nicht unter dem Preis und nochmals in der Spalte „Änd.%“.",
+      "es": "La fila de un mercado de predicción en la lista de seguimiento muestra su variación una sola vez, y no bajo el precio y de nuevo en la columna Camb. %.",
+      "hi": "वॉचलिस्ट में प्रेडिक्शन मार्केट की पंक्ति अब अपना बदलाव एक ही बार दिखाती है, कीमत के नीचे और फिर बदलाव% कॉलम में नहीं।",
+      "pl": "Wiersz rynku predykcyjnego na liście obserwowanych podaje zmianę raz, a nie pod ceną i ponownie w kolumnie Zm.%.",
+      "ru": "Строка рынка предсказаний в списке наблюдения показывает изменение один раз, а не под ценой и ещё раз в столбце «Изм.%».",
+      "zh": "自选列表中预测市场的行现在只显示一次涨跌，不再在价格下方和“涨跌幅”列中重复显示。",
+      "zh-Hant": "自選清單中預測市場的列現在只顯示一次漲跌，不再在價格下方和「漲跌幅」欄中重複顯示。"
+    }
+  }
+]
