@@ -448,7 +448,8 @@ impl Session {
         series.insert("time".to_owned(), RuntimeValue::Int(time));
         series.insert(
             "time_close".to_owned(),
-            RuntimeValue::Int(self.bar_end(&bar)),
+            self.bar_closes(&bar)
+                .map_or(RuntimeValue::Na, RuntimeValue::Int),
         );
         series.insert(
             "bar_index".to_owned(),
@@ -495,6 +496,21 @@ impl Session {
         }
         self.working.histories = histories;
         self.working.expression_values.clear();
+    }
+
+    /// The brick before the one that opens at `open_time` closes as this one opens. It was recorded
+    /// without a close if it was the newest then; `time_close[1]` has it from now on, as
+    /// TradingView gives a closed realtime bar its close.
+    pub(super) fn close_last_brick(&mut self, open_time: i64) {
+        if !self.runs_on_bricks() {
+            return;
+        }
+        let closes = self.bar_opens(open_time) - 1;
+        if let Some(history) = self.working.histories.get_mut("time_close")
+            && history.last() == Some(&RuntimeValue::Na)
+        {
+            history.replace_last(RuntimeValue::Int(closes));
+        }
     }
 
     pub(super) fn budget(&mut self) -> Result<(), Diagnostic> {

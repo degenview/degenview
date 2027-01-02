@@ -342,6 +342,8 @@ impl ExecutionController {
             .expect("a continuation of bars seen");
         let new_last = bars.last().cloned().expect("non-empty snapshot");
         let seen = self.bars.len() - step.trimmed;
+        // A run cut short leaves the last one it set.
+        self.session.next_bar_time = None;
         if step.added == 0 {
             // A correction to a finished bar alone is nothing happening to the newest one: the
             // script has no tick to run.
@@ -361,6 +363,7 @@ impl ExecutionController {
             if self.live_open_time == Some(old_last.open_time) {
                 let closed = bars[seen - 1].clone();
                 let deliver = self.delivers_close(&closed, clock);
+                self.session.next_bar_time = Some(bars[seen].open_time);
                 ran |= self.execute_event(
                     closed,
                     BarPhase::RealtimeClose { is_new: false },
@@ -369,10 +372,11 @@ impl ExecutionController {
                     &mut error,
                 );
             }
-            for bar in &bars[seen..] {
+            for (index, bar) in bars.iter().enumerate().skip(seen) {
                 if error.is_some() {
                     break;
                 }
+                self.session.next_bar_time = bars.get(index + 1).map(|next| next.open_time);
                 let newest = bar.open_time == new_last.open_time;
                 let (phase, deliver) = if newest && !self.has_settled(bar, clock.settle_ms) {
                     (BarPhase::RealtimeTick { is_new: true }, true)

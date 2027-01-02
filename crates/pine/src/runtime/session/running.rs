@@ -116,6 +116,10 @@ impl Session {
             *failed_bar = index;
             self.check_interruption()?;
             let is_last_history = index == bars.len() - 1;
+            self.next_bar_time = match bars.get(index + 1) {
+                Some(next) => Some(next.open_time),
+                None => self.last_bar_time.filter(|_| precedes_live_bar),
+            };
             let flags = self.execute(
                 BarEvent {
                     candle: bar.clone(),
@@ -126,6 +130,7 @@ impl Session {
             )?;
             states.push(flags);
         }
+        self.next_bar_time = None;
         Ok(states)
     }
 
@@ -313,6 +318,7 @@ impl Session {
             self.working.checkpoint();
             self.uncommitted = true;
         }
+        self.close_last_brick(open_time);
         self.working.bar_index += 1;
         if self.keeps_series_bars && self.bar_opens.last().is_none_or(|last| open_time > *last) {
             self.bar_opens.push(open_time);
@@ -564,7 +570,17 @@ impl Session {
         // A bar that has not closed is in no history yet.
         let recorded = w.histories.get("time").map_or(0, |times| times.len());
         let forming = (w.bar_index + 1) as usize > recorded;
-        let stamps = self.first_bar_time.zip(self.last_open_time);
+        let stamps = self
+            .first_bar_time
+            .zip(self.last_open_time)
+            .map(|(first, newest)| {
+                if self.runs_on_bricks() {
+                    // No calendar counts from a brick's stamp: it is found by its `time`.
+                    (self.bar_opens(first), self.bar_opens(newest))
+                } else {
+                    (first, newest)
+                }
+            });
         drawings::place_by_time(
             &mut output,
             w,

@@ -233,6 +233,7 @@ impl Session {
             last_bar_index: -1,
             last_bar_time: None,
             first_bar_time: None,
+            next_bar_time: None,
             history_end: None,
             history_close: None,
             now_ms: None,

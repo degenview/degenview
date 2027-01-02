@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine scripts on a Renko chart now read each brick's opening and closing time as on TradingView: a stock's daily bricks open with the trading session, and a brick closes when the next one opens.",
+      "de": "Pine-Skripte auf einem Renko-Chart lesen Öffnungs- und Schlusszeit jedes Bricks jetzt wie auf TradingView: Tages-Bricks einer Aktie öffnen mit der Handelssitzung, und ein Brick schließt, wenn der nächste öffnet.",
+      "es": "Los scripts de Pine en un gráfico Renko leen ahora la hora de apertura y de cierre de cada ladrillo como en TradingView: los ladrillos diarios de una acción abren con la sesión, y cada ladrillo cierra cuando abre el siguiente.",
+      "hi": "Renko चार्ट पर Pine स्क्रिप्ट अब हर ब्रिक के खुलने और बंद होने का समय TradingView की तरह पढ़ती हैं: स्टॉक की दैनिक ब्रिक ट्रेडिंग सत्र के साथ खुलती हैं, और हर ब्रिक अगली के खुलने पर बंद होती है।",
+      "pl": "Skrypty Pine na wykresie Renko odczytują teraz czas otwarcia i zamknięcia każdej cegły tak jak w TradingView: dzienne cegły akcji otwierają się wraz z sesją, a cegła zamyka się, gdy otwiera się następna.",
+      "ru": "Скрипты Pine на графике Ренко теперь читают время открытия и закрытия каждого кирпича как в TradingView: дневные кирпичи акции открываются вместе с торговой сессией, а кирпич закрывается, когда открывается следующий.",
+      "zh": "砖形图上的 Pine 脚本现在像 TradingView 一样读取每块砖的开盘和收盘时间：股票的日线砖随交易时段开盘，每块砖在下一块开盘时收盘。",
+      "zh-Hant": "磚形圖上的 Pine 腳本現在像 TradingView 一樣讀取每塊磚的開盤和收盤時間：股票的日線磚隨交易時段開盤，每塊磚在下一塊開盤時收盤。"
+    }
+  }
+]
