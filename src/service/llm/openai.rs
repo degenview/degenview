@@ -29,7 +29,7 @@ pub(super) fn kept(
         ProviderKind::Gemini => &[TOOL_EXTRA],
         ProviderKind::Mistral => &[THINKING],
         ProviderKind::OpenRouter => &[REASONING_DETAILS],
-        ProviderKind::OpenCode | ProviderKind::Compatible => {
+        ProviderKind::OpenCode | ProviderKind::AiApiNetwork | ProviderKind::Compatible => {
             &[REASONING_TEXT, REASONING_DETAILS, THINKING, TOOL_EXTRA]
         }
         ProviderKind::OpenAi | ProviderKind::Anthropic | ProviderKind::Groq | ProviderKind::Xai => {
@@ -1013,7 +1013,11 @@ mod tests {
             "thinking": [{"type": "thinking", "thinking": [{"type": "text", "text": "t"}]}],
             "tool_extra": {"google": {"thought_signature": "SIG"}},
         });
-        for kind in [ProviderKind::OpenCode, ProviderKind::Compatible] {
+        for kind in [
+            ProviderKind::OpenCode,
+            ProviderKind::AiApiNetwork,
+            ProviderKind::Compatible,
+        ] {
             assert_eq!(
                 kept(kind, &request(), Some(data.clone())),
                 Some(expected.clone()),
