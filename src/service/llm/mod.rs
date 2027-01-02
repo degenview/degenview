@@ -49,10 +49,11 @@ pub enum ProviderKind {
     Groq,
     OpenRouter,
     OpenCode,
+    AiApiNetwork,
 }
 
 impl ProviderKind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::OpenAi,
         Self::Anthropic,
         Self::Gemini,
@@ -62,6 +63,7 @@ impl ProviderKind {
         Self::Groq,
         Self::OpenRouter,
         Self::OpenCode,
+        Self::AiApiNetwork,
         Self::Compatible,
     ];
 
@@ -77,6 +79,7 @@ impl ProviderKind {
             Self::Groq => "Groq",
             Self::OpenRouter => "OpenRouter",
             Self::OpenCode => "OpenCode",
+            Self::AiApiNetwork => "AI API (aiapi.network)",
         }
     }
 
@@ -93,6 +96,7 @@ impl ProviderKind {
             Self::Groq => "groq",
             Self::OpenRouter => "openrouter",
             Self::OpenCode => "opencode",
+            Self::AiApiNetwork => "aiapi-network",
         }
     }
 
@@ -109,6 +113,7 @@ impl ProviderKind {
             Self::Groq => "DEGENVIEW_GROQ_KEY",
             Self::OpenRouter => "DEGENVIEW_OPENROUTER_KEY",
             Self::OpenCode => "DEGENVIEW_OPENCODE_KEY",
+            Self::AiApiNetwork => "DEGENVIEW_AIAPI_NETWORK_KEY",
         }
     }
 
@@ -141,6 +146,7 @@ impl ProviderKind {
             Self::Groq => "https://api.groq.com/openai/v1",
             Self::OpenRouter => "https://openrouter.ai/api/v1",
             Self::OpenCode => "https://opencode.ai/inference/go/openai/v1",
+            Self::AiApiNetwork => "https://api.aiapi.network/v1",
         }
     }
 
@@ -157,6 +163,7 @@ impl ProviderKind {
             Self::Groq => "openai/gpt-oss-120b",
             Self::OpenRouter => "openrouter/auto",
             Self::OpenCode => "deepseek-v4.1-flash",
+            Self::AiApiNetwork => "glm-5.3-flash",
         }
     }
 
@@ -181,7 +188,7 @@ impl ProviderKind {
     /// the whole chat, as DeepSeek's and Kimi's require, and anything that may be signed does not.
     fn replays_this_turn_only(self, data: &Value) -> bool {
         match self {
-            Self::Anthropic | Self::OpenRouter | Self::Compatible => true,
+            Self::Anthropic | Self::OpenRouter | Self::AiApiNetwork | Self::Compatible => true,
             Self::OpenCode => !openai::is_plain_reasoning(data),
             _ => false,
         }
@@ -200,6 +207,7 @@ impl ProviderKind {
             Self::Groq => Some("https://console.groq.com/keys"),
             Self::OpenRouter => Some("https://openrouter.ai/keys"),
             Self::OpenCode => Some("https://opencode.ai/console"),
+            Self::AiApiNetwork => Some("https://aiapi.network/keys"),
         }
     }
 }
@@ -932,7 +940,8 @@ impl LlmProvider for HttpProvider {
             .map_err(|error| LlmError::Network(self.scrub(&error.to_string())))?;
         let ids = parse_models(&text)?;
         Ok(match self.kind {
-            ProviderKind::OpenCode => chat_models(&text, ids),
+            ProviderKind::OpenCode => chat_models(&text, ids, "chat"),
+            ProviderKind::AiApiNetwork => chat_models(&text, ids, "text"),
             _ => ids,
         })
     }
@@ -955,9 +964,10 @@ pub(crate) fn parse_models(text: &str) -> Result<Vec<String>, LlmError> {
     Ok(ids)
 }
 
-/// OpenCode's list also holds embedding and decision models, which cannot chat: each entry names
-/// its `type`. Not a rule of the shared list format, where Anthropic's `type` is always `model`.
-fn chat_models(text: &str, ids: Vec<String>) -> Vec<String> {
+/// OpenCode's and AI API's lists also hold models which cannot chat (embeddings, images, ...): each
+/// entry names its `type`, and `chat` is the one the provider gives its chat models. Not a rule of
+/// the shared list format, where Anthropic's `type` is always `model`.
+fn chat_models(text: &str, ids: Vec<String>, chat: &str) -> Vec<String> {
     let value: Value = serde_json::from_str(text).unwrap_or_default();
     let other: std::collections::HashSet<&str> = value
         .get("data")
@@ -968,7 +978,7 @@ fn chat_models(text: &str, ids: Vec<String>) -> Vec<String> {
             model
                 .get("type")
                 .and_then(Value::as_str)
-                .is_some_and(|kind| kind != "chat")
+                .is_some_and(|kind| kind != chat)
         })
         .filter_map(|model| model.get("id").and_then(Value::as_str))
         .collect();
@@ -1647,6 +1657,7 @@ mod tests {
             (ProviderKind::Gemini, "gemini-3.8-flash"),
             (ProviderKind::Xai, "grok-4.7"),
             (ProviderKind::OpenCode, "deepseek-v4.1-flash"),
+            (ProviderKind::AiApiNetwork, "glm-5.3-flash"),
         ];
         for (kind, model) in suggested {
             assert_eq!(kind.default_model(), model, "{kind:?}");
@@ -1741,7 +1752,37 @@ mod tests {
         let list = r#"{"data":[{"id":"talk","type":"chat"},{"id":"embed","type":"embedding"},
             {"id":"judge","type":"decision"},{"id":"plain"}]}"#;
         let ids = parse_models(list).unwrap();
-        assert_eq!(chat_models(list, ids), vec!["plain", "talk"]);
+        assert_eq!(chat_models(list, ids, "chat"), vec!["plain", "talk"]);
+    }
+
+    #[test]
+    fn ai_api_uses_its_own_address_and_key() {
+        let provider =
+            HttpProvider::new(ProviderKind::AiApiNetwork, "", Some("aa-key".to_owned())).unwrap();
+        let chat = provider.chat_request(&hello_request());
+        assert_eq!(chat.url, "https://api.aiapi.network/v1/chat/completions");
+        let models = provider.models_request();
+        assert_eq!(models.url, "https://api.aiapi.network/v1/models");
+        for wire in [chat, models] {
+            let authorization: Vec<&str> = wire
+                .headers
+                .iter()
+                .filter(|(name, _)| name == "authorization")
+                .map(|(_, value)| value.as_str())
+                .collect();
+            assert_eq!(authorization, ["Bearer aa-key"], "{}", wire.url);
+        }
+    }
+
+    #[test]
+    fn ai_apis_model_list_leaves_out_what_cannot_chat() {
+        let list = r#"{"data":[{"id":"talk","type":"text"},{"id":"embed","type":"embedding"},
+            {"id":"paint","type":"image"},{"id":"plain"},{"id":"untyped","type":null}]}"#;
+        let ids = parse_models(list).unwrap();
+        assert_eq!(
+            chat_models(list, ids, "text"),
+            vec!["plain", "talk", "untyped"]
+        );
     }
 
     #[test]

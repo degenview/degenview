@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Doji can now use AI API (aiapi.network): pick it in Settings ▸ AI Assistant, paste your API key and choose a model.",
+      "de": "Doji kann jetzt AI API (aiapi.network) nutzen: Wähle es in Einstellungen ▸ KI-Assistent, füge deinen API-Schlüssel ein und wähle ein Modell.",
+      "es": "Doji ya puede usar AI API (aiapi.network): elígelo en Ajustes ▸ Asistente de IA, pega tu clave de API y elige un modelo.",
+      "hi": "Doji अब AI API (aiapi.network) का इस्तेमाल कर सकता है: इसे सेटिंग ▸ AI असिस्टेंट में चुनें, अपनी API कुंजी पेस्ट करें और मॉडल चुनें।",
+      "pl": "Doji może teraz korzystać z AI API (aiapi.network): wybierz je w Ustawienia ▸ Asystent AI, wklej swój klucz API i wybierz model.",
+      "ru": "Doji теперь может использовать AI API (aiapi.network): выберите его в «Настройки ▸ AI Ассистент», вставьте свой API-ключ и выберите модель.",
+      "zh": "Doji 现在可以使用 AI API (aiapi.network)：在“设置 ▸ AI 助手”中选择它，粘贴你的 API 密钥并选择模型。",
+      "zh-Hant": "Doji 現在可以使用 AI API (aiapi.network)：在「設定 ▸ AI 助理」中選擇它，貼上你的 API 金鑰並選擇模型。"
+    }
+  }
+]
