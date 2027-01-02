@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts that read the daily candle of a Yahoo future or currency pair from another chart now see the new day as soon as its evening session opens in New York, not only after midnight UTC.",
+      "de": "Pine-Skripte, die aus einem anderen Chart die Tageskerze eines Futures oder Währungspaars von Yahoo lesen, sehen den neuen Tag jetzt, sobald seine Abendsitzung in New York beginnt, und nicht erst nach Mitternacht UTC.",
+      "es": "Los scripts de Pine que leen la vela diaria de un futuro o par de divisas de Yahoo desde otro gráfico ven ahora el nuevo día en cuanto abre su sesión vespertina en Nueva York, y no solo después de la medianoche UTC.",
+      "hi": "किसी दूसरे चार्ट से Yahoo के फ़्यूचर या मुद्रा जोड़े की दैनिक कैंडल पढ़ने वाली Pine स्क्रिप्ट को अब नया दिन न्यूयॉर्क में शाम का सत्र खुलते ही दिखता है, न कि केवल आधी रात UTC के बाद।",
+      "pl": "Skrypty Pine, które z innego wykresu odczytują świecę dzienną kontraktu futures lub pary walutowej z Yahoo, widzą teraz nowy dzień od razu po otwarciu sesji wieczornej w Nowym Jorku, a nie dopiero po północy UTC.",
+      "ru": "Скрипты Pine, которые с другого графика читают дневную свечу фьючерса или валютной пары Yahoo, теперь видят новый день сразу после открытия вечерней сессии в Нью-Йорке, а не только после полуночи UTC.",
+      "zh": "从其他图表读取 Yahoo 期货或货币对日线的 Pine 脚本，现在会在纽约夜盘开盘时立即看到新的一天，而不必等到 UTC 午夜之后。",
+      "zh-Hant": "從其他圖表讀取 Yahoo 期貨或貨幣對日線的 Pine 指令碼，現在會在紐約夜盤開盤時立即看到新的一天，而不必等到 UTC 午夜之後。"
+    }
+  }
+]

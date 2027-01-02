@@ -701,6 +701,13 @@ workers that fetch candles.
   argument-less calls, `chart.point.now`, `{{time}}` and a fill's time (`Broker::process`).
   `last_bar_time` and `chart.*_visible_bar_time` are the chart's, also inside a request
   (`Session::chart_opens`). The `Kline` keeps the date, which the chart matches bars by.
+- A Yahoo future's or currency pair's day is stamped at the UTC midnight of its date, after its
+  session opened the evening before (`Grid::dated_open_ms`). A request of an intraday chart reads
+  it from that open on (`time::bucket::opens`), and the host asks its source for stamps up to that
+  midnight (`stamped_span`), so the end of the chart does not cut it off. Exchange holidays are not
+  known there: the day after one is read from the evening before its date. A chart of days or longer
+  is stamped with dates itself: it reads by trading date (`Session::open_at`), and its end is never
+  moved, which would give a replay the day after its last.
 - What is shown of a bar's time goes through `ui::pine::bar_time`, never through the stamp or a
   plain format: a US or Canadian stock's day, week or month (`Grid::is_us_session`) is its trading
   date (`Calendar::trading_date`), whatever the viewer's zone. A trade, an alert or a report's range

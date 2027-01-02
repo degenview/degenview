@@ -1382,6 +1382,37 @@ mod tests {
         }
     }
 
+    /// A range that ends just past the midnight the new day is dated at holds that day from the
+    /// evening on, and one that ends at the chart's own hour does not.
+    #[test]
+    fn a_range_up_to_the_date_of_the_new_day_holds_it() {
+        let settled = (1_798_002_000, [3616.1, 3642.2, 3581.6, 3618.6], 80_442);
+        let evening = 1_798_066_800;
+        let opened = (evening + 2_300, [3641.6, 3644.3, 3635.8, 3640.7], 1_198);
+        let halves = [
+            (evening - 5_400, [3615.0, 3642.2, 3581.6, 3641.4], 70_000),
+            (evening, opened.1, 1_198),
+        ];
+        let now = (evening + 2_400) * 1_000;
+        let thursday = (evening + 3_600) * 1_000;
+        let gold = symbol("GC=F");
+        let read = |end_ms: i64| -> Vec<i64> {
+            let rig = Rig::new();
+            let wait = now - rig.clock.now_ms();
+            rig.clock
+                .advance(Duration::from_millis(wait.unsigned_abs()));
+            let answer = |rows: &[PricedRow]| priced_as("GC=F", "CMX", "FUTURE", rows);
+            rig.http.on("interval=1d&", &answer(&[settled, opened]));
+            rig.http.on("interval=30m&", &answer(&halves));
+            let range = CandleRequest::between(&gold, Timeframe::DAY_1, 0, end_ms, 9);
+            let bars = venue(&rig).fetch_candles(&range).expect("days");
+            bars.iter().map(|day| day.open_time).collect()
+        };
+        let end = gold.stamps_end_ms(Timeframe::DAY_1, now + 1);
+        assert_eq!(read(end), [thursday - DAY_MS, thursday]);
+        assert_eq!(read(now + 1), [thursday - DAY_MS]);
+    }
+
     /// 2027-03-26 is Good Friday, for which Yahoo may send a row as it did for 4 July 2025. The
     /// Monday after it, with a price alone, is still made.
     #[test]
