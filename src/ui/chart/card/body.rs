@@ -809,6 +809,7 @@ impl ChartCard {
         let drawn = view.geometry(plot, bars.len());
         if std::mem::take(&mut self.pin_prices) {
             self.viewport.vertical.manual = Some(PriceRange::new(drawn.minimum, drawn.maximum));
+            self.price_autoscale = false;
         }
         self.drawn = Some(drawn);
         #[cfg(test)]

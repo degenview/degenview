@@ -150,3 +150,48 @@ fn an_undrawn_chart_answers_a_script_status_only_for_what_it_still_shows() {
     h.card.set_chart_type(ChartType::HeikinAshi);
     assert!(!answers(&h, "BTCUSDT", Timeframe::DAY_1));
 }
+
+/// The pinned price range belongs to the market it was placed for: a market change clears it
+/// and the chart refits the new data, but the autoscale choice itself is kept.
+#[test]
+fn the_autoscale_choice_is_kept_when_the_market_changes() {
+    let mut h = harness(DataSource::Binance, series(120));
+    h.card.place_prices_for_test(90_000.0, 100_000.0);
+    assert!(!h.card.price_autoscale());
+    assert!(!h.card.prices_fit_screen());
+
+    // A market change drops the pinned range but retains the flag.
+    h.card.reset_view();
+    assert_eq!(h.card.viewport.vertical.manual, None);
+    assert!(
+        !h.card.price_autoscale(),
+        "the autoscale choice survives the switch"
+    );
+
+    // With no pinned range the chart refits the new data on the next frames.
+    for _ in 0..3 {
+        h.frame();
+    }
+    assert!(
+        wicks_in_window(&mut h) > 100,
+        "the chart refits the new market"
+    );
+}
+
+/// Turning autoscale back on after a market change re-enables the fit.
+#[test]
+fn autoscale_can_be_turned_back_on_after_a_market_change() {
+    let mut h = harness(DataSource::Binance, series(120));
+    h.card.place_prices_for_test(90_000.0, 100_000.0);
+    assert!(!h.card.price_autoscale());
+
+    // The market changes: the range is cleared but the flag stays off.
+    h.card.reset_view();
+    assert!(!h.card.price_autoscale());
+
+    // Switching autoscale back on re-fits.
+    h.card.reset_price_scale();
+    assert!(h.card.price_autoscale());
+    assert_eq!(h.card.viewport.vertical.manual, None);
+    assert!(h.card.prices_fit_screen());
+}

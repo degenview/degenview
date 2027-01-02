@@ -512,6 +512,10 @@ pub struct ChartCard {
     /// Whether the chart's price scale grows downward. The workspace pushes it each frame
     /// ([`Self::set_scale_inverted`]); a chart's own state, never a template's.
     scale_inverted: bool,
+    /// Whether the price axis automatically fits the data to the screen (TradingView's "Auto").
+    /// The persisted user preference; `prices_fit_screen()` additionally requires the viewport to
+    /// be in its default state (no pinned range, no stretch).
+    price_autoscale: bool,
     /// The extended-hours price of a stock, which the workspace reads from the quote book.
     /// Drawn as a second price tag; not part of a replayed chart.
     extended: Option<ExtendedQuote>,
@@ -701,6 +705,7 @@ impl Default for ChartCard {
             indicator_cache: Default::default(),
             countdown: None,
             scale_inverted: false,
+            price_autoscale: true,
             extended: None,
             listing: None,
             maximized_pane: None,
@@ -872,6 +877,21 @@ impl ChartCard {
 
     pub fn set_scale_inverted(&mut self, inverted: bool) {
         self.scale_inverted = inverted;
+    }
+
+    /// Whether the user wants the price axis to fit the data to the screen (TradingView's
+    /// "Auto"): the persisted preference, default on.
+    pub fn price_autoscale(&self) -> bool {
+        self.price_autoscale
+    }
+
+    /// Sets whether autoscale is wanted. Turning it on drops any hand-placed price range so the
+    /// chart refits its data; turning it off leaves any placed range in place.
+    pub fn set_price_autoscale(&mut self, on: bool) {
+        self.price_autoscale = on;
+        if on {
+            self.viewport.vertical.manual = None;
+        }
     }
 
     pub fn set_countdown(&mut self, countdown: Option<Countdown>) {

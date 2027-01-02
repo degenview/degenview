@@ -300,6 +300,7 @@ impl ChartCard {
         self.viewport.horizontal = horizontal;
         if let Some(range) = prices {
             self.viewport.vertical.manual = Some(range);
+            self.price_autoscale = false;
         }
         self.zoom.zoomed = Some(before);
     }

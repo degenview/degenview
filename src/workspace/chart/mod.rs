@@ -517,6 +517,7 @@ impl Chart {
             log_scale: self.scale_mode.is_logarithmic(),
             scale_mode: Some(self.scale_mode),
             scale_inverted: self.scale_inverted,
+            price_autoscale: self.chart.price_autoscale(),
             session: self.session,
             y_zoom: self.chart.y_zoom(),
             indicators,
@@ -559,6 +560,9 @@ impl Chart {
         chart.chart.set_legend_collapsed(saved.legend_collapsed);
         chart.chart.set_visible_candles(saved.candle_count as usize);
         chart.chart.restore_viewport(saved.viewport);
+        // Autoscale is authoritative: on, any hand-placed range saved for a previous market is
+        // dropped so the chart refits its own data; off, the saved range stays pinned.
+        chart.chart.set_price_autoscale(saved.price_autoscale);
         chart.indicators = indicators;
         chart.fit_studies();
         chart.set_stored_drawings(saved.drawings);
@@ -1886,6 +1890,7 @@ mod tests {
             log_scale: false,
             scale_mode: None,
             scale_inverted: false,
+            price_autoscale: true,
             y_zoom: 1.0,
             indicators: IndicatorConfig::default(),
             appearance: crate::model::ChartAppearance::default(),

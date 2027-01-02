@@ -123,6 +123,7 @@ impl ChartWorkspace {
                         timeframe: chart.own_timeframe,
                         scale_mode: chart.scale_mode,
                         scale_inverted: chart.scale_inverted,
+                        price_autoscale: chart.chart.price_autoscale(),
                         session: chart.session,
                         appearance: chart.chart.appearance(),
                         card: chart.card,
