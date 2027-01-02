@@ -183,6 +183,28 @@ struct DragPreview {
 }
 
 #[derive(Clone, Copy)]
+struct ChartPrices<'a> {
+    plot: Rect,
+    scale: &'a PriceScale,
+}
+
+struct DragLabel<'a> {
+    original: Option<Decimal>,
+    tag: &'a str,
+    color: Color32,
+    entry_y: Option<f32>,
+    dashed: bool,
+    show_on_release: bool,
+}
+
+struct PendingRow<'a> {
+    order: &'a WorkingOrder,
+    kind: Option<Protection>,
+    text: &'a str,
+    clustered: bool,
+}
+
+#[derive(Clone, Copy)]
 enum Row {
     Position(usize, Option<Protection>),
     Pending(usize, Option<Protection>),
@@ -332,6 +354,7 @@ impl Overlay {
             return None;
         }
         let room = Rect::from_min_max(plot.min, Pos2::new(plot.right() - gutter, plot.bottom()));
+        let chart = ChartPrices { plot, scale };
         let prepared = self.labels.get_or_init(|| Labels::prepare(self));
         let visible = prepared.visible_rows(plot, scale);
         let preview_id = self.scope.with("drag-preview");
@@ -400,14 +423,15 @@ impl Overlay {
                     let order = &self.orders[index];
                     let (bounds, ink, proposal) = self.draw_pending(
                         ui,
-                        plot,
+                        chart,
                         room,
-                        scale,
                         y,
-                        order,
-                        kind,
-                        &prepared.orders[&(order.ticket, kind)],
-                        clustered,
+                        PendingRow {
+                            order,
+                            kind,
+                            text: &prepared.orders[&(order.ticket, kind)],
+                            clustered,
+                        },
                         can_act,
                     );
                     dropped = dropped.or(proposal);
@@ -520,8 +544,7 @@ impl Overlay {
             let mut left = rect.left();
             if let Some(kind) = kind {
                 if can_act {
-                    dropped =
-                        dropped.or(self.drag(ui, plot, scale, body, position, kind, &tooltip));
+                    dropped = dropped.or(self.drag(ui, chart, body, position, kind, &tooltip));
                 }
             } else if self.show_handles {
                 for kind in [Protection::TakeProfit, Protection::StopLoss] {
@@ -546,7 +569,7 @@ impl Overlay {
                         );
                         if can_act {
                             let proposal =
-                                self.drag(ui, plot, scale, rect, position, kind, level_name(kind));
+                                self.drag(ui, chart, rect, position, kind, level_name(kind));
                             dropped = dropped.or(proposal);
                         }
                         left = rect.left();
@@ -683,8 +706,7 @@ impl Overlay {
     fn drag(
         &self,
         ui: &egui::Ui,
-        plot: Rect,
-        scale: &PriceScale,
+        chart: ChartPrices<'_>,
         rect: Rect,
         position: &Position,
         kind: Protection,
@@ -693,7 +715,7 @@ impl Overlay {
         let tag = level_tag(kind, true);
         let response = drag_widget(
             ui,
-            rect.intersect(plot),
+            rect.intersect(chart.plot),
             self.position_id(position, Some(kind)),
             Sense::click_and_drag(),
             level_name(kind),
@@ -701,15 +723,17 @@ impl Overlay {
         );
         if let Some(price) = self.drag_price(
             ui,
-            plot,
-            scale,
+            chart,
             &response,
-            position.level(kind),
-            tag,
-            tint(position.side, Some(kind)),
             position,
-            entry_y(scale, position.entry),
-            false,
+            DragLabel {
+                original: position.level(kind),
+                tag,
+                color: tint(position.side, Some(kind)),
+                entry_y: entry_y(chart.scale, position.entry),
+                dashed: false,
+                show_on_release: false,
+            },
             |price| self.protection_preview(position, kind, price),
         ) {
             return Some(BrokerOverlayAction::Protection(Action {
@@ -792,16 +816,19 @@ impl Overlay {
     fn draw_pending(
         &self,
         ui: &mut egui::Ui,
-        plot: Rect,
+        chart: ChartPrices<'_>,
         room: Rect,
-        scale: &PriceScale,
         y: f32,
-        order: &WorkingOrder,
-        kind: Option<Protection>,
-        text: &str,
-        clustered: bool,
+        row: PendingRow<'_>,
         can_act: bool,
     ) -> (Option<Rect>, Color32, Option<BrokerOverlayAction>) {
+        let PendingRow {
+            order,
+            kind,
+            text,
+            clustered,
+        } = row;
+        let plot = chart.plot;
         let tag = kind.map_or_else(|| order.draft.kind.label(), limit_tag);
         let pending_removal = self.proposed.is_some_and(|proposal| {
             proposal.scope == self.scope
@@ -852,7 +879,7 @@ impl Overlay {
                 .on_hover_text(&tooltip);
             None
         } else if let Some(kind) = kind {
-            self.drag_pending_level(ui, plot, scale, body, order, kind, &tooltip)
+            self.drag_pending_level(ui, chart, body, order, kind, &tooltip)
         } else {
             let opens_editor = order.draft.kind.is_limit();
             let sense = if opens_editor {
@@ -870,15 +897,17 @@ impl Overlay {
             );
             self.drag_price(
                 ui,
-                plot,
-                scale,
+                chart,
                 &response,
-                Some(order.draft.price),
-                tag,
-                ink,
                 order,
-                None,
-                false,
+                DragLabel {
+                    original: Some(order.draft.price),
+                    tag,
+                    color: ink,
+                    entry_y: None,
+                    dashed: false,
+                    show_on_release: true,
+                },
                 |price| format!("{} · {}", order.draft.lots, self.prices.format(price)),
             )
             .map(|price| self.amend(order, PendingAmendment::Entry(price)))
@@ -901,12 +930,8 @@ impl Overlay {
             data.get_temp::<DragPreview>(self.scope.with("drag-preview"))
                 .is_some_and(|preview| preview.source == id)
         });
-        if order.draft.kind.is_limit() && (replaced || proposal.is_some() || dragging_preview) {
-            return (
-                (replaced || dragging_preview).then_some(rect),
-                ink,
-                proposal,
-            );
+        if order.draft.kind.is_limit() && (replaced || dragging_preview) {
+            return (Some(rect), ink, proposal);
         }
         marker.paint(ui, &label);
         let mut left = rect.left();
@@ -934,15 +959,8 @@ impl Overlay {
                         marker.paint(ui, &handle);
                     }
                     if can_act && !proposed_addition {
-                        let dropped = self.drag_pending_level(
-                            ui,
-                            plot,
-                            scale,
-                            rect,
-                            order,
-                            kind,
-                            limit_tag(kind),
-                        );
+                        let dropped =
+                            self.drag_pending_level(ui, chart, rect, order, kind, limit_tag(kind));
                         proposal = proposal.or(dropped);
                     }
                     left = rect.left();
@@ -969,8 +987,7 @@ impl Overlay {
     fn drag_pending_level(
         &self,
         ui: &egui::Ui,
-        plot: Rect,
-        scale: &PriceScale,
+        chart: ChartPrices<'_>,
         rect: Rect,
         order: &WorkingOrder,
         kind: Protection,
@@ -979,7 +996,7 @@ impl Overlay {
         let tag = limit_tag(kind);
         let response = drag_widget(
             ui,
-            rect.intersect(plot),
+            rect.intersect(chart.plot),
             self.pending_id(order, Some(kind)),
             Sense::click_and_drag(),
             tag,
@@ -988,15 +1005,17 @@ impl Overlay {
         let draft = &order.draft;
         if let Some(price) = self.drag_price(
             ui,
-            plot,
-            scale,
+            chart,
             &response,
-            draft.level(kind),
-            tag,
-            tint(draft.kind.side(), Some(kind)),
             order,
-            entry_y(scale, draft.price),
-            true,
+            DragLabel {
+                original: draft.level(kind),
+                tag,
+                color: tint(draft.kind.side(), Some(kind)),
+                entry_y: entry_y(chart.scale, draft.price),
+                dashed: true,
+                show_on_release: true,
+            },
             |price| self.price_preview(draft.price, price, || draft.reward_to_risk(kind, price)),
         ) {
             return Some(self.amend(order, PendingAmendment::Level(kind, Some(price))));
@@ -1018,17 +1037,13 @@ impl Overlay {
     fn drag_price<T: Clone + PartialEq + Send + Sync + 'static>(
         &self,
         ui: &egui::Ui,
-        plot: Rect,
-        scale: &PriceScale,
+        chart: ChartPrices<'_>,
         response: &egui::Response,
-        original: Option<Decimal>,
-        tag: &str,
-        color: Color32,
         target: &T,
-        entry_y: Option<f32>,
-        dashed: bool,
+        label: DragLabel<'_>,
         preview_text: impl FnOnce(Decimal) -> String,
     ) -> Option<Decimal> {
+        let ChartPrices { plot, scale } = chart;
         let step = self.prices.step?;
         let id = response.id;
         let primary = egui::PointerButton::Primary;
@@ -1088,8 +1103,12 @@ impl Overlay {
         if price <= Decimal::ZERO {
             return None;
         }
-        if stopped {
-            return (original != Some(price)).then_some(price);
+        if stopped && label.original == Some(price) {
+            return None;
+        }
+        // Pending orders keep their label on release until the review preview takes over.
+        if stopped && !label.show_on_release {
+            return Some(price);
         }
         let y = price_as_number(price).map_or(pointer.y, |price| scale.y(price));
         ui.ctx().data_mut(|data| {
@@ -1098,13 +1117,13 @@ impl Overlay {
                 DragPreview {
                     source: id,
                     y,
-                    entry_y,
-                    label: pill(tag, preview_text(price), color),
-                    dashed,
+                    entry_y: label.entry_y,
+                    label: pill(label.tag, preview_text(price), label.color),
+                    dashed: label.dashed,
                 },
             )
         });
-        None
+        stopped.then_some(price)
     }
 }
 
@@ -1458,14 +1477,14 @@ mod tests {
                 let output = screen.run(events, |ui| {
                     changes.extend(overlay.draw(ui, plot, &scale, true, gutter))
                 });
-                let preview_visible = move_entry && frame == 1;
+                let preview_visible = move_entry && frame > 0;
                 assert_eq!(
                     Screen::rect_of(&output, "0.01 · 101").is_some(),
                     preview_visible
                 );
                 assert_eq!(
                     Screen::rect_of(&output, "0.01 · 110").is_some(),
-                    !move_entry || frame == 0
+                    !preview_visible
                 );
                 assert!(Screen::rect_of(&output, "0.01 · 130").is_some());
             }
@@ -1732,8 +1751,10 @@ mod tests {
                         .data_mut(|data| data.remove::<DragPreview>(preview_id));
                     drops.extend(overlay.drag(
                         ui,
-                        plot,
-                        &scale,
+                        ChartPrices {
+                            plot,
+                            scale: &scale,
+                        },
                         handle,
                         position,
                         Protection::StopLoss,

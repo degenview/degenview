@@ -636,8 +636,10 @@ impl Mt5 {
         self.check_pending_target(change)?;
         let action = &change.action;
         let draft = action.requested();
-        let mut request = TradeRequest::default();
-        request.symbol = draft.symbol.clone();
+        let mut request = TradeRequest {
+            symbol: draft.symbol.clone(),
+            ..Default::default()
+        };
         if let PendingAction::Cancel(order) = action {
             request.action = TradeAction::Remove;
             request.order = order.ticket;
@@ -883,13 +885,14 @@ impl Mt5 {
                 .parse()
                 .map_err(|_| Failure::InvalidProtection)
         };
-        let mut request = TradeRequest::default();
-        request.action = TradeAction::Sltp;
-        request.position = position.ticket;
-        request.symbol = name.clone();
-        request.sl = wire_price(sl)?;
-        request.tp = wire_price(tp)?;
-        Ok(request)
+        Ok(TradeRequest {
+            action: TradeAction::Sltp,
+            position: position.ticket,
+            symbol: name.clone(),
+            sl: wire_price(sl)?,
+            tp: wire_price(tp)?,
+            ..Default::default()
+        })
     }
 
     fn trading_account(&mut self) -> Result<AccountInfo, Failure> {

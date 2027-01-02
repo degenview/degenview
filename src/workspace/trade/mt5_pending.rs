@@ -305,7 +305,7 @@ impl ChartWorkspace {
                         (tr!("Take profit"), &mut draft.tp),
                     ] {
                         ui.label(label);
-                        ui.text_edit_singleline(text);
+                        ui.add(crate::ui::kit::TextEdit::singleline(text));
                     }
                 }) {
                     Some(dialog::Outcome::Accepted) => draft.order().map(|order| {
@@ -325,7 +325,7 @@ impl ChartWorkspace {
             }
             Phase::Checking(chart, mut work) => match work.poll_or(|| Err(Failure::Unavailable)) {
                 Some(Ok(review)) => Some(TicketPhase::Pending(Phase::Review(chart, review))),
-                Some(Err(Failure::Pending(record))) => Some(TicketPhase::Unconfirmed(record)),
+                Some(Err(Failure::Pending(record))) => Some(TicketPhase::Unconfirmed(*record)),
                 Some(Err(error)) => {
                     self.report_mt5_failure(error);
                     None
@@ -371,7 +371,7 @@ impl ChartWorkspace {
                     self.say(done, false);
                     self.trade.metatrader.awaiting_protection_refresh()
                 }
-                Some(Err(Failure::Pending(record))) => Some(TicketPhase::Unconfirmed(record)),
+                Some(Err(Failure::Pending(record))) => Some(TicketPhase::Unconfirmed(*record)),
                 Some(Err(error)) => {
                     self.report_mt5_failure(error);
                     None
@@ -396,7 +396,7 @@ fn edit_entry_dialog(
     dialog::show(ctx, id, &spec, |ui| {
         ui.label(format!("#{}", order.ticket));
         ui.label(tr!("Price"));
-        ui.text_edit_singleline(&mut edit.price);
+        ui.add(crate::ui::kit::TextEdit::singleline(&mut edit.price));
         if value.is_none()
             && let Some(step) = prices.step
         {

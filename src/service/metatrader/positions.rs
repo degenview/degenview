@@ -463,7 +463,7 @@ impl Bridge {
             .metatrader_pending()
             .map_err(|_| Failure::Journal)?
         {
-            return Err(Failure::Pending(pending));
+            return Err(Failure::Pending(Box::new(pending)));
         }
         self.with_trade_wire(|wire, generation| {
             if generation != expected_generation {

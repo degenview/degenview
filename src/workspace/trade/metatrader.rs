@@ -490,7 +490,7 @@ impl ChartWorkspace {
                     Some(positions::CloseAllReport {
                         error: Some(Failure::Pending(order)),
                         ..
-                    }) => Some(Phase::Unconfirmed(order)),
+                    }) => Some(Phase::Unconfirmed(*order)),
                     Some(result) => Some(Phase::CloseAllDone(account, generation, result)),
                     None => {
                         let mut spec = ticket(tr!("Close All"), tr!("Sending…"), tr!("Close"));
@@ -560,7 +560,7 @@ impl ChartWorkspace {
             Phase::Checking(chart, skip_confirmation, mut pending) => {
                 match pending.poll_or(|| Err(Failure::Unavailable)) {
                     Some(Ok(review)) => Some(Phase::Review(chart, skip_confirmation, review)),
-                    Some(Err(Failure::Pending(order))) => Some(Phase::Unconfirmed(order)),
+                    Some(Err(Failure::Pending(order))) => Some(Phase::Unconfirmed(*order)),
                     Some(Err(error)) => {
                         self.report_mt5_failure(error);
                         None
@@ -615,7 +615,7 @@ impl ChartWorkspace {
                     self.report_mt5_receipt(receipt);
                     None
                 }
-                Some(Err(Failure::Pending(order))) => Some(Phase::Unconfirmed(order)),
+                Some(Err(Failure::Pending(order))) => Some(Phase::Unconfirmed(*order)),
                 Some(Err(error)) => {
                     self.report_mt5_failure(error);
                     None
@@ -627,7 +627,7 @@ impl ChartWorkspace {
                     Some(Ok(review)) => {
                         Some(Phase::ReviewProtection(chart, skip_confirmation, review))
                     }
-                    Some(Err(Failure::Pending(order))) => Some(Phase::Unconfirmed(order)),
+                    Some(Err(Failure::Pending(order))) => Some(Phase::Unconfirmed(*order)),
                     Some(Err(error)) => {
                         self.report_mt5_failure(error);
                         None
@@ -693,7 +693,7 @@ impl ChartWorkspace {
                         }
                         self.trade.metatrader.awaiting_protection_refresh()
                     }
-                    Some(Err(Failure::Pending(order))) => Some(Phase::Unconfirmed(order)),
+                    Some(Err(Failure::Pending(order))) => Some(Phase::Unconfirmed(*order)),
                     Some(Err(error)) => {
                         self.report_mt5_failure(error);
                         None

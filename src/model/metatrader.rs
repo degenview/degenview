@@ -345,6 +345,13 @@ impl Default for Settings {
     }
 }
 
+/// A positive decimal volume or price entered in a MetaTrader order control.
+pub fn parse_positive_decimal(text: &str) -> Option<Decimal> {
+    Decimal::from_str_exact(text.trim())
+        .ok()
+        .filter(|value| *value > Decimal::ZERO)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -382,10 +389,4 @@ mod tests {
         );
         assert_eq!(AccountCurrency::default().signed(Decimal::ONE), None);
     }
-}
-/// A positive decimal volume or price entered in a MetaTrader order control.
-pub fn parse_positive_decimal(text: &str) -> Option<Decimal> {
-    Decimal::from_str_exact(text.trim())
-        .ok()
-        .filter(|value| *value > Decimal::ZERO)
 }

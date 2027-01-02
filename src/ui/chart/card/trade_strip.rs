@@ -8,7 +8,9 @@ use crate::ui::broker::chart_trading::{
 };
 use crate::ui::chart::card::header::account_job;
 use crate::ui::{kit, theme};
-use degenview_brokers::{Decimal, Side};
+use degenview_brokers::Decimal;
+#[cfg(test)]
+use degenview_brokers::Side;
 use eframe::egui::{self, Align2, Color32, Id, Pos2, Rect, Sense, Stroke, Vec2};
 
 const MARGIN: f32 = 8.0;
@@ -83,7 +85,7 @@ pub(super) fn show(
                 })
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
-                    let mut account_row = |ui: &mut egui::Ui| {
+                    let account_row = |ui: &mut egui::Ui| {
                         let delta = grip(ui).drag_delta();
                         ui.add_space(6.0);
                         let response = ui.add(
@@ -105,7 +107,7 @@ pub(super) fn show(
                             .map(|side| (side, lots))
                     };
                     let (order, (report, delta)) = if stacked {
-                        let account = ui.horizontal(&mut account_row).inner;
+                        let account = ui.horizontal(account_row).inner;
                         let order = if trade_width + MARGIN * 2.0 <= width {
                             ui.horizontal(controls).inner
                         } else {
