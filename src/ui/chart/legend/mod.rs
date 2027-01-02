@@ -441,6 +441,14 @@ pub fn show(
     outcome
 }
 
+/// Where the row `id` keeps whether it was open last frame, which is what holds its buttons as the
+/// pointer goes from the name to them. Chart ids restart at 1 in every workspace, so charts in two
+/// windows have rows of the same id: each window keeps its own, or a repaint of the other one
+/// closes the row under the pointer.
+fn open_id(ui: &Ui, id: Id) -> Id {
+    kit::sheet::window_id(ui.ctx(), id)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn show_row(
     ui: &mut Ui,
@@ -465,9 +473,10 @@ fn show_row(
         pos2(place.left(), place.center().y - BUTTON.y / 2.0 - 1.0),
         vec2(hover.width(row), (BUTTON.y + 2.0).min(place.height())),
     );
+    let open_id = open_id(ui, id);
     let was_open = ui
         .ctx()
-        .data(|data| data.get_temp::<bool>(id))
+        .data(|data| data.get_temp::<bool>(open_id))
         .unwrap_or(false);
     let reach = if was_open {
         resting.union(pill)
@@ -485,7 +494,7 @@ fn show_row(
     let selected = live.selected == Some(row.key);
     let configuring = matches!(row.key, IndicatorKey::Script(id) if live.open == Some(id));
     let open = under_pointer || focused || selected || configuring;
-    ui.ctx().data_mut(|data| data.insert_temp(id, open));
+    ui.ctx().data_mut(|data| data.insert_temp(open_id, open));
     outcome.covered.push(if open { pill } else { resting });
 
     // The row takes the clicks: select, open the settings, open the menu. It also takes the

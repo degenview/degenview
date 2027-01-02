@@ -54,6 +54,8 @@ TradingView. Rows replaced the header's indicator chips
   portion, during a drag begun on the plot, or while a drawing or a measurement waits for its next
   point: that point can be placed on a row. A press belongs to what it was made on until it is let go
   (`PressClaim`).
+- An open row keeps its buttons while the pointer is anywhere on its text or its pill. Each window
+  remembers its own open rows: chart ids repeat across windows, which draw with one egui context.
 - The price chart's rows that do not fit are left out. A pane always has its one row, with its
   values, however low it is: folded to its title strip it is compact, as TradingView's is, and it
   stays while the legend is folded.
