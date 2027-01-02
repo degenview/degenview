@@ -10,7 +10,8 @@
 //! Keyboard: Escape and a click outside dismiss, Tab moves between the buttons left to right, Enter
 //! presses the focused one. A destructive dialog starts on its dismiss button (Enter then cancels),
 //! and a `cautious` one starts with no focus at all (Enter does nothing until Tab), so a stray Enter
-//! never destroys or approves anything.
+//! never destroys or approves anything. A held Return or Space answers nothing: each answer takes a
+//! press of its own, so the one that opened the dialog cannot go on to accept it.
 
 use crate::i18n::tr;
 use crate::ui::accessibility;
@@ -125,6 +126,7 @@ pub fn show(
         Some(accept_id)
     };
     let ring = kit::focus::start_on(ctx, id, first.filter(|_| !spec.focus_body));
+    ignore_held_presses(ctx);
 
     let mut outcome = None;
     let width = width_in(ctx);
@@ -269,6 +271,23 @@ pub fn show(
         outcome = Some(Outcome::Dismissed);
     }
     outcome
+}
+
+/// Takes the repeats of a held Return or Space out of this frame, so the press that asked for a
+/// dialog never goes on to answer it: a button answers a press of its own.
+fn ignore_held_presses(ctx: &egui::Context) {
+    ctx.input_mut(|input| {
+        input.events.retain(|event| {
+            !matches!(
+                event,
+                egui::Event::Key {
+                    key: egui::Key::Enter | egui::Key::Space,
+                    repeat: true,
+                    ..
+                }
+            )
+        });
+    });
 }
 
 /// The X in the corner: a quiet glyph that takes a tint on hover.

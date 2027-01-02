@@ -77,7 +77,7 @@ impl DrawingLayer {
         ui: &egui::Ui,
         response: &Response,
     ) -> bool {
-        if self.measure.is_none() || !crate::ui::kit::focus::escape_below_popups(ui.ctx()) {
+        if self.measure.is_none() || !crate::ui::kit::focus::escape_uncovered(ui.ctx()) {
             return false;
         }
         self.measure = None;

@@ -68,7 +68,6 @@ fn a_long_name_never_pushes_a_rows_buttons_past_the_plot() {
             stacks: vec![Stack {
                 pane: None,
                 area,
-                strip: false,
                 rows: vec![Row {
                     key,
                     title: name.clone(),

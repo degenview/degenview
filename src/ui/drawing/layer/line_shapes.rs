@@ -28,6 +28,15 @@ fn spot(index: usize, pos: Pos2) -> HandleSpot {
         part: Part::Anchor(index),
         pos,
         control: false,
+        side: false,
+    }
+}
+
+/// [`spot`] on the middle of a side.
+fn side_spot(index: usize, pos: Pos2) -> HandleSpot {
+    HandleSpot {
+        side: true,
+        ..spot(index, pos)
     }
 }
 
@@ -176,7 +185,7 @@ fn vertical(style: &DrawingStyle, proj: &Projection, at: Pos2, stored: Anchor) -
         if style.time_label && x >= plot.left() && x <= plot.right() {
             screen.tags.push(Tag::Time {
                 x,
-                time_ms: stored.time_ms,
+                time_ms: proj.times.open_of(stored.time_ms),
                 color: style.stroke.color,
             });
         }
@@ -212,7 +221,7 @@ fn cross(style: &DrawingStyle, proj: &Projection, at: Pos2, stored: Anchor) -> S
     if style.time_label && x >= plot.left() && x <= plot.right() {
         screen.tags.push(Tag::Time {
             x,
-            time_ms: stored.time_ms,
+            time_ms: proj.times.open_of(stored.time_ms),
             color: style.stroke.color,
         });
     }
@@ -280,7 +289,7 @@ fn parallel(style: &DrawingStyle, proj: &Projection, anchors: &[Pos2]) -> Screen
     screen.handles = vec![
         spot(0, pa),
         spot(1, pb),
-        spot(2, second_a.lerp(second_b, 0.5)),
+        side_spot(2, second_a.lerp(second_b, 0.5)),
     ];
     screen.text = lines::line_in_rect(pa, pb, plot, false, false)
         .or_else(|| lines::line_in_rect(pa, pb, plot, before, after))
@@ -330,7 +339,7 @@ fn flat(style: &DrawingStyle, proj: &Projection, anchors: &[Pos2], stored: &[Anc
             plot,
         );
     }
-    screen.handles = vec![spot(0, pa), spot(1, pb), spot(2, fa.lerp(fb, 0.5))];
+    screen.handles = vec![spot(0, pa), spot(1, pb), side_spot(2, fa.lerp(fb, 0.5))];
     if style.price_labels {
         screen.end_labels = vec![
             EndLabel {
@@ -422,14 +431,15 @@ fn regression_trend(
     let options = &style.regression;
     let bars = proj.times.bars();
     let mut screen = Screen::empty();
-    let (first, second) = (&stored[0], &stored[1]);
-    let span = drawings::regression::bar_span(bars, first.time_ms, second.time_ms);
+    let (first, second) = (
+        proj.times.open_of(stored[0].time_ms),
+        proj.times.open_of(stored[1].time_ms),
+    );
+    let span = drawings::regression::bar_span(bars, first, second);
     // A logarithmic scale is fitted in logs; a price that cannot be (zero, negative) is fitted
     // as it is, which is the honest answer.
     let fitted = span.and_then(|_| {
-        let fit = |log| {
-            drawings::regression::fit_bars(bars, first.time_ms, second.time_ms, options.source, log)
-        };
+        let fit = |log| drawings::regression::fit_bars(bars, first, second, options.source, log);
         if proj.scale.logarithmic {
             fit(true).or_else(|| fit(false))
         } else {
@@ -509,10 +519,7 @@ fn regression_trend(
             proj.scale.y(fit.value_at(index - lo as f64)),
         )
     };
-    screen.handles = vec![
-        spot(0, handle_at(first.time_ms)),
-        spot(1, handle_at(second.time_ms)),
-    ];
+    screen.handles = vec![spot(0, handle_at(first)), spot(1, handle_at(second))];
     screen
 }
 

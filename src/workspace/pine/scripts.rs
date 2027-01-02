@@ -45,22 +45,23 @@ impl ChartWorkspace {
         changed
     }
 
-    /// Charts just loaded from a layout or a session run their scripts as the library has them
-    /// now, not as they were when the chart was stored.
+    /// Charts just loaded from a layout or a session run their scripts as the library and the
+    /// app have them now, not as they were when the chart was stored.
     pub(in crate::workspace) fn take_library_scripts(&mut self) {
         self.update_scripts(|instance| {
-            instance
-                .saved_script_id()
-                .and_then(saved::current)
-                .is_some_and(|script| instance.take_saved(&script))
+            instance.take_bundled()
+                || instance
+                    .saved_script_id()
+                    .and_then(saved::current)
+                    .is_some_and(|script| instance.take_saved(&script))
         });
     }
 
-    /// Lets `update` change each chart's scripts. Returns whether it changed any.
+    /// Lets `update` change each chart's scripts, those that wait included. Returns whether it changed any.
     fn update_scripts(&mut self, mut update: impl FnMut(&mut PineInstance) -> bool) -> bool {
         let mut changed = false;
         for chart in &mut self.charts {
-            changed |= chart.chart.update_pine_instances(&mut update);
+            changed |= chart.update_scripts(&mut update);
         }
         changed
     }

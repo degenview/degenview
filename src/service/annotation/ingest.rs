@@ -201,9 +201,14 @@ fn has_transparency(image: &DynamicImage) -> bool {
 /// Checks a picture, scales it to at most [`MAX_SIDE`] and keeps its pixels as a PNG (when any are
 /// transparent) or a JPEG, squeezed until it fits [`MAX_STORED_BYTES`].
 pub fn ingest(input: &[u8]) -> Result<Ingested, IngestError> {
+    ingest_within(input, MAX_SIDE)
+}
+
+/// [`ingest`] for a picture that is only ever drawn small: scaled to at most `max_side`.
+pub fn ingest_within(input: &[u8], max_side: u32) -> Result<Ingested, IngestError> {
     let decoded = decode(input)?;
     let transparent = has_transparency(&decoded);
-    let mut side = decoded.width().max(decoded.height()).min(MAX_SIDE);
+    let mut side = decoded.width().max(decoded.height()).min(max_side);
     loop {
         let candidate = scaled(&decoded, side);
         let attempts: &[u8] = if transparent {

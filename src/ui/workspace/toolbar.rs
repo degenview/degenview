@@ -44,6 +44,7 @@ pub struct ToolbarInput<'a> {
     pub active_layout: Option<u64>,
     pub watchlist_visible: bool,
     pub market_flow_visible: bool,
+    pub news_visible: bool,
     /// Doji's window is open.
     pub doji_visible: bool,
     pub object_tree_visible: bool,
@@ -117,6 +118,7 @@ pub enum ToolbarAction {
     DeleteLayout(u64),
     ToggleWatchlist,
     ToggleMarketFlow,
+    ToggleNews,
     ToggleDoji,
     ToggleObjectTree,
     OpenPortfolio,
@@ -410,6 +412,11 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
     } else {
         tr!("Show Market Flow")
     };
+    let news_tip = if input.news_visible {
+        tr!("Hide News")
+    } else {
+        tr!("Show News")
+    };
     // The bar drops its right run from the front: the grid menu, the only way to the link
     // switches, stands behind the layout name so a narrow window keeps it.
     vec![
@@ -445,6 +452,12 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .icon(Icon::Flame)
                 .active(input.market_flow_visible)
                 .on_click(ToolbarAction::ToggleMarketFlow),
+        ),
+        Item::Button(
+            Button::new("news", news_tip)
+                .icon(Icon::Newspaper)
+                .active(input.news_visible)
+                .on_click(ToolbarAction::ToggleNews),
         ),
         Item::Button(
             Button::new("object-tree", object_tree_tip)
@@ -731,6 +744,7 @@ mod tests {
             active_layout: None,
             watchlist_visible: true,
             market_flow_visible: false,
+            news_visible: false,
             doji_visible: false,
             object_tree_visible: false,
             can_list_objects: focused,

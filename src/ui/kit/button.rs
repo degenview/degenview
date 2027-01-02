@@ -94,6 +94,35 @@ pub fn push_button(ui: &mut Ui, icon: Option<Icon>, label: &str, enabled: bool) 
     } else {
         theme::text_tertiary()
     };
+    bordered(ui, icon, label, enabled, color, primary)
+}
+
+/// [`push_button`] with its label and bezel drawn in `ink`, for a button that stands on a
+/// background that is not the app's, such as a chart's.
+pub fn push_button_on(
+    ui: &mut Ui,
+    icon: Option<Icon>,
+    label: &str,
+    ink: Color32,
+) -> egui::Response {
+    let own = ink == theme::text_primary();
+    bordered(ui, icon, label, true, ink, |opacity| {
+        if own {
+            primary(opacity)
+        } else {
+            theme::with_alpha(ink, opacity)
+        }
+    })
+}
+
+fn bordered(
+    ui: &mut Ui,
+    icon: Option<Icon>,
+    label: &str,
+    enabled: bool,
+    color: Color32,
+    wash: impl Fn(f32) -> Color32,
+) -> egui::Response {
     let label_galley = galley(ui, label, size::BODY, REGULAR, color, f32::INFINITY);
     let size = vec2(push_width(label_galley.size().x, icon.is_some()), 24.0);
     let sense = if enabled {
@@ -103,7 +132,7 @@ pub fn push_button(ui: &mut Ui, icon: Option<Icon>, label: &str, enabled: bool) 
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
     let response = crate::ui::accessibility::label(response, label);
-    let fill = primary(
+    let fill = wash(
         match (
             enabled,
             response.is_pointer_button_down_on(),
@@ -117,12 +146,7 @@ pub fn push_button(ui: &mut Ui, icon: Option<Icon>, label: &str, enabled: bool) 
     );
     let painter = ui.painter();
     painter.rect_filled(rect, 6.0, fill);
-    painter.rect_stroke(
-        rect,
-        6.0,
-        Stroke::new(1.0, primary(0.06)),
-        StrokeKind::Inside,
-    );
+    painter.rect_stroke(rect, 6.0, Stroke::new(1.0, wash(0.06)), StrokeKind::Inside);
     let mut x = rect.left() + 11.0;
     if let Some(icon) = icon {
         icons::paint(
@@ -651,6 +675,27 @@ pub fn destructive_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
         .galley(rect.center() - galley.size() / 2.0, galley, RED);
     response
 }
+/// A gray underlined text button: a link in this app is never blue.
+pub fn link(ui: &mut Ui, label: &str) -> egui::Response {
+    let color = theme::text_secondary();
+    // In a column a long one is cut short of the edge; in a line of widgets it takes what it needs.
+    let width = match ui.wrap_mode() {
+        egui::TextWrapMode::Wrap => ui.available_width(),
+        _ => f32::INFINITY,
+    };
+    let galley = galley(ui, label, size::SUBHEADLINE, REGULAR, color, width);
+    let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click());
+    let response = crate::ui::accessibility::label(response, label)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    ui.painter().galley(rect.min, galley, color);
+    ui.painter().hline(
+        rect.left()..=rect.right(),
+        rect.bottom() - 1.0,
+        Stroke::new(1.0, color),
+    );
+    response
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

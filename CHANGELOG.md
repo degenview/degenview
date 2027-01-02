@@ -4,6 +4,108 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.64 (2026-12-31)
+
+### New
+
+- News beside your charts: headlines for the symbol, your watchlist or the whole market, with a bolt on the chart when a story is new.
+- Hold Ctrl (⌘ on a Mac) and drag over empty chart to select every drawing the box touches, then move or delete them together.
+- With several drawings selected, the toolbar above them changes their colour, line width and line style all at once.
+- The floating toolbar of a selected drawing has a Templates button: apply one of the tool's saved templates, save the drawing's look as a new one, or reset it to the default style.
+- Economic releases of medium importance can be marked on charts too, in amber: switch them on under Chart settings ▸ Events.
+- Settings ▸ Custom Sources has a “Read all” button that asks every source that is switched on for new data at once. It sits above the list, next to “Add a source”.
+- The object tree has a Settings button on the rows of indicators, compared markets and drawings, and Settings for a script or a compared market now opens its own settings.
+- Saving a chart template under a name you already use now offers to replace it.
+
+### Fixed
+
+- Indicators and Pine scripts are back on the chart, with their settings, when you return to a market from a prediction market, the Fear & Greed index or another CoinMarketCap gauge.
+- Crypto market cap charts (TOTAL, TOTAL2, TOTAL3, BTC.D and the rest) now load older candles as you scroll back, instead of stopping after the first 500.
+- Picking a replay start after scrolling back now keeps the chart where you picked, instead of jumping far into the past.
+- The Alerts window now keeps its prices and statuses up to date by itself: a new script alert no longer stays on “Loading market data…” until you move the mouse over the window.
+- TOTAL2 and the other crypto market caps before mid-2017 now follow TradingView's values.
+- A chart tab in the background loads its candles when a linked tab or an AI assistant changes its market or timeframe, not only once you open it.
+- Settings ▸ Notifications and Settings ▸ MCP Server now update by themselves: new assistant activity and the alert service’s status no longer wait for the mouse to move over the window.
+- The bold prices and dates on a chart's axes are sharp on standard-resolution screens, where they looked smeared.
+- Removing an indicator pane while a drawing on it was half placed no longer stops the chart from answering the drawing tools.
+- "Reset to the default style" on a drawing now gives it the tool's built-in look. Before, it often changed nothing.
+- Holding Return no longer confirms a question the moment it opens.
+- Cleared Pine logs no longer come back when you switch the timeframe or market.
+- Undoing a drawing's style change no longer leaves the undone style on the next new drawing of that tool.
+- Symbol search: when nothing is found, the list names only the venues that answered, not ones without a key or whose program is not running.
+
+### Fixed in release candidates
+
+- DegenView starts again on older versions of Windows, instead of stopping with "Entry Point Not Found".
+- Yahoo Finance futures and currency pairs: the daily chart keeps the day that just finished after the evening session opens, and the new session gets a candle of its own.
+- Yahoo Finance futures: today's daily candle no longer drops to zero when Yahoo sends only a last price for the day.
+- USD/JPY, USD/CHF and USD/CAD charts no longer fail now and then as an unknown symbol.
+- Yahoo Finance futures no longer miss candles or volume when only a few days of them are loaded.
+- In the live order dialogs, long names and amounts no longer run into each other: the name wraps and the amount stays clear of it.
+- Volume profiles with many thin rows no longer show white slits and dark lines between the rows.
+- A theme you pick or change, or one iCloud Sync brings, shows in every open window at once, not only after you move the mouse over it.
+
+## 0.6.0-rc.63 (2026-12-31)
+
+### New
+
+- Go to jumps a chart to any date and time, or fits a date range on screen. Press Alt+G or use the calendar button on the chart.
+- Start typing over a chart and the symbol search opens with what you typed, ready for Return.
+- A watchlist can show as a heatmap: a tile for each market, coloured by how far it moved today.
+- A chart can mark the highest and lowest prices in view, with a label on the price axis and a line across the chart: turn them on in the price axis' right-click menu or in the chart's canvas settings.
+- The strategy report explains every figure: point at the info icon beside it, or click to keep the explanation open. It also has new figures of risk and return, among them the Sortino, Calmar and Omega ratios, the yearly growth and the recovery factor.
+- In Chinese, volumes, market caps and other large figures are abbreviated in 万 and 亿, as Chinese market apps write them, instead of K, M and B.
+- You can pick the color of the last price's line and label, and how thick the line is, in the chart's canvas settings.
+
+### Fixed
+
+- Dragging a chart sideways no longer switches off "Auto (fits data to screen)", so prices keep fitting as you scroll and zoom. To move a chart up or down, turn Auto off first, or drag the price scale.
+- Drawings stay on their candle when you change the timeframe: a point set on a daily candle is now on the weekly candle that holds that day, as on TradingView, not between two candles.
+- Polymarket markets no longer show a long ID number: the paper order panel fits the window again, and watchlist tooltips name the market.
+- A quick right-click on a drawing now keeps its menu open. Before, the menu could close as soon as it opened.
+- The last price's line and tag, volume bars and values stay visible when candle bodies have the colour of the chart background: they take the colour of the border or wick.
+- MCP tools and watchlist import now take every market the symbol search offers, such as open interest, dxFeed futures, coins with Chinese names, DEX pools and option contracts.
+- Pine: counting in a map of whole numbers, such as m.put(key, nz(m.get(key)) + 1), no longer stops the script. nz() of a missing whole number now gives a whole number.
+- Pine: a script that uses a whole number as a condition, such as if ta.change(bar_index) or if ta.barssince(x), is now refused, as on TradingView. Compare it instead, for example with != 0.
+- Pine scripts that TradingView rejects are now refused with an error too: a variable or function used before it is declared or outside its block, wrong function arguments, and a name, object or list used as something it is not. Some scripts that used to run need fixing.
+- Pine scripts with indentation TradingView does not accept, such as a line indented where no block begins or a continued line indented by four spaces, are now refused with an error.
+- Post cards show the author's picture again. It now comes from unavatar.io, so the app asks you once more before fetching a preview.
+- A chart that is loading or could not load can be read, and retried, on a dark chart in a light app and on a light chart in a dark one.
+- MetaTrader 5 on a Mac can send its candles through the bridge's Expert Advisor: DegenView no longer refuses them.
+- Pine strategies: strategy.netprofit and strategy.grossloss now count the commission paid to open the current position at once, as on TradingView, not only when the position closes.
+- Showing a watchlist with thousands of markets no longer crashes DegenView.
+- Selected drawings have light, clear handles that follow the chart's background, without the gray glow around them.
+- A compared symbol's Settings…, picked from its menu with a quick click, now keeps the panel open. Before, the panel could close as soon as it opened.
+- The toolbar of a selected drawing no longer covers windows that open over the chart, such as the question about fetching post previews.
+- With linked charts, the empty space after a prediction market's newest point now lines up with the dates on the other charts.
+- Pine: the history of the drawing lists, such as box.all[1] or line.all[1], holds the drawings there were as that bar ended. It was always na.
+- In Pine scripts, timeframe.in_seconds("") now gives the length of the chart's timeframe instead of no value, so scripts with a timeframe setting left on the chart's work.
+- Pine Logs write each message's time in the chart's time zone, with its offset from UTC, so it matches the bar on the time axis instead of always being UTC.
+- Drawing: with Keep drawing on, a new Ruler measurement replaces the last one instead of piling up on the chart.
+- Settings: the sizes on the Storage page appear at once, without a click in the window.
+- On Windows, the title bar of Settings, Alerts and other windows is dark with the dark theme, instead of staying light with white text until the window was next activated.
+- Pressing Escape to close a window over the chart no longer deselects the drawing underneath.
+- The watchlist’s detail card writes a prediction market’s move once, not twice.
+- The messages over Pine Studio's preview chart can be read in the light theme.
+- The input you are typing is visible in Pine Studio's function hint with a light editor theme.
+- With two windows open, copying, pasting and typing in a selected table cell stay in the cell.
+- A strategy that never won a trade shows a profit factor of 0.00, not -0.00.
+
+### Fixed in release candidates
+
+- Import from TradingView brings drawings over again: it could find none, or miss the newest ones, after a change in how TradingView loads them.
+- Import from TradingView no longer brings back drawings you have deleted there.
+- Polymarket charts load on timeframes longer than a day, such as weekly and monthly.
+- The OBV indicator writes large figures short on its scale instead of spelling out every digit.
+- Indicators that come with DegenView now get their fixes and improvements on charts that already have them.
+- Sub-pane legend rows no longer vanish while the legend is folded.
+- Pine Studio's Report tab shows every figure in full: large amounts and long names are no longer cut off or left out.
+- Paper trading: a Treasury futures price can be typed into an order as the app shows it, such as 112.01562, and is taken as its exact tick.
+- A strategy that sets risk_free_rate no longer gets a warning that it is ignored: the Sharpe and Sortino ratios use it.
+- Post cards: a post pasted as a link without a handle now shows the author's handle instead of just “Post”.
+- Settings: the result of a proxy or DNS check, or of signing in with Alpaca, appears at once, without a click in the window.
+- When saved watchlists can't be read, the app no longer says that saving them failed.
+
 ## 0.6.0-rc.62 (2026-12-28)
 
 ### New

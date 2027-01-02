@@ -104,14 +104,15 @@ pub(super) fn feed_releases(
     instrument: &InstrumentId,
 ) {
     let offer = concern::offered(instrument.source, &instrument.symbol);
-    let countries = if card.appearance().canvas.events.resolved(offer).economic {
+    let shown = card.appearance().canvas.events.resolved(offer);
+    let countries = if shown.economic {
         concern::countries(instrument.source, &instrument.symbol)
     } else {
         Vec::new()
     };
     let releases = host
         .filter(|_| !countries.is_empty())
-        .map(|host| host.view(ctx).events);
+        .map(|host| host.view(ctx, shown.lowest_marked()).events);
     card.set_releases(releases, countries);
 }
 

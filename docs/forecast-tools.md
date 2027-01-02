@@ -71,8 +71,8 @@ The formulas are TradingView's published ones ("How to use long and short positi
   side is a loss and is shown as one. Nothing is NaN or infinite.
 - **Ticks** are steps of the last place the chart prints the price to (`PriceFormat::tick_size`: `1` for 67,432,
   `0.01` for 12.34). This build has no market's real tick size, so these are not an exchange's.
-- **How it stood**: a bar is within the drawing's time span when it opened within it, which is where
-  the chart draws it; a time between two bars is not rounded to either. Entry is the first such bar
+- **How it stood**: the span judged runs from the market's candle that holds the entry's time to the
+  one that holds the right edge's, both included. Entry is the first such bar
   whose low/high contains the entry price. A span that starts before the first loaded bar says
   nothing (`P&L: —`) until older history is loaded, as the entry could be there. Before entry,
   no outcome or progress is shown: earlier TP/SL touches do not count.
@@ -117,8 +117,10 @@ of the account or an amount), leverage (1) and quantity precision (**lib** defau
 **Position forecast** is the source, the target and what happens between. It shows the source's price
 and the target's price change, percentage, bars and time; once the bars have reached the target it
 says Success, and once the time has run out without that, Failure (**inferred**: TradingView says the forecast "will
-automatically be deemed a success or a failure" and not how). The bars judged are those that opened after the
-source's time and no later than the target's; none, or a source before the first loaded bar, and it says neither.
+automatically be deemed a success or a failure" and not how). The bars judged are
+those after the one that holds the source's time, up to the one that holds the target's. The time has
+run out once a bar has opened at or after the target's own time. With no such bar, or a source before
+the first loaded bar, it says neither.
 It claims no probability.
 
 ## Bars pattern
@@ -210,6 +212,9 @@ anchors, or an anchor to the latest bar).
 - Drawn: bars from the range's left edge (or its right, leftwards) up to 70 % of its width; rows outside
   the value area dimmer; the point of control (optionally run on to the edge of the chart) and the value area's
   high and low as lines.
+- Rows are laid on whole physical pixels, each starting where the one below ends, and painted as one mesh
+  without softened edges (`Screen::box_mesh`): softened rectangles that share an edge show a slit or a darker line there.
+  Of rows that share a pixel the longest is drawn.
 
 **What the data can and cannot say.** A bar carries one volume and a range, not the trades inside it. TradingView
 refines a profile with lower-timeframe bars (down to one second, stepping through 1, 5, 15, 30, 60, 240 minutes and a day until

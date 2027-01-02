@@ -75,6 +75,10 @@ fn stub_search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Pro
         (Alpaca, _) => Err(ProviderError::new(Alpaca, ErrorKind::MissingKey)),
         (DataSource::Oanda, "eurusd") => Ok(vec![pair(DataSource::Oanda, "EUR_USD", "EUR", "USD")]),
         (DataSource::Oanda, _) => Err(ProviderError::new(DataSource::Oanda, ErrorKind::MissingKey)),
+        (DataSource::Ibkr, _) => Err(ProviderError::new(
+            DataSource::Ibkr,
+            ErrorKind::NotListening,
+        )),
         (DataSource::Polymarket, "fed") => Ok(vec![
             chance(DataSource::Polymarket, "Fed decision", "Cut", Some(0.2)),
             chance(DataSource::Polymarket, "Fed decision", "Hold", Some(0.7)),
@@ -513,6 +517,21 @@ fn the_arrows_move_the_highlight_and_wrap() {
     assert_eq!(rig.picker.highlight, last);
     rig.key(Key::ArrowDown, Modifiers::NONE);
     assert_eq!(rig.picker.highlight, 0);
+}
+
+#[test]
+fn a_search_started_by_typing_on_the_chart_goes_on_and_return_replaces() {
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker.open_typed("e");
+    rig.settle();
+    rig.frame(vec![egui::Event::Text("th".to_owned())]);
+    rig.settle();
+    assert_eq!(rig.picker.query(), "eth");
+    let output = rig.frame(vec![press(Key::Enter, Modifiers::NONE)]);
+    let Some(Output::Replace(result)) = output else {
+        panic!("expected a replace, got {output:?}");
+    };
+    assert_eq!(result.symbol, "ETHUSDT");
 }
 
 #[test]
@@ -967,13 +986,13 @@ fn a_missing_alpaca_key_is_a_card_with_a_settings_button_not_a_hint() {
 #[test]
 fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     // On the broad All tab the missing Oanda login is not the empty state: the ordinary
-    // no-results message stays, naming every venue searched.
+    // no-results message stays, naming the venues that did search.
     let mut rig = Rig::new(1100.0, "");
     rig.type_text("zzz");
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Interactive Brokers, Vietcap, Moscow Exchange, Tiingo, Oanda, Twelve Data, biquote, and Deriv."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Twelve Data, biquote, and Deriv."),
         "{shown:?}"
     );
     assert!(
@@ -1004,7 +1023,7 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Yahoo Finance, Tiingo, Oanda, Twelve Data, and biquote."),
+            == "Nothing matches “zzz”. Searched: Yahoo Finance, Tiingo, Twelve Data, and biquote."),
         "{shown:?}"
     );
 
@@ -1017,6 +1036,18 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     let listing = rig.picker.listing(&ctx);
     let notice = rig.picker.notice(&listing, &lookup).expect("a notice");
     assert_eq!(notice.settings, Some(SettingsPage::Oanda));
+    // It was not searched, so the list says that rather than that nothing matches there.
+    let shown = texts(&mut rig);
+    assert!(
+        shown
+            .iter()
+            .any(|text| text == "Oanda could not be searched"),
+        "{shown:?}"
+    );
+    assert!(
+        !shown.iter().any(|text| text.contains("Searched:")),
+        "{shown:?}"
+    );
 }
 
 #[test]
@@ -1950,7 +1981,7 @@ fn a_venue_nothing_serves_is_named_and_the_symbol_searched_everywhere() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Interactive Brokers, Vietcap, Moscow Exchange, Tiingo, Oanda, Twelve Data, biquote, and Deriv."),
+            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Twelve Data, biquote, and Deriv."),
         "{shown:?}"
     );
     assert!(
@@ -1962,12 +1993,14 @@ fn a_venue_nothing_serves_is_named_and_the_symbol_searched_everywhere() {
 
 #[test]
 fn a_plain_miss_lists_the_venues_that_were_searched() {
+    // Not Alpaca and Oanda, which have no key here, nor Interactive Brokers, whose program is
+    // not running.
     let mut rig = Rig::new(1100.0, "");
     rig.type_text("zzz");
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Interactive Brokers, Vietcap, Moscow Exchange, Tiingo, Oanda, Twelve Data, biquote, and Deriv."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, BingX, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Twelve Data, biquote, and Deriv."),
         "{shown:?}"
     );
     rig.picker.set_venue(Some(DataSource::Coinbase));

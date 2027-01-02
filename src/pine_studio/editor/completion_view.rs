@@ -4,10 +4,11 @@
 use super::edit_ops::Edit;
 use super::{CompletionView, EditorState, completion};
 use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
+use crate::ui::chart::price_text::on_color;
 use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::{shortcut, theme};
 use eframe::egui::{
-    self, Align2, Color32, Event, FontId, Id, Key, Margin, Rect, Sense, Stroke, Ui, Vec2,
+    self, Align2, Event, FontId, Id, Key, Margin, Rect, Sense, Stroke, Ui, Vec2,
     text::{CCursor, CCursorRange},
     text_edit::TextEditState,
 };
@@ -228,13 +229,14 @@ pub(super) fn update_completion(
                                 } else if response.hovered() {
                                     ui.painter().rect_filled(rect, 4.0, theme::ink(14));
                                 }
+                                let strong = on_color(look.surface(SurfaceColor::PopupSelection));
                                 let ink = if on {
-                                    Color32::WHITE
+                                    strong
                                 } else {
                                     look.role(SyntaxRole::Default)
                                 };
                                 let dim = if on {
-                                    Color32::WHITE.gamma_multiply(0.8)
+                                    strong.gamma_multiply(0.8)
                                 } else {
                                     look.surface(SurfaceColor::LineNumber)
                                 };

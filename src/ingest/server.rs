@@ -38,7 +38,7 @@ const FAILED_PER_SEC: f64 = 2.0;
 struct Shared {
     backend: Arc<dyn Backend>,
     journal: Arc<Journal>,
-    hosts: [String; 2],
+    hosts: [String; 4],
     failed: Mutex<TokenBucket>,
     sources: Mutex<HashMap<String, TokenBucket>>,
     /// Held while a series is added, changed or removed, so that two such requests do not each
@@ -74,7 +74,14 @@ impl Server {
         let shared = Arc::new(Shared {
             backend,
             journal,
-            hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
+            // MetaTrader 5 under Wine leaves the port out of `Host`. A bare loopback name is as
+            // safe: a page rebound to this computer sends its own domain.
+            hosts: [
+                format!("127.0.0.1:{port}"),
+                format!("localhost:{port}"),
+                "127.0.0.1".to_owned(),
+                "localhost".to_owned(),
+            ],
             failed: Mutex::new(TokenBucket::new(FAILED_BURST, FAILED_PER_SEC)),
             sources: Mutex::default(),
             changing: Mutex::default(),
@@ -203,8 +210,17 @@ fn authorize(shared: &Shared, request: &Request) -> Result<Access, Refused> {
     }
 }
 
-fn header_text(request: &Request, name: header::HeaderName) -> Option<&str> {
-    request.headers().get(name)?.to_str().ok()
+/// Whether the request names this server: in one `Host` header, and in the request line when
+/// that carries an address too (which is then the one HTTP says counts).
+fn addressed_here(own: &[String], request: &Request) -> bool {
+    let is_own = |name: &str| own.iter().any(|own| own.eq_ignore_ascii_case(name));
+    let mut hosts = request.headers().get_all(header::HOST).iter();
+    let host = hosts.next().filter(|_| hosts.next().is_none());
+    host.and_then(|host| host.to_str().ok()).is_some_and(is_own)
+        && request
+            .uri()
+            .authority()
+            .is_none_or(|target| is_own(target.as_str()))
 }
 
 async fn respond(shared: Arc<Shared>, request: Request) -> Result<(u16, Value), Refused> {
@@ -215,12 +231,7 @@ async fn respond(shared: Arc<Shared>, request: Request) -> Result<(u16, Value), 
             "requests from web pages are not accepted",
         ));
     }
-    let host = header_text(&request, header::HOST).unwrap_or_default();
-    if !shared
-        .hosts
-        .iter()
-        .any(|own| own.eq_ignore_ascii_case(host))
-    {
+    if !addressed_here(&shared.hosts, &request) {
         return Err(refused(403, "bad_host", "address the server as 127.0.0.1"));
     }
     let source = authorize(&shared, &request)?;

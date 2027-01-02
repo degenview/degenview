@@ -329,6 +329,7 @@ impl Overlays for LiveOverlays<'_> {
                 &taken,
                 &layout.style,
                 self.chart_hovered,
+                self.card.offers_go_to,
                 &mut self.controls,
             )
         {
@@ -342,6 +343,7 @@ impl Overlays for LiveOverlays<'_> {
                 written.tables,
                 &layout.style,
                 self.card.latest_is_away(),
+                self.card.offers_go_to,
                 &mut self.controls,
             )
         {
@@ -362,6 +364,7 @@ impl Overlays for LiveOverlays<'_> {
                     now_ms: self.card.now(data),
                     grid: self.card.grid(data.symbol, data.source),
                 },
+                self.card.latest_news(),
                 self.card.today(data),
                 self.card.event_pin,
                 self.card.appearance.canvas.events,

@@ -6,7 +6,7 @@
 use super::Yahoo;
 use super::auth::Auth;
 use super::wire::price as clean;
-use super::wire::{LIST_STATUSES, QUOTE_URL, is_charted, is_symbol, json};
+use super::wire::{LIST_STATUSES, QUOTE_URL, is_charted, is_symbol, json, listed_name};
 use crate::error::ProviderError;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::number as raw_number;
@@ -25,18 +25,28 @@ impl QuoteSource for Yahoo {
     }
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
-        let symbols: Vec<String> = requests
+        // Yahoo's short name for a pair is no market here: an answer under it is the pair's.
+        let (short, asked): (Vec<&str>, Vec<&str>) = requests
             .iter()
             .map(|request| request.symbol.as_str())
             .filter(|symbol| is_symbol(symbol))
+            .partition(|symbol| listed_name(symbol) != *symbol);
+        let short = short.into_iter().map(str::to_uppercase);
+        let symbols: Vec<String> = asked
+            .into_iter()
             .map(crate::url::encode_component)
             .collect();
         if symbols.is_empty() {
-            return Ok(Fetched::default());
+            return Ok(Outcome {
+                rejected: short.collect(),
+                ..Outcome::default()
+            }
+            .into());
         }
         let url = format!("{QUOTE_URL}?symbols={}", symbols.join(","));
         let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
-        let (quotes, rejected) = parse(&body, self.clock.now_ms())?;
+        let (quotes, mut rejected) = parse(&body, self.clock.now_ms())?;
+        rejected.extend(short);
         Ok(Outcome {
             quotes,
             rejected,
@@ -65,6 +75,7 @@ fn parse(
         let Some(symbol) = entry.get("symbol").and_then(Value::as_str) else {
             continue;
         };
+        let symbol = listed_name(symbol);
         let text = |name: &str| entry.get(name).and_then(Value::as_str);
         if !is_charted(
             symbol,
@@ -196,6 +207,15 @@ mod tests {
         assert_eq!(aapl.volume_kind, Some(VolumeKind::Shares));
         // The market is open: Yahoo's extended price belongs to a break that is over.
         assert_eq!(aapl.extended, None);
+    }
+
+    #[test]
+    fn a_pair_quoted_by_its_short_name_is_priced_as_the_pair_asked_for() {
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"JPY=X","quoteType":"CURRENCY",
+            "currency":"JPY","regularMarketPrice":157.2}]}}"#;
+        let (quotes, rejected) = parse(body, OPEN).expect("quotes");
+        assert!(rejected.is_empty());
+        assert_eq!(quotes["USDJPY=X"].price, 157.2);
     }
 
     #[test]

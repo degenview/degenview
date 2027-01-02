@@ -38,6 +38,8 @@ pub use state::SheetState;
 #[derive(Clone, Debug)]
 pub struct MarketFace {
     pub source: DataSource,
+    /// What the chart calls the market; its id may say nothing.
+    pub name: String,
     pub last: Option<f64>,
     pub change: Option<(f64, f64)>,
 }
@@ -286,6 +288,7 @@ fn hero(
         ui,
         &Hero {
             symbol: &market.symbol,
+            name: face.map_or(&market.symbol, |face| &face.name),
             source: face.map(|face| face.source),
             subtitle: rules.map(|rules| format!("{} / {}", rules.base_asset, rules.price_unit)),
             price: last.map(|last| figures::price_label(last, precision)),

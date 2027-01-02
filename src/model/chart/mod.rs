@@ -7,6 +7,7 @@ pub mod context;
 pub mod countdown;
 pub mod date_format;
 pub mod events;
+pub mod go_to;
 pub use degenview_bars::kind;
 pub(in crate::model) mod layout;
 pub mod legend;

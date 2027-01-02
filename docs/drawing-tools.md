@@ -100,7 +100,8 @@ moves. Nothing derived is stored: a drawing holds its anchors and its style.
   and draws nothing but its handles.
 - **Parallel channel**: the second edge keeps the first edge's times and moves by a vertical price
   offset (a perpendicular one for a vertical first edge). Dragging an end of the first edge keeps
-  the offset; the second edge's handle changes only the offset.
+  the offset as drawn (where both ends stand on one bar, as worked at their exact times); the second
+  edge's handle changes only the offset.
 - **Flat channel**: the third anchor's time is kept at the middle of the first two, so only its
   price is its own. **Disjoint channel**: four anchors, the fourth read only for its time.
 - **Pitchforks** (`line_geometry::fork`): the four constructions differ only in where the median
@@ -316,6 +317,17 @@ is selected or moves: a press places a point.
   selected.
 - **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
   Shift does not build a selection ([measuring](#measuring-with-shift)).
+- **Ctrl/⌘-drag of empty chart** draws a selection box (`marquee.rs`). It selects what it
+  touches, not only what lies wholly inside: whatever a click would pick a drawing by (lines,
+  outlines, labels, text, surfaces that are the drawing), so not the inside of an unfilled or
+  filled rectangle. It **adds** to the selection; an empty box keeps it; Escape mid-drag puts back
+  what was selected. It takes the drawings of the pane it began on, hidden and other-timeframe
+  ones excepted, locked ones included. A box begun on a drawing copies instead. Measured on
+  TradingView's charting library demo (2026-12-31).
+- With several selected, the floating toolbar sets line, fill, border and text colour, width and
+  line style on every unlocked one that has it (`Look` in `menu.rs`). Drawings that differ show a
+  two-colour swatch or "Mixed". One drag of a picker is one undo step, and it changes no tool's
+  defaults.
 - A locked drawing is selected but does not move: the drag pans.
 - A drag or an arrow move is stored with `ReplaceUnchanged`: only if its drawings are still what
   it started from, so an undo, another Mac or an MCP client is not written over. The preview
@@ -347,6 +359,11 @@ there, mirrored: the plain arrow on most points, resize arrows on a rectangle's 
 target, stop and width ([handles](forecast-tools.md)), on a parallel channel's width and, turned
 with its tilt, on a rotated rectangle's width.
 
+A handle is filled with the chart's background and outlined in a thin neutral that stands off it,
+whatever the drawing's colour or the app's theme: a ring, or a rounded square where it changes one
+side alone (the middle of a box's or channel's side, a note's width). A control point's fill is see-through. There is no glow
+around a hovered or selected drawing: the handles mark it, and a locked one gets a thin frame.
+
 Each shape has the handles its geometry needs (eight on a rectangle or ellipse, a radius handle on
 a circle, three on a rotated rectangle with the width handle on the far edge, vertices on paths,
 hollow control points on curves).
@@ -357,7 +374,8 @@ A selected drawing names its points on both axes, as TradingView's does (measure
 chart, 2026-12-28: rectangle, price range, date range and trend line, only while selected):
 
 - A tag for each price and each time, in the line's colour, and a tint over the stretch between
-  the lowest and highest on each axis (`Drawing::axis_values`, `DrawingLayer::mark_axes`).
+  the lowest and highest on each axis (`Drawing::axis_values`, `DrawingLayer::mark_axes`). A time
+  tag names the bar the point is drawn on, so two points on one bar share a tag.
 - Every drawing with placed points, in the plot and on a script pane. Freehand strokes have none.
   A coordinate the shape does not use is left out: a horizontal line has no time, a vertical line
   no price, a rotated rectangle's width point neither.
@@ -410,10 +428,11 @@ bar over the window: a grip of dots, then one button per favorite.
 - **Escape.** An open menu of the bar takes Escape first (`favorites_bar::close_menu_on_escape`, called first in
   `ChartWorkspace::ui`, before any panel draws): it closes the menu and spends the key, so a draft, the armed tool and the
   selection behind it stay as they were.
-- **Layer.** The bar is a `Middle`-order area: above the charts, below every popup and menu (so a flyout
-  open while its first star makes the bar appear keeps the pointer), the selected drawing's toolbar and the
-  dialogs. Beside another `Middle` window (Drawing properties) the later one drawn is on top until the
-  other is clicked.
+- **Layer.** The bar, the selected drawing's toolbar, the in-place text editor and the script point prompt
+  are `kit::CHART_FLOAT_ORDER` areas: above the charts, below every popup, menu, dialog (Drawing
+  properties among them) and sheet. So a flyout open while its first star makes the bar appear keeps the
+  pointer. The toolbar stays above the bar (a sublayer of it); otherwise the latest shown or clicked of
+  these is on top.
 - **Not done.** No keyboard way to reorder, no per-chart list, no star on the ruler or Zoom In.
 
 ## Points stand on bars
@@ -421,15 +440,44 @@ bar over the window: a grip of dots, then one button per favorite.
 The time of a placed or dragged point is the open of the bar under the pointer, empty space past
 either end included: the bar the crosshair's column stands on (`Projection::bar_anchor`). The price
 is the pointer's own. A drawing dragged whole (and a note's label) steps by the bars the pointer
-crosses, counted in time so a point on a bar stays exactly on one; a point between two bars (one
-placed by an older build or on a shorter timeframe) keeps its place between them until its own
-handle is dragged. A duplicate moves at least one bar across.
-`Projection::anchor` stays exact, for screen points worked out from a shape's own size (a picture's
-corner, a pinned table let loose). A point held to a shape (Shift's square and 45 degree line, the
-fixed Gann square) takes its bar first and its height follows (`Projection::on_column`), so the
-shape stays exact and a square's side is a whole number of bars. A held shape with any width keeps
-at least one bar of it (the next bar over, or the other side at the plot's edge), so a short drag
-cannot leave a square too narrow to draw.
+crosses. A duplicate moves at least one bar across.
+
+A point whose bar changes takes the open of its new bar; one whose bar stays keeps the time it had
+(`TimeIndex::kept`): moving a daily drawing up on the weekly chart loses no day, moving it across
+puts it on the weeks' first days. Measured on TradingView (Advanced Charts demo, AAPL, 27 December
+2026) for a line moved across, moved up or down and with one end dragged, and for a brush stroke and
+a path moved across; arrow keys, box corners, widths and pastes follow the same rule here
+(**inferred**). So what lies inside one longer bar is flat once it is moved across there: a week's
+brush stroke moved on the weekly chart has one time for all its points, on the daily one too, as on
+TradingView. Undo brings the shape back.
+
+The stored time never changes with the timeframe. It is drawn on the middle of the bar that holds
+it, the latest bar to open no later, as on TradingView (`TimeIndex::index_of`): a low marked on a
+daily chart is on its week's bar on the weekly one, and back in its place on the daily one. A tag
+on the time axis names the bar the line stands on. What a
+drawing reads from the bars (a regression, a volume profile, a position's outcome) starts and ends
+on those bars. `Calendar::resolve` reads the stamps for this: a bar of a day or longer is stamped
+with its date, not with its first trade, so a stock's day (midnight, in New York or UTC) is that
+day's 09:30 bar on an hourly chart, a week that begins on a holiday is the Tuesday, and a future's
+Sunday evening is Monday's daily bar. Where the loaded history begins within a stock's day, that
+day is the first bar there is, until older bars say otherwise. The hours after a stock's close are on
+its last bar. Without a
+calendar, a time past the data is on the nearest bar counted at the average interval (a line
+chart's points: at their usual spacing at that end, [Linked charts](chart-sync.md)). A date's stamp
+is taken for the bar that opens at it where there can be one: the app writes the day of a Yahoo
+future or pair at 00:00 UTC, hours after it opened, and that is the bar of that hour on an hourly
+chart; so is New York midnight on a stock's 24 hour chart, and 00:00 UTC on one with extended hours.
+The other way round, a time of 00:00 UTC is read as a date on a stock's daily and longer charts, so
+in winter a point set on the 19:00 bar of the extended hours is on the next session's day there, and
+one set on a Friday evening on Monday's and on the next week's bar.
+
+`Projection::anchor` and its inverse `exact_point` stay exact, for what belongs to no bar
+(`Geometry::stands_on_bars`): the corner of a picture or a post's card, worked out from its size,
+and strokes saved before `smooth`. A pinned table let loose goes to the bar its corner is over. A
+point held to a shape (Shift's square and 45 degree line, the fixed Gann square) takes its bar first
+and its height follows (`Projection::on_column`), so the shape stays exact and a square's side is a
+whole number of bars. A held shape with any width keeps at least one bar of it (the next bar over,
+or the other side at the plot's edge), so a short drag cannot leave a square too narrow to draw.
 
 The magnet takes the bar from that column, but the weak magnet's 20 px radius is measured from the
 pointer itself.
@@ -474,9 +522,13 @@ It is stored as `keep_tool` in `drawing.prefs`: the `keep_drawing` of older buil
 and was saved with any other option, so it is not read, and everyone started from off once.
 
 The ruler is read after it is placed, so with Keep drawing off it stays armed and on screen until
-the next click or drag, which puts the tool down and takes the measurement with it (`ends_measurement`
-in the layer, `ChartWorkspace::put_down_tool`). On, that click starts another measurement. The report
-asked for this; it was not observed on TradingView.
+the next click or drag on a plot, of its own card or another of the tab, which puts the tool down and
+takes the measurement with it (`ends_measurement` in the layer, told of the other cards by
+`DrawingFrame::ruler_on_tab`; `ChartWorkspace::put_down_tool`). The report asked for this; it was not
+observed on TradingView. On, that click takes the measurement off and starts another
+(`replace_measurement`), so one finished measurement is on screen at a time: seen on TradingView
+(web, 2026-12-22), where the last one goes at the first point of the next. A press anywhere on another
+card of the tab takes it off too, as it does one made with Shift (not checked on TradingView).
 
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).
@@ -565,16 +617,41 @@ and keeps its name and id; a rename onto a used name stays an error. They are se
 appearance templates and share only the naming rules. Like the chart templates, the store re-reads
 the table before every write and refuses to write over a row it cannot decode.
 
+The floating toolbar of one selected, unlocked drawing starts with a **Templates** button, as on
+TradingView: "Save as template…" (a small dialog, `ui/drawing/template_save.rs`, with the same
+"Replace …?" question as the properties dialog), "Reset to the default style" and the tool's saved
+templates. A pick is one `DrawingCommand::Style`: one undo step, and remembered as the tool's last
+look like any other restyle.
+
+"Reset to the default style", there and in the properties dialog, gives the **built-in** look
+(`Tool::default_style`), never the stored default: that is the last look given to any drawing of the
+tool (next paragraph), so going back to it would often change nothing. TradingView's "Apply default
+drawing template" does the same, and the next new drawing takes that look (measured on its
+Trading Platform demo, 2026-12-31: a trend line at 4 px went back to 2 px).
+
 **The last look a user gave a tool is its next default** (measured on TradingView, 2026-12-02, signed
 in, on the Trendline and Ray). Picking 4 px in the floating toolbar, or in the Settings dialog's Style
 tab, makes the next trend line 4 px; the colour stuck the same way. It is per tool (a ray stayed at
 its own 2 px until its thickness was changed, then kept the 3 px picked), leaves drawings already on
 the chart as they are and survives a reload. Here `ChartWorkspace::remember_restyle` writes the
-restyled drawing's whole `DrawingStyle` as the tool's default: from the toolbar and Paste style
-(`DrawingCommand::Style`) and from the dialog on OK when its user chose a look there
-(`DrawingProperties::has_new_look`; moving an anchor or editing the text is none, and after Forget
-default only a later change counts). `DrawingTemplateStore::remember` compares with the stored
-defaults, not a tab's copy of them.
+restyled drawing's whole `DrawingStyle` as the tool's default. A restyle is a
+`DrawingCommand::Style`: from the toolbar, Paste style, and the dialog on OK when its user chose a
+look there (`DrawingProperties::has_new_look`; moving an anchor or editing the text is none, and
+after Forget default only a later change counts). A toolbar restyle of several selected drawings sets
+no default (`remember: false`). `DrawingTemplateStore::remember` compares with the stored defaults, not
+a tab's copy of them.
+
+**Taking a restyle back is a restyle too** (measured on TradingView's Trading Platform demo,
+2026-12-31, on a trend line). Undo gives the next line the look it puts back on the drawing, not the
+default from before: with a line at 4 px and the default at 1 px, set that line to 3 px and undo, and
+the next line is 4 px. Redo gives it 3 px again. So the undo step records which drawings got a
+chosen look (`DrawingPatch::restyling`), and stepping through it either way remembers what it puts
+on them; undoing a move, an add, a delete, a restyle of several or an edit that is no restyle (an MCP
+client's) changes no default. The dialog's Cancel does the same after a look was changed in it: with a 4 px line and a
+2 px default, pick 1 px and Cancel, and the next line is 4 px. Cancel without a change leaves the
+default alone, and so does Cancel after "Make default" or "Forget default" there
+(`DrawingProperties::cancel_restores_look`; those two have no TradingView twin and are not undone).
+
 **Inferred, not probed:** that every other style field
 (dash, extension, heads, text style) is kept the same way, which follows from TradingView saving the
 drawing's properties; Reset and Forget default in the dialog's template menu still work.
@@ -587,7 +664,7 @@ a 130 px outer width. A heading restores the card spacing it tightens for its su
 keeps the height of the tallest tab seen so switching tabs does not resize the dialog.
 
 A press outside the dialog closes it and keeps the edits, as OK does; Cancel and Escape discard
-them. As on TradingView (measured 2026-12-27, signed in, on Trendline: plain, Extend and Template
+them (see above for what that leaves the tool's default at). As on TradingView (measured 2026-12-27, signed in, on Trendline: plain, Extend and Template
 menus, colour picker, template name prompt), one press outside closes an open menu, picker,
 calendar or template question together with the dialog. A press on one of those is a press on the
 dialog. The calendar and the replace question were not measured there; they follow the same rule.
@@ -677,12 +754,13 @@ The market includes the exchange, so spot and perpetual stay apart.
 ## Replay, synthetic charts, panes
 
 Drawings project through the bars the chart draws: the constructed series on Renko, Kagi and the
-others, and the replay-truncated candles during replay. Times between bars interpolate. Times
+others, and the replay-truncated candles during replay. A time is on the bar that holds it. Times
 beyond the data count the bars the series can have there (`bucket::Calendar`: a stock's nights and
 weekends and holidays are none, a half day holds fewer; a currency pair's weekend holds none); bars
-that follow no clock the app knows (a price-based chart type, a line chart's points, Oanda's weekend-closed markets:
-`DataSource::bar_clock`) extrapolate at their average interval. So a drawing anchored after the replay cursor
-stays where it is. Changing the chart type, the timeframe or the replay position never rewrites an
+that follow no clock the app knows (a price-based chart type, Oanda's weekend-closed markets:
+`DataSource::bar_clock`) extrapolate at their average interval, and a line chart's points at their
+usual spacing at that end ([Linked charts](chart-sync.md)). So a drawing anchored after the replay
+cursor stays where it is. Changing the chart type, the timeframe or the replay position never rewrites an
 anchor; per-timeframe visibility is only a predicate on what is shown.
 
 Visibility is a `u8` mask with one fixed bit per `VisibilityRow` (Hours 0, Days 1, Weeks 2, Months 3,
@@ -805,7 +883,7 @@ this (time bounds are flaky); measure with the ignored `drag_frame_cost_report` 
 ## Manual visual test matrix
 
 Compare against TradingView in both themes, at 1× and 2× scale. For each tool: default look after
-placement, selected (handles, halo, toolbar), hovered, locked, with text, and under a log scale.
+placement, selected (handles, toolbar), hovered, locked, with text, and under a log scale.
 
 | Check | Where |
 |---|---|

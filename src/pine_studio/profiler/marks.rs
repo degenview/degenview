@@ -685,7 +685,7 @@ mod tests {
 
     #[test]
     fn flames_mark_the_three_hottest_lines_when_there_are_enough_to_rank() {
-        let body = "a = close\nb = a + 1\nfor i = 0 to 20\n    c = b * i\n    d = c + i\n    e = d * 2\nplot(e)\n";
+        let body = "a = close\nb = a + 1\nfor i = 0 to 20\n    c = b * i\n    d = c + i\n    e = d * 2\nplot(b)\n";
         let (report, marks) = profiled(body, 30);
         let mut expected: Vec<usize> = report
             .hottest_lines(3)

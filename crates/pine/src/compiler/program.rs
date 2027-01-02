@@ -524,6 +524,9 @@ pub struct CompiledProgram {
     pub overload_calls: HashMap<usize, std::sync::Arc<Overload>>,
     /// The `fill()` call sites whose colours are all `const`.
     pub constant_fills: HashSet<usize>,
+    /// The `nz()` call sites that give an int: an `na` has no type at run time, so what they give
+    /// where there is nothing to give it from is decided here.
+    pub int_nz: HashSet<usize>,
     /// What each `request.security` call of the script gives before its expression has a value, by
     /// call-site number (see [`Blank`](crate::syntax::ast::Blank)).
     pub request_blanks: HashMap<usize, crate::syntax::ast::Blank>,

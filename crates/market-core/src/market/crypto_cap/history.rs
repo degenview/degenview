@@ -8,18 +8,21 @@
 //! stay the listing's.
 //!
 //! Measured 2026-12-26: TradingView's monthly closes of `TOTAL`, `BTC.D`, `ETH.D` and `OTHERS.D`
-//! over CoinMarketCap's daily readings at the same midnight, and every daily close of July 2017, on
-//! the 14th of which TradingView widened its list at once (measured 2026-12-28: the line between
-//! two weekly closes put `OTHERS.D` at a third of its figure on the 12th). Against its weekly closes, which the
+//! over CoinMarketCap's daily readings at the same midnight, and every daily close of July 2017 from
+//! the 14th, on which TradingView widened its list at once (measured 2026-12-28: the line between
+//! two weekly closes put `OTHERS.D` at a third of its figure on the 12th).
+//! From August 2017 to February 2018, when the market moved too fast for month ends (Bitcoin Cash,
+//! which TradingView counted days after CoinMarketCap; `TOTAL2` 23 % out), there are also the days
+//! it takes to stay within 3 % of TradingView's daily `TOTAL` and `TOTAL2` (measured 2026-12-31;
+//! their Ether and leaders' factors are read along the months). Against its weekly closes, which the
 //! table is not made of, `OTHERS.D` is off by 0.5 points on average in 2021 and 0.15 to 0.4 since
 //! (4.2 and 0.3 to 3.9 without), `BTC.D` by 0.03 to 0.16. The table is not extended by itself:
 //! months after its last are the line to today's factors.
 //!
-//! Before July 2017 TradingView has no `ETH.D` and its `TOTAL` barely counts Ether: there Ether's
-//! factor only leaves room for what its `BTC.D` and `OTHERS.D` take, and `ETH.D`, `OTHERS` and
-//! `OTHERS.D` are not charted ([`super::CryptoCap::value`]).
+//! Up to 2017-07-13 TradingView counted a much narrower list, and no factor on the dominances
+//! says what it had: see [`super::Narrow`].
 
-use super::Factors;
+use super::{Factors, Narrow};
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -35,6 +38,16 @@ pub struct Month {
     pub ether: f64,
     /// Of the share of the coins `OTHERS` leaves out besides those two.
     pub leaders: f64,
+}
+
+/// What TradingView's past is, as far as it was measured. The default has none: every reading is
+/// scaled by the live factors.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct History<'a> {
+    /// Up to the day TradingView widened its list, oldest first.
+    pub narrow: &'a [Narrow],
+    /// Since then, oldest first.
+    pub months: &'a [Month],
 }
 
 /// What one reading of the history is multiplied by.
@@ -101,61 +114,16 @@ const fn month(day: i64, total: f64, bitcoin: f64, ether: f64, leaders: f64) -> 
     }
 }
 
-/// TradingView's month ends, oldest first.
+/// TradingView's past.
+pub const TRADINGVIEW: History<'static> = History {
+    narrow: super::NARROW,
+    months: MONTHS,
+};
+
+/// TradingView's month ends since it widened its list, and the days between them that are needed,
+/// oldest first.
 #[rustfmt::skip]
-pub const TRADINGVIEW: &[Month] = &[
-    month(16191, 0.9122, 1.0976, 1.0962, 0.0000), // 2014-05
-    month(16222, 0.9350, 1.0747, 1.0695, 0.0000), // 2014-06
-    month(16252, 0.9337, 1.0638, 1.0710, 0.0000), // 2014-07
-    month(16283, 0.9315, 1.0645, 1.0736, 0.0051), // 2014-08
-    month(16314, 0.9383, 1.0683, 1.0657, 0.0124), // 2014-09
-    month(16344, 0.9300, 1.0847, 1.0752, 0.0065), // 2014-10
-    month(16375, 0.9157, 1.0882, 1.0920, 0.0039), // 2014-11
-    month(16405, 0.8886, 1.1214, 1.1254, 0.0029), // 2014-12
-    month(16436, 0.7952, 1.2583, 1.2576, 0.0017), // 2015-01
-    month(16467, 0.8217, 1.2149, 1.2170, 0.0022), // 2015-02
-    month(16495, 0.8479, 1.1735, 1.1794, 0.0042), // 2015-03
-    month(16526, 0.8891, 1.1239, 1.1247, 0.0165), // 2015-04
-    month(16556, 0.8878, 1.1264, 1.1264, 0.0095), // 2015-05
-    month(16587, 0.8721, 1.1397, 1.1466, 0.0088), // 2015-06
-    month(16617, 0.8422, 1.1827, 1.1874, 0.0065), // 2015-07
-    month(16648, 0.8669, 1.1503, 1.1535, 0.0090), // 2015-08
-    month(16679, 0.8473, 1.1776, 0.0466, 0.0000), // 2015-09
-    month(16709, 0.8768, 1.1403, 0.0809, 0.0000), // 2015-10
-    month(16740, 0.8842, 1.1117, 0.0518, 0.0000), // 2015-11
-    month(16770, 0.9195, 1.0851, 0.2039, 0.0000), // 2015-12
-    month(16801, 0.9209, 1.0849, 0.1915, 0.0000), // 2016-01
-    month(16832, 0.8887, 1.1222, 0.0774, 0.0000), // 2016-02
-    month(16861, 0.8505, 1.1682, 0.0449, 0.0000), // 2016-03
-    month(16892, 0.8001, 1.2422, 0.0345, 0.0000), // 2016-04
-    month(16922, 0.8369, 1.1927, 0.0390, 0.0000), // 2016-05
-    month(16953, 0.8115, 1.2333, 0.0191, 0.0000), // 2016-06
-    month(16983, 0.8451, 1.1857, 0.0343, 0.0000), // 2016-07
-    month(17014, 0.8385, 1.1905, 0.0403, 0.0000), // 2016-08
-    month(17045, 0.8334, 1.2031, 0.1462, 0.0000), // 2016-09
-    month(17075, 0.8208, 1.2157, 0.1417, 0.0000), // 2016-10
-    month(17106, 0.8521, 1.1676, 0.1017, 0.0000), // 2016-11
-    month(17136, 0.8768, 1.1341, 0.2080, 0.0000), // 2016-12
-    month(17167, 0.9220, 1.0960, 0.6405, 0.0000), // 2017-01
-    month(17198, 0.8957, 1.1165, 0.4882, 0.0000), // 2017-02
-    month(17226, 0.9042, 1.1198, 0.3156, 0.0000), // 2017-03
-    month(17257, 0.7618, 1.3271, 0.3133, 0.0000), // 2017-04
-    month(17287, 0.7116, 1.4201, 0.4608, 0.0000), // 2017-05
-    month(17318, 0.6376, 1.5781, 0.7313, 0.0000), // 2017-06
-    month(17348, 0.5661, 1.7395, 0.6706, 0.0000), // 2017-07
-    month(17349, 0.5759, 1.7206, 0.6825, 0.0000), // 2017-07-01
-    month(17350, 0.5796, 1.7316, 0.6909, 0.0000), // 2017-07-02
-    month(17351, 0.5759, 1.7225, 0.6975, 0.0000), // 2017-07-03
-    month(17352, 0.5825, 1.7185, 0.6753, 0.0000), // 2017-07-04
-    month(17353, 0.5906, 1.7035, 0.7119, 0.0000), // 2017-07-05
-    month(17354, 0.5884, 1.6966, 0.7212, 0.0000), // 2017-07-06
-    month(17355, 0.5941, 1.6644, 0.7109, 0.0000), // 2017-07-07
-    month(17356, 0.5911, 1.6740, 0.6990, 0.0000), // 2017-07-08
-    month(17357, 0.5960, 1.6661, 0.7094, 0.0000), // 2017-07-09
-    month(17358, 0.5993, 1.6288, 0.6538, 0.0000), // 2017-07-10
-    month(17359, 0.6144, 1.6077, 0.6376, 0.0000), // 2017-07-11
-    month(17360, 0.5889, 1.6840, 0.6561, 0.0000), // 2017-07-12
-    month(17361, 0.6034, 1.6444, 0.6584, 0.0000), // 2017-07-13
+const MONTHS: &[Month] = &[
     month(17362, 0.8702, 1.1395, 1.1574, 0.7713), // 2017-07-14
     month(17363, 0.8745, 1.1285, 1.1207, 0.8001), // 2017-07-15
     month(17364, 0.8620, 1.1428, 1.1624, 0.7652), // 2017-07-16
@@ -173,13 +141,39 @@ pub const TRADINGVIEW: &[Month] = &[
     month(17376, 0.8655, 1.1453, 1.0796, 0.6887), // 2017-07-28
     month(17377, 0.8633, 1.1496, 1.1412, 0.7315), // 2017-07-29
     month(17378, 0.8672, 1.1475, 1.0920, 0.7191), // 2017-07-30
-    month(17379, 0.8792, 1.1372, 1.1544, 0.7152), // 2017-08
-    month(17410, 0.8815, 1.1422, 1.1481, 0.8507), // 2017-09
-    month(17440, 0.8977, 1.1097, 1.1139, 0.8730), // 2017-10
-    month(17471, 0.9209, 1.0868, 1.0730, 0.8723), // 2017-11
-    month(17501, 0.9063, 1.0741, 1.0824, 0.9324), // 2017-12
-    month(17532, 0.8738, 1.1206, 1.0839, 1.0769), // 2018-01
-    month(17563, 0.8744, 1.1293, 1.1351, 1.1182), // 2018-02
+    month(17379, 0.8789, 1.1373, 1.1544, 0.7152), // 2017-08-01
+    month(17380, 0.8192, 1.2221, 1.1542, 0.7196), // 2017-08-02
+    month(17381, 0.7962, 1.2541, 1.1540, 0.7239), // 2017-08-03
+    month(17382, 0.8281, 1.1977, 1.1538, 0.7283), // 2017-08-04
+    month(17386, 0.8853, 1.1359, 1.1530, 0.7458), // 2017-08-08
+    month(17388, 0.8654, 1.1590, 1.1526, 0.7545), // 2017-08-10
+    month(17393, 0.8777, 1.1374, 1.1516, 0.7764), // 2017-08-15
+    month(17396, 0.8617, 1.1491, 1.1509, 0.7895), // 2017-08-18
+    month(17397, 0.8828, 1.1223, 1.1507, 0.7939), // 2017-08-19
+    month(17398, 0.8611, 1.1480, 1.1505, 0.7982), // 2017-08-20
+    month(17401, 0.8838, 1.1322, 1.1499, 0.8114), // 2017-08-23
+    month(17417, 0.8830, 1.1367, 1.1401, 0.8559), // 2017-09-08
+    month(17424, 0.9178, 1.1155, 1.1321, 0.8611), // 2017-09-15
+    month(17444, 0.8916, 1.1163, 1.1086, 0.8729), // 2017-10-05
+    month(17455, 0.9218, 1.0853, 1.0941, 0.8727), // 2017-10-16
+    month(17470, 0.9171, 1.0890, 1.0743, 0.8723), // 2017-10-31
+    month(17476, 0.9382, 1.0644, 1.0746, 0.8823), // 2017-11-06
+    month(17480, 0.9251, 1.0763, 1.0758, 0.8903), // 2017-11-10
+    month(17483, 0.9343, 1.0538, 1.0768, 0.8963), // 2017-11-13
+    month(17495, 0.9332, 1.0666, 1.0805, 0.9204), // 2017-11-25
+    month(17496, 0.9118, 1.0953, 1.0808, 0.9224), // 2017-11-26
+    month(17499, 0.9008, 1.0945, 1.0818, 0.9284), // 2017-11-29
+    month(17502, 0.9214, 1.0783, 1.0824, 0.9371), // 2017-12-02
+    month(17512, 0.9255, 1.0727, 1.0829, 0.9837), // 2017-12-12
+    month(17525, 0.9188, 1.0963, 1.0836, 1.0443), // 2017-12-25
+    month(17526, 0.8876, 1.1224, 1.0836, 1.0489), // 2017-12-26
+    month(17534, 0.8721, 1.1279, 1.0872, 1.0796), // 2018-01-03
+    month(17539, 0.8354, 1.1731, 1.0955, 1.0862), // 2018-01-08
+    month(17540, 0.8770, 1.1289, 1.0971, 1.0876), // 2018-01-09
+    month(17548, 0.8897, 1.1203, 1.1103, 1.0982), // 2018-01-17
+    month(17561, 0.8689, 1.1331, 1.1318, 1.1155), // 2018-01-30
+    month(17566, 0.9020, 1.1132, 1.1331, 1.1143), // 2018-02-04
+    month(17574, 0.8799, 1.1269, 1.1277, 1.1041), // 2018-02-12
     month(17591, 0.9031, 1.0974, 1.1162, 1.0822), // 2018-03
     month(17622, 0.8946, 1.1039, 1.1042, 1.1747), // 2018-04
     month(17652, 0.8993, 1.1109, 1.1221, 1.1541), // 2018-05
@@ -331,8 +325,8 @@ mod tests {
 
     #[test]
     fn the_months_are_in_order_and_hold_factors() {
-        assert!(TRADINGVIEW.windows(2).all(|pair| pair[0].day < pair[1].day));
-        for m in TRADINGVIEW {
+        assert!(MONTHS.windows(2).all(|pair| pair[0].day < pair[1].day));
+        for m in MONTHS {
             assert!((0.3..=1.1).contains(&m.total), "{m:?}");
             assert!((0.9..=2.0).contains(&m.bitcoin), "{m:?}");
             assert!(m.ether > 0.0 && m.leaders >= 0.0, "{m:?}");

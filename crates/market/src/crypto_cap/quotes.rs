@@ -90,10 +90,10 @@ impl CryptoCap {
                 let held = if needs.coins.is_some() && index.value(&listed).is_some() {
                     behind.push(needs);
                     self.kept_only()
-                        .completed(needs, &composition, from, now, readings.clone())
+                        .completed(needs, &composition, (from, now), now, readings.clone())
                         .or_else(|_| Ok((Vec::new(), i64::MAX)))
                 } else {
-                    self.completed(needs, &composition, from, now, readings.clone())
+                    self.completed(needs, &composition, (from, now), now, readings.clone())
                 };
                 completed.push((needs, held));
                 &completed[completed.len() - 1].1
@@ -147,7 +147,7 @@ impl CryptoCap {
             let now = venue.clock.now_ms();
             for needs in needs {
                 // What it reads is kept for the next round; a failure leaves what was.
-                let _ = venue.completed(needs, &composition, from_ms, now, readings.clone());
+                let _ = venue.completed(needs, &composition, (from_ms, now), now, readings.clone());
             }
         }))
     }

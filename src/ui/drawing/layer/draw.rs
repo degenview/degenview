@@ -3,19 +3,20 @@
 //! neutral plates behind labels and the handle faces.
 
 use super::Projection;
-use super::shape::{HandleSpot, LabelLook, LabelPlace, PivotLabel, Screen, TextPlace};
+use super::edit::Part;
+use super::shape::{LabelLook, LabelPlace, PivotLabel, Screen, TextPlace};
 use crate::i18n::tr;
 use crate::model::Drawing;
 use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::{
     DrawingStyle, HorizontalAlign, TextOrientation, TextStyle, VerticalAlign,
 };
-use crate::ui::chart::canvas::CanvasStyle;
+use crate::ui::chart::canvas::{Backdrop, CanvasStyle};
 use crate::ui::chart::canvas::{dash_pattern, dashed};
 use crate::ui::chart::price_text;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::geometry::line as lines;
-use crate::ui::drawing::render::{ArrowReadout, HANDLE_RADIUS};
+use crate::ui::drawing::render::{self, ArrowReadout, HandleGlyph};
 use crate::ui::{chart::series, theme};
 use eframe::egui::{
     self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
@@ -26,8 +27,8 @@ use std::f32::consts::FRAC_PI_2;
 /// How a drawing is emphasized this frame.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Emphasis {
-    /// Hovered or selected: a halo behind the strokes.
-    pub halo: bool,
+    /// Hovered or selected.
+    pub emphasized: bool,
     /// Selected: handles and construction lines.
     pub selected: bool,
     /// What the drawing's text place shows.
@@ -37,7 +38,7 @@ pub(super) struct Emphasis {
     /// The selected cell of a table, as `(row, column)`.
     pub cell: Option<(usize, usize)>,
     /// The row or column border of a table the pointer is on.
-    pub divider: Option<super::edit::Part>,
+    pub divider: Option<Part>,
 }
 
 /// What a drawing's text place shows this frame.
@@ -105,21 +106,6 @@ fn stroke_around(
     }
 }
 
-/// The glyph of a handle: a filled disc with a coloured rim, or a hollow ring for a control.
-pub(super) fn draw_handle(painter: &Painter, spot: &HandleSpot, color: Color32) {
-    let radius = HANDLE_RADIUS;
-    if spot.control {
-        painter.circle(
-            spot.pos,
-            radius,
-            theme::with_alpha_byte(theme::surface(), 120),
-            Stroke::new(1.5, color),
-        );
-    } else {
-        painter.circle(spot.pos, radius, theme::surface(), Stroke::new(1.5, color));
-    }
-}
-
 fn text_galley(
     painter: &Painter,
     text: &str,
@@ -150,6 +136,18 @@ impl TextBox {
             -from_center.x * sin + from_center.y * cos,
         );
         local.x.abs() <= self.size.x / 2.0 + slack && local.y.abs() <= self.size.y / 2.0 + slack
+    }
+
+    /// Whether `area` has a point of the (turned) box.
+    pub(super) fn meets(&self, area: Rect) -> bool {
+        let (sin, cos) = self.angle.sin_cos();
+        let half = self.size / 2.0;
+        let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| {
+            let (x, y) = (x * half.x, y * half.y);
+            self.center + vec2(x * cos - y * sin, x * sin + y * cos)
+        });
+        crate::ui::drawing::geometry::polyline_meets_rect(&corners, true, area)
+            || self.contains(area.center(), 0.0)
     }
 
     /// The room the text takes, `margin` px larger on every side: what a line is not stroked
@@ -434,8 +432,8 @@ fn draw_arrow_extras(
     }
     if style.stats.any() && (selected || style.stats.always_show) {
         let bars = proj.times.bars_between(first.time_ms, second.time_ms);
-        let periods = (proj.times.index_of(second.time_ms).round()
-            - proj.times.index_of(first.time_ms).round()) as i64;
+        let periods =
+            (proj.times.index_of(second.time_ms) - proj.times.index_of(first.time_ms)) as i64;
         let readout = ArrowReadout::new(
             first.price,
             second.price,
@@ -601,7 +599,7 @@ pub(super) fn paint(
             &picture.name,
             picture.opacity,
         );
-        if emphasis.halo && !emphasis.selected {
+        if emphasis.emphasized && !emphasis.selected {
             painter.rect_stroke(
                 picture.rect,
                 0.0,
@@ -640,7 +638,7 @@ pub(super) fn paint(
             painter.circle_filled(*center, *radius, series::color(*fill));
         }
         crate::ui::drawing::content::card::paint(painter, card.rect, &card.card, 1.0, avatar);
-        if emphasis.selected || emphasis.halo {
+        if emphasis.selected || emphasis.emphasized {
             let alpha = if emphasis.selected { 255 } else { 160 };
             painter.rect_stroke(
                 card.rect,
@@ -679,13 +677,6 @@ pub(super) fn paint(
         return None;
     }
     if let Some(mesh) = &screen.stroke {
-        if emphasis.halo
-            && let Some(path) = screen.lines.first()
-            && let Some(halo) =
-                geo::stroke_mesh(path, width + 6.0, theme::with_alpha_byte(color, 40), 1.0)
-        {
-            painter.add(Shape::mesh(halo));
-        }
         painter.add(Shape::mesh(mesh.clone()));
         paint_stroke_frame(painter, screen.bounds, color, emphasis);
         return None;
@@ -694,8 +685,8 @@ pub(super) fn paint(
     for mesh in screen.band_meshes.iter().chain(&screen.shade_meshes) {
         painter.add(Shape::mesh(mesh.clone()));
     }
-    for color_box in &screen.boxes {
-        painter.rect_filled(color_box.rect, 0.0, series::color(color_box.color));
+    if let Some(mesh) = &screen.box_mesh {
+        painter.add(Shape::mesh(mesh.clone()));
     }
     for candle in &screen.candles {
         paint_candle(painter, candle);
@@ -730,7 +721,7 @@ pub(super) fn paint(
                 Stroke::new(border.width, series::color(border.color)),
                 border.dash,
             );
-        } else if emphasis.halo {
+        } else if emphasis.emphasized {
             // A box without a border still shows how far it reaches while it is hovered or
             // selected.
             stroke_path(
@@ -816,25 +807,6 @@ pub(super) fn paint(
             Stroke::new(middle.width, series::color(middle.color)),
             middle.dash,
         );
-    }
-
-    if emphasis.halo {
-        let halo = Stroke::new(width + 5.0, theme::with_alpha_byte(color, 40));
-        for path in &screen.lines {
-            stroke_around(painter, path, halo, LineDash::Solid, &on_line);
-        }
-        for path in &screen.outlines {
-            stroke_path(painter, path, true, halo, LineDash::Solid);
-        }
-        for solid in &screen.solids {
-            stroke_path(
-                painter,
-                solid,
-                true,
-                Stroke::new(4.0, theme::with_alpha_byte(color, 40)),
-                LineDash::Solid,
-            );
-        }
     }
 
     let stroke = Stroke::new(width, color);
@@ -1177,9 +1149,10 @@ fn layout_labels(
     placed
 }
 
-/// A shape's pivot names and ratios, laid out by [`layout_labels`]. A chart pattern's sit on
-/// plates in its line colour, in its text colour; a wave's are the text alone with a halo.
-/// Returns where each was painted.
+/// A shape's pivot names and ratios, laid out by [`layout_labels`]: each the text once, on the
+/// plate its look gives it or straight on the chart, as TradingView writes a level's. Never fake
+/// an outline with copies of the text: it thickens every glyph and reads as an embossed edge on a
+/// canvas that is not the theme's colour. Returns where each was painted.
 fn draw_labels(
     painter: &Painter,
     screen: &Screen,
@@ -1189,8 +1162,7 @@ fn draw_labels(
     let ppp = painter.ctx().pixels_per_point();
     let snap = |value: f32| (value * ppp).round() / ppp;
     let plate = series::color(style.stroke.color);
-    let ink = series::color(style.text.color);
-    let halo = theme::with_alpha_byte(theme::surface(), 210);
+    let text_color = series::color(style.text.color);
     for PlacedLabel {
         index,
         rect,
@@ -1198,7 +1170,6 @@ fn draw_labels(
     } in placed
     {
         let (rect, galley) = (*rect, galley.clone());
-        let label = &screen.labels[*index];
         let size = galley.size();
         // egui anchors a galley at its alignment point, so it is moved back by where its
         // rectangle starts.
@@ -1206,17 +1177,14 @@ fn draw_labels(
             snap(rect.center().x - size.x / 2.0),
             snap(rect.center().y - size.y / 2.0),
         ) - galley.rect.min.to_vec2();
-        match label.look {
+        let ink = match screen.labels[*index].look {
             LabelLook::Pill => {
                 painter.rect_filled(rect, 4.0, plate);
+                text_color
             }
             LabelLook::Plate { fill, ink } => {
                 painter.rect_filled(rect, 4.0, series::color(fill));
-                painter.add(
-                    TextShape::new(origin, galley, series::color(ink))
-                        .with_override_text_color(series::color(ink)),
-                );
-                continue;
+                series::color(ink)
             }
             LabelLook::Ratio => {
                 painter.rect(
@@ -1226,47 +1194,14 @@ fn draw_labels(
                     Stroke::new(1.0, plate),
                     StrokeKind::Inside,
                 );
+                // The plate is the chart's own surface, so the text is the theme's, not the
+                // drawing's (which is written for the plate of a pivot's name).
+                theme::text_primary()
             }
-            LabelLook::Ink(color) => {
-                let ink = series::color(color);
-                for offset in [
-                    vec2(-1.0, 0.0),
-                    vec2(1.0, 0.0),
-                    vec2(0.0, -1.0),
-                    vec2(0.0, 1.0),
-                ] {
-                    painter.add(
-                        TextShape::new(origin + offset, galley.clone(), ink)
-                            .with_override_text_color(halo),
-                    );
-                }
-                painter.add(TextShape::new(origin, galley, ink).with_override_text_color(ink));
-                continue;
-            }
-            LabelLook::Plain => {
-                for offset in [
-                    vec2(-1.0, 0.0),
-                    vec2(1.0, 0.0),
-                    vec2(0.0, -1.0),
-                    vec2(0.0, 1.0),
-                ] {
-                    painter.add(
-                        TextShape::new(origin + offset, galley.clone(), ink)
-                            .with_override_text_color(halo),
-                    );
-                }
-            }
-        }
-        if label.look == LabelLook::Ratio {
-            // The plate is the chart's own surface, so the text is the theme's, not the
-            // drawing's (which is written for the plate of a pivot's name).
-            painter.add(
-                TextShape::new(origin, galley, theme::text_primary())
-                    .with_override_text_color(theme::text_primary()),
-            );
-        } else {
-            painter.galley(origin, galley, ink);
-        }
+            LabelLook::Ink(color) => series::color(color),
+            LabelLook::Plain => text_color,
+        };
+        painter.add(TextShape::new(origin, galley, ink).with_override_text_color(ink));
     }
     placed.iter().map(|placed| placed.rect).collect()
 }
@@ -1404,7 +1339,7 @@ fn paint_stroke_frame(painter: &Painter, bounds: Rect, color: Color32, emphasis:
             4.0,
             3.0,
         ));
-    } else if emphasis.halo {
+    } else if emphasis.emphasized {
         painter.add(Shape::line(
             corners.to_vec(),
             Stroke::new(1.0, theme::with_alpha_byte(color, 90)),
@@ -1412,19 +1347,25 @@ fn paint_stroke_frame(painter: &Painter, bounds: Rect, color: Color32, emphasis:
     }
 }
 
-/// The handles of a selected drawing.
-pub(super) fn paint_handles(painter: &Painter, screen: &Screen, color: Color32) {
+/// The handles of a selected or hovered drawing, on a chart painted `backdrop`.
+pub(super) fn paint_handles(painter: &Painter, screen: &Screen, backdrop: Backdrop) {
     for spot in &screen.handles {
-        draw_handle(painter, spot, color);
+        let glyph = if spot.side {
+            HandleGlyph::Side
+        } else {
+            HandleGlyph::Point
+        };
+        let under = backdrop.at(spot.pos.y);
+        render::draw_handle(painter, spot.pos, glyph, spot.control, under);
     }
 }
 
-/// A rectangle's bounds as the marching hint shown around a locked selection.
-pub(super) fn paint_locked_frame(painter: &Painter, bounds: Rect, color: Color32) {
+/// The frame around a locked drawing that is selected or hovered: it has no handles to show it.
+pub(super) fn paint_locked_frame(painter: &Painter, bounds: Rect, backdrop: Backdrop) {
     painter.rect_stroke(
         bounds,
         2.0,
-        Stroke::new(1.0, theme::with_alpha_byte(color, 120)),
+        Stroke::new(1.0, render::mark_color(backdrop.at(bounds.center().y))),
         StrokeKind::Outside,
     );
 }

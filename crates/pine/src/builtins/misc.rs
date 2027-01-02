@@ -47,6 +47,11 @@ fn drawing_kind(name: &str) -> Option<RefKind> {
     })
 }
 
+/// Whether `name(x)` casts to a drawing's type (`line(na)`).
+pub(crate) fn is_drawing_cast(name: &str) -> bool {
+    drawing_kind(name).is_some()
+}
+
 /// The text of a `log.*()` call: the message as given, or the format string filled with the
 /// arguments after it, as `str.format()` does.
 fn log_message(values: &[RuntimeValue], mintick: f64) -> Result<String, String> {

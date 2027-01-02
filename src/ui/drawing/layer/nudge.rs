@@ -101,7 +101,7 @@ impl DrawingLayer {
             return;
         }
         if !frame.escape_consumed
-            && crate::ui::kit::focus::escape_below_popups(ui.ctx())
+            && crate::ui::kit::focus::escape_uncovered(ui.ctx())
             && ui.input(escape_came_first)
         {
             self.gesture = None;

@@ -20,18 +20,20 @@ use crate::ui::fundamentals::summary::SummaryState;
 use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
 use crate::ui::watchlist::style;
-use content::content;
+use content::{content, empty_state};
 use degenview_fundamentals::{Day, Snapshot};
 use degenview_market_core::InstrumentId;
 use degenview_market_core::market::trend::{DayVolume, Trend};
 use eframe::egui::{self, Align, Rect, RichText, Sense, Stroke, Vec2};
 use header::{filter_field, header};
+use heatmap::heatmap;
 use modals::modals;
 use std::collections::HashMap;
 
 mod content;
 mod detail;
 mod header;
+mod heatmap;
 mod menus;
 mod modals;
 
@@ -249,6 +251,8 @@ pub struct WatchlistSidebarState {
     import_picker: Option<Pending<Result<Option<String>, String>>>,
     import_error: Option<String>,
     shows_detail: bool,
+    /// Tiles coloured by the day's move in place of the rows.
+    heatmap: bool,
     /// The fundamentals under the detail card.
     summary: SummaryState,
     /// The market the detail card drew this frame, for the volume feed.
@@ -280,6 +284,7 @@ impl Default for WatchlistSidebarState {
             import_picker: None,
             import_error: None,
             shows_detail: Self::default_shows_detail(),
+            heatmap: false,
             summary: SummaryState::default(),
             detail_demand: None,
             drag: None,
@@ -319,6 +324,17 @@ impl WatchlistSidebarState {
     /// Sets whether the detail card under the watchlist rows is shown.
     pub fn set_shows_detail(&mut self, shows: bool) {
         self.shows_detail = shows;
+    }
+
+    /// Whether the list shows as a heatmap.
+    pub fn shows_heatmap(&self) -> bool {
+        self.heatmap
+    }
+
+    /// Sets whether the list shows as a heatmap.
+    pub fn set_shows_heatmap(&mut self, shows: bool) {
+        self.heatmap = shows;
+        self.drag = None;
     }
 
     pub fn selected_list_id(&self) -> Option<EntryId> {
@@ -494,7 +510,7 @@ pub fn show(
             input.quote,
         );
         state.reconcile_selection(&rows);
-        state.demands_trends = list.display.shows_chart;
+        state.demands_trends = list.display.shows_chart && !state.heatmap;
         state.demand = rows
             .iter()
             .filter_map(|row| match row {
@@ -507,7 +523,13 @@ pub fn show(
         if state.shows_detail {
             detail::show(ui, state, input, list, &mut actions);
         }
-        content(ui, state, input, list, &rows, &mut actions);
+        if rows.is_empty() {
+            empty_state(ui, state, list, &mut actions);
+        } else if state.heatmap {
+            heatmap(ui, state, input, list, &rows, &mut actions);
+        } else {
+            content(ui, state, input, list, &rows, &mut actions);
+        }
     } else {
         centered_message(
             ui,

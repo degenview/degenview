@@ -5,6 +5,7 @@
 
 use crate::clock::now_ms;
 use crate::host::lease_map::{LeaseMap, Running};
+use crate::host::main_window_notify;
 use crate::host::memo::Memo;
 use crate::service::depth::{DepthFeed, new_record};
 use degenview_market_core::depth::{DepthMarket, DepthRecord, DepthSnapshot, View};
@@ -62,7 +63,7 @@ impl DepthHost {
                     market.clone(),
                     Arc::clone(record),
                     lease.clone(),
-                    ctx.into(),
+                    main_window_notify(ctx),
                 )
             },
         );

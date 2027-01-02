@@ -24,6 +24,9 @@ const WINDOWS: [(&str, i64, i64); 6] = [
     ("max", i64::MAX, 720),
 ];
 
+/// The longest `bucketSeconds` the endpoint takes, in minutes: a longer one is a 400.
+const MAX_FIDELITY: i64 = 1_440;
+
 /// What a request for a line asks the endpoint, and how far back the line then reaches.
 #[derive(Debug, PartialEq)]
 struct PmWindow {
@@ -32,13 +35,13 @@ struct PmWindow {
     span_ms: i64,
 }
 
-/// The window of a line at `timeframe`: a point every timeframe (`line::window` keeps that to a
-/// week), in the shortest window that holds the line's span and allows that fidelity. When none
-/// both holds the span and allows the fidelity, the longest that allows it, and the line is
-/// shorter.
+/// The window of a line at `timeframe`: a point every timeframe, at most a day apart
+/// ([`MAX_FIDELITY`]), in the shortest window that holds the line's span and allows that
+/// fidelity. When none both holds the span and allows the fidelity, the longest that allows it,
+/// and the line is shorter.
 fn pm_window(timeframe: Timeframe) -> PmWindow {
     let line = line::window(timeframe);
-    let step = line.step_minutes();
+    let step = line.step_minutes().min(MAX_FIDELITY);
     let allowed = || WINDOWS.iter().filter(|(_, _, floor)| *floor <= step);
     let (token, minutes, _) = allowed()
         .find(|(_, minutes, _)| *minutes >= line.span_ms / 60_000)
@@ -241,10 +244,10 @@ mod tests {
         assert_eq!(window_of("3h"), ("1m", 180));
         assert_eq!(window_of("12h"), ("1m", 720));
         assert_eq!(window_of("1d"), ("max", 1_440));
-        assert_eq!(window_of("2d"), ("max", 2_880));
-        // A point is never a week and more apart.
-        assert_eq!(window_of("1w"), ("max", 10_080));
-        assert_eq!(window_of("1Y"), ("max", 10_080));
+        // The endpoint takes no point further apart than a day.
+        assert_eq!(window_of("2d"), ("max", 1_440));
+        assert_eq!(window_of("1w"), ("max", 1_440));
+        assert_eq!(window_of("1Y"), ("max", 1_440));
     }
 
     #[test]
@@ -264,16 +267,19 @@ mod tests {
     }
 
     #[test]
-    fn every_timeframe_has_a_window_that_allows_its_fidelity() {
+    fn every_timeframe_asks_a_fidelity_the_endpoint_takes() {
         for timeframe in Timeframe::PRESETS {
             let window = pm_window(timeframe);
             let floor = WINDOWS
                 .iter()
                 .find(|(token, ..)| *token == window.token)
                 .map(|(_, _, floor)| *floor);
+            // Outside 60 to 86,400 seconds the endpoint answers 400, and finer than the
+            // window's floor it has no points.
             assert!(
-                floor.is_some_and(|floor| window.fidelity >= floor),
-                "{timeframe}"
+                floor.is_some_and(|floor| (floor..=1_440).contains(&window.fidelity)),
+                "{timeframe}: {}",
+                window.fidelity
             );
             assert!(window.span_ms > 0);
         }

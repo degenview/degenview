@@ -27,6 +27,8 @@ pub(super) struct HandleSpot {
     pub pos: Pos2,
     /// Drawn as a hollow ring: a control point rather than a vertex.
     pub control: bool,
+    /// On the middle of a side, which it moves alone: drawn as a rounded square.
+    pub side: bool,
 }
 
 /// Where a shape's text sits.
@@ -176,15 +178,15 @@ pub(super) struct AngleMark {
 pub(super) enum LabelLook {
     /// On a plate in the drawing's line colour, in the text colour: a chart pattern's.
     Pill,
-    /// The text alone, in the text colour, with a halo so it reads over the candles: a wave's.
+    /// The text alone, straight on the chart in the text colour: a wave's.
     Plain,
     /// On a plate of the chart's own surface, ringed and written in the drawing's line colour: a
     /// ratio, which must not be mistaken for the name of a pivot (a drive of 2 is not wave 2).
     Ratio,
     /// On a plate of its own colour, in an ink of its own: a position's stats, a measurement.
     Plate { fill: Rgba, ink: Rgba },
-    /// The text alone in a colour of its own, with a halo: a Fibonacci level's ratio, written in
-    /// the level's colour.
+    /// The text alone in a colour of its own: a Fibonacci level's ratio, written in the level's
+    /// colour.
     Ink(Rgba),
 }
 
@@ -306,6 +308,9 @@ pub(super) struct Screen {
     pub labels: Vec<PivotLabel>,
     /// Solid rectangles in their own colours (see [`ColorBox`]).
     pub boxes: Vec<ColorBox>,
+    /// The boxes as one mesh, made when the shape is built. Its edges are not softened: boxes that
+    /// share an edge would each fade out along it, and show as a slit or a darker line there.
+    pub box_mesh: Option<Arc<Mesh>>,
     /// Candles and bars (see [`Candle`]).
     pub candles: Vec<Candle>,
     /// Filled regions that are painted whether or not the drawing has a fill (the shade between a
@@ -384,6 +389,7 @@ impl Screen {
             readout: None,
             labels: Vec::new(),
             boxes: Vec::new(),
+            box_mesh: None,
             candles: Vec::new(),
             shades: Vec::new(),
             shade_meshes: Vec::new(),
@@ -521,6 +527,34 @@ impl Screen {
             || (interior && !self.fill.is_empty() && geo::polygon_contains(&self.fill, point))
     }
 
+    /// Whether the selection box `area` touches the shape: what picks it with a click
+    /// ([`Self::hits_body`]), so neither the shading between lines nor the inside of an outline.
+    pub(super) fn touches(&self, area: Rect, open: bool) -> bool {
+        let popup = open
+            && self
+                .popup
+                .as_ref()
+                .is_some_and(|popup| popup.rect.intersects(area));
+        let path = |path: &Vec<Pos2>, closed: bool| geo::polyline_meets_rect(path, closed, area);
+        popup
+            || self.lines.iter().any(|line| path(line, false))
+            || self.styled.iter().any(|styled| path(&styled.path, false))
+            || self.outlines.iter().any(|outline| path(outline, true))
+            || self.frames.iter().any(|frame| path(frame, true))
+            || self.hit.iter().any(|rect| rect.intersects(area))
+            || self
+                .boxes
+                .iter()
+                .any(|color_box| color_box.rect.intersects(area))
+            || self
+                .middle
+                .is_some_and(|line| geo::segment_meets_rect(line[0], line[1], area))
+            || self
+                .solids
+                .iter()
+                .any(|solid| path(solid, true) || geo::polygon_contains(solid, area.center()))
+    }
+
     /// The row or column border within `reach` of `point`, the nearest when two meet.
     pub(super) fn divider_at(&self, point: Pos2, reach: f32) -> Option<Part> {
         self.dividers
@@ -593,6 +627,7 @@ pub(super) fn vertex_handles(points: &[Pos2]) -> Vec<HandleSpot> {
             part: Part::Anchor(index),
             pos: *pos,
             control: false,
+            side: false,
         })
         .collect()
 }
@@ -604,6 +639,10 @@ pub(super) fn box_handles(rect: Rect) -> Vec<HandleSpot> {
             part: Part::Box(*handle),
             pos: handle.position(rect),
             control: false,
+            side: matches!(
+                handle,
+                BoxHandle::Top | BoxHandle::Bottom | BoxHandle::Left | BoxHandle::Right
+            ),
         })
         .collect()
 }
@@ -662,6 +701,13 @@ fn finished(mut screen: Screen, style: &DrawingStyle) -> Option<Screen> {
         .filter(|shade| shade.polygon.len() >= 3)
         .map(|shade| Arc::new(geo::fill_mesh(&shade.polygon, series::color(shade.color))))
         .collect();
+    if !screen.boxes.is_empty() {
+        let mut mesh = Mesh::default();
+        for color_box in &screen.boxes {
+            mesh.add_colored_rect(color_box.rect, series::color(color_box.color));
+        }
+        screen.box_mesh = Some(Arc::new(mesh));
+    }
     if style.fill.enabled {
         screen.band_meshes = screen
             .bands
@@ -679,7 +725,11 @@ fn freehand(
     style: &DrawingStyle,
     proj: &Projection,
 ) -> Option<Screen> {
-    let raw: Vec<Pos2> = points.iter().map(|point| proj.point(*point)).collect();
+    // The samples of an older stroke stand between bars too.
+    let raw: Vec<Pos2> = points
+        .iter()
+        .map(|point| proj.place(*point, smooth))
+        .collect();
     if !geo::all_finite(&raw) {
         return None;
     }
@@ -723,7 +773,12 @@ fn shape(
     text: &str,
     proj: &Projection,
 ) -> Option<Screen> {
-    let anchors: Vec<Pos2> = geometry.anchors().iter().map(|a| proj.point(*a)).collect();
+    let on_bars = geometry.stands_on_bars();
+    let anchors: Vec<Pos2> = geometry
+        .anchors()
+        .iter()
+        .map(|anchor| proj.place(*anchor, on_bars))
+        .collect();
     if !geo::all_finite(&anchors) {
         return None;
     }
@@ -775,6 +830,7 @@ fn shape(
                 part: Part::Anchor(0),
                 pos: anchors[0],
                 control: false,
+                side: false,
             }];
         }
         Geometry::Rectangle { .. } => {
@@ -831,16 +887,19 @@ fn shape(
                             part: Part::Anchor(0),
                             pos: a,
                             control: false,
+                            side: false,
                         },
                         HandleSpot {
                             part: Part::Anchor(1),
                             pos: b,
                             control: false,
+                            side: false,
                         },
                         HandleSpot {
                             part: Part::Anchor(2),
                             pos: corners[2].lerp(corners[3], 0.5),
                             control: false,
+                            side: true,
                         },
                     ];
                 }
@@ -880,11 +939,13 @@ fn shape(
                     part: Part::Anchor(1),
                     pos: edge,
                     control: false,
+                    side: false,
                 },
                 HandleSpot {
                     part: Part::Body,
                     pos: center,
                     control: true,
+                    side: false,
                 },
             ];
             screen.text = Some(TextPlace::Label(Rect::from_center_size(
@@ -980,6 +1041,7 @@ fn curve_handles(anchors: &[Pos2]) -> Vec<HandleSpot> {
             part: Part::Anchor(index),
             pos: *pos,
             control: index >= 2,
+            side: false,
         })
         .collect()
 }

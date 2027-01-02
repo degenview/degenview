@@ -10,7 +10,9 @@ use crate::model::DrawingStyle;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::forecast::style::ProfileVolume;
 use crate::model::pattern::bars::{BarsMode, BarsPattern};
-use degenview_market_core::Kline;
+use degenview_market_core::calendar::days_from_civil;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::{Kline, Timeframe};
 use eframe::egui::{Vec2, pos2};
 
 fn built_on(
@@ -150,7 +152,7 @@ fn position_progress_stays_within_the_drawing() {
     let mut data = flat();
     data[4].close = 104.0;
     data[5].close = 106.0;
-    // Edges between bars, as left by a drawing made on a shorter timeframe.
+    // Edges inside bars, as left by a drawing made on a shorter timeframe: they are those bars'.
     let edge = |index: f64, price: f64| Anchor {
         time_ms: (index * 60_000.0) as i64,
         price,
@@ -160,7 +162,7 @@ fn position_progress_stays_within_the_drawing() {
     let screen = built_on(Tool::LongPosition, &anchors, style, &data, false);
     let (zone, progress) = (screen.boxes[0].rect, screen.boxes[2].rect);
     assert!(zone.left() <= progress.left() && progress.right() <= zone.right());
-    assert_eq!((progress.left(), progress.right()), (250.0, 450.0));
+    assert_eq!((progress.left(), progress.right()), (150.0, 450.0));
     assert!(screen.labels[2].text.contains("Open P&L: +40.00"));
 }
 
@@ -210,6 +212,69 @@ fn positions_and_forecasts_are_judged_on_the_market_not_the_constructed_bars() {
     let forecast = [at(1, 100.0), at(2, 106.0)];
     let judged = screen(Tool::PositionForecast, &forecast, market);
     assert!(texts(&judged).contains(&"Failure"));
+}
+
+/// A price-based chart whose one brick opened at bar 0: a trade from bar 4 on is judged from there,
+/// not from the brick it is drawn on.
+#[test]
+fn a_trade_on_a_brick_is_not_judged_from_before_its_entry() {
+    let mut market = flat();
+    // Both the stop and the target were reached before the entry.
+    (market[2].low, market[2].high) = (94.0, 111.0);
+    let drawn = [market[0].clone(), market[8].clone()];
+    let scale = scale(false);
+    let screen = |tool: Tool, anchors: &[Anchor]| {
+        let drawing = Drawing::build(tool, 1, anchors, tool.default_style()).expect("built");
+        let proj = Projection {
+            market: &market,
+            ..projection(&drawn, &scale)
+        };
+        shape::build(&drawing, &proj).expect("projected")
+    };
+    let position = [at(4, 100.0), at(10, 110.0), at(10, 95.0)];
+    let long = screen(Tool::LongPosition, &position);
+    assert!(long.labels[2].text.contains("Open P&L: "));
+    let forecast = screen(Tool::PositionForecast, &position[..2]);
+    assert!(texts(&forecast).contains(&"Failure"));
+}
+
+/// A position set on Thursday's daily bar of a stock, on an hourly price-based chart: the day's
+/// stamp is that day's 09:30 candle of the market, not Wednesday's 15:30.
+#[test]
+fn a_stocks_date_on_a_brick_is_judged_from_that_days_open() {
+    const HOUR: i64 = 3_600_000;
+    let clock = Calendar {
+        grid: Grid::UsEquities,
+        timeframe: Timeframe::HOUR_1,
+    };
+    let thursday = days_from_civil(2026, 9, 3) * 24 * HOUR;
+    // From Wednesday's 15:30 bar in New York on.
+    let first = thursday - 24 * HOUR + 19 * HOUR + HOUR / 2;
+    let mut market = flat();
+    for (index, bar) in market.iter_mut().enumerate() {
+        bar.open_time = clock.after(first, index as f64);
+        bar.close_time = bar.open_time + HOUR - 1;
+    }
+    // Wednesday's last bar traded the entry and the stop.
+    market[0].low = 94.0;
+    let drawn = [market[0].clone(), market[6].clone()];
+    let scale = scale(false);
+    let end = market[8].open_time;
+    let anchors = [(thursday, 100.0), (end, 110.0), (end, 95.0)]
+        .map(|(time_ms, price)| Anchor { time_ms, price });
+    let style = Tool::LongPosition.default_style();
+    let drawing = Drawing::build(Tool::LongPosition, 1, &anchors, style).expect("built");
+    let standing = |market_clock: Option<Calendar>| {
+        let proj = Projection {
+            market: &market,
+            market_clock,
+            ..projection(&drawn, &scale)
+        };
+        let screen = shape::build(&drawing, &proj).expect("projected");
+        screen.labels[2].text.clone()
+    };
+    assert!(standing(Some(clock)).contains("Open P&L: "));
+    assert!(standing(None).contains("Closed P&L: "), "the bar before");
 }
 
 #[test]
@@ -538,6 +603,29 @@ fn a_forecast_is_an_arrow_with_its_source_and_target_and_how_it_turned_out() {
         ["100.00", "+10.00 (+10.00%)\n5 bars · 4m", "Failure"]
     );
     assert_eq!(screen.handles.len(), 2);
+}
+
+/// A target on this Friday, on a weekly chart whose live bar opened on Monday.
+#[test]
+fn a_forecast_is_not_over_while_the_bar_that_holds_its_target_is_live() {
+    let friday = Anchor {
+        time_ms: 5 * 60_000 + 40_000,
+        price: 110.0,
+    };
+    let labels = |bars: usize| {
+        let style = Tool::PositionForecast.default_style();
+        let anchors = [at(2, 100.0), friday];
+        let screen = built_on(
+            Tool::PositionForecast,
+            &anchors,
+            style,
+            &flat()[..bars],
+            false,
+        );
+        screen.labels.last().expect("a label").text.clone()
+    };
+    assert_ne!(labels(6), "Failure");
+    assert_eq!(labels(7), "Failure", "the next week has opened");
 }
 
 #[test]
@@ -1128,6 +1216,59 @@ fn the_histogram_can_show_total_up_down_or_delta_and_grow_from_either_side() {
     );
     assert!((right.boxes[0].rect.right() - 300.0).abs() < 0.05);
     assert!((right.boxes[0].rect.left() - 90.0).abs() < 0.05);
+}
+
+/// Every pixel the histogram covers is painted once: rows thinner than a pixel, and the up and down
+/// volume of one row, neither overlap nor leave a slit, and the point of control is always there.
+#[test]
+fn a_profile_of_rows_thinner_than_a_pixel_has_no_slits_or_overlaps() {
+    let mut data = bars(&[100.0, 100.4, 101.0, 100.7, 100.2]);
+    for index in [0, 2, 3] {
+        data[index].close = data[index].open + 0.3;
+    }
+    let scale = scale(false);
+    for pixels_per_point in [1.0, 1.5, 2.0] {
+        for (rows, right) in [(24, false), (77, true), (500, false), (500, true)] {
+            let mut style = profile_style(rows);
+            style.profile.volume = ProfileVolume::UpDown;
+            style.profile.right = right;
+            let anchors = [at(0, 100.0), at(4, 100.0)];
+            let tool = Tool::FixedRangeVolumeProfile;
+            let drawing = Drawing::build(tool, 1, &anchors, style).expect("built");
+            let proj = Projection {
+                pixels_per_point,
+                ..projection(&data, &scale)
+            };
+            let screen = shape::build(&drawing, &proj).expect("projected");
+            // Each box as the pixels it covers, grouped by its first line.
+            let mut lines: std::collections::BTreeMap<i64, Vec<[i64; 3]>> = Default::default();
+            for color_box in &screen.boxes {
+                let pixel = |at: f32| {
+                    let whole = (at * pixels_per_point).round();
+                    assert!((at * pixels_per_point - whole).abs() < 0.01, "{at}");
+                    whole as i64
+                };
+                let rect = color_box.rect;
+                lines.entry(pixel(rect.top())).or_default().push([
+                    pixel(rect.left()),
+                    pixel(rect.right()),
+                    pixel(rect.bottom()),
+                ]);
+            }
+            let mut end = *lines.keys().next().expect("rows");
+            let mut longest = 0;
+            for (top, mut boxes) in lines {
+                assert_eq!(top, end, "{rows} rows at {pixels_per_point}x");
+                boxes.sort_unstable();
+                end = boxes[0][2];
+                assert!(boxes.iter().all(|other| other[2] == end));
+                assert!(boxes.windows(2).all(|pair| pair[0][1] == pair[1][0]));
+                longest = longest.max(boxes[boxes.len() - 1][1] - boxes[0][0]);
+            }
+            // The longest row is 70 % of the 500 the range is wide.
+            assert_eq!(longest, (350.0 * pixels_per_point) as i64);
+        }
+    }
 }
 
 #[test]

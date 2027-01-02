@@ -34,6 +34,9 @@ pub struct ChartSummary {
     /// This chart's own timeframe, which need not be the focused chart's.
     pub timeframe: Timeframe,
     pub display_symbol: String,
+    /// What a person is told the chart is: `display_symbol`, or the title where the id says
+    /// nothing.
+    pub market_name: String,
     pub is_line_chart: bool,
     /// How the chart draws its bars (candles for a market that draws a line).
     pub chart_type: crate::model::ChartType,
@@ -97,6 +100,7 @@ impl ChartWorkspace {
                 timeframe: chart.timeframe_in(self.shared_timeframe),
                 instrument: InstrumentId::new(chart.source, &chart.symbol),
                 display_symbol: chart.source.display_symbol(&chart.symbol),
+                market_name: chart.market_name(),
                 is_line_chart: chart.source.is_line_chart(),
                 chart_type: chart.chart.effective_chart_type(chart.source),
                 loading: chart.loading,
@@ -341,6 +345,7 @@ impl ChartWorkspace {
         let instrument = InstrumentId::new(result.source, &result.full_symbol);
         let outcome = self.add_chart_for(&instrument, ctx);
         if result.source.is_opaque(&result.full_symbol)
+            && !result.source.is_prediction_market()
             && let Some(chart) = self
                 .charts
                 .iter_mut()

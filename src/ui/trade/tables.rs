@@ -214,9 +214,7 @@ pub fn orders(
                         ui.allocate_exact_size(egui::Vec2::splat(20.0), egui::Sense::hover());
                     kit::chart_icon(ui, rect, &row.market, source, false);
                 }
-                ui.add(
-                    egui::Label::new(kit::text(&row.market, 12.5, kit::SEMIBOLD, dim)).truncate(),
-                );
+                ui.add(egui::Label::new(kit::text(&row.name, 12.5, kit::SEMIBOLD, dim)).truncate());
             }
             2 => grid::tag(
                 ui,
@@ -359,6 +357,7 @@ pub(crate) fn sample_row() -> OrderRow {
     OrderRow {
         id: "1".to_owned(),
         market: "BTC-USD".to_owned(),
+        name: "BTC-USD".to_owned(),
         side: Side::Buy,
         kind: "Limit".to_owned(),
         market_order: false,

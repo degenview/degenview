@@ -5,6 +5,8 @@ use crate::model::Tool;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::snapshot::SnapshotAction;
 use crate::ui::shortcut;
+use crate::ui::workspace::chart_typing::{self, Typed};
+use crate::ui::workspace::interval_jump::IntervalJump;
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -23,8 +25,12 @@ impl ChartWorkspace {
             self.open_symbol_picker();
             return;
         }
-        // A digit typed on the chart opens the interval box, as on TradingView.
-        self.open_interval_jump_on_typing(ui);
+        // With the pointer on a chart, the plus button's keys act at the level it stands on. Read
+        // before what is typed: Shift+T is one of them, and types a letter.
+        let plus_key = crate::ui::kit::focus::chords_reach(ui) && self.handle_plus_keys(ui);
+        if !plus_key && self.open_on_typing(ui) {
+            return;
+        }
         // A text field (the properties dialog's) keeps its own undo and its Option+letters, and a
         // modal dialog keeps everything.
         let reach = crate::ui::kit::focus::chords_reach(ui);
@@ -58,9 +64,12 @@ impl ChartWorkspace {
         {
             chart.chart.scroll_to_latest_for_user();
         }
-        // With the pointer on a chart, the plus button's keys act at the level it stands on.
-        if reach {
-            self.handle_plus_keys(ui);
+        // Alt+G opens "Go to" for the focused chart.
+        if reach
+            && ui.input_mut(|input| shortcut::GO_TO.consume(input))
+            && let Some(chart_id) = self.resolved_focused_id()
+        {
+            self.open_go_to(chart_id);
         }
         // Alt (Option) and a letter arm a line tool, like the strip's tile does.
         if reach {
@@ -116,5 +125,38 @@ impl ChartWorkspace {
         {
             self.save_layout(ui.ctx());
         }
+    }
+
+    /// Opens what the person started typing on the chart, as on TradingView: the interval box for
+    /// a number, else the symbol search with the text in its box. Only when nothing else is taking
+    /// the keyboard: no text field, popup or picker. Returns whether the search opened.
+    pub(super) fn open_on_typing(&mut self, ui: &egui::Ui) -> bool {
+        if self.interval_jump.is_some()
+            || self.symbol_picker.is_open()
+            || self.indicator_picker.is_open()
+            || self.market_charts() == 0
+            // What a press of Esc would be for keeps what is typed too.
+            || self.covered_for_keys(ui.ctx())
+            || !crate::ui::kit::focus::keys_reach(ui)
+            // A selected table cell starts editing with what is typed.
+            || crate::ui::table_cell_selected(ui.ctx())
+        {
+            return false;
+        }
+        let typed = ui.input_mut(|input| {
+            let modifiers = input.modifiers;
+            chart_typing::take(&mut input.events, modifiers)
+        });
+        match typed {
+            Some(Typed::Interval(seed)) if self.can_pick_timeframe() => {
+                self.interval_jump = Some(IntervalJump::new(seed, self.id));
+            }
+            Some(Typed::Symbol(seed)) => {
+                self.symbol_picker.open_typed(&seed);
+                return true;
+            }
+            Some(Typed::Interval(_)) | None => {}
+        }
+        false
     }
 }

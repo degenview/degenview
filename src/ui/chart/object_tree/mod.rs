@@ -775,11 +775,12 @@ enum Btn {
     Delete,
     Lock,
     Show,
+    Settings,
 }
 
 /// A row's buttons, in slot order: everything but the symbol can be deleted, only drawings and
 /// their groups lock, and whatever can be hidden has an eye. A locked drawing keeps its (greyed) delete so locking
-/// moves nothing.
+/// moves nothing. Settings is last so it never shifts the Delete / Lock / Show slots.
 fn row_buttons(row: &Row) -> Vec<Btn> {
     let mut buttons = Vec::new();
     if matches!(row.key, Key::Heading(_)) {
@@ -794,6 +795,16 @@ fn row_buttons(row: &Row) -> Vec<Btn> {
     if row.shown.is_some() {
         buttons.push(Btn::Show);
     }
+    // What the row's menu offers Settings… for: indicators, compared markets and drawings.
+    // Groups and the symbol have none, and a drawing from a newer version (no tool) can only be
+    // deleted, not configured.
+    if matches!(
+        row.key,
+        Key::Indicator(_) | Key::Overlay(_) | Key::Drawing(_)
+    ) && readable(row)
+    {
+        buttons.push(Btn::Settings);
+    }
     buttons
 }
 
@@ -801,6 +812,7 @@ fn row_buttons(row: &Row) -> Vec<Btn> {
 fn shows_at_rest(row: &Row, button: Btn) -> bool {
     match button {
         Btn::Delete => false,
+        Btn::Settings => false,
         Btn::Lock => row.locked == Some(true),
         Btn::Show => row.shown == Some(false),
     }
@@ -981,6 +993,16 @@ fn row_ui(
                 (Icon::EyeSlash, tr!("Show"), theme::text_secondary(), true)
             }
             Btn::Show => (Icon::Eye, tr!("Hide"), theme::text_secondary(), true),
+            Btn::Settings => (
+                Icon::Sliders,
+                tr!("Settings"),
+                if settings_open(row) {
+                    theme::text_secondary()
+                } else {
+                    theme::text_tertiary()
+                },
+                settings_open(row),
+            ),
         };
         let sense = if enabled {
             Sense::click()
@@ -1010,6 +1032,7 @@ fn row_ui(
                     TreeAction::SetShown(row.members.clone(), row.shown == Some(false))
                 }
                 (Btn::Show, key) => TreeAction::ToggleShown(key),
+                (Btn::Settings, key) => TreeAction::Settings(key),
             });
         }
     }
@@ -1251,7 +1274,7 @@ impl Entry {
 /// The menu of a row, in groups with a divider between them.
 fn menu_entries(row: &Row, view: &View) -> Vec<Vec<Entry>> {
     let settings = |key| Entry {
-        enabled: row.locked != Some(true) && readable(row),
+        enabled: settings_open(row),
         ..Entry::new(Icon::Sliders, tr!("Settings…"), TreeAction::Settings(key))
     };
     let delete = |action, enabled| Entry {
@@ -1425,6 +1448,11 @@ fn row_menu(
     if rename {
         start_renaming(state, row);
     }
+}
+
+/// Whether a row's settings can be opened: a locked drawing's cannot until it is unlocked.
+fn settings_open(row: &Row) -> bool {
+    row.locked != Some(true) && readable(row)
 }
 
 /// Whether a row can be changed: a drawing from a newer version (it has no tool) can only be deleted.

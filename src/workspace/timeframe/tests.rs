@@ -566,7 +566,9 @@ fn type_on_chart(workspace: &mut ChartWorkspace, ctx: &egui::Context, events: Ve
         events,
         ..Default::default()
     };
-    let mut output = ctx.run_ui(input, |ui| workspace.open_interval_jump_on_typing(ui));
+    let mut output = ctx.run_ui(input, |ui| {
+        workspace.open_on_typing(ui);
+    });
     output.textures_delta.clear();
 }
 
@@ -615,7 +617,7 @@ fn use_interval_box(
         ..Default::default()
     };
     let mut output = ctx.run_ui(input, |ui| {
-        workspace.open_interval_jump_on_typing(ui);
+        workspace.open_on_typing(ui);
         workspace.show_interval_jump(ctx);
     });
     output.textures_delta.clear();

@@ -1,6 +1,1138 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.64",
+      "date": "2026-12-31",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "News beside your charts: headlines for the symbol, your watchlist or the whole market, with a bolt on the chart when a story is new.",
+            "de": "Nachrichten neben deinen Charts: Meldungen zum Symbol, zu deiner Watchlist oder zum ganzen Markt, mit einem Blitz im Chart, wenn es etwas Neues gibt.",
+            "es": "Noticias junto a tus gráficos: titulares del símbolo, de tu lista de seguimiento o de todo el mercado, con un rayo en el gráfico cuando hay una noticia nueva.",
+            "hi": "आपके चार्ट के साथ समाचार: सिंबल, आपकी वॉचलिस्ट या पूरे बाज़ार की सुर्खियाँ, और नई खबर होने पर चार्ट पर बिजली का निशान।",
+            "pl": "Wiadomości obok wykresów: nagłówki dla symbolu, listy obserwowanych lub całego rynku, z błyskawicą na wykresie, gdy pojawia się coś nowego.",
+            "ru": "Новости рядом с графиками: заголовки по символу, вашему списку наблюдения или всему рынку и молния на графике, когда появляется свежая новость.",
+            "zh": "图表旁的新闻：当前标的、自选列表或整个市场的头条，有新消息时图表上会显示闪电。",
+            "zh-Hant": "圖表旁的新聞：目前標的、自選清單或整個市場的頭條，有新消息時圖表上會顯示閃電。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 8,
+          "text": {
+            "en": "DegenView starts again on older versions of Windows, instead of stopping with \"Entry Point Not Found\".",
+            "de": "DegenView startet auf älteren Windows-Versionen wieder, statt mit „Einsprungpunkt nicht gefunden“ abzubrechen.",
+            "es": "DegenView vuelve a iniciarse en versiones antiguas de Windows, en lugar de detenerse con «No se encuentra el punto de entrada».",
+            "hi": "DegenView पुराने Windows संस्करणों पर फिर से चालू होता है, “Entry Point Not Found” के साथ रुकता नहीं।",
+            "pl": "DegenView znów uruchamia się na starszych wersjach Windows, zamiast kończyć się błędem „Nie można odnaleźć punktu wejścia”.",
+            "ru": "DegenView снова запускается в старых версиях Windows и больше не останавливается с ошибкой «Точка входа не найдена».",
+            "zh": "DegenView 在较旧的 Windows 版本上可以重新启动，不再因“无法找到入口”错误而停止。",
+            "zh-Hant": "DegenView 在較舊的 Windows 版本上可以重新啟動，不再因「找不到進入點」錯誤而停止。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "Indicators and Pine scripts are back on the chart, with their settings, when you return to a market from a prediction market, the Fear & Greed index or another CoinMarketCap gauge.",
+            "de": "Indikatoren und Pine-Skripte sind mitsamt ihren Einstellungen wieder auf dem Chart, wenn du von einem Prognosemarkt, dem Fear-and-Greed-Index oder einer anderen CoinMarketCap-Anzeige zu einem Markt zurückkehrst.",
+            "es": "Los indicadores y los scripts de Pine están de nuevo en el gráfico, con sus ajustes, cuando vuelves a un mercado desde un mercado de predicción, el índice Fear & Greed u otro medidor de CoinMarketCap.",
+            "hi": "प्रेडिक्शन मार्केट, फ़ियर एंड ग्रीड इंडेक्स या CoinMarketCap के किसी दूसरे गेज से बाज़ार पर लौटने पर इंडिकेटर और Pine स्क्रिप्ट अपनी सेटिंग के साथ चार्ट पर वापस आ जाते हैं।",
+            "pl": "Wskaźniki i skrypty Pine wracają na wykres razem z ustawieniami, gdy przechodzisz z rynku prognoz, indeksu Fear & Greed lub innego wskaźnika CoinMarketCap z powrotem do rynku.",
+            "ru": "Индикаторы и скрипты Pine возвращаются на график вместе с настройками, когда вы переходите с рынка предсказаний, индекса страха и жадности или другого показателя CoinMarketCap обратно к рынку.",
+            "zh": "从预测市场、恐惧与贪婪指数或其他 CoinMarketCap 仪表返回某个市场时，指标和 Pine 脚本会连同设置一起回到图表上。",
+            "zh-Hant": "從預測市場、恐懼與貪婪指數或其他 CoinMarketCap 儀表返回某個市場時，指標和 Pine 腳本會連同設定一起回到圖表上。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Crypto market cap charts (TOTAL, TOTAL2, TOTAL3, BTC.D and the rest) now load older candles as you scroll back, instead of stopping after the first 500.",
+            "de": "Charts zur Krypto-Marktkapitalisierung (TOTAL, TOTAL2, TOTAL3, BTC.D und die übrigen) laden beim Zurückscrollen jetzt ältere Kerzen, statt nach den ersten 500 aufzuhören.",
+            "es": "Los gráficos de capitalización del mercado cripto (TOTAL, TOTAL2, TOTAL3, BTC.D y los demás) ahora cargan velas más antiguas al desplazarse hacia atrás, en lugar de detenerse tras las primeras 500.",
+            "ru": "Графики капитализации крипторынка (TOTAL, TOTAL2, TOTAL3, BTC.D и другие) теперь подгружают старые свечи при прокрутке назад, а не обрываются после первых 500.",
+            "zh": "加密货币市值图表（TOTAL、TOTAL2、TOTAL3、BTC.D 等）现在向后滚动时会加载更早的 K 线，不再停在前 500 根。",
+            "hi": "क्रिप्टो मार्केट कैप चार्ट (TOTAL, TOTAL2, TOTAL3, BTC.D और बाकी) अब पीछे स्क्रॉल करने पर पुरानी कैंडल लोड करते हैं, पहली 500 के बाद रुकते नहीं।",
+            "pl": "Wykresy kapitalizacji rynku krypto (TOTAL, TOTAL2, TOTAL3, BTC.D i pozostałe) przy przewijaniu wstecz wczytują teraz starsze świece, zamiast kończyć się po pierwszych 500.",
+            "zh-Hant": "加密貨幣市值圖表（TOTAL、TOTAL2、TOTAL3、BTC.D 等）現在向後捲動時會載入更早的 K 線，不再停在前 500 根。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Hold Ctrl (⌘ on a Mac) and drag over empty chart to select every drawing the box touches, then move or delete them together.",
+            "de": "Mit gedrückter Strg-Taste (⌘ auf dem Mac) auf leerem Chart ziehen, um alle Zeichnungen auszuwählen, die der Rahmen berührt, und sie dann gemeinsam zu verschieben oder zu löschen.",
+            "es": "Mantén Ctrl (⌘ en un Mac) y arrastra sobre una zona vacía del gráfico para seleccionar todos los dibujos que toque el recuadro, y después muévelos o bórralos juntos.",
+            "hi": "Ctrl (Mac पर ⌘) दबाए रखकर खाली चार्ट पर ड्रैग करें, ताकि बॉक्स को छूने वाली सभी ड्रॉइंग चुनी जाएँ, फिर उन्हें एक साथ खिसकाएँ या हटाएँ।",
+            "pl": "Przytrzymaj Ctrl (⌘ na Macu) i przeciągnij po pustym miejscu wykresu, aby zaznaczyć wszystkie rysunki, których dotyka ramka, a potem przesunąć je lub usunąć razem.",
+            "ru": "Удерживая Ctrl (⌘ на Mac), протяните рамку по пустому месту графика, чтобы выделить все рисунки, которых она касается, и затем переместить или удалить их вместе.",
+            "zh": "按住 Ctrl（Mac 上为 ⌘）在图表空白处拖动，即可选中方框碰到的所有绘图，然后一起移动或删除。",
+            "zh-Hant": "按住 Ctrl（Mac 上為 ⌘）在圖表空白處拖曳，即可選取方框碰到的所有繪圖，然後一起移動或刪除。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 6,
+          "text": {
+            "en": "Yahoo Finance futures and currency pairs: the daily chart keeps the day that just finished after the evening session opens, and the new session gets a candle of its own.",
+            "de": "Yahoo-Finance-Futures und Währungspaare: Der Tages-Chart behält den gerade beendeten Tag, nachdem die Abendsitzung begonnen hat, und die neue Sitzung bekommt eine eigene Kerze.",
+            "es": "Futuros y pares de divisas de Yahoo Finance: el gráfico diario conserva el día que acaba de terminar cuando abre la sesión nocturna, y la nueva sesión tiene su propia vela.",
+            "hi": "Yahoo Finance के फ़्यूचर्स और करेंसी पेयर: शाम का सत्र खुलने के बाद दैनिक चार्ट अभी पूरा हुआ दिन बनाए रखता है, और नए सत्र को अपनी अलग कैंडल मिलती है।",
+            "pl": "Kontrakty terminowe i pary walutowe z Yahoo Finance: wykres dzienny zachowuje właśnie zakończony dzień po otwarciu sesji wieczornej, a nowa sesja dostaje własną świecę.",
+            "ru": "Фьючерсы и валютные пары Yahoo Finance: после открытия вечерней сессии дневной график сохраняет только что закончившийся день, а новая сессия получает свою свечу.",
+            "zh": "Yahoo Finance 的期货和货币对：晚间时段开盘后，日线图会保留刚结束的那一天，新时段则有自己的 K 线。",
+            "zh-Hant": "Yahoo Finance 的期貨和貨幣對：晚間時段開盤後，日線圖會保留剛結束的那一天，新時段則有自己的 K 線。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "With several drawings selected, the toolbar above them changes their colour, line width and line style all at once.",
+            "de": "Sind mehrere Zeichnungen ausgewählt, ändert die Leiste darüber Farbe, Linienstärke und Linienstil aller auf einmal.",
+            "es": "Con varios dibujos seleccionados, la barra que aparece encima cambia a la vez su color, grosor y estilo de línea.",
+            "hi": "कई ड्रॉइंग चुनी होने पर उनके ऊपर की टूलबार से सबका रंग, रेखा की मोटाई और रेखा की शैली एक साथ बदलती है।",
+            "pl": "Gdy zaznaczonych jest kilka rysunków, pasek nad nimi zmienia kolor, grubość i styl linii wszystkich naraz.",
+            "ru": "Когда выделено несколько рисунков, панель над ними меняет цвет, толщину и стиль линий сразу у всех.",
+            "zh": "选中多个绘图时，上方的工具栏可一次更改它们的颜色、线宽和线型。",
+            "zh-Hant": "選取多個繪圖時，上方的工具列可一次變更它們的顏色、線寬和線型。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The floating toolbar of a selected drawing has a Templates button: apply one of the tool's saved templates, save the drawing's look as a new one, or reset it to the default style.",
+            "de": "Die schwebende Leiste einer ausgewählten Zeichnung hat eine Schaltfläche für Vorlagen: eine gespeicherte Vorlage des Werkzeugs anwenden, das Aussehen der Zeichnung als neue speichern oder auf den Standardstil zurücksetzen.",
+            "es": "La barra flotante de un dibujo seleccionado tiene un botón Plantillas: aplica una plantilla guardada de la herramienta, guarda el aspecto del dibujo como una nueva o restablece el estilo predeterminado.",
+            "hi": "चुने गए ड्रॉइंग की तैरती पट्टी में टेम्पलेट बटन है: टूल का सहेजा गया टेम्पलेट लागू करें, ड्रॉइंग के रूप को नए टेम्पलेट के रूप में सहेजें या डिफ़ॉल्ट स्टाइल पर लौटें।",
+            "pl": "Pływający pasek zaznaczonego rysunku ma przycisk Szablony: można zastosować zapisany szablon narzędzia, zapisać wygląd rysunku jako nowy lub przywrócić styl domyślny.",
+            "ru": "На плавающей панели выбранного рисунка появилась кнопка «Шаблоны»: можно применить сохранённый шаблон инструмента, сохранить вид рисунка как новый или вернуть стиль по умолчанию.",
+            "zh": "选中绘图的浮动工具栏新增“模板”按钮：可应用该工具已保存的模板、将绘图外观另存为新模板，或恢复默认样式。",
+            "zh-Hant": "選取繪圖的浮動工具列新增「範本」按鈕：可套用該工具已儲存的範本、將繪圖外觀另存為新範本，或恢復預設樣式。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Picking a replay start after scrolling back now keeps the chart where you picked, instead of jumping far into the past.",
+            "de": "Wird nach dem Zurückscrollen ein Startpunkt für die Wiedergabe gewählt, bleibt das Diagramm jetzt an dieser Stelle, statt weit in die Vergangenheit zu springen.",
+            "es": "Al elegir el inicio de la repetición después de desplazarse hacia atrás, el gráfico se queda donde se eligió en lugar de saltar muy atrás en el tiempo.",
+            "hi": "पीछे स्क्रॉल करने के बाद रीप्ले का आरंभ चुनने पर चार्ट अब वहीं रहता है जहाँ आपने चुना, बहुत पीछे अतीत में नहीं कूदता।",
+            "pl": "Po wybraniu początku odtwarzania w przewiniętym wstecz wykresie widok zostaje w tym miejscu, zamiast przeskakiwać daleko w przeszłość.",
+            "ru": "Если выбрать начало воспроизведения после прокрутки назад, график теперь остаётся на этом месте, а не перескакивает далеко в прошлое.",
+            "zh": "向后滚动后选择回放起点时，图表现在停留在所选位置，不再跳到很久以前。",
+            "zh-Hant": "向後捲動後選擇重播起點時，圖表現在停留在所選位置，不再跳到很久以前。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "Yahoo Finance futures: today's daily candle no longer drops to zero when Yahoo sends only a last price for the day.",
+            "de": "Yahoo-Finance-Futures: Die heutige Tageskerze fällt nicht mehr auf null, wenn Yahoo für den Tag nur einen letzten Kurs sendet.",
+            "es": "Futuros de Yahoo Finance: la vela diaria de hoy ya no cae a cero cuando Yahoo solo envía un último precio para el día.",
+            "hi": "Yahoo Finance के फ़्यूचर्स: जब Yahoo दिन के लिए केवल आख़िरी भाव भेजता है, तो आज की दैनिक कैंडल अब शून्य तक नहीं गिरती।",
+            "pl": "Kontrakty terminowe z Yahoo Finance: dzisiejsza świeca dzienna nie spada już do zera, gdy Yahoo przesyła dla tego dnia tylko ostatnią cenę.",
+            "ru": "Фьючерсы Yahoo Finance: сегодняшняя дневная свеча больше не падает до нуля, когда Yahoo присылает за день только последнюю цену.",
+            "zh": "Yahoo Finance 期货：当 Yahoo 只发送当天的最新价时，今天的日 K 线不再跌到零。",
+            "zh-Hant": "Yahoo Finance 期貨：當 Yahoo 只傳送當天的最新價時，今天的日 K 線不再跌到零。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "The Alerts window now keeps its prices and statuses up to date by itself: a new script alert no longer stays on “Loading market data…” until you move the mouse over the window.",
+            "de": "Das Alarmfenster hält seine Preise und Status jetzt selbst aktuell: Ein neuer Skript-Alarm bleibt nicht mehr bei „Marktdaten werden geladen …“ stehen, bis man die Maus über das Fenster bewegt.",
+            "es": "La ventana Alertas ahora mantiene al día por sí sola sus precios y estados: una alerta de script nueva ya no se queda en «Cargando datos de mercado…» hasta que se mueve el ratón sobre la ventana.",
+            "hi": "अलर्ट विंडो अब अपनी कीमतें और स्थितियाँ खुद ताज़ा रखती है: नया स्क्रिप्ट अलर्ट अब विंडो पर माउस ले जाने तक “मार्केट डेटा लोड हो रहा है…” पर अटका नहीं रहता।",
+            "pl": "Okno Alarmy samo aktualizuje teraz ceny i stany: nowy alert skryptu nie pokazuje już „Ładowanie danych rynkowych…”, dopóki nie przesunie się myszy nad oknem.",
+            "ru": "Окно «Оповещения» теперь само обновляет цены и состояния: новое оповещение скрипта больше не остаётся на «Загрузка рыночных данных…», пока не проведёшь мышью над окном.",
+            "zh": "“提醒”窗口现在会自动更新价格和状态：新建的脚本提醒不再一直停在“正在加载市场数据…”，直到鼠标移到窗口上才更新。",
+            "zh-Hant": "「提醒」視窗現在會自動更新價格和狀態：新建立的腳本提醒不再一直停在「正在載入市場資料…」，直到滑鼠移到視窗上才更新。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "TOTAL2 and the other crypto market caps before mid-2017 now follow TradingView's values.",
+            "de": "TOTAL2 und die anderen Krypto-Marktkapitalisierungen folgen vor Mitte 2017 jetzt den Werten von TradingView.",
+            "es": "TOTAL2 y las demás capitalizaciones del mercado cripto anteriores a mediados de 2017 ahora siguen los valores de TradingView.",
+            "hi": "2017 के मध्य से पहले के TOTAL2 और अन्य क्रिप्टो मार्केट कैप अब TradingView के मानों के अनुरूप हैं।",
+            "pl": "TOTAL2 i pozostałe kapitalizacje rynku kryptowalut sprzed połowy 2017 roku są teraz zgodne z wartościami TradingView.",
+            "ru": "TOTAL2 и другие капитализации крипторынка до середины 2017 года теперь соответствуют значениям TradingView.",
+            "zh": "2017 年年中之前的 TOTAL2 及其他加密货币总市值现在与 TradingView 的数值一致。",
+            "zh-Hant": "2017 年年中之前的 TOTAL2 及其他加密貨幣總市值現在與 TradingView 的數值一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "A chart tab in the background loads its candles when a linked tab or an AI assistant changes its market or timeframe, not only once you open it.",
+            "de": "Ein Chart-Tab im Hintergrund lädt seine Kerzen, sobald ein verknüpfter Tab oder ein KI-Assistent seinen Markt oder Zeitrahmen ändert, und nicht erst, wenn du ihn öffnest.",
+            "es": "Una pestaña de gráfico en segundo plano carga sus velas cuando una pestaña vinculada o un asistente de IA cambia su mercado o su intervalo, y no solo al abrirla.",
+            "hi": "बैकग्राउंड में मौजूद चार्ट टैब अपनी कैंडल तभी लोड कर लेता है जब कोई लिंक किया हुआ टैब या AI सहायक उसका बाज़ार या टाइमफ़्रेम बदलता है, केवल उसे खोलने पर नहीं।",
+            "pl": "Karta wykresu w tle wczytuje świece, gdy powiązana karta lub asystent AI zmieni jej rynek albo interwał, a nie dopiero po jej otwarciu.",
+            "ru": "Вкладка с графиком в фоне загружает свечи, как только связанная вкладка или ИИ-ассистент меняет её рынок или таймфрейм, а не только когда вы её откроете.",
+            "zh": "当关联的标签页或 AI 助手更改后台图表标签页的市场或周期时，该标签页会立即加载 K 线，而不必等到你打开它。",
+            "zh-Hant": "當連結的分頁或 AI 助理變更背景圖表分頁的市場或週期時，該分頁會立即載入 K 線，而不必等到你開啟它。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Economic releases of medium importance can be marked on charts too, in amber: switch them on under Chart settings ▸ Events.",
+            "de": "Auch Wirtschaftstermine mittlerer Wichtigkeit lassen sich im Chart markieren, in Bernstein: einschalten unter Chart-Einstellungen ▸ Ereignisse.",
+            "es": "Las publicaciones económicas de importancia media también se pueden marcar en los gráficos, en ámbar: actívalas en Ajustes del gráfico ▸ Eventos.",
+            "hi": "मध्यम महत्व की आर्थिक घोषणाएँ भी अब चार्ट पर एम्बर रंग में दिखाई जा सकती हैं: चार्ट सेटिंग ▸ इवेंट में चालू करें।",
+            "pl": "Na wykresach można też oznaczać publikacje gospodarcze o średnim znaczeniu, na bursztynowo: włącz je w Ustawienia wykresu ▸ Zdarzenia.",
+            "ru": "На графиках теперь можно отмечать и экономические публикации средней важности, янтарным цветом: включите их в разделе «Свойства графика ▸ События».",
+            "zh-Hant": "圖表現在也能以琥珀色標示中重要性的經濟數據公布：在「圖表設定 ▸ 事件」中開啟。",
+            "zh": "图表现在也能以琥珀色标记中重要性的经济数据公布：在“图表设置 ▸ 事件”中开启。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Settings ▸ Custom Sources has a “Read all” button that asks every source that is switched on for new data at once. It sits above the list, next to “Add a source”.",
+            "de": "Einstellungen ▸ Eigene Quellen hat die Schaltfläche „Alle lesen“, die alle eingeschalteten Quellen auf einmal nach neuen Daten fragt. Sie steht über der Liste, neben „Quelle hinzufügen“.",
+            "es": "Ajustes ▸ Fuentes propias tiene el botón “Leer todo”, que pide datos nuevos a todas las fuentes activadas a la vez. Está encima de la lista, junto a “Añadir una fuente”.",
+            "hi": "सेटिंग्स ▸ कस्टम स्रोत में “सब पढ़ें” बटन है, जो सभी चालू स्रोतों से एक साथ नया डेटा माँगता है। यह सूची के ऊपर, “स्रोत जोड़ें” के बगल में है।",
+            "pl": "Ustawienia ▸ Własne źródła mają przycisk „Odczytaj wszystko”, który prosi wszystkie włączone źródła o nowe dane naraz. Znajduje się nad listą, obok „Dodaj źródło”.",
+            "ru": "В разделе «Настройки ▸ Свои источники» появилась кнопка «Прочитать все»: она запрашивает новые данные сразу у всех включённых источников. Кнопка находится над списком, рядом с «Добавить источник».",
+            "zh": "设置 ▸ 自定义数据源新增“全部读取”按钮，可一次向所有已启用的数据源获取新数据。按钮位于列表上方，在“添加数据源”旁边。",
+            "zh-Hant": "設定 ▸ 自訂資料來源新增「全部讀取」按鈕，可一次向所有已啟用的資料來源取得新資料。按鈕位於清單上方，在「新增資料來源」旁邊。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "USD/JPY, USD/CHF and USD/CAD charts no longer fail now and then as an unknown symbol.",
+            "de": "Charts von USD/JPY, USD/CHF und USD/CAD schlagen nicht mehr gelegentlich als unbekanntes Symbol fehl.",
+            "es": "Los gráficos de USD/JPY, USD/CHF y USD/CAD ya no fallan de vez en cuando como símbolo desconocido.",
+            "hi": "USD/JPY, USD/CHF और USD/CAD के चार्ट अब कभी-कभी अज्ञात प्रतीक बताकर विफल नहीं होते।",
+            "pl": "Wykresy USD/JPY, USD/CHF i USD/CAD nie zawodzą już czasami jako nieznany symbol.",
+            "ru": "Графики USD/JPY, USD/CHF и USD/CAD больше не перестают иногда загружаться с ошибкой о неизвестном символе.",
+            "zh": "USD/JPY、USD/CHF 和 USD/CAD 图表不再偶尔因“未知代码”而加载失败。",
+            "zh-Hant": "USD/JPY、USD/CHF 和 USD/CAD 圖表不再偶爾因「未知代號」而載入失敗。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "Yahoo Finance futures no longer miss candles or volume when only a few days of them are loaded.",
+            "de": "Futures von Yahoo Finance fehlen keine Kerzen und kein Volumen mehr, wenn nur wenige Tage davon geladen werden.",
+            "es": "A los futuros de Yahoo Finance ya no les faltan velas ni volumen cuando solo se cargan unos pocos días.",
+            "hi": "Yahoo Finance के फ़्यूचर्स में अब केवल कुछ दिन लोड होने पर कैंडल या वॉल्यूम गायब नहीं होते।",
+            "pl": "Kontraktom futures z Yahoo Finance nie brakuje już świec ani wolumenu, gdy wczytywanych jest tylko kilka dni.",
+            "ru": "У фьючерсов Yahoo Finance больше не пропадают свечи и объём, когда загружается всего несколько дней.",
+            "zh": "仅加载几天数据时，Yahoo Finance 期货不再缺少K线或成交量。",
+            "zh-Hant": "僅載入幾天資料時，Yahoo Finance 期貨不再缺少K線或成交量。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Settings ▸ Notifications and Settings ▸ MCP Server now update by themselves: new assistant activity and the alert service’s status no longer wait for the mouse to move over the window.",
+            "de": "Einstellungen ▸ Mitteilungen und Einstellungen ▸ MCP-Server aktualisieren sich jetzt von selbst: Neue Assistentenaktivität und der Status des Alarmdienstes warten nicht mehr darauf, dass sich die Maus über das Fenster bewegt.",
+            "es": "Ajustes ▸ Notificaciones y Ajustes ▸ Servidor MCP ahora se actualizan solos: la actividad nueva de los asistentes y el estado del servicio de alertas ya no esperan a que el ratón se mueva sobre la ventana.",
+            "hi": "सेटिंग ▸ सूचनाएँ और सेटिंग ▸ MCP सर्वर अब अपने-आप ताज़ा होते हैं: सहायक की नई गतिविधि और अलर्ट सेवा की स्थिति अब विंडो पर माउस ले जाने का इंतज़ार नहीं करतीं।",
+            "pl": "Ustawienia ▸ Powiadomienia i Ustawienia ▸ Serwer MCP odświeżają się teraz same: nowa aktywność asystentów i stan usługi alarmów nie czekają już na ruch myszy nad oknem.",
+            "ru": "Настройки ▸ Уведомления и Настройки ▸ MCP Server теперь обновляются сами: новые действия ассистентов и состояние службы оповещений больше не ждут, пока мышь пройдёт над окном.",
+            "zh": "“设置 ▸ 通知”和“设置 ▸ MCP 服务器”现在会自动更新：助手的新活动和提醒服务的状态不再等鼠标移到窗口上才刷新。",
+            "zh-Hant": "「設定 ▸ 通知」和「設定 ▸ MCP 伺服器」現在會自動更新：助理的新活動和提醒服務的狀態不再等滑鼠移到視窗上才重新整理。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "The bold prices and dates on a chart's axes are sharp on standard-resolution screens, where they looked smeared.",
+            "de": "Die fetten Preise und Daten an den Achsen eines Charts sind auf Bildschirmen mit Standardauflösung scharf; dort wirkten sie verschmiert.",
+            "es": "Los precios y las fechas en negrita de los ejes de un gráfico se ven nítidos en pantallas de resolución estándar, donde parecían emborronados.",
+            "hi": "चार्ट के अक्षों पर मोटे अक्षरों में लिखी कीमतें और तारीखें अब सामान्य रिज़ॉल्यूशन वाली स्क्रीन पर साफ़ दिखती हैं, जहाँ वे धुंधली लगती थीं।",
+            "pl": "Pogrubione ceny i daty na osiach wykresu są ostre na ekranach o standardowej rozdzielczości, gdzie wyglądały na rozmazane.",
+            "ru": "Полужирные цены и даты на осях графика теперь чёткие на экранах с обычным разрешением, где они выглядели размытыми.",
+            "zh": "在标准分辨率的屏幕上，图表坐标轴上的粗体价格和日期现在清晰显示，不再模糊。",
+            "zh-Hant": "在標準解析度的螢幕上，圖表座標軸上的粗體價格和日期現在清晰顯示，不再模糊。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Removing an indicator pane while a drawing on it was half placed no longer stops the chart from answering the drawing tools.",
+            "de": "Wird ein Indikatorbereich entfernt, während darauf eine Zeichnung erst halb gesetzt ist, reagiert der Chart weiterhin auf die Zeichenwerkzeuge.",
+            "es": "Quitar el panel de un indicador con un dibujo a medio colocar en él ya no hace que el gráfico deje de responder a las herramientas de dibujo.",
+            "hi": "इंडिकेटर पेन पर आधी बनी ड्रॉइंग के रहते उस पेन को हटाने पर अब चार्ट ड्रॉइंग टूल पर प्रतिक्रिया देना बंद नहीं करता।",
+            "pl": "Usunięcie panelu wskaźnika z niedokończonym rysunkiem nie sprawia już, że wykres przestaje reagować na narzędzia rysowania.",
+            "ru": "Удаление панели индикатора, пока на ней не дорисован рисунок, больше не приводит к тому, что график перестаёт реагировать на инструменты рисования.",
+            "zh": "在指标窗格上的绘图尚未画完时移除该窗格，图表不会再对绘图工具失去响应。",
+            "zh-Hant": "在指標窗格上的繪圖尚未畫完時移除該窗格，圖表不會再對繪圖工具失去回應。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "\"Reset to the default style\" on a drawing now gives it the tool's built-in look. Before, it often changed nothing.",
+            "de": "„Auf den Standardstil zurücksetzen“ gibt einer Zeichnung jetzt das eingebaute Aussehen des Werkzeugs. Vorher änderte sich oft nichts.",
+            "es": "«Restablecer el estilo predeterminado» ahora da al dibujo el aspecto original de la herramienta. Antes a menudo no cambiaba nada.",
+            "hi": "ड्रॉइंग पर डिफ़ॉल्ट स्टाइल पर लौटने से अब टूल का मूल रूप लागू होता है। पहले अक्सर कुछ नहीं बदलता था।",
+            "pl": "Przywracanie domyślnego stylu rysunku nadaje mu teraz wbudowany wygląd narzędzia. Wcześniej często nic się nie zmieniało.",
+            "ru": "Сброс к стилю по умолчанию теперь возвращает рисунку встроенный вид инструмента. Раньше часто ничего не менялось.",
+            "zh": "绘图的“恢复默认样式”现在会应用工具的内置外观。此前经常没有任何变化。",
+            "zh-Hant": "繪圖的「恢復預設樣式」現在會套用工具的內建外觀。先前經常沒有任何變化。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Holding Return no longer confirms a question the moment it opens.",
+            "de": "Wird die Eingabetaste gehalten, bestätigt sie nicht mehr sofort die Frage, die gerade erscheint.",
+            "es": "Mantener pulsada la tecla Retorno ya no confirma una pregunta en cuanto aparece.",
+            "hi": "Return दबाए रखने से अब कोई सवाल खुलते ही उसकी पुष्टि नहीं होती।",
+            "pl": "Przytrzymanie klawisza Return nie zatwierdza już pytania w chwili, gdy się pojawia.",
+            "ru": "Удержание клавиши Return больше не подтверждает вопрос, как только он появляется.",
+            "zh": "按住 Return 键不会再在提示框刚出现时就直接确认。",
+            "zh-Hant": "按住 Return 鍵不會再在提示框剛出現時就直接確認。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "In the live order dialogs, long names and amounts no longer run into each other: the name wraps and the amount stays clear of it.",
+            "de": "In den Dialogen für Live-Orders laufen lange Bezeichnungen und Beträge nicht mehr ineinander: Die Bezeichnung wird umbrochen und der Betrag bleibt frei lesbar.",
+            "es": "En los cuadros de diálogo de órdenes reales, los nombres y las cifras largos ya no se superponen: el nombre pasa a la línea siguiente y la cifra queda despejada.",
+            "hi": "लाइव ऑर्डर के डायलॉग में लंबे नाम और रकम अब एक-दूसरे पर नहीं चढ़ते: नाम अगली पंक्ति में चला जाता है और रकम साफ़ पढ़ी जाती है।",
+            "pl": "W oknach zleceń na żywo długie nazwy i kwoty nie nachodzą już na siebie: nazwa zawija się, a kwota pozostaje czytelna.",
+            "ru": "В окнах реальных ордеров длинные названия и суммы больше не наезжают друг на друга: название переносится, а сумма остаётся читаемой.",
+            "zh": "实盘订单对话框中，较长的名称和金额不再相互重叠：名称换行，金额清晰可见。",
+            "zh-Hant": "實盤委託單對話框中，較長的名稱和金額不再互相重疊：名稱換行，金額清楚可見。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "The object tree has a Settings button on the rows of indicators, compared markets and drawings, and Settings for a script or a compared market now opens its own settings.",
+            "de": "Der Objektbaum hat in den Zeilen von Indikatoren, Vergleichsmärkten und Zeichnungen eine Schaltfläche für die Einstellungen, und bei einem Skript oder Vergleichsmarkt öffnen sich nun direkt dessen eigene Einstellungen.",
+            "es": "El árbol de objetos tiene un botón de ajustes en las filas de indicadores, mercados comparados y dibujos, y los ajustes de un script o de un mercado comparado abren ahora los suyos propios.",
+            "hi": "ऑब्जेक्ट ट्री में इंडिकेटर, तुलना किए गए बाज़ार और ड्रॉइंग की पंक्तियों पर सेटिंग बटन है, और किसी स्क्रिप्ट या तुलना किए गए बाज़ार की सेटिंग अब सीधे उसी की सेटिंग खोलती है।",
+            "pl": "Drzewo obiektów ma przycisk ustawień w wierszach wskaźników, porównywanych rynków i rysunków, a ustawienia skryptu lub porównywanego rynku otwierają teraz jego własne ustawienia.",
+            "ru": "В дереве объектов у строк индикаторов, сравниваемых рынков и рисунков появилась кнопка настроек, а настройки скрипта или сравниваемого рынка теперь открывают именно его настройки.",
+            "zh": "对象树中指标、对比市场和绘图的行上新增了设置按钮；脚本或对比市场的设置现在直接打开它自己的设置。",
+            "zh-Hant": "物件樹中指標、比較市場和繪圖的列上新增了設定按鈕；腳本或比較市場的設定現在直接開啟它自己的設定。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Cleared Pine logs no longer come back when you switch the timeframe or market.",
+            "de": "Gelöschte Pine-Logs kommen beim Wechsel des Zeitrahmens oder Markts nicht mehr zurück.",
+            "es": "Los registros de Pine borrados ya no vuelven al cambiar de temporalidad o de mercado.",
+            "hi": "साफ़ किए गए Pine लॉग अब टाइमफ़्रेम या बाज़ार बदलने पर वापस नहीं आते।",
+            "pl": "Wyczyszczone logi Pine nie wracają już po zmianie interwału ani rynku.",
+            "ru": "Очищенные журналы Pine больше не возвращаются при смене таймфрейма или рынка.",
+            "zh": "切换时间周期或市场后，已清除的 Pine 日志不再重新出现。",
+            "zh-Hant": "切換時間週期或市場後，已清除的 Pine 日誌不再重新出現。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Saving a chart template under a name you already use now offers to replace it.",
+            "de": "Wird eine Chart-Vorlage unter einem vorhandenen Namen gespeichert, fragt DegenView jetzt, ob sie ersetzt werden soll.",
+            "es": "Al guardar una plantilla de gráfico con un nombre que ya existe, ahora se ofrece sustituirla.",
+            "hi": "पहले से मौजूद नाम से चार्ट टेम्पलेट सहेजने पर अब उसे बदलने का विकल्प मिलता है।",
+            "pl": "Zapisując szablon wykresu pod istniejącą nazwą, można go teraz zastąpić.",
+            "ru": "При сохранении шаблона графика под уже занятым именем теперь предлагается заменить его.",
+            "zh": "以已有名称保存图表模板时，现在会询问是否替换。",
+            "zh-Hant": "以現有名稱儲存圖表範本時，現在會詢問是否取代。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Undoing a drawing's style change no longer leaves the undone style on the next new drawing of that tool.",
+            "de": "Wird eine Stiländerung an einer Zeichnung rückgängig gemacht, erhält die nächste neue Zeichnung desselben Werkzeugs nicht mehr den verworfenen Stil.",
+            "es": "Al deshacer un cambio de estilo en un dibujo, el siguiente dibujo de esa herramienta ya no conserva el estilo deshecho.",
+            "hi": "किसी ड्रॉइंग की शैली में किया गया बदलाव पूर्ववत करने पर अब उसी टूल की अगली नई ड्रॉइंग में वह हटाई गई शैली नहीं आती।",
+            "pl": "Po cofnięciu zmiany stylu rysunku następny nowy rysunek tego narzędzia nie dostaje już cofniętego stylu.",
+            "ru": "После отмены изменения стиля рисунка следующий новый рисунок того же инструмента больше не получает отменённый стиль.",
+            "zh": "撤销绘图的样式更改后，该工具的下一个新绘图不会再沿用已撤销的样式。",
+            "zh-Hant": "復原繪圖的樣式變更後，該工具的下一個新繪圖不會再沿用已復原的樣式。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Volume profiles with many thin rows no longer show white slits and dark lines between the rows.",
+            "de": "Volumenprofile mit vielen dünnen Zeilen zeigen keine weißen Schlitze und dunklen Linien mehr zwischen den Zeilen.",
+            "es": "Los perfiles de volumen con muchas filas finas ya no muestran rendijas blancas ni líneas oscuras entre las filas.",
+            "hi": "कई पतली पंक्तियों वाली वॉल्यूम प्रोफ़ाइल में अब पंक्तियों के बीच सफ़ेद दरारें और गहरी रेखाएँ नहीं दिखतीं।",
+            "pl": "Profile wolumenu z wieloma cienkimi wierszami nie pokazują już białych szczelin ani ciemnych linii między wierszami.",
+            "ru": "В профилях объёма с множеством тонких строк больше нет белых щелей и тёмных линий между строками.",
+            "zh": "行数很多、行很细的成交量分布不再在各行之间出现白色缝隙和深色线条。",
+            "zh-Hant": "列數很多、列很細的成交量分布不再在各列之間出現白色縫隙和深色線條。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Symbol search: when nothing is found, the list names only the venues that answered, not ones without a key or whose program is not running.",
+            "de": "Symbolsuche: Wird nichts gefunden, nennt die Liste nur noch die Quellen, die geantwortet haben, nicht mehr solche ohne Schlüssel oder deren Programm nicht läuft.",
+            "es": "Búsqueda de símbolos: cuando no se encuentra nada, la lista nombra solo las fuentes que respondieron, no las que no tienen clave o cuyo programa no está en marcha.",
+            "hi": "सिंबल खोज: कुछ न मिलने पर सूची अब केवल उन्हीं स्रोतों के नाम बताती है जिन्होंने जवाब दिया, न कि वे जिनकी कुंजी नहीं है या जिनका प्रोग्राम नहीं चल रहा।",
+            "pl": "Wyszukiwanie symboli: gdy nic nie znaleziono, lista wymienia tylko źródła, które odpowiedziały, a nie te bez klucza lub z niedziałającym programem.",
+            "ru": "Поиск символов: когда ничего не найдено, называются только ответившие источники, без тех, для которых нет ключа или не запущена программа.",
+            "zh": "标的搜索：没有结果时，列表只列出已响应的数据源，不再列出未设置密钥或程序未运行的数据源。",
+            "zh-Hant": "標的搜尋：沒有結果時，清單只列出已回應的資料來源，不再列出未設定金鑰或程式未執行的資料來源。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "A theme you pick or change, or one iCloud Sync brings, shows in every open window at once, not only after you move the mouse over it.",
+            "de": "Ein Theme, das du wählst oder änderst oder das iCloud Sync bringt, erscheint sofort in jedem offenen Fenster und nicht erst, wenn du die Maus darüber bewegst.",
+            "es": "Un tema que eliges o cambias, o que llega con iCloud Sync, se ve al instante en todas las ventanas abiertas, y no solo cuando pasas el ratón por encima.",
+            "hi": "आपकी चुनी या बदली हुई, या iCloud Sync से आई थीम हर खुली विंडो में तुरंत दिखती है, केवल माउस ले जाने पर नहीं।",
+            "pl": "Motyw, który wybierzesz lub zmienisz albo który przyniesie iCloud Sync, od razu widać w każdym otwartym oknie, a nie dopiero po najechaniu myszą.",
+            "ru": "Тема, которую вы выбрали или изменили либо которую принёс iCloud Sync, сразу видна во всех открытых окнах, а не только после наведения мыши.",
+            "zh": "你选择或修改的主题，以及 iCloud Sync 带来的主题，会立即显示在每个打开的窗口中，而不必等到鼠标移到窗口上。",
+            "zh-Hant": "你選擇或修改的主題，以及 iCloud Sync 帶來的主題，會立即顯示在每個開啟的視窗中，而不必等到滑鼠移到視窗上。"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.6.0-rc.63",
+      "date": "2026-12-31",
+      "changes": [
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "Dragging a chart sideways no longer switches off \"Auto (fits data to screen)\", so prices keep fitting as you scroll and zoom. To move a chart up or down, turn Auto off first, or drag the price scale.",
+            "de": "Ein Chart seitwärts zu ziehen schaltet „Auto (Daten an Bildschirm anpassen)“ nicht mehr aus, die Preise bleiben beim Scrollen und Zoomen angepasst. Um den Chart nach oben oder unten zu verschieben, zuerst Auto ausschalten oder an der Preisskala ziehen.",
+            "es": "Arrastrar un gráfico hacia los lados ya no desactiva «Auto (ajustar datos a la pantalla)», así que los precios siguen ajustados al desplazarte y hacer zoom. Para mover el gráfico arriba o abajo, desactiva antes Auto o arrastra la escala de precios.",
+            "ru": "Перетаскивание графика в стороны больше не выключает «Авто (подгонять данные под экран)», и цены остаются подогнанными при прокрутке и масштабировании. Чтобы двигать график вверх или вниз, сначала выключите «Авто» или потяните ценовую шкалу.",
+            "zh": "左右拖动图表不再关闭“自动（数据适应屏幕）”，滚动和缩放时价格会持续适应屏幕。若要上下移动图表，请先关闭“自动”，或拖动价格刻度。",
+            "hi": "चार्ट को दाएँ-बाएँ खींचने से अब \"ऑटो (डेटा को स्क्रीन में फ़िट करें)\" बंद नहीं होता, इसलिए स्क्रॉल और ज़ूम करते समय कीमतें फ़िट रहती हैं। चार्ट को ऊपर-नीचे करने के लिए पहले ऑटो बंद करें, या प्राइस स्केल को खींचें।",
+            "pl": "Przeciąganie wykresu w bok nie wyłącza już opcji „Auto (dopasuj dane do ekranu)”, więc ceny pozostają dopasowane podczas przewijania i powiększania. Aby przesunąć wykres w górę lub w dół, najpierw wyłącz Auto albo przeciągnij skalę cen.",
+            "zh-Hant": "左右拖曳圖表不會再關閉「自動（資料適應螢幕）」，捲動和縮放時價格會持續符合螢幕。若要上下移動圖表，請先關閉「自動」，或拖曳價格刻度。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "Drawings stay on their candle when you change the timeframe: a point set on a daily candle is now on the weekly candle that holds that day, as on TradingView, not between two candles.",
+            "de": "Zeichnungen bleiben beim Wechsel des Zeitrahmens auf ihrer Kerze: Ein auf einer Tageskerze gesetzter Punkt liegt jetzt wie auf TradingView auf der Wochenkerze, die diesen Tag enthält, und nicht zwischen zwei Kerzen.",
+            "es": "Los dibujos se quedan en su vela al cambiar de temporalidad: un punto colocado en una vela diaria aparece ahora en la vela semanal que contiene ese día, como en TradingView, y no entre dos velas.",
+            "hi": "टाइमफ़्रेम बदलने पर ड्रॉइंग अपनी कैंडल पर ही रहती हैं: दैनिक कैंडल पर रखा गया बिंदु अब, TradingView की तरह, उस दिन वाली साप्ताहिक कैंडल पर दिखता है, दो कैंडल के बीच नहीं।",
+            "pl": "Rysunki pozostają na swojej świecy po zmianie interwału: punkt ustawiony na świecy dziennej jest teraz, tak jak w TradingView, na świecy tygodniowej obejmującej ten dzień, a nie między dwiema świecami.",
+            "ru": "Рисунки остаются на своей свече при смене таймфрейма: точка, поставленная на дневной свече, теперь, как и в TradingView, стоит на недельной свече, в которую входит этот день, а не между двумя свечами.",
+            "zh": "切换时间周期时，绘图会留在原来的 K 线上：在日 K 线上设置的点现在会像在 TradingView 上一样，落在包含那一天的周 K 线上，而不是两根 K 线之间。",
+            "zh-Hant": "切換時間週期時，繪圖會留在原來的 K 線上：在日 K 線上設定的點現在會像在 TradingView 上一樣，落在包含那一天的週 K 線上，而不是兩根 K 線之間。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 7,
+          "text": {
+            "en": "Import from TradingView brings drawings over again: it could find none, or miss the newest ones, after a change in how TradingView loads them.",
+            "de": "Der Import aus TradingView übernimmt wieder die Zeichnungen: Nach einer Änderung daran, wie TradingView sie lädt, fand er manchmal keine oder nicht die neuesten.",
+            "es": "La importación desde TradingView vuelve a traer los dibujos: tras un cambio en la forma en que TradingView los carga, podía no encontrar ninguno o faltar los más recientes.",
+            "ru": "Импорт из TradingView снова переносит рисунки: после изменения в том, как TradingView их загружает, он мог не найти ни одного или пропустить самые новые.",
+            "zh": "从 TradingView 导入时可以重新带入绘图：此前在 TradingView 改变加载方式后，可能一个绘图都找不到，或缺少最新的绘图。",
+            "hi": "TradingView से इंपोर्ट फिर से ड्रॉइंग ले आता है: TradingView के उन्हें लोड करने के तरीके में बदलाव के बाद हो सकता था कि एक भी न मिले या सबसे नई छूट जाएँ।",
+            "pl": "Import z TradingView znów przenosi rysunki: po zmianie sposobu, w jaki TradingView je wczytuje, mógł nie znaleźć żadnego lub pominąć najnowsze.",
+            "zh-Hant": "從 TradingView 匯入時可以重新帶入繪圖：在 TradingView 改變載入方式後，可能一個繪圖都找不到，或缺少最新的繪圖。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Go to jumps a chart to any date and time, or fits a date range on screen. Press Alt+G or use the calendar button on the chart.",
+            "de": "„Gehe zu“ springt im Chart zu einem beliebigen Datum mit Uhrzeit oder zeigt einen ganzen Zeitraum an. Alt+G oder die Kalender-Schaltfläche im Chart.",
+            "es": "«Ir a» lleva el gráfico a cualquier fecha y hora, o ajusta un intervalo de fechas en pantalla. Pulsa Alt+G o usa el botón de calendario del gráfico.",
+            "hi": "“यहाँ जाएँ” चार्ट को किसी भी तारीख और समय पर ले जाता है, या तारीखों की एक रेंज स्क्रीन पर दिखाता है। Alt+G दबाएँ या चार्ट का कैलेंडर बटन इस्तेमाल करें।",
+            "pl": "„Przejdź” przenosi wykres do dowolnej daty i godziny albo dopasowuje zakres dat do ekranu. Naciśnij Alt+G lub użyj przycisku kalendarza na wykresie.",
+            "ru": "«Перейти» переносит график к любой дате и времени или показывает выбранный период целиком. Нажмите Alt+G или кнопку с календарём на графике.",
+            "zh": "“跳转”可将图表移到任意日期和时间，或让一段日期范围占满屏幕。按 Alt+G，或使用图表上的日历按钮。",
+            "zh-Hant": "「跳至」可將圖表移到任意日期和時間，或讓一段日期範圍占滿畫面。按 Alt+G，或使用圖表上的日曆按鈕。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 6,
+          "text": {
+            "en": "Import from TradingView no longer brings back drawings you have deleted there.",
+            "de": "Der Import aus TradingView holt keine Zeichnungen mehr zurück, die du dort gelöscht hast.",
+            "es": "La importación desde TradingView ya no recupera dibujos que borraste allí.",
+            "hi": "TradingView से इंपोर्ट अब वे ड्रॉइंग वापस नहीं लाता जिन्हें आपने वहाँ हटा दिया है।",
+            "pl": "Import z TradingView nie przywraca już rysunków, które tam usunięto.",
+            "ru": "Импорт из TradingView больше не возвращает рисунки, которые вы там удалили.",
+            "zh": "从 TradingView 导入时不再带回您已在其中删除的绘图。",
+            "zh-Hant": "從 TradingView 匯入時不再帶回您已在其中刪除的繪圖。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Start typing over a chart and the symbol search opens with what you typed, ready for Return.",
+            "de": "Einfach über einem Chart lostippen: Die Symbolsuche öffnet sich mit dem Getippten, und die Eingabetaste übernimmt den Treffer.",
+            "es": "Empieza a escribir sobre un gráfico y la búsqueda de símbolos se abre con lo escrito, a falta de pulsar Intro.",
+            "hi": "चार्ट पर टाइप करना शुरू करें और सिंबल खोज आपके लिखे अक्षरों के साथ खुल जाती है, बस Return दबाना बाकी रहता है।",
+            "pl": "Zacznij pisać nad wykresem, a wyszukiwarka symboli otworzy się z wpisanym tekstem, gotowa na Return.",
+            "ru": "Начните печатать поверх графика — откроется поиск инструментов с набранным текстом, останется нажать Return.",
+            "zh": "在图表上直接开始输入，品种搜索就会带着已输入的内容打开，按回车即可。",
+            "zh-Hant": "在圖表上直接開始輸入，商品搜尋就會帶著已輸入的內容開啟，按 Return 即可。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "A watchlist can show as a heatmap: a tile for each market, coloured by how far it moved today.",
+            "de": "Eine Watchlist lässt sich als Heatmap anzeigen: eine Kachel je Markt, gefärbt danach, wie stark er sich heute bewegt hat.",
+            "es": "Una lista de seguimiento se puede ver como mapa de calor: una casilla por mercado, coloreada según cuánto se ha movido hoy.",
+            "hi": "वॉचलिस्ट को हीटमैप के रूप में देखा जा सकता है: हर बाज़ार के लिए एक टाइल, जिसका रंग बताता है कि वह आज कितना चला।",
+            "pl": "Listę obserwowanych można wyświetlić jako mapę ciepła: kafelek dla każdego rynku, pokolorowany według jego dzisiejszego ruchu.",
+            "ru": "Список наблюдения можно показать тепловой картой: плитка на каждый рынок, окрашенная по тому, насколько он изменился за сегодня.",
+            "zh": "自选列表可以显示为热力图：每个市场一个方块，颜色表示其今日涨跌幅度。",
+            "zh-Hant": "自選清單可以顯示為熱力圖：每個市場一個方塊，顏色表示其今日漲跌幅度。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "A chart can mark the highest and lowest prices in view, with a label on the price axis and a line across the chart: turn them on in the price axis' right-click menu or in the chart's canvas settings.",
+            "de": "Ein Chart kann den höchsten und den tiefsten Kurs im Sichtbereich markieren, mit einem Label an der Preisachse und einer Linie durch den Chart: im Rechtsklickmenü der Preisachse oder in den Canvas-Einstellungen des Charts einschalten.",
+            "es": "Un gráfico puede marcar los precios máximo y mínimo a la vista, con una etiqueta en el eje de precios y una línea a lo ancho del gráfico: actívalos en el menú contextual del eje de precios o en los ajustes del lienzo del gráfico.",
+            "hi": "चार्ट अब दिख रही सबसे ऊँची और सबसे नीची कीमत को कीमत अक्ष पर लेबल और चार्ट के आर-पार लाइन से दिखा सकता है: इन्हें कीमत अक्ष के राइट-क्लिक मेन्यू या चार्ट की कैनवास सेटिंग्स में चालू करें।",
+            "pl": "Wykres może oznaczać najwyższą i najniższą cenę w widoku etykietą na osi cen i linią przez wykres: włącz je w menu kontekstowym osi cen lub w ustawieniach płótna wykresu.",
+            "ru": "График может отмечать самую высокую и самую низкую цену в видимой области меткой на ценовой шкале и линией через график: включите их в контекстном меню шкалы или в настройках холста графика.",
+            "zh": "图表可以标出可见范围内的最高价和最低价：价格轴上的标签和横贯图表的线。在价格轴的右键菜单或图表的画布设置中开启。",
+            "zh-Hant": "圖表可以標出可見範圍內的最高價和最低價：價格軸上的標籤和橫貫圖表的線。在價格軸的右鍵選單或圖表的畫布設定中開啟。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Polymarket markets no longer show a long ID number: the paper order panel fits the window again, and watchlist tooltips name the market.",
+            "de": "Polymarket-Märkte zeigen keine lange ID-Nummer mehr: Das Paper-Orderfenster passt wieder ins Fenster, und Watchlist-Tooltips nennen den Markt.",
+            "es": "Los mercados de Polymarket ya no muestran un largo número de identificación: el panel de órdenes simuladas vuelve a caber en la ventana y las descripciones emergentes de las listas nombran el mercado.",
+            "hi": "Polymarket के बाज़ार अब लंबी ID संख्या नहीं दिखाते: पेपर ऑर्डर पैनल फिर से विंडो में समाता है, और वॉचलिस्ट टूलटिप बाज़ार का नाम बताते हैं।",
+            "pl": "Rynki Polymarket nie pokazują już długiego numeru identyfikacyjnego: panel zleceń paper tradingu znów mieści się w oknie, a podpowiedzi listy obserwowanych podają nazwę rynku.",
+            "ru": "Рынки Polymarket больше не показывают длинный номер-идентификатор: панель бумажных ордеров снова помещается в окне, а подсказки в списке называют рынок.",
+            "zh": "Polymarket 市场不再显示冗长的编号：模拟下单面板重新适应窗口，自选列表提示会显示市场名称。",
+            "zh-Hant": "Polymarket 市場不再顯示冗長的編號：模擬下單面板重新符合視窗大小，自選清單提示會顯示市場名稱。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The strategy report explains every figure: point at the info icon beside it, or click to keep the explanation open. It also has new figures of risk and return, among them the Sortino, Calmar and Omega ratios, the yearly growth and the recovery factor.",
+            "de": "Der Strategiebericht erklärt jede Kennzahl: Zeige auf das Info-Symbol daneben oder klicke, damit die Erklärung offen bleibt. Neu sind außerdem Kennzahlen zu Risiko und Rendite, darunter Sortino-, Calmar- und Omega-Ratio, jährliches Wachstum und Erholungsfaktor.",
+            "es": "El informe de la estrategia explica cada cifra: apunta al icono de información que tiene al lado o haz clic para dejar abierta la explicación. También incluye nuevas cifras de riesgo y rentabilidad, como los ratios de Sortino, Calmar y Omega, el crecimiento anual y el factor de recuperación.",
+            "hi": "स्ट्रैटेजी रिपोर्ट अब हर आँकड़ा समझाती है: उसके पास के जानकारी आइकन पर पॉइंटर ले जाएँ, या व्याख्या खुली रखने के लिए क्लिक करें। जोखिम और रिटर्न के नए आँकड़े भी हैं, जैसे सॉर्टिनो, कैल्मर और ओमेगा अनुपात, वार्षिक वृद्धि और रिकवरी फ़ैक्टर।",
+            "pl": "Raport strategii objaśnia każdy wskaźnik: wskaż ikonę informacji obok niego albo kliknij, aby objaśnienie pozostało otwarte. Zawiera też nowe wskaźniki ryzyka i zwrotu, między innymi Sortino, Calmara i Omega, roczny wzrost oraz współczynnik odrobienia strat.",
+            "ru": "Отчёт по стратегии объясняет каждый показатель: наведите указатель на значок справки рядом с ним или нажмите, чтобы пояснение осталось открытым. Добавлены и новые показатели риска и доходности, среди них коэффициенты Сортино, Кальмара и Омега, годовой рост и фактор восстановления.",
+            "zh": "策略报告现在会解释每项数据：将指针移到旁边的信息图标上即可查看，点击可让说明保持打开。报告还新增了风险与收益数据，包括索提诺比率、卡玛比率、欧米伽比率、年增长率和恢复因子。",
+            "zh-Hant": "策略報告現在會解釋每項數據：將指標移到旁邊的資訊圖示上即可查看，點擊可讓說明保持開啟。報告還新增了風險與報酬數據，包括索提諾比率、卡瑪比率、歐米伽比率、年成長率和恢復因子。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "A quick right-click on a drawing now keeps its menu open. Before, the menu could close as soon as it opened.",
+            "de": "Ein schneller Rechtsklick auf eine Zeichnung lässt ihr Menü jetzt geöffnet. Zuvor konnte es sich sofort wieder schließen.",
+            "es": "Un clic derecho rápido en un dibujo ahora deja su menú abierto. Antes, el menú podía cerrarse nada más abrirse.",
+            "hi": "ड्रॉइंग पर तेज़ी से राइट-क्लिक करने पर अब उसका मेनू खुला रहता है। पहले मेनू खुलते ही बंद हो सकता था।",
+            "pl": "Szybkie kliknięcie rysunku prawym przyciskiem myszy pozostawia teraz jego menu otwarte. Wcześniej menu mogło zamknąć się zaraz po otwarciu.",
+            "ru": "Быстрый щелчок правой кнопкой по рисунку теперь оставляет его меню открытым. Раньше меню могло закрыться сразу после открытия.",
+            "zh": "快速右键点击绘图后，菜单现在会保持打开。此前菜单可能一打开就关闭。",
+            "zh-Hant": "在繪圖上快速按右鍵後，選單現在會保持開啟。先前選單可能一開啟就關閉。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "The last price's line and tag, volume bars and values stay visible when candle bodies have the colour of the chart background: they take the colour of the border or wick.",
+            "de": "Linie und Schild des letzten Kurses, Volumenbalken und Werte bleiben sichtbar, wenn die Kerzenkörper die Farbe des Charthintergrunds haben: Sie nehmen die Farbe von Rand oder Docht an.",
+            "es": "La línea y la etiqueta del último precio, las barras de volumen y los valores siguen visibles cuando el cuerpo de las velas tiene el color del fondo del gráfico: toman el color del borde o de la mecha.",
+            "hi": "जब कैंडल की बॉडी का रंग चार्ट की पृष्ठभूमि जैसा हो, तब भी अंतिम कीमत की रेखा और टैग, वॉल्यूम बार और मान दिखते रहते हैं: वे बॉर्डर या विक का रंग लेते हैं।",
+            "pl": "Linia i etykieta ostatniej ceny, słupki wolumenu i wartości pozostają widoczne, gdy korpusy świec mają kolor tła wykresu: przyjmują kolor obramowania lub knota.",
+            "ru": "Линия и метка последней цены, столбцы объёма и значения видны и тогда, когда тела свечей того же цвета, что и фон графика: они берут цвет границы или тени.",
+            "zh": "当K线实体与图表背景颜色相同时，最新价线和标签、成交量柱以及数值仍然可见：它们会采用边框或影线的颜色。",
+            "zh-Hant": "當K線實體與圖表背景顏色相同時，最新價線和標籤、成交量柱以及數值仍然可見：它們會採用邊框或影線的顏色。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "MCP tools and watchlist import now take every market the symbol search offers, such as open interest, dxFeed futures, coins with Chinese names, DEX pools and option contracts.",
+            "de": "MCP-Werkzeuge und der Watchlist-Import nehmen jetzt jeden Markt an, den die Symbolsuche anbietet, etwa Open Interest, dxFeed-Futures, Coins mit chinesischen Namen, DEX-Pools und Optionskontrakte.",
+            "es": "Las herramientas MCP y la importación de listas de seguimiento ahora aceptan todos los mercados que ofrece la búsqueda de símbolos, como el interés abierto, los futuros de dxFeed, las monedas con nombres en chino, los pools de DEX y los contratos de opciones.",
+            "ru": "Инструменты MCP и импорт списков наблюдения теперь принимают любой рынок, который предлагает поиск символов: открытый интерес, фьючерсы dxFeed, монеты с китайскими названиями, пулы DEX и опционные контракты.",
+            "zh": "MCP 工具和自选列表导入现在接受代码搜索提供的所有市场，例如未平仓合约量、dxFeed 期货、中文名称的代币、DEX 资金池和期权合约。",
+            "hi": "MCP टूल और वॉचलिस्ट इंपोर्ट अब सिंबल खोज में मिलने वाला हर बाज़ार स्वीकार करते हैं, जैसे ओपन इंटरेस्ट, dxFeed फ़्यूचर्स, चीनी नाम वाले कॉइन, DEX पूल और ऑप्शन कॉन्ट्रैक्ट।",
+            "pl": "Narzędzia MCP i import list obserwowanych przyjmują teraz każdy rynek, który proponuje wyszukiwarka symboli, na przykład open interest, kontrakty futures z dxFeed, monety o chińskich nazwach, pule DEX i kontrakty opcyjne.",
+            "zh-Hant": "MCP 工具和自選清單匯入現在接受代碼搜尋提供的所有市場，例如未平倉合約量、dxFeed 期貨、中文名稱的代幣、DEX 流動性池和選擇權合約。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine: counting in a map of whole numbers, such as m.put(key, nz(m.get(key)) + 1), no longer stops the script. nz() of a missing whole number now gives a whole number.",
+            "de": "Pine: Das Zählen in einer Map mit ganzen Zahlen, etwa m.put(key, nz(m.get(key)) + 1), stoppt das Skript nicht mehr. nz() einer fehlenden ganzen Zahl ergibt jetzt eine ganze Zahl.",
+            "es": "Pine: contar en un mapa de números enteros, como m.put(key, nz(m.get(key)) + 1), ya no detiene el script. nz() de un entero ausente da ahora un entero.",
+            "hi": "Pine: पूर्णांकों वाले मैप में गिनती, जैसे m.put(key, nz(m.get(key)) + 1), अब स्क्रिप्ट को नहीं रोकती। अनुपस्थित पूर्णांक का nz() अब पूर्णांक देता है।",
+            "pl": "Pine: zliczanie w mapie liczb całkowitych, np. m.put(key, nz(m.get(key)) + 1), nie zatrzymuje już skryptu. nz() brakującej liczby całkowitej daje teraz liczbę całkowitą.",
+            "ru": "Pine: подсчёт в словаре целых чисел, например m.put(key, nz(m.get(key)) + 1), больше не останавливает скрипт. nz() от пропущенного целого теперь даёт целое число.",
+            "zh": "Pine：在整数映射中计数（例如 m.put(key, nz(m.get(key)) + 1)）不再使脚本停止。对缺失的整数使用 nz() 现在返回整数。",
+            "zh-Hant": "Pine：在整數映射中計數（例如 m.put(key, nz(m.get(key)) + 1)）不再使腳本停止。對缺少的整數使用 nz() 現在傳回整數。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine: a script that uses a whole number as a condition, such as if ta.change(bar_index) or if ta.barssince(x), is now refused, as on TradingView. Compare it instead, for example with != 0.",
+            "de": "Pine: Ein Skript, das eine ganze Zahl als Bedingung verwendet, etwa if ta.change(bar_index) oder if ta.barssince(x), wird jetzt wie bei TradingView abgelehnt. Stattdessen vergleichen, zum Beispiel mit != 0.",
+            "es": "Pine: un script que usa un número entero como condición, como if ta.change(bar_index) o if ta.barssince(x), ahora se rechaza, como en TradingView. Compáralo, por ejemplo con != 0.",
+            "hi": "Pine: जो स्क्रिप्ट पूर्णांक को शर्त के रूप में इस्तेमाल करती है, जैसे if ta.change(bar_index) या if ta.barssince(x), उसे अब TradingView की तरह अस्वीकार किया जाता है। इसके बजाय तुलना करें, जैसे != 0 से।",
+            "pl": "Pine: skrypt, który używa liczby całkowitej jako warunku, np. if ta.change(bar_index) lub if ta.barssince(x), jest teraz odrzucany, tak jak w TradingView. Zamiast tego porównaj ją, np. przez != 0.",
+            "ru": "Pine: скрипт, использующий целое число как условие, например if ta.change(bar_index) или if ta.barssince(x), теперь отклоняется, как в TradingView. Вместо этого сравните значение, например через != 0.",
+            "zh": "Pine：将整数用作条件的脚本（例如 if ta.change(bar_index) 或 if ta.barssince(x)）现在会像 TradingView 一样被拒绝。请改为进行比较，例如 != 0。",
+            "zh-Hant": "Pine：將整數用作條件的腳本（例如 if ta.change(bar_index) 或 if ta.barssince(x)）現在會像 TradingView 一樣被拒絕。請改為進行比較，例如 != 0。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine scripts that TradingView rejects are now refused with an error too: a variable or function used before it is declared or outside its block, wrong function arguments, and a name, object or list used as something it is not. Some scripts that used to run need fixing.",
+            "de": "Pine-Skripte, die TradingView ablehnt, werden jetzt auch hier mit einem Fehler abgelehnt: eine Variable oder Funktion, die vor ihrer Deklaration oder außerhalb ihres Blocks verwendet wird, falsche Funktionsargumente und ein Name, Objekt oder eine Liste, die als etwas verwendet wird, das sie nicht ist. Manche Skripte, die bisher liefen, müssen angepasst werden.",
+            "es": "Los scripts de Pine que TradingView rechaza ahora también se rechazan con un error: una variable o función usada antes de declararla o fuera de su bloque, argumentos de función incorrectos, y un nombre, objeto o lista usado como algo que no es. Algunos scripts que antes funcionaban necesitan corregirse.",
+            "hi": "जिन Pine स्क्रिप्ट को TradingView अस्वीकार करता है, वे अब यहाँ भी त्रुटि के साथ अस्वीकार की जाती हैं: घोषित करने से पहले या अपने ब्लॉक के बाहर इस्तेमाल किया गया वेरिएबल या फ़ंक्शन, फ़ंक्शन के गलत आर्ग्युमेंट, और कोई नाम, ऑब्जेक्ट या सूची जिसे वैसे इस्तेमाल किया गया जो वह नहीं है। पहले चलने वाली कुछ स्क्रिप्ट को ठीक करना होगा।",
+            "pl": "Skrypty Pine, które TradingView odrzuca, są teraz odrzucane z błędem także tutaj: zmienna lub funkcja użyta przed zadeklarowaniem albo poza swoim blokiem, błędne argumenty funkcji oraz nazwa, obiekt lub lista użyte jako coś, czym nie są. Niektóre skrypty, które dotąd działały, wymagają poprawienia.",
+            "ru": "Скрипты Pine, которые отклоняет TradingView, теперь отклоняются с ошибкой и здесь: переменная или функция, использованная до объявления или вне своего блока, неверные аргументы функции, а также имя, объект или список, использованные не по назначению. Некоторые ранее работавшие скрипты придётся исправить.",
+            "zh": "TradingView 拒绝的 Pine 脚本现在这里也会报错：在声明之前或在所属代码块之外使用变量或函数、函数参数错误，以及把名称、对象或列表当作别的东西使用。部分以前能运行的脚本需要修改。",
+            "zh-Hant": "TradingView 拒絕的 Pine 指令碼現在這裡也會報錯：在宣告之前或在所屬區塊之外使用變數或函式、函式引數錯誤，以及把名稱、物件或清單當作別的東西使用。部分以前能執行的指令碼需要修改。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine scripts with indentation TradingView does not accept, such as a line indented where no block begins or a continued line indented by four spaces, are now refused with an error.",
+            "de": "Pine-Skripte mit Einrückungen, die TradingView nicht annimmt, etwa eine eingerückte Zeile, wo kein Block beginnt, oder eine um vier Leerzeichen eingerückte Fortsetzungszeile, werden jetzt mit einem Fehler abgelehnt.",
+            "es": "Los scripts de Pine con un sangrado que TradingView no acepta, como una línea sangrada donde no empieza ningún bloque o una línea de continuación sangrada cuatro espacios, ahora se rechazan con un error.",
+            "hi": "जिन Pine स्क्रिप्ट में ऐसा इंडेंट हो जिसे TradingView स्वीकार नहीं करता, जैसे बिना ब्लॉक वाली जगह पर इंडेंट की गई पंक्ति या चार स्पेस इंडेंट की गई जारी पंक्ति, उन्हें अब त्रुटि के साथ अस्वीकार किया जाता है।",
+            "pl": "Skrypty Pine z wcięciami, których TradingView nie przyjmuje, takimi jak wcięty wiersz tam, gdzie nie zaczyna się blok, lub wiersz kontynuacji wcięty o cztery spacje, są teraz odrzucane z błędem.",
+            "ru": "Скрипты Pine с отступами, которые TradingView не принимает, например строка с отступом там, где не начинается блок, или строка продолжения с отступом в четыре пробела, теперь отклоняются с ошибкой.",
+            "zh": "Pine 脚本中如果使用了 TradingView 不接受的缩进，例如在没有代码块开始处缩进的行，或缩进四个空格的续行，现在会报错。",
+            "zh-Hant": "Pine 指令碼中如果使用了 TradingView 不接受的縮排，例如在沒有程式碼區塊開始處縮排的行，或縮排四個空格的續行，現在會報錯。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "Polymarket charts load on timeframes longer than a day, such as weekly and monthly.",
+            "de": "Polymarket-Charts laden auch bei Zeiteinheiten über einem Tag, etwa Woche und Monat.",
+            "es": "Los gráficos de Polymarket cargan en marcos temporales superiores a un día, como el semanal y el mensual.",
+            "hi": "Polymarket चार्ट अब एक दिन से लंबे टाइमफ़्रेम पर भी लोड होते हैं, जैसे साप्ताहिक और मासिक।",
+            "pl": "Wykresy Polymarket wczytują się na interwałach dłuższych niż dzień, na przykład tygodniowym i miesięcznym.",
+            "ru": "Графики Polymarket загружаются на таймфреймах длиннее дня, например недельном и месячном.",
+            "zh": "Polymarket 图表现在可以在超过一天的周期（如周线和月线）上加载。",
+            "zh-Hant": "Polymarket 圖表現在可以在超過一天的週期（例如週線和月線）上載入。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Post cards show the author's picture again. It now comes from unavatar.io, so the app asks you once more before fetching a preview.",
+            "de": "Post-Karten zeigen wieder das Bild des Autors. Es kommt jetzt von unavatar.io, deshalb fragt die App vor dem nächsten Laden einer Vorschau noch einmal nach.",
+            "es": "Las tarjetas de publicaciones vuelven a mostrar la foto del autor. Ahora viene de unavatar.io, así que la app te lo pregunta una vez más antes de obtener una vista previa.",
+            "hi": "पोस्ट कार्ड फिर से लेखक की तस्वीर दिखाते हैं। अब यह unavatar.io से आती है, इसलिए प्रीव्यू लाने से पहले ऐप एक बार फिर पूछता है।",
+            "pl": "Karty postów znów pokazują zdjęcie autora. Pochodzi ono teraz z unavatar.io, dlatego przed pobraniem podglądu aplikacja zapyta jeszcze raz.",
+            "ru": "Карточки публикаций снова показывают фото автора. Теперь оно загружается с unavatar.io, поэтому перед получением предпросмотра приложение спросит ещё раз.",
+            "zh": "帖子卡片重新显示作者头像。头像现在来自 unavatar.io，因此获取预览前应用会再询问一次。",
+            "zh-Hant": "貼文卡片重新顯示作者頭像。頭像現在來自 unavatar.io，因此取得預覽前應用程式會再詢問一次。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "A chart that is loading or could not load can be read, and retried, on a dark chart in a light app and on a light chart in a dark one.",
+            "de": "Ein Chart, der lädt oder nicht geladen werden konnte, ist auf einem dunklen Chart in einer hellen App und auf einem hellen Chart in einer dunklen App lesbar, und „Erneut versuchen“ ist sichtbar.",
+            "es": "Un gráfico que se está cargando o no se pudo cargar se lee, y se puede reintentar, en un gráfico oscuro dentro de la aplicación clara y en uno claro dentro de la oscura.",
+            "hi": "लोड हो रहा या लोड न हो पाया चार्ट, लाइट ऐप में डार्क चार्ट पर और डार्क ऐप में लाइट चार्ट पर पढ़ा जा सकता है और दोबारा आज़माया जा सकता है।",
+            "pl": "Wykres, który się wczytuje lub nie mógł się wczytać, jest czytelny i można ponowić próbę na ciemnym wykresie w jasnej aplikacji i na jasnym w ciemnej.",
+            "ru": "Загружающийся или не загрузившийся график читается, и загрузку можно повторить, на тёмном графике в светлом приложении и на светлом в тёмном.",
+            "zh": "在浅色应用的深色图表上，以及在深色应用的浅色图表上，正在加载或加载失败的图表清晰可读，并可重试。",
+            "zh-Hant": "在淺色應用程式的深色圖表上，以及在深色應用程式的淺色圖表上，正在載入或載入失敗的圖表清晰可讀，並可重試。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "MetaTrader 5 on a Mac can send its candles through the bridge's Expert Advisor: DegenView no longer refuses them.",
+            "de": "MetaTrader 5 auf einem Mac kann seine Kerzen über den Expert Advisor der Bridge senden: DegenView weist sie nicht mehr ab.",
+            "es": "MetaTrader 5 en un Mac ya puede enviar sus velas con el Expert Advisor del puente: DegenView ya no las rechaza.",
+            "ru": "MetaTrader 5 на Mac может передавать свечи через советник моста: DegenView больше их не отклоняет.",
+            "zh": "Mac 上的 MetaTrader 5 现在可以通过桥接程序的 EA 发送 K 线：DegenView 不再拒绝它们。",
+            "hi": "Mac पर MetaTrader 5 अब ब्रिज के Expert Advisor से अपनी कैंडल भेज सकता है: DegenView अब उन्हें अस्वीकार नहीं करता।",
+            "pl": "MetaTrader 5 na Macu może wysyłać świece przez Expert Advisora z mostka: DegenView już ich nie odrzuca.",
+            "zh-Hant": "Mac 上的 MetaTrader 5 現在可以透過橋接程式的 EA 傳送 K 線：DegenView 不再拒絕它們。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine strategies: strategy.netprofit and strategy.grossloss now count the commission paid to open the current position at once, as on TradingView, not only when the position closes.",
+            "de": "Pine-Strategien: strategy.netprofit und strategy.grossloss berücksichtigen die für die offene Position gezahlte Einstiegsprovision jetzt wie bei TradingView sofort und nicht erst, wenn die Position geschlossen wird.",
+            "es": "Estrategias de Pine: strategy.netprofit y strategy.grossloss cuentan ahora de inmediato la comisión pagada al abrir la posición actual, como en TradingView, y no solo cuando la posición se cierra.",
+            "hi": "Pine रणनीतियाँ: strategy.netprofit और strategy.grossloss अब खुली पोज़िशन लेने में लगा कमीशन TradingView की तरह तुरंत गिनते हैं, केवल पोज़िशन बंद होने पर नहीं।",
+            "pl": "Strategie Pine: strategy.netprofit i strategy.grossloss od razu uwzględniają prowizję zapłaconą za otwarcie bieżącej pozycji, tak jak w TradingView, a nie dopiero po jej zamknięciu.",
+            "ru": "Стратегии Pine: strategy.netprofit и strategy.grossloss теперь сразу учитывают комиссию за вход в открытую позицию, как в TradingView, а не только при её закрытии.",
+            "zh": "Pine 策略：strategy.netprofit 和 strategy.grossloss 现在会像 TradingView 一样立即计入当前持仓的开仓手续费，而不是等到平仓时才计入。",
+            "zh-Hant": "Pine 策略：strategy.netprofit 和 strategy.grossloss 現在會像 TradingView 一樣立即計入目前部位的開倉手續費，而不是等到平倉時才計入。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Showing a watchlist with thousands of markets no longer crashes DegenView.",
+            "de": "Eine Watchlist mit Tausenden von Märkten anzuzeigen lässt DegenView nicht mehr abstürzen.",
+            "es": "Mostrar una lista de seguimiento con miles de mercados ya no hace que DegenView se cierre inesperadamente.",
+            "hi": "हज़ारों बाज़ारों वाली वॉचलिस्ट दिखाने पर अब DegenView क्रैश नहीं होता।",
+            "pl": "Wyświetlenie listy obserwowanych z tysiącami rynków nie powoduje już awarii DegenView.",
+            "ru": "DegenView больше не аварийно завершает работу при показе списка наблюдения с тысячами рынков.",
+            "zh": "显示包含数千个市场的自选列表时，DegenView 不再崩溃。",
+            "zh-Hant": "顯示包含數千個市場的自選清單時，DegenView 不再當機。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "The OBV indicator writes large figures short on its scale instead of spelling out every digit.",
+            "de": "Der Indikator OBV schreibt große Werte auf seiner Skala abgekürzt, statt jede Ziffer auszuschreiben.",
+            "es": "El indicador OBV abrevia las cifras grandes en su escala en lugar de escribir todos los dígitos.",
+            "hi": "OBV इंडिकेटर अपने स्केल पर बड़े आँकड़े हर अंक लिखने के बजाय छोटे रूप में दिखाता है।",
+            "pl": "Wskaźnik OBV zapisuje duże liczby na swojej skali w skróconej formie, zamiast wypisywać każdą cyfrę.",
+            "ru": "Индикатор OBV пишет крупные значения на своей шкале сокращённо, а не всеми цифрами.",
+            "zh": "OBV 指标在其坐标轴上用简写显示较大的数值，不再写出每一位数字。",
+            "zh-Hant": "OBV 指標在其座標軸上以簡寫顯示較大的數值，不再寫出每一位數字。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Indicators that come with DegenView now get their fixes and improvements on charts that already have them.",
+            "de": "Die in DegenView enthaltenen Indikatoren erhalten Korrekturen und Verbesserungen jetzt auch in Charts, in denen sie schon liegen.",
+            "es": "Los indicadores incluidos en DegenView ahora reciben sus correcciones y mejoras también en los gráficos que ya los tenían.",
+            "hi": "DegenView के साथ आने वाले इंडिकेटर अब उन चार्ट पर भी अपने सुधार पाते हैं जिन पर वे पहले से लगे हैं।",
+            "pl": "Wskaźniki dołączone do DegenView otrzymują teraz poprawki i ulepszenia także na wykresach, na których już są.",
+            "ru": "Встроенные в DegenView индикаторы теперь получают исправления и улучшения и на тех графиках, где они уже добавлены.",
+            "zh": "DegenView 自带的指标现在也会在已添加它们的图表上获得修复和改进。",
+            "zh-Hant": "DegenView 內建的指標現在也會在已加入它們的圖表上取得修正和改進。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "In Chinese, volumes, market caps and other large figures are abbreviated in 万 and 亿, as Chinese market apps write them, instead of K, M and B.",
+            "de": "Auf Chinesisch werden Volumen, Marktkapitalisierungen und andere große Zahlen wie in chinesischen Markt-Apps mit 万 und 亿 abgekürzt statt mit K, M und B.",
+            "es": "En chino, los volúmenes, las capitalizaciones y otras cifras grandes se abrevian con 万 y 亿, como en las aplicaciones de mercado chinas, en lugar de K, M y B.",
+            "hi": "चीनी भाषा में वॉल्यूम, मार्केट कैप और अन्य बड़ी संख्याएँ अब K, M और B के बजाय 万 और 亿 में संक्षिप्त होती हैं, जैसा चीनी मार्केट ऐप लिखते हैं।",
+            "pl": "Po chińsku wolumeny, kapitalizacje i inne duże liczby są skracane jednostkami 万 i 亿, jak w chińskich aplikacjach rynkowych, zamiast K, M i B.",
+            "ru": "На китайском объёмы, капитализация и другие большие числа сокращаются в 万 и 亿, как в китайских рыночных приложениях, а не в K, M и B.",
+            "zh": "中文界面中，成交量、市值等大额数值改用万、亿缩写，与国内行情软件一致，不再使用 K、M、B。",
+            "zh-Hant": "中文介面中，成交量、市值等大額數值改用萬、億縮寫，與中文行情軟體一致，不再使用 K、M、B。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Selected drawings have light, clear handles that follow the chart's background, without the gray glow around them.",
+            "de": "Ausgewählte Zeichnungen haben helle, klare Griffe, die sich nach dem Chart-Hintergrund richten, ohne den grauen Schein darum.",
+            "es": "Los dibujos seleccionados tienen tiradores ligeros y claros que siguen el fondo del gráfico, sin el halo gris alrededor.",
+            "hi": "चुनी गई ड्रॉइंग के हैंडल अब हल्के और साफ़ हैं, चार्ट की पृष्ठभूमि के अनुसार दिखते हैं, और उनके चारों ओर धूसर आभा नहीं रहती।",
+            "pl": "Zaznaczone rysunki mają lekkie, czytelne uchwyty dopasowane do tła wykresu, bez szarej poświaty wokół.",
+            "ru": "У выделенных рисунков лёгкие и чёткие маркеры в тон фону графика, без серого свечения вокруг.",
+            "zh": "选中的绘图现在使用轻巧清晰的控制点，随图表背景显示，周围不再有灰色光晕。",
+            "zh-Hant": "選取的繪圖現在使用輕巧清晰的控制點，隨圖表背景顯示，周圍不再有灰色光暈。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "A compared symbol's Settings…, picked from its menu with a quick click, now keeps the panel open. Before, the panel could close as soon as it opened.",
+            "de": "Wird Einstellungen … eines verglichenen Symbols per schnellem Klick aus seinem Menü gewählt, bleibt das Panel jetzt geöffnet. Zuvor konnte es sich sofort wieder schließen.",
+            "es": "Al elegir Ajustes… de un símbolo comparado con un clic rápido en su menú, el panel ahora queda abierto. Antes, podía cerrarse nada más abrirse.",
+            "hi": "तुलना वाले सिंबल के मेनू से तेज़ क्लिक करके सेटिंग… चुनने पर अब पैनल खुला रहता है। पहले पैनल खुलते ही बंद हो सकता था।",
+            "pl": "Po wybraniu szybkim kliknięciem pozycji Ustawienia… z menu porównywanego symbolu panel pozostaje teraz otwarty. Wcześniej mógł zamknąć się zaraz po otwarciu.",
+            "ru": "Если быстрым щелчком выбрать «Настройки…» в меню сравниваемого символа, панель теперь остаётся открытой. Раньше она могла закрыться сразу после открытия.",
+            "zh": "在对比标的的菜单中快速点击“设置…”后，面板现在会保持打开。此前面板可能一打开就关闭。",
+            "zh-Hant": "在比較標的的選單中快速點選「設定…」後，面板現在會保持開啟。先前面板可能一開啟就關閉。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "The toolbar of a selected drawing no longer covers windows that open over the chart, such as the question about fetching post previews.",
+            "de": "Die Leiste einer ausgewählten Zeichnung verdeckt keine Fenster mehr, die sich über dem Chart öffnen, etwa die Frage zum Abrufen von Beitragsvorschauen.",
+            "es": "La barra de un dibujo seleccionado ya no tapa las ventanas que se abren sobre el gráfico, como la pregunta sobre obtener vistas previas de publicaciones.",
+            "hi": "चुनी गई ड्रॉइंग का टूलबार अब चार्ट के ऊपर खुलने वाली विंडो को नहीं ढकता, जैसे पोस्ट प्रीव्यू लाने वाला सवाल।",
+            "pl": "Pasek zaznaczonego rysunku nie zasłania już okien otwieranych nad wykresem, takich jak pytanie o pobieranie podglądów postów.",
+            "ru": "Панель выбранного рисунка больше не перекрывает окна, открывающиеся поверх графика, например вопрос о загрузке превью постов.",
+            "zh": "所选绘图的工具栏不再遮挡在图表上方打开的窗口，例如获取帖子预览的询问。",
+            "zh-Hant": "所選繪圖的工具列不再遮住在圖表上方開啟的視窗，例如擷取貼文預覽的詢問。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "You can pick the color of the last price's line and label, and how thick the line is, in the chart's canvas settings.",
+            "de": "Farbe von Linie und Label des letzten Preises sowie die Stärke der Linie lassen sich in den Canvas-Einstellungen des Charts wählen.",
+            "es": "En los ajustes del lienzo del gráfico puedes elegir el color de la línea y la etiqueta del último precio, y el grosor de la línea.",
+            "hi": "चार्ट की कैनवास सेटिंग्स में आप आखिरी कीमत की लाइन और लेबल का रंग, और लाइन की मोटाई चुन सकते हैं।",
+            "pl": "W ustawieniach płótna wykresu można wybrać kolor linii i etykiety ostatniej ceny oraz grubość linii.",
+            "ru": "В настройках холста графика можно выбрать цвет линии и метки последней цены, а также толщину линии.",
+            "zh": "可在图表的画布设置中选择最新价线和标签的颜色，以及线的粗细。",
+            "zh-Hant": "可在圖表的畫布設定中選擇最新價線和標籤的顏色，以及線的粗細。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Sub-pane legend rows no longer vanish while the legend is folded.",
+            "de": "Die Legendenzeilen der Indikatorbereiche verschwinden nicht mehr, wenn die Indikatorlegende ausgeblendet ist.",
+            "es": "Las filas de leyenda de los subpaneles ya no desaparecen mientras la leyenda está plegada.",
+            "hi": "इंडिकेटर लेजेंड छिपाने पर पेन की लेजेंड पंक्तियाँ अब गायब नहीं होतीं।",
+            "pl": "Wiersze legendy w panelach nie znikają już po ukryciu legendy wskaźników.",
+            "ru": "Строки легенды подпанелей больше не исчезают, когда легенда свернута.",
+            "zh": "折叠图例时，子窗格的图例行不再消失。",
+            "zh-Hant": "摺疊圖例時，子窗格的圖例行不再消失。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "With linked charts, the empty space after a prediction market's newest point now lines up with the dates on the other charts.",
+            "de": "Bei verknüpften Charts stimmt der leere Bereich nach dem neuesten Punkt eines Prognosemarkts jetzt mit den Daten auf den anderen Charts überein.",
+            "es": "Con gráficos vinculados, el espacio vacío tras el último punto de un mercado de predicción ahora coincide con las fechas de los demás gráficos.",
+            "hi": "लिंक किए गए चार्ट में प्रेडिक्शन मार्केट के नवीनतम बिंदु के बाद की खाली जगह अब दूसरे चार्ट की तारीखों से मेल खाती है।",
+            "pl": "Na połączonych wykresach puste miejsce za najnowszym punktem rynku prognoz odpowiada teraz datom na pozostałych wykresach.",
+            "ru": "На связанных графиках пустое место после последней точки рынка предсказаний теперь совпадает с датами на других графиках.",
+            "zh": "在联动图表中，预测市场最新数据点之后的空白区域现在与其他图表的日期对齐。",
+            "zh-Hant": "在連動圖表中，預測市場最新資料點之後的空白區域現在與其他圖表的日期對齊。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine: the history of the drawing lists, such as box.all[1] or line.all[1], holds the drawings there were as that bar ended. It was always na.",
+            "de": "Pine: Der Verlauf der Zeichnungslisten, etwa box.all[1] oder line.all[1], enthält die Zeichnungen, die es am Ende jenes Balkens gab. Bisher war er immer na.",
+            "es": "Pine: el historial de las listas de dibujos, como box.all[1] o line.all[1], contiene los dibujos que había al terminar esa barra. Antes siempre era na.",
+            "hi": "Pine: ड्रॉइंग सूचियों का इतिहास, जैसे box.all[1] या line.all[1], उस बार के अंत में मौजूद ड्रॉइंग देता है। पहले यह हमेशा na था।",
+            "pl": "Pine: historia list rysunków, np. box.all[1] lub line.all[1], zawiera rysunki istniejące na koniec danej świecy. Dotąd zawsze była na.",
+            "ru": "Pine: история списков рисунков, например box.all[1] или line.all[1], содержит рисунки, которые были в конце того бара. Раньше там всегда было na.",
+            "zh": "Pine：绘图列表的历史（如 box.all[1] 或 line.all[1]）现在包含该K线结束时存在的绘图。以前始终为 na。",
+            "zh-Hant": "Pine：繪圖清單的歷史（如 box.all[1] 或 line.all[1]）現在包含該K線結束時存在的繪圖。以前始終為 na。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "In Pine scripts, timeframe.in_seconds(\"\") now gives the length of the chart's timeframe instead of no value, so scripts with a timeframe setting left on the chart's work.",
+            "de": "In Pine-Skripten liefert timeframe.in_seconds(\"\") jetzt die Länge des Chart-Zeitrahmens statt keines Werts. Skripte, deren Zeitrahmen-Einstellung auf dem des Charts steht, funktionieren damit.",
+            "es": "En los scripts de Pine, timeframe.in_seconds(\"\") ahora devuelve la duración de la temporalidad del gráfico en lugar de ningún valor, así que funcionan los scripts cuyo ajuste de temporalidad sigue la del gráfico.",
+            "ru": "В скриптах Pine timeframe.in_seconds(\"\") теперь возвращает длину таймфрейма графика, а не пустое значение, поэтому скрипты с настройкой таймфрейма «как на графике» работают.",
+            "zh": "在 Pine 脚本中，timeframe.in_seconds(\"\") 现在返回图表周期的时长，而不再是空值，因此周期设置保持跟随图表的脚本可以正常运行。",
+            "hi": "Pine स्क्रिप्ट में timeframe.in_seconds(\"\") अब बिना मान के बजाय चार्ट की टाइमफ़्रेम की अवधि देता है, इसलिए जिन स्क्रिप्ट की टाइमफ़्रेम सेटिंग चार्ट वाली पर है वे काम करती हैं।",
+            "pl": "W skryptach Pine timeframe.in_seconds(\"\") zwraca teraz długość interwału wykresu zamiast braku wartości, więc działają skrypty z ustawieniem interwału pozostawionym zgodnie z wykresem.",
+            "zh-Hant": "在 Pine 腳本中，timeframe.in_seconds(\"\") 現在會傳回圖表週期的長度，而不再是空值，因此週期設定沿用圖表的腳本可以正常運作。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine Logs write each message's time in the chart's time zone, with its offset from UTC, so it matches the bar on the time axis instead of always being UTC.",
+            "de": "Pine-Logs schreiben die Zeit jeder Meldung in der Zeitzone des Charts samt Abstand zu UTC, sodass sie zur Kerze auf der Zeitachse passt, statt immer UTC zu sein.",
+            "es": "Los registros de Pine muestran la hora de cada mensaje en la zona horaria del gráfico, con su diferencia respecto a UTC, para que coincida con la vela del eje de tiempo en lugar de estar siempre en UTC.",
+            "hi": "Pine लॉग अब हर संदेश का समय चार्ट के टाइम ज़ोन में, UTC से अंतर के साथ लिखते हैं, ताकि वह हमेशा UTC रहने के बजाय टाइम एक्सिस पर उसी बार से मेल खाए।",
+            "pl": "Dzienniki Pine zapisują czas każdej wiadomości w strefie czasowej wykresu wraz z przesunięciem względem UTC, więc zgadza się ze świecą na osi czasu, zamiast zawsze być w UTC.",
+            "ru": "Журналы Pine пишут время каждого сообщения в часовом поясе графика со смещением от UTC, поэтому оно совпадает со свечой на оси времени, а не всегда указано в UTC.",
+            "zh": "Pine 日志按图表时区写每条消息的时间，并带上与 UTC 的时差，与时间轴上的 K 线一致，不再一律是 UTC。",
+            "zh-Hant": "Pine 日誌按圖表時區寫每條訊息的時間，並帶上與 UTC 的時差，與時間軸上的 K 線一致，不再一律是 UTC。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Pine Studio's Report tab shows every figure in full: large amounts and long names are no longer cut off or left out.",
+            "de": "Der Tab „Bericht“ in Pine Studio zeigt jede Kennzahl vollständig: Große Beträge und lange Namen werden nicht mehr abgeschnitten oder weggelassen.",
+            "es": "La pestaña Informe de Pine Studio muestra cada cifra completa: los importes grandes y los nombres largos ya no aparecen cortados ni se omiten.",
+            "hi": "Pine Studio का रिपोर्ट टैब हर आँकड़ा पूरा दिखाता है: बड़ी रकमें और लंबे नाम अब कटते या छूटते नहीं हैं।",
+            "pl": "Karta Raport w Pine Studio pokazuje każdy wskaźnik w całości: duże kwoty i długie nazwy nie są już ucinane ani pomijane.",
+            "ru": "Вкладка «Отчёт» в Pine Studio показывает каждый показатель полностью: крупные суммы и длинные названия больше не обрезаются и не пропадают.",
+            "zh": "Pine Studio 的“报告”标签页现在完整显示每项数据：较大的金额和较长的名称不再被截断或省略。",
+            "zh-Hant": "Pine Studio 的「報告」分頁現在完整顯示每項數據：較大的金額和較長的名稱不再被截斷或省略。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Drawing: with Keep drawing on, a new Ruler measurement replaces the last one instead of piling up on the chart.",
+            "de": "Zeichnen: Ist „Weiterzeichnen“ an, ersetzt eine neue Messung mit dem Lineal die letzte, statt sich im Chart zu stapeln.",
+            "es": "Dibujo: con «Mantener dibujo» activado, una nueva medición con la regla sustituye a la anterior en lugar de acumularse en el gráfico.",
+            "hi": "ड्रॉइंग: “ड्रॉइंग जारी रखें” चालू होने पर रूलर का नया माप चार्ट पर जमा होने के बजाय पिछले माप की जगह ले लेता है।",
+            "pl": "Rysowanie: przy włączonej opcji „Kontynuuj rysowanie” nowy pomiar linijką zastępuje poprzedni, zamiast gromadzić się na wykresie.",
+            "ru": "Рисование: при включённом «Оставаться в режиме рисования» новое измерение линейкой заменяет прошлое, а не накапливается на графике.",
+            "zh": "绘图：开启“连续绘图”时，标尺的新测量会替换上一次测量，不再堆积在图表上。",
+            "zh-Hant": "繪圖：開啟「連續繪圖」時，尺規的新測量會取代上一次測量，不再堆積在圖表上。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Settings: the sizes on the Storage page appear at once, without a click in the window.",
+            "de": "Einstellungen: Die Größen auf der Seite „Speicher“ erscheinen sofort, ohne Klick ins Fenster.",
+            "es": "Ajustes: los tamaños de la página de almacenamiento aparecen al momento, sin hacer clic en la ventana.",
+            "hi": "सेटिंग्स: स्टोरेज पेज पर आकार विंडो में क्लिक किए बिना तुरंत दिखते हैं।",
+            "pl": "Ustawienia: rozmiary na stronie pamięci pojawiają się od razu, bez klikania w oknie.",
+            "ru": "Настройки: размеры на странице хранилища появляются сразу, без щелчка в окне.",
+            "zh": "设置：存储页面上的大小会立即显示，无需点击窗口。",
+            "zh-Hant": "設定：儲存空間頁面上的大小會立即顯示，無需點擊視窗。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Paper trading: a Treasury futures price can be typed into an order as the app shows it, such as 112.01562, and is taken as its exact tick.",
+            "de": "Paper-Trading: Der Preis eines Treasury-Futures lässt sich so in eine Order eingeben, wie die App ihn anzeigt, etwa 112.01562, und gilt als sein genauer Tick.",
+            "es": "Trading simulado: el precio de un futuro del Tesoro se puede escribir en una orden tal como lo muestra la aplicación, por ejemplo 112.01562, y se toma como su tick exacto.",
+            "hi": "पेपर ट्रेडिंग: ट्रेज़री फ़्यूचर्स की कीमत ऑर्डर में वैसे ही लिखी जा सकती है जैसे ऐप दिखाता है, जैसे 112.01562, और उसे सही टिक माना जाता है।",
+            "pl": "Handel symulowany: cenę kontraktu na obligacje skarbowe USA można wpisać w zleceniu tak, jak pokazuje ją aplikacja, na przykład 112.01562, i zostanie przyjęta jako dokładny tick.",
+            "ru": "Демо-торговля: цену фьючерса на казначейские облигации США можно ввести в заявку так, как её показывает приложение, например 112.01562, и она будет принята как точный тик.",
+            "zh": "模拟交易：美国国债期货的价格可以按应用显示的样子输入订单，例如 112.01562，并会按其准确的最小变动价位处理。",
+            "zh-Hant": "模擬交易：美國公債期貨的價格可以依應用程式顯示的樣子輸入委託單，例如 112.01562，並會以其準確的最小跳動點處理。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "On Windows, the title bar of Settings, Alerts and other windows is dark with the dark theme, instead of staying light with white text until the window was next activated.",
+            "de": "Unter Windows ist die Titelleiste von Einstellungen, Alarmen und anderen Fenstern im dunklen Design dunkel, statt hell mit weißer Schrift zu bleiben, bis das Fenster das nächste Mal aktiviert wurde.",
+            "es": "En Windows, la barra de título de Ajustes, Alertas y otras ventanas es oscura con el tema oscuro, en lugar de quedarse clara con texto blanco hasta la siguiente vez que se activaba la ventana.",
+            "hi": "Windows पर डार्क थीम में सेटिंग्स, अलर्ट और अन्य विंडो का टाइटल बार अब गहरा रहता है, बजाय इसके कि विंडो के अगली बार सक्रिय होने तक वह सफ़ेद अक्षरों के साथ हल्का बना रहे।",
+            "pl": "W systemie Windows pasek tytułu Ustawień, Alertów i innych okien jest w ciemnym motywie ciemny, zamiast pozostawać jasny z białym tekstem aż do następnej aktywacji okna.",
+            "ru": "В Windows строка заголовка окон «Настройки», «Оповещения» и других в тёмной теме теперь тёмная, а не остаётся светлой с белым текстом до следующей активации окна.",
+            "zh": "Windows 上使用深色主题时，设置、提醒等窗口的标题栏为深色，不再保持浅色、白底白字直到窗口下次被激活。",
+            "zh-Hant": "Windows 上使用深色主題時，設定、提醒等視窗的標題列為深色，不再保持淺色、白底白字直到視窗下次被啟用。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pressing Escape to close a window over the chart no longer deselects the drawing underneath.",
+            "de": "Wird ein Fenster über dem Chart mit Esc geschlossen, bleibt die Zeichnung darunter ausgewählt.",
+            "es": "Al pulsar Esc para cerrar una ventana sobre el gráfico, el dibujo que queda debajo ya no se deselecciona.",
+            "hi": "चार्ट के ऊपर की विंडो को Esc से बंद करने पर अब नीचे की ड्रॉइंग का चयन नहीं हटता।",
+            "pl": "Zamknięcie klawiszem Esc okna nad wykresem nie odznacza już rysunku pod spodem.",
+            "ru": "Закрытие окна поверх графика клавишей Esc больше не снимает выделение с рисунка под ним.",
+            "zh": "按 Esc 关闭图表上方的窗口时，下面的绘图不再被取消选中。",
+            "zh-Hant": "按 Esc 關閉圖表上方的視窗時，下方的繪圖不再被取消選取。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "A strategy that sets risk_free_rate no longer gets a warning that it is ignored: the Sharpe and Sortino ratios use it.",
+            "de": "Eine Strategie, die risk_free_rate setzt, erhält nicht mehr die Warnung, dass der Wert ignoriert wird: Sharpe- und Sortino-Ratio verwenden ihn.",
+            "es": "Una estrategia que fija risk_free_rate ya no recibe el aviso de que se ignora: los ratios de Sharpe y Sortino lo usan.",
+            "hi": "risk_free_rate सेट करने वाली स्ट्रैटेजी को अब यह चेतावनी नहीं मिलती कि इसे नज़रअंदाज़ किया जाता है: शार्प और सॉर्टिनो अनुपात इसका उपयोग करते हैं।",
+            "pl": "Strategia ustawiająca risk_free_rate nie dostaje już ostrzeżenia, że ta wartość jest ignorowana: używają jej wskaźniki Sharpe'a i Sortino.",
+            "ru": "Стратегия, задающая risk_free_rate, больше не получает предупреждение о том, что это значение игнорируется: его используют коэффициенты Шарпа и Сортино.",
+            "zh": "设置了 risk_free_rate 的策略不再收到该参数被忽略的警告：夏普比率和索提诺比率会使用它。",
+            "zh-Hant": "設定了 risk_free_rate 的策略不再收到該參數被忽略的警告：夏普比率和索提諾比率會使用它。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "Post cards: a post pasted as a link without a handle now shows the author's handle instead of just “Post”.",
+            "de": "Post-Karten: Ein Beitrag, der als Link ohne Nutzernamen eingefügt wurde, zeigt jetzt den Nutzernamen des Autors statt nur „Beitrag“.",
+            "es": "Tarjetas de publicación: una publicación pegada como enlace sin nombre de usuario muestra ahora el usuario del autor en lugar de solo «Publicación».",
+            "hi": "पोस्ट कार्ड: बिना हैंडल वाले लिंक से पेस्ट की गई पोस्ट अब केवल “पोस्ट” के बजाय लेखक का हैंडल दिखाती है।",
+            "pl": "Karty postów: post wklejony jako link bez nazwy użytkownika pokazuje teraz nazwę autora zamiast samego słowa „Post”.",
+            "ru": "Карточки постов: пост, вставленный по ссылке без имени пользователя, теперь показывает имя автора, а не просто «Публикация».",
+            "zh": "帖子卡片：以不含用户名的链接粘贴的帖子现在会显示作者的用户名，而不再只显示“帖子”。",
+            "zh-Hant": "貼文卡片：以不含使用者名稱的連結貼上的貼文，現在會顯示作者的使用者名稱，而不再只顯示「貼文」。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "The watchlist’s detail card writes a prediction market’s move once, not twice.",
+            "de": "Die Detailkarte der Watchlist nennt die Veränderung eines Prognosemarkts nur noch einmal statt zweimal.",
+            "es": "La ficha de detalle de la lista de seguimiento muestra una sola vez, y no dos, la variación de un mercado de predicción.",
+            "hi": "वॉचलिस्ट का विवरण कार्ड अब प्रेडिक्शन मार्केट का बदलाव दो बार नहीं, एक बार दिखाता है।",
+            "pl": "Karta szczegółów listy obserwowanych podaje zmianę rynku predykcyjnego raz, a nie dwa razy.",
+            "ru": "Карточка сведений в списке наблюдения показывает изменение рынка предсказаний один раз, а не дважды.",
+            "zh": "自选列表的详情卡片现在只显示一次预测市场的涨跌，不再重复两次。",
+            "zh-Hant": "自選清單的詳情卡片現在只顯示一次預測市場的漲跌，不再重複兩次。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "The messages over Pine Studio's preview chart can be read in the light theme.",
+            "de": "Die Hinweise über dem Vorschau-Chart von Pine Studio sind im hellen Theme lesbar.",
+            "es": "Los avisos sobre el gráfico de vista previa de Pine Studio se pueden leer con el tema claro.",
+            "hi": "Pine Studio के प्रीव्यू चार्ट पर दिखने वाले संदेश लाइट थीम में पढ़े जा सकते हैं।",
+            "pl": "Komunikaty na wykresie podglądu w Pine Studio są czytelne w jasnym motywie.",
+            "ru": "Сообщения поверх графика предпросмотра в Pine Studio читаются в светлой теме.",
+            "zh": "在浅色主题下，可以看清 Pine Studio 预览图表上的提示信息。",
+            "zh-Hant": "在淺色主題下，可以看清 Pine Studio 預覽圖表上的提示訊息。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "The input you are typing is visible in Pine Studio's function hint with a light editor theme.",
+            "de": "Im Funktionshinweis von Pine Studio ist die Eingabe, die du gerade tippst, auch mit hellem Editor-Theme sichtbar.",
+            "es": "En la ayuda de funciones de Pine Studio, el argumento que estás escribiendo se ve con un tema de editor claro.",
+            "hi": "लाइट एडिटर थीम में Pine Studio के फ़ंक्शन हिंट में वह इनपुट दिखता है जिसे आप टाइप कर रहे हैं।",
+            "pl": "W podpowiedzi funkcji w Pine Studio wpisywany argument jest widoczny przy jasnym motywie edytora.",
+            "ru": "В подсказке функции в Pine Studio вводимый аргумент виден при светлой теме редактора.",
+            "zh": "在浅色编辑器主题下，Pine Studio 的函数提示中可以看清正在输入的参数。",
+            "zh-Hant": "在淺色編輯器主題下，Pine Studio 的函式提示中可以看清正在輸入的參數。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "Settings: the result of a proxy or DNS check, or of signing in with Alpaca, appears at once, without a click in the window.",
+            "de": "Einstellungen: Das Ergebnis einer Proxy- oder DNS-Prüfung oder einer Anmeldung bei Alpaca erscheint sofort, ohne Klick ins Fenster.",
+            "es": "Ajustes: el resultado de comprobar el proxy o el DNS, o de iniciar sesión con Alpaca, aparece al momento, sin hacer clic en la ventana.",
+            "hi": "सेटिंग्स: प्रॉक्सी या DNS जाँच का, या Alpaca से साइन इन का, परिणाम विंडो में क्लिक किए बिना तुरंत दिखता है।",
+            "pl": "Ustawienia: wynik sprawdzania proxy lub DNS oraz logowania przez Alpaca pojawia się od razu, bez klikania w oknie.",
+            "ru": "Настройки: результат проверки прокси или DNS, а также входа через Alpaca появляется сразу, без щелчка в окне.",
+            "zh": "设置：代理或 DNS 的检查结果，以及 Alpaca 的登录结果会立即显示，无需点击窗口。",
+            "zh-Hant": "設定：代理或 DNS 的檢查結果，以及 Alpaca 的登入結果會立即顯示，無需點擊視窗。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "With two windows open, copying, pasting and typing in a selected table cell stay in the cell.",
+            "de": "Bei zwei geöffneten Fenstern bleiben Kopieren, Einfügen und Tippen in einer ausgewählten Tabellenzelle in der Zelle.",
+            "es": "Con dos ventanas abiertas, copiar, pegar y escribir en una celda de tabla seleccionada se quedan en la celda.",
+            "hi": "दो विंडो खुली होने पर, चुने हुए टेबल सेल में कॉपी, पेस्ट और टाइपिंग उसी सेल में रहती है।",
+            "pl": "Przy dwóch otwartych oknach kopiowanie, wklejanie i pisanie w zaznaczonej komórce tabeli pozostaje w komórce.",
+            "ru": "При двух открытых окнах копирование, вставка и набор текста в выбранной ячейке таблицы остаются в ячейке.",
+            "zh": "打开两个窗口时，在选中的表格单元格中复制、粘贴和输入内容都会留在该单元格内。",
+            "zh-Hant": "開啟兩個視窗時，在選取的表格儲存格中複製、貼上和輸入內容都會留在該儲存格內。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 1,
+          "text": {
+            "en": "A strategy that never won a trade shows a profit factor of 0.00, not -0.00.",
+            "de": "Eine Strategie ohne einen einzigen Gewinntrade zeigt jetzt einen Profitfaktor von 0.00 statt -0.00.",
+            "es": "Una estrategia que nunca ganó una operación muestra un factor de beneficio de 0.00, no -0.00.",
+            "hi": "जिस रणनीति ने एक भी ट्रेड नहीं जीता, उसका प्रॉफ़िट फ़ैक्टर अब -0.00 के बजाय 0.00 दिखता है।",
+            "pl": "Strategia bez ani jednej wygranej transakcji pokazuje współczynnik zysku 0.00, a nie -0.00.",
+            "ru": "Стратегия без единой прибыльной сделки показывает фактор прибыли 0.00, а не -0.00.",
+            "zh": "从未盈利过一笔交易的策略现在显示利润因子为 0.00，而不是 -0.00。",
+            "zh-Hant": "從未獲利過一筆交易的策略現在顯示獲利因子為 0.00，而不是 -0.00。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 1,
+          "text": {
+            "en": "When saved watchlists can't be read, the app no longer says that saving them failed.",
+            "de": "Wenn gespeicherte Watchlists nicht gelesen werden können, meldet die App nicht mehr, dass das Speichern fehlgeschlagen ist.",
+            "es": "Cuando no se pueden leer las listas de seguimiento guardadas, la app ya no indica que no se han podido guardar.",
+            "hi": "जब सहेजी गई वॉचलिस्ट पढ़ी नहीं जा सकतीं, तो ऐप अब यह नहीं कहता कि उन्हें सहेजना विफल रहा।",
+            "pl": "Gdy nie można odczytać zapisanych list obserwowanych, aplikacja nie zgłasza już błędu ich zapisu.",
+            "ru": "Если сохранённые списки наблюдения не удаётся прочитать, приложение больше не сообщает об ошибке сохранения.",
+            "zh": "无法读取已保存的自选列表时，应用不再提示保存失败。",
+            "zh-Hant": "無法讀取已儲存的自選清單時，應用程式不再提示儲存失敗。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.62",
       "date": "2026-12-28",
       "changes": [

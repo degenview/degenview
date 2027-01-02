@@ -9,9 +9,9 @@ pub mod text;
 use crate::model::chart::canvas::LineAppearance;
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::synthetic::SyntheticBar;
-use degenview_calendar::EconomicEvent;
 use degenview_calendar::concern::Offer;
 use degenview_calendar::placement::{self, Marked, bar_of_instant};
+use degenview_calendar::{EconomicEvent, Importance};
 use degenview_fundamentals::{CorporateActions, Day, ResultsRelease};
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Calendar;
@@ -31,10 +31,14 @@ pub struct EventMarkers {
     pub economic: bool,
     /// The same switch for shares and cash indices, which are not marked unless asked.
     pub economic_on_stocks: bool,
+    /// The releases of medium importance too, not only the high ones.
+    pub economic_medium: bool,
     /// Of those, only the ones still to come.
     pub economic_only_future: bool,
     /// A line down the plot at each marked release.
     pub economic_breaks: LineAppearance,
+    /// The newest story about the market, on the newest bar.
+    pub latest_news: bool,
 }
 
 impl Default for EventMarkers {
@@ -46,6 +50,7 @@ impl Default for EventMarkers {
             // TradingView's factory settings, seen 2026-12-19.
             economic: true,
             economic_on_stocks: false,
+            economic_medium: false,
             economic_only_future: true,
             economic_breaks: LineAppearance {
                 visible: false,
@@ -53,6 +58,7 @@ impl Default for EventMarkers {
                 dash: LineDash::Dashed,
                 width: 1,
             },
+            latest_news: true,
         }
     }
 }
@@ -61,6 +67,15 @@ impl EventMarkers {
     /// Whether a marker needs the corporate actions.
     pub fn actions(self) -> bool {
         self.dividends || self.splits
+    }
+
+    /// The least rating a release is marked from.
+    pub fn lowest_marked(self) -> Importance {
+        if self.economic_medium {
+            Importance::Medium
+        } else {
+            Importance::High
+        }
     }
 
     /// The switch for releases on a market that offers them as `offer`.
@@ -79,6 +94,7 @@ impl EventMarkers {
 
     pub fn shows(self, kind: EventKind) -> bool {
         match kind {
+            EventKind::News => self.latest_news,
             EventKind::Earnings => self.earnings,
             EventKind::Dividend => self.dividends,
             EventKind::Split => self.splits,
@@ -90,6 +106,8 @@ impl EventMarkers {
 /// The kinds of event, in the order markers of one bar stack from the bottom.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum EventKind {
+    /// The newest story, on the newest bar.
+    News,
     Earnings,
     Dividend,
     Split,
@@ -155,6 +173,16 @@ pub fn events(
         .collect()
 }
 
+/// The marker of a story published at `published_ms`.
+pub fn news(published_ms: i64) -> EventRef {
+    EventRef {
+        kind: EventKind::News,
+        day: new_york(published_ms).0,
+        public_ms: Some(published_ms),
+        index: 0,
+    }
+}
+
 /// The releases of `countries` that `shown` asks for, `now_ms` being the moment the chart stands
 /// at. `index` is the place in `releases`.
 pub fn releases(
@@ -166,14 +194,20 @@ pub fn releases(
     if !shown.economic {
         return Vec::new();
     }
-    placement::marked(releases, countries, shown.economic_only_future, now_ms)
-        .map(|Marked { index, at_ms }| EventRef {
-            kind: EventKind::Economic,
-            day: new_york(at_ms).0,
-            public_ms: Some(at_ms),
-            index,
-        })
-        .collect()
+    placement::marked(
+        releases,
+        countries,
+        shown.lowest_marked(),
+        shown.economic_only_future,
+        now_ms,
+    )
+    .map(|Marked { index, at_ms }| EventRef {
+        kind: EventKind::Economic,
+        day: new_york(at_ms).0,
+        public_ms: Some(at_ms),
+        index,
+    })
+    .collect()
 }
 
 /// The date whose bar marks `event`. A chart whose bars are shorter than a day shows a release
@@ -197,6 +231,10 @@ pub fn bar_of_event(
     calendar: Calendar,
     future: bool,
 ) -> Option<usize> {
+    // However old the story, it is the newest thing said: the newest bar carries it.
+    if event.kind == EventKind::News {
+        return candles.len().checked_sub(1);
+    }
     // A release has an instant of its own, whatever the market's hours.
     if let (EventKind::Economic, Some(at)) = (event.kind, event.public_ms) {
         return bar_of_instant(at, candles, calendar, future);

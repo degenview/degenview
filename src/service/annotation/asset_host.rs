@@ -10,6 +10,7 @@
 //! and a snapshot (which paints in a context of its own) finds the pictures it was handed instead.
 
 use super::ingest;
+use crate::service::notify::Notify;
 use crate::service::work_queue;
 use crate::store::SharedStore;
 use eframe::egui::{self, ColorImage};
@@ -69,8 +70,8 @@ impl AssetHost {
                     since: Instant::now(),
                 },
             );
-            let (host, ctx, id) = (Arc::clone(self), ctx.clone(), id.to_owned());
-            work_queue::ASSETS.submit(move || host.load(&id, &ctx));
+            let (host, loaded, id) = (Arc::clone(self), Notify::from(ctx), id.to_owned());
+            work_queue::ASSETS.submit(move || host.load(&id, &loaded));
         }
         let image = slots
             .get(id)
@@ -103,7 +104,7 @@ impl AssetHost {
         }
     }
 
-    fn load(&self, id: &str, ctx: &egui::Context) {
+    fn load(&self, id: &str, loaded: &Notify) {
         let found = self
             .store
             .lock()
@@ -127,7 +128,7 @@ impl AssetHost {
                 },
             );
         }
-        ctx.request_repaint();
+        loaded.notify();
     }
 }
 

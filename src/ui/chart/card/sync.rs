@@ -153,6 +153,10 @@ impl ChartCard {
                 .weighted(widths.as_deref(), self.reserved_slots()),
             &mut self.viewport.horizontal,
         );
+        // Led back to the newest bar, a fitted view has its margin again.
+        if followed && self.viewport.horizontal.follows_latest() {
+            self.viewport.margin_folded = false;
+        }
         // Another chart's wheel zoom eases here too, instead of this chart jumping to its range.
         if followed && hub.eased_for(id) && self.viewport.horizontal.visible != before.visible {
             self.start_follow_ease(before, candles);

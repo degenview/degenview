@@ -15,7 +15,7 @@ use crate::ui::kit::timeframe_picker::warning;
 use crate::ui::kit::{self, MenuRow, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
 use degenview_market_core::{Listing, TimeUnit, Timeframe, TimeframeParseError};
-use eframe::egui::{self, Event, FocusDirection, Id, Key, Modifiers, Ui, vec2};
+use eframe::egui::{self, FocusDirection, Id, Key, Modifiers, Ui, vec2};
 
 /// The box's content, inside its margin.
 const WIDTH: f32 = 286.0;
@@ -124,37 +124,6 @@ impl IntervalJump {
             highlighted: 0,
             focus: true,
         }
-    }
-
-    /// What opens the box, taken out of `events` so that nothing else sees it: the digits the person
-    /// typed with nothing taking the keyboard, or a comma, which opens it empty. A number does not
-    /// start with `0`, so that alone opens nothing, as on TradingView; a letter is no timeframe and a
-    /// chord's character is not typing. Shift is no chord here: a shifted digit key types a symbol
-    /// (`%`, which is no digit), while on an AZERTY keyboard the digits are the shifted keys and must
-    /// open the box all the same. Every digit of the frame is taken, so that two keys struck within
-    /// one frame are not half lost.
-    pub fn take_seed(events: &mut Vec<Event>, modifiers: Modifiers) -> Option<String> {
-        if modifiers.command || modifiers.ctrl || modifiers.alt {
-            return None;
-        }
-        let mut seed: Option<String> = None;
-        events.retain(|event| {
-            let Event::Text(text) = event else {
-                return true;
-            };
-            if text == "," && seed.is_none() {
-                seed = Some(String::new());
-                return false;
-            }
-            let number = !text.is_empty()
-                && text.chars().all(|c| c.is_ascii_digit())
-                && (seed.is_some() || !text.starts_with('0'));
-            if number {
-                seed.get_or_insert_default().push_str(text);
-            }
-            !number
-        });
-        seed
     }
 
     /// Takes this frame's Esc and says whether the box was open to take it. Ask before anything
@@ -336,77 +305,12 @@ fn note(ui: &mut Ui, message: &str) {
 mod tests {
     use super::*;
 
-    fn text(value: &str) -> Event {
-        Event::Text(value.to_owned())
-    }
-
     fn offered(query: &str) -> Vec<String> {
         Offers::read(query)
             .list()
             .iter()
             .map(|timeframe| timeframe.label())
             .collect()
-    }
-
-    #[test]
-    fn a_typed_digit_opens_the_box_and_is_taken_from_the_input() {
-        let mut events = vec![text("5"), text("x")];
-        assert_eq!(
-            IntervalJump::take_seed(&mut events, Modifiers::NONE),
-            Some("5".to_owned())
-        );
-        assert_eq!(events, vec![text("x")]);
-    }
-
-    #[test]
-    fn a_comma_opens_it_empty() {
-        let mut events = vec![text(",")];
-        assert_eq!(
-            IntervalJump::take_seed(&mut events, Modifiers::NONE),
-            Some(String::new())
-        );
-        assert!(events.is_empty());
-    }
-
-    #[test]
-    fn letters_symbols_and_a_leading_zero_do_not_open_it() {
-        for typed in ["h", "D", "+", "5m", "", "0", "."] {
-            let mut events = vec![text(typed)];
-            assert_eq!(IntervalJump::take_seed(&mut events, Modifiers::NONE), None);
-            assert_eq!(events.len(), 1, "{typed:?} must stay for the others");
-        }
-    }
-
-    #[test]
-    fn a_digit_held_with_a_chord_modifier_is_a_shortcut_not_typing() {
-        for modifiers in [Modifiers::COMMAND, Modifiers::CTRL, Modifiers::ALT] {
-            let mut events = vec![text("5")];
-            assert_eq!(IntervalJump::take_seed(&mut events, modifiers), None);
-            assert_eq!(events.len(), 1);
-        }
-    }
-
-    #[test]
-    fn a_digit_typed_with_shift_opens_it_as_on_an_azerty_keyboard() {
-        let mut events = vec![text("5")];
-        assert_eq!(
-            IntervalJump::take_seed(&mut events, Modifiers::SHIFT),
-            Some("5".to_owned())
-        );
-        // On a QWERTY keyboard the same key types a symbol, which is left alone.
-        let mut events = vec![text("%")];
-        assert_eq!(IntervalJump::take_seed(&mut events, Modifiers::SHIFT), None);
-        assert_eq!(events.len(), 1);
-    }
-
-    #[test]
-    fn digits_struck_within_one_frame_are_all_taken() {
-        let mut events = vec![text("1"), text("0")];
-        assert_eq!(
-            IntervalJump::take_seed(&mut events, Modifiers::NONE),
-            Some("10".to_owned())
-        );
-        assert!(events.is_empty());
     }
 
     #[test]
