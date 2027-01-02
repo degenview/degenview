@@ -27298,6 +27298,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/tradingview/words.rs
+msgid "{count} drawing on an indicator’s pane that isn’t brought over"
+msgid_plural "{count} drawings on indicator panes that aren’t brought over"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
 msgid "{count} drawing that couldn’t be read"
 msgid_plural "{count} drawings that couldn’t be read"
 msgstr[0] ""

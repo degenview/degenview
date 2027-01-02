@@ -24275,6 +24275,13 @@ msgstr[1] "{count} rysunków przypiętych do ekranu nie można przenieść"
 msgstr[2] "{count} rysunków przypiętych do ekranu nie można przenieść"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} drawing on an indicator’s pane that isn’t brought over"
+msgid_plural "{count} drawings on indicator panes that aren’t brought over"
+msgstr[0] "{count} rysunek na panelu wskaźnika, który nie jest przenoszony"
+msgstr[1] "{count} rysunki na panelach wskaźników, które nie są przenoszone"
+msgstr[2] "{count} rysunków na panelach wskaźników, które nie są przenoszone"
+
+#: src/ui/tradingview/words.rs
 msgid "{count} drawing that couldn’t be read"
 msgid_plural "{count} drawings that couldn’t be read"
 msgstr[0] "{count} rysunek, którego nie udało się odczytać"

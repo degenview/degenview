@@ -823,8 +823,9 @@ Drawings can sit on a script's pane (RSI, MACD, your own Pine), as on TradingVie
   copied from and while the script is there (`DrawingClip::placed(.., panes, ..)`; else `NoPane`).
 - **Object tree and MCP.** The Object tree names the indicator in a pane drawing's detail. The MCP
   drawing list reports `pane` and marks those drawings not editable: its tools place price points.
-- **Not done.** The TradingView importer reads no pane (its drawings land on the price chart);
-  "Add alert on trendline" on a pane drawing (TradingView has it, we have no drawing alerts); a
+- **Import.** A drawing TradingView has on an indicator's pane comes over onto the pane of the script
+  the indicator became, or not at all ([TradingView import](tradingview-import.md#how-it-maps)).
+- **Not done.** "Add alert on trendline" on a pane drawing (TradingView has it, we have no drawing alerts); a
   switch for a vertical line not to cross panes; moving a drawing over the indicator's plot; a
   pane drawing's labels show plain numbers (a pane that declares percent or volume units is not
   written with them).

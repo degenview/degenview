@@ -208,6 +208,18 @@ most of its drawings were made on.
   - A drawing found both in a layout and globally is where the newer response has it.
   - Stacking: TradingView's `zorder` gives each its place (`z`), the same across layouts and global.
   - The preview says when drawings are on a market no chart opens on.
+- **Indicator panes**: a drawing names what it belongs to (`ownerSource`, beside `state`). On the
+  price chart that is the price series (`_seriesId`; layouts from about 2022 and before have an id of
+  their own there), on an indicator's pane the `id` the indicator has among the layout page's
+  `panes[].sources[]`. Without the page, an old layout's ids come from the addresses that ask for the
+  drawings on indicators (`Covered::Indicators`, which names the price series it leaves out); where
+  nothing names one, an answer about a market counts as the price chart's. A drawing on a pane goes
+  to the chart with that indicator, onto the pane of the script it became
+  ([pane drawings](drawing-tools.md#drawing-on-indicator-panes)). It is left out,
+  and counted, when the indicator is not brought over, draws over the price here, or is not known (a
+  layout rebuilt from its drawings has no indicators). So is a tool that needs candles, a post
+  included. Seen in the charts that published ideas embed (two with drawings on an RSI's and a
+  Williams %R's pane, January 2027); an import of such a layout from a real account was not made.
 - **Groups and names**: a drawing's source names its innermost group (`groupId`, beside `state`);
   `drawing_groups` maps an id to `{name, parentId?, symbol}`. They become DegenView groups, nested
   as they were, each with an id of our own. A `groupId` no `drawing_groups` entry describes (a

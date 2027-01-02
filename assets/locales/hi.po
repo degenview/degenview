@@ -21903,6 +21903,12 @@ msgstr[0] "स्क्रीन पर पिन की हुई {count} ड�
 msgstr[1] "स्क्रीन पर पिन की हुई {count} ड्रॉइंग लाई नहीं जा सकतीं"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} drawing on an indicator’s pane that isn’t brought over"
+msgid_plural "{count} drawings on indicator panes that aren’t brought over"
+msgstr[0] "किसी इंडिकेटर के पेन की {count} ड्रॉइंग, वह पेन नहीं लाया जा रहा"
+msgstr[1] "इंडिकेटर के पेनों की {count} ड्रॉइंग, वे पेन नहीं लाए जा रहे"
+
+#: src/ui/tradingview/words.rs
 msgid "{count} drawing that couldn’t be read"
 msgid_plural "{count} drawings that couldn’t be read"
 msgstr[0] "{count} ड्रॉइंग जिसे पढ़ा नहीं जा सका"

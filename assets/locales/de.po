@@ -22921,6 +22921,12 @@ msgid_plural "{count} drawings pinned to the screen can’t be brought over"
 msgstr[0] "{count} an den Bildschirm geheftete Zeichnung kann nicht übernommen werden"
 msgstr[1] "{count} an den Bildschirm geheftete Zeichnungen können nicht übernommen werden"
 
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing on an indicator’s pane that isn’t brought over"
+msgid_plural "{count} drawings on indicator panes that aren’t brought over"
+msgstr[0] "{count} Zeichnung in einem Indikator-Bereich, der nicht übernommen wird"
+msgstr[1] "{count} Zeichnungen in Indikator-Bereichen, die nicht übernommen werden"
+
 msgid "{count} post is placed at an estimated height"
 msgid_plural "{count} posts are placed at an estimated height"
 msgstr[0] "{count} Beitrag wird in geschätzter Höhe platziert"

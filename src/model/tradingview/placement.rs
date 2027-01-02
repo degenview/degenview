@@ -24,9 +24,12 @@ pub struct Spot {
 }
 
 impl Spot {
-    /// The spot `raw` needs on `market`; `None` when it has a price, or its interval is not a
-    /// length of time.
+    /// The spot `raw` needs on `market`; `None` when it has a price, its interval is not a
+    /// length of time, or it is on an indicator's pane, which has no candles to sit beside.
     pub fn of(raw: &RawDrawing, market: &Market) -> Option<Self> {
+        if raw.owner.is_some() {
+            return None;
+        }
         let position = raw.beside_bar()?;
         Some(Self {
             source: market.source,

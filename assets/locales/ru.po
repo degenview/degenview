@@ -24479,6 +24479,13 @@ msgstr[1] "{count} закреплённых на экране рисунка н�
 msgstr[2] "{count} закреплённых на экране рисунков нельзя перенести"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} drawing on an indicator’s pane that isn’t brought over"
+msgid_plural "{count} drawings on indicator panes that aren’t brought over"
+msgstr[0] "{count} рисунок на панели индикатора, которая не переносится"
+msgstr[1] "{count} рисунка на панелях индикаторов, которые не переносятся"
+msgstr[2] "{count} рисунков на панелях индикаторов, которые не переносятся"
+
+#: src/ui/tradingview/words.rs
 msgid "{count} drawing that couldn’t be read"
 msgid_plural "{count} drawings that couldn’t be read"
 msgstr[0] "{count} рисунок не удалось прочитать"

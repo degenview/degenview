@@ -35,6 +35,12 @@ pub fn trend_line(id: &str) -> Value {
     )
 }
 
+/// `drawing` on the pane of the indicator with this id on its chart.
+pub fn on_pane(mut drawing: Value, owner: &str) -> Value {
+    drawing["ownerSource"] = owner.into();
+    drawing
+}
+
 /// Drawings as a response holds them: by id.
 pub fn by_id(drawings: &[Value]) -> Value {
     Value::Object(
@@ -120,7 +126,7 @@ pub fn layout_page(layout: &str, at_ms: i64) -> Fetched {
                 main_series("BINANCE:BTCUSDT", "5"),
                 {"type": "study_Overlay", "metaInfo": "Overlay@tv-basicstudies-274",
                  "state": {"inputs": {"symbol": "OKX:ETHUSDT"}}},
-                {"type": "Study", "metaInfo": "RSI@tv-basicstudies-1",
+                {"type": "Study", "id": "rsi1", "metaInfo": "RSI@tv-basicstudies-1",
                  "state": {"inputs": {"length": 14}}},
             ]}]},
             {"panes": [{"sources": [main_series("BITFINEX:ETHUSD", "60")]}]},

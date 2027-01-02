@@ -228,13 +228,21 @@ fn scope(url: &str) -> Option<Scope> {
             serde_json::from_str(&value("ownerSourceCharts")?).ok()?;
         return Some(Scope {
             sets: charts.keys().cloned().collect(),
-            of: Covered::Indicators,
+            of: Covered::Indicators {
+                besides: charts
+                    .values()
+                    .filter_map(|series| series.as_str())
+                    .map(str::to_owned)
+                    .collect(),
+            },
         });
     }
-    if value("excludeOwnerSource").is_some() {
+    if let Some(series) = value("excludeOwnerSource") {
         return Some(Scope {
             sets: vec![value("chart_id")?],
-            of: Covered::Indicators,
+            of: Covered::Indicators {
+                besides: vec![series],
+            },
         });
     }
     // An empty symbol asks for the drawings that have no market, which are not imported.
