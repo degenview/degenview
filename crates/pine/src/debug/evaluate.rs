@@ -55,6 +55,22 @@ pub(crate) fn evaluate(
             }
         }
     }
+    // Above its declaration, a name the script shares with a builtin is still the builtin's.
+    let shadowed = session.shadowed_builtins.clone();
+    if shadowed.names().next().is_some() {
+        let visible = frames
+            .get(frame)
+            .and_then(|f| f.location)
+            .map_or_else(Vec::new, |l| map.visible(l.offset));
+        session
+            .shadowed_builtins
+            .retain(|name| visible.iter().any(|entry| entry.name == name));
+        for name in shadowed.names() {
+            if !session.shadowed_builtins.contains(name) {
+                restore.push((name.to_owned(), session.working.variables.remove(name)));
+            }
+        }
+    }
     let instructions = session.working.instructions;
     let next_reference = session.working.next_reference;
     session.working.instructions = session.limits.instructions_per_bar.saturating_sub(BUDGET);
@@ -76,6 +92,7 @@ pub(crate) fn evaluate(
     if allocated {
         release_allocations_since(session, next_reference);
     }
+    session.shadowed_builtins = shadowed;
     for (name, previous) in restore.into_iter().rev() {
         match previous {
             Some(value) => {

@@ -1884,10 +1884,17 @@ fn a_script_may_declare_a_name_a_builtin_variable_has() {
         value(&session, "after"),
         RuntimeValue::Float(104.0 - 1000.0)
     );
-    // `low[1]` keeps reading the builtin's history (a documented approximation).
-    assert_eq!(value(&session, "lagged"), RuntimeValue::Float(99.0));
-    let codes = diagnostic_codes("low = high - 1\nplot(low)");
-    assert_eq!(codes, ["PINE7006"]);
+    // So is `low[1]`: what the script's variable held on the second bar.
+    assert_eq!(
+        value(&session, "lagged"),
+        RuntimeValue::Float(103.0 - 1000.0)
+    );
+    let body = "low = high - 1\nplot(low)";
+    assert_eq!(diagnostic_codes(body), ["PINE7006"]);
+    assert_eq!(
+        error_messages(body, "PINE7006"),
+        ["'low' shadows the built-in variable 'low' from this declaration on."]
+    );
 }
 
 #[test]

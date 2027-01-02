@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine scripts that name a variable like a built-in series, such as low or close, now read that variable's own earlier values with low[1] instead of the chart's.",
+      "de": "Pine-Skripte, die eine Variable wie eine eingebaute Serie nennen, etwa low oder close, lesen mit low[1] jetzt die früheren Werte dieser Variable statt der des Charts.",
+      "es": "Los scripts de Pine que llaman a una variable como una serie integrada, por ejemplo low o close, ahora leen con low[1] los valores anteriores de esa variable y no los del gráfico.",
+      "hi": "जो Pine स्क्रिप्ट किसी वेरिएबल का नाम low या close जैसी बिल्ट-इन सीरीज़ पर रखती हैं, वे अब low[1] से चार्ट के बजाय उसी वेरिएबल के पिछले मान पढ़ती हैं।",
+      "pl": "Skrypty Pine, które nazywają zmienną tak jak wbudowaną serię, na przykład low lub close, odczytują teraz przez low[1] wcześniejsze wartości tej zmiennej, a nie wykresu.",
+      "ru": "Скрипты Pine, в которых переменная названа как встроенная серия, например low или close, теперь читают через low[1] прошлые значения этой переменной, а не графика.",
+      "zh": "Pine 脚本中与内置序列（如 low 或 close）同名的变量，现在用 low[1] 读取的是该变量自己的历史值，而不是图表的。",
+      "zh-Hant": "Pine 腳本中與內建序列（如 low 或 close）同名的變數，現在用 low[1] 讀取的是該變數自己的歷史值，而不是圖表的。"
+    }
+  }
+]

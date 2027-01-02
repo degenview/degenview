@@ -539,14 +539,16 @@ impl Session {
         if i == 0 {
             return self.eval(base, context);
         }
-        // The variable whose own series `base` reads. A builtin's is the chart's, whoever reads it,
-        // unless the script declares the name for itself. Anything else, a library's constant
-        // included, keeps a series of the values this call site has seen.
+        // The variable whose own series `base` reads. A builtin's is the chart's, whoever reads it.
+        // Where a library reads one the script declares for itself, it is the chart's only if it is
+        // recorded all the same, as the bars' own series are (`low`, not `second`). Anything else,
+        // a library's constant included, keeps a series of the values this call site has seen.
         let series = match base {
             Expression::Identifier(name, _)
                 if Self::sees(name, context)
                     || (crate::compiler::symbol_catalog::is_variable(name)
-                        && !self.working.variables.contains_key(name)) =>
+                        && (!self.working.variables.contains_key(name)
+                            || self.working.histories.contains_key(name))) =>
             {
                 Some(name)
             }
@@ -562,6 +564,10 @@ impl Session {
                     .is_some_and(|locals| locals.contains(name)) =>
             {
                 format!("fn:{}:{name}", context.site_prefix)
+            }
+            // The script's own, which may be named like a builtin. Any other name is the builtin's.
+            Some(name) if Self::sees(name, context) => {
+                self.shadowed_builtins.history_key(name).into_owned()
             }
             Some(name) => name.clone(),
             None => {
@@ -591,7 +597,12 @@ impl Session {
         let now = match series {
             // Looked at, never worked out: a name not declared yet, or a field of an `na`
             // object, would fail where a history does not.
-            Some(name) => match self.working.variables.get(name) {
+            Some(name) => match self
+                .working
+                .variables
+                .get(name)
+                .filter(|_| Self::sees(name, context))
+            {
                 Some(value) => value.clone(),
                 None if registry::is_value(name) => self.eval(base, context)?,
                 None => RuntimeValue::Na,

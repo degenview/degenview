@@ -407,7 +407,7 @@ impl Validator<'_> {
                 severity: DiagnosticSeverity::Warning,
                 category: DiagnosticCategory::Semantic,
                 message: format!(
-                    "'{name}' shadows the built-in variable '{name}' from this declaration on; earlier lines still read the built-in, and `{name}[n]` keeps reading the built-in's history."
+                    "'{name}' shadows the built-in variable '{name}' from this declaration on."
                 ),
                 range,
             });

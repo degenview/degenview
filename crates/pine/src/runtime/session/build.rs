@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+use super::shadowed::ShadowedBuiltins;
 use super::{DEFAULT_MINTICK, STRATEGY_SERIES, Session};
 use crate::Limits;
 use crate::builtins::random::Generator;
@@ -228,6 +229,7 @@ impl Session {
             theme: crate::compiler::program::ChartTheme::DARK,
             security_depth: 0,
             history_builtins,
+            shadowed_builtins: ShadowedBuiltins::new(declared_builtins),
             #[cfg(any(test, feature = "corpus"))]
             ignore_routes: false,
             last_bar_index: -1,
