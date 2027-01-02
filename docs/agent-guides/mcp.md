@@ -209,6 +209,12 @@ bridge round trip.
   `PaperHost::{submit,modify,cancel,close_position}`, `tradable_account` checked first (another
   Mac's account is never changed over MCP), each new write behind its own off-by-default permission.
   A paper `request_id` is bound to its order (another order under it: `CONFLICT`).
+  An order's market need not be loaded, so its exchange's price step is looked up first
+  (`mcp/paper/price_step.rs`, `service::load_price_step`). Where the exchange publishes steps but the
+  market's cannot be had, or its list has none for it, an order that names a price is refused, never
+  checked against the fallback of `PaperInstrument::chart`, and so is any order of an account with
+  slippage, which is counted in steps. A repeat of an order (an approval, a `request_id`) is told by
+  `PaperOrderRequest::is_same_order`, which leaves out what was looked up of its market.
 - The user's own data (`CUSTOM:`) needs `data_sources.read` from **every** tool that would show
   its values, whatever else the client may do: [Custom data](../custom-data.md#mcp). A tool that
   reaches values by another route than `source`, a chart or a watchlist quote adds its own check.

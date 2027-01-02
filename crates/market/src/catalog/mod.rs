@@ -60,6 +60,8 @@ pub struct Catalog<T> {
     memory: Arc<Mutex<Option<Loaded<T>>>>,
     /// Held while downloading, so concurrent searches share one request.
     refresh: Mutex<()>,
+    /// When [`Self::get_listing_paced`] last found no list to be had, and why.
+    unavailable: Mutex<Option<(Instant, ProviderError)>>,
 }
 
 impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Catalog<T> {
@@ -75,6 +77,7 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Catalog<T> {
             cache: context.cache.clone(),
             memory,
             refresh: Mutex::new(()),
+            unavailable: Mutex::new(None),
         }
     }
 
@@ -109,6 +112,28 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Catalog<T> {
             Some(error) if !current.iter().any(&listed) => Err(error),
             _ => Ok(current),
         }
+    }
+
+    /// [`Self::get_listing`] for what is asked at every market loaded, one after another: where
+    /// there is no list at all, which is otherwise tried again at every call, the provider is left
+    /// alone for `FAILURE_BACKOFF` and the failure answered again. With a list, the failure of a
+    /// market it lacks is that market's alone.
+    pub fn get_listing_paced(
+        &self,
+        listed: impl Fn(&T) -> bool,
+        download: impl Fn() -> Result<Vec<T>, ProviderError>,
+    ) -> Result<Arc<Vec<T>>, ProviderError> {
+        if self.held(EVERYONE).is_none()
+            && let Some((at, error)) = lock(&self.unavailable).clone()
+            && at.elapsed() < FAILURE_BACKOFF
+        {
+            return Err(error);
+        }
+        self.get_listing(listed, download).inspect_err(|error| {
+            if self.held(EVERYONE).is_none() {
+                *lock(&self.unavailable) = Some((Instant::now(), error.clone()));
+            }
+        })
     }
 
     /// `owner`'s list, from memory, the lookup cache or — only when neither is fresh —

@@ -71,9 +71,12 @@ impl Binance {
 impl PriceSteps for Binance {
     fn price_step(&self, symbol: &str) -> Result<Option<f64>, ProviderError> {
         let (pair, market) = split_market(symbol);
-        Ok(self
-            .tick_size(market, pair)?
-            .and_then(|tick| search::parse_step(&tick)))
+        let endpoints = endpoints(market);
+        let pairs = self.catalog(market).get_listing_paced(
+            |listed| listed.symbol == pair && listed.tick.is_some(),
+            || self.download_pairs(endpoints),
+        )?;
+        Ok(step_of(&pairs, pair).and_then(|tick| search::parse_step(&tick)))
     }
 }
 

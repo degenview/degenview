@@ -77,6 +77,15 @@ impl McpCommand {
         }
     }
 
+    /// Whether `other` is this same call made again: every argument is equal. What the app looked
+    /// up for it may differ.
+    pub fn is_repeated_by(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Paper(command), Self::Paper(again)) => command.is_repeated_by(again),
+            _ => self == other,
+        }
+    }
+
     /// The domain's own command, as the confirmation step reads it.
     fn domain(&self) -> &dyn Confirm {
         match self {

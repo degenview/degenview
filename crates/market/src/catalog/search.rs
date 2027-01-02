@@ -67,7 +67,7 @@ where
     M: ListedMarket + Serialize + DeserializeOwned + Send + Sync + 'static,
 {
     let named = |market: &M| M::SOURCE.same_id(market.id(), symbol);
-    let markets = catalog.get_listing(
+    let markets = catalog.get_listing_paced(
         |market| named(market) && market.price_step().is_some(),
         download,
     )?;

@@ -333,6 +333,52 @@ fn orders_of(host: &PaperHost, order_ids: &[u64]) -> Vec<paper::PaperOrderInfo> 
         .collect()
 }
 
+/// Refuses an order where the account's slippage, which is counted in price steps, cannot be worked
+/// out: the market's exchange publishes steps and its own is not known. On the fallback's tiny step
+/// the order would fill as if there were no slippage.
+pub(super) fn check_slippage_step(
+    host: &PaperHost,
+    request: &crate::model::paper::PaperOrderRequest,
+) -> Result<(), McpError> {
+    let (source, symbol) = (request.instrument.source, &request.instrument.symbol);
+    let slips =
+        host.snapshot().accounts.iter().any(|account| {
+            account.id == request.account_id && account.settings.slippage_ticks != 0.0
+        });
+    if !slips || !crate::service::publishes_price_steps(source) || source.min_tick(symbol).is_some()
+    {
+        return Ok(());
+    }
+    let unlisted = degenview_market_core::market::price_step::is_unlisted(source, symbol);
+    Err(if unlisted {
+        McpError::Unsupported(format!(
+            "Nothing was placed: this account's slippage is counted in price steps, and {} lists \
+             none for {symbol}. Check the symbol; the market may not be trading",
+            source.display_name()
+        ))
+    } else {
+        McpError::AppUnavailable(
+            "Nothing was placed: this account's slippage is counted in price steps, and the step \
+             of this market is not known yet. Try again in a few minutes"
+                .into(),
+        )
+    })
+}
+
+/// `request` counted in the step its exchange is known to publish by now: a lookup that took too
+/// long for the tool can have ended while the order waited to run.
+fn in_known_step(
+    mut request: crate::model::paper::PaperOrderRequest,
+) -> crate::model::paper::PaperOrderRequest {
+    let market = &mut request.instrument;
+    if crate::service::publishes_price_steps(market.source)
+        && let Some(step) = market.source.min_tick(&market.symbol)
+    {
+        market.tick_size = step;
+    }
+    request
+}
+
 pub fn place_paper_order(
     host: &mut PaperHost,
     memory: &mut OrderMemory,
@@ -349,7 +395,7 @@ pub fn place_paper_order(
     {
         let ids = [order_id];
         if let Some(order) = orders_of(host, &ids).into_iter().next() {
-            if earlier != request {
+            if !earlier.is_same_order(&request) {
                 return Err(McpError::Conflict(
                     "That request_id was used for a different order. Use a new request_id for a \
                      different order, or repeat the same order to get the first one back"
@@ -367,6 +413,8 @@ pub fn place_paper_order(
         // The order is gone (the account was reset): the id is free again.
         memory.forget(account_id, request_id);
     }
+    check_slippage_step(host, &request)?;
+    let request = in_known_step(request);
     if dry_run {
         host.check_order(request).map_err(paper_error)?;
         return Ok(PaperOrderResult {

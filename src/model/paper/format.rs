@@ -172,7 +172,8 @@ pub fn decimal_places(increment: f64) -> usize {
     for digits in 0..=16 {
         let scale = 10_f64.powi(digits);
         let scaled = increment * scale;
-        if (scaled - scaled.round()).abs() < 1e-9 * scaled.abs().max(1.0) {
+        // Near 0 it is not written yet: 0.0000000001 is no whole number.
+        if scaled.round() >= 1.0 && (scaled - scaled.round()).abs() < 1e-9 * scaled {
             return digits as usize;
         }
     }
@@ -354,6 +355,8 @@ mod tests {
             (0.01, 2),
             (0.001, 3),
             (0.000_000_01, 8),
+            (0.000_000_000_1, 10),
+            (0.000_000_000_001, 12),
             (0.25, 2),
             (0.0, 0),
             (-1.0, 0),
@@ -361,6 +364,19 @@ mod tests {
         ] {
             assert_eq!(decimal_places(increment), places, "{increment}");
         }
+    }
+
+    /// Exchanges step the cheapest coins by as little as 0.000000000001.
+    #[test]
+    fn a_price_is_held_to_a_step_finer_than_a_billionth() {
+        use crate::model::paper::ticket::{is_aligned, rounded_to_increment};
+        let step = 0.000_000_000_1;
+        assert!(is_aligned(0.000_008_512_3, step));
+        assert!(!is_aligned(0.000_008_512_35, step));
+        assert_eq!(
+            rounded_to_increment(0.000_008_512_34, step),
+            0.000_008_512_3
+        );
     }
 
     /// Gold steps by 0.1 and is quoted with two places, a Treasury by 1/64 with five.
