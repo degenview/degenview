@@ -191,7 +191,12 @@ while it grows (Kagi segment, Point & Figure column) is dated by the candle that
 bars follow the same rule, which was not verified against TradingView. A script needs strictly
 increasing times, but several bricks can come from one candle, so a bar whose time would not
 increase is nudged one millisecond. That stays inside the candle's own interval and is only an
-ordering key; the true source candles are in the bar's source range. A script's
+ordering key; the true source candles are in the bar's source range. A Renko script's `time` is its
+candle's open (a stock's day opens with its session, not at the midnight it is stamped with) plus
+that place, and its `time_close` a millisecond before the next brick's `time`, `na` for the forming
+brick (measured on AAPL daily bricks, 2026-12-24). That a newest brick whose candle has closed reads
+`na` too, until another follows, is this app's choice. The other price-based types were not measured:
+their `time` is the stamp and `time_close` the end of the candle that dates the bar. A script's
 `timeframe.in_seconds()` is the market candles' length (`ExecutionController::with_bar_seconds`),
 not read off the bricks' times.
 

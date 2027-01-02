@@ -711,6 +711,9 @@ workers that fetch candles.
   there. A log message on such a bar is written on the exchange's clock (`09:30 -05:00`), any other
   in UTC. The MCP report gives the script's `time` as a UTC instant. What finds a bar
   (`LogEvent::bar_time_ms`, `AlertEvent::time`, the debugger's stop) stays the stamp.
+- A Renko chart's bricks follow the same `time`, and close as the next brick opens
+  (`Session::bar_closes`, [Chart types](../chart-types.md)). `bar_end` stays the candle's end: what a
+  request takes into a brick goes by it, never by `time_close`.
 - Another series' stock day, week or month: an intraday chart reads it only once its first session
   has opened, `calc_bars_count` included (`Session::before_first_session`); a bar of a day or more
   reads by date. A live tick without `lookahead_on` reads what there is now, so a bar the session

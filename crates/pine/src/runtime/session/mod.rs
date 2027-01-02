@@ -20,6 +20,7 @@ use crate::logs::BarTimes;
 use crate::outputs::drawings;
 use crate::time::bucket::{seconds_of, timeframe_of};
 use crate::{Diagnostic, Limits};
+use degenview_bars::ChartKind;
 use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::{Kline, Timeframe};
 
@@ -158,6 +159,10 @@ pub struct Session {
     pub last_bar_index: i64,
     pub last_bar_time: Option<i64>,
     pub first_bar_time: Option<i64>,
+    /// The stamp of the chart's bar after the one about to run, when that bar is there already:
+    /// it closes a Renko brick ([`Session::bar_closes`]). Set by what runs the bars, and none
+    /// again once the newest has run.
+    pub(crate) next_bar_time: Option<i64>,
     /// Where the history the chart was loaded with ends (`load_history`): the close of its last bar,
     /// the open of the live bar that may follow. None until a history is loaded.
     ///
@@ -326,8 +331,43 @@ impl Session {
     /// day, week or month is stamped at a midnight and opens with its first session, 09:30 New
     /// York (TradingView).
     pub(crate) fn bar_opens(&self, open_time: i64) -> i64 {
+        if self.runs_on_bricks() {
+            return self.brick_opens(open_time, self.bar_seconds);
+        }
         self.stock_calendar()
             .map_or(open_time, |calendar| calendar.opens_at(open_time))
+    }
+
+    /// The `time_close` of the running series' `bar`, None where it is `na`. A Renko brick closes
+    /// a millisecond before the next one opens, and the forming one has no close (TradingView,
+    /// `NASDAQ:AAPL` 1D). Here a brick whose candle has closed has none either until another
+    /// follows: nothing says when it ends. The other price-based charts were not measured and keep
+    /// the end of the candle.
+    pub(crate) fn bar_closes(&self, bar: &Kline) -> Option<i64> {
+        if self.runs_on_bricks() {
+            return self.next_bar_time.map(|next| self.bar_opens(next) - 1);
+        }
+        Some(self.bar_end(bar))
+    }
+
+    /// Whether the running series is a Renko chart's own: a request's bars are the market's.
+    fn runs_on_bricks(&self) -> bool {
+        self.request_grid.is_none() && self.symbol.chart == ChartKind::Renko
+    }
+
+    /// When the brick stamped `open_time` opens, on a chart of `seconds` candles: with its candle,
+    /// plus its place among the bricks of that candle in milliseconds (TradingView).
+    fn brick_opens(&self, open_time: i64, seconds: f64) -> i64 {
+        let grid = self.symbol.grid;
+        let Some(calendar) = (grid.is_us_session() && seconds >= 86_400.0)
+            .then(|| self.calendar_of(grid, seconds))
+            .flatten()
+        else {
+            return open_time;
+        };
+        // A day is stamped on a whole minute: what is past it is the brick's place.
+        let place = open_time.rem_euclid(60_000);
+        calendar.opens_at(open_time - place) + place
     }
 
     /// When the running series' bar stamped `open_time` is, for what is written on it.
@@ -344,6 +384,9 @@ impl Session {
         let Some(seconds) = self.chart_bar_seconds else {
             return self.bar_opens(open_time);
         };
+        if self.symbol.chart == ChartKind::Renko {
+            return self.brick_opens(open_time, seconds);
+        }
         let trades_in_sessions = seconds >= 86_400.0 && self.symbol.grid.is_us_session();
         trades_in_sessions
             .then(|| self.calendar_of(self.symbol.bar_grid()?, seconds))

@@ -13,7 +13,10 @@ use degenview_bars::kind::{ConstructionSource, SizeMethod, SizeRule};
 use degenview_bars::synthetic::ticker::{self, TickerModifier};
 use degenview_bars::synthetic::{Construction, build_with};
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const HOUR: i64 = 3_600_000;
 
@@ -255,6 +258,194 @@ fn the_controller_keeps_the_source_bar_length_for_constructed_bars() {
     .with_bar_seconds(3_600.0);
     let update = controller.update(&bricks, None, i64::MAX / 2);
     assert_eq!(update.output.plots[0].values.last(), Some(&Some(3_600.0)));
+}
+
+/// A daily candle of a stock: stamped at midnight UTC, and trading in the New York session.
+fn day(month: i64, day: i64, close: f64) -> Kline {
+    let open_time = crate::time::calendar::make(2026, month, day, 0, 0, 0, 0).expect("a date");
+    Kline {
+        open_time,
+        close_time: open_time + 24 * HOUR - 1,
+        ..candle(0, close)
+    }
+}
+
+/// Bricks of 1 from daily candles: two on 2 July, one on 9 July and one on 2 December.
+fn stock_days() -> Vec<Kline> {
+    vec![
+        day(7, 1, 10.0),
+        day(7, 2, 12.0),
+        day(7, 8, 12.5),
+        day(7, 9, 13.0),
+        day(12, 2, 14.0),
+    ]
+}
+
+/// When those bricks open: with the session, 13:30 UTC in summer and 14:30 in winter, and the
+/// second brick of a day a millisecond later (TradingView, `NASDAQ:AAPL` 1D, 2026-12-24).
+fn brick_opens() -> [i64; 4] {
+    let at = |month, day, hour| {
+        crate::time::calendar::make(2026, month, day, hour, 30, 0, 0).expect("a date")
+    };
+    [at(7, 2, 13), at(7, 2, 13) + 1, at(7, 9, 13), at(12, 2, 14)]
+}
+
+fn stock_renko(source: &str) -> ExecutionController {
+    cancellable_stock_renko(source, None)
+}
+
+fn cancellable_stock_renko(
+    source: &str,
+    cancellation: Option<Arc<AtomicBool>>,
+) -> ExecutionController {
+    ExecutionController::new(
+        source,
+        HashMap::new(),
+        SymbolInfo {
+            ticker: "AAPL".to_owned(),
+            ticker_id: "NASDAQ:AAPL".to_owned(),
+            kind: "stock".to_owned(),
+            grid: Grid::UsEquities,
+            chart: ChartKind::Renko,
+            ..SymbolInfo::default()
+        },
+        None,
+        Limits::default(),
+        &NoLibraries,
+        Some(Box::new(Market(stock_days()))),
+        cancellation,
+    )
+    .expect("compiles")
+    .with_bar_seconds(86_400.0)
+}
+
+fn times(values: &[Option<f64>]) -> Vec<Option<i64>> {
+    values
+        .iter()
+        .map(|value| value.map(|time| time as i64))
+        .collect()
+}
+
+#[test]
+fn a_stocks_bricks_open_with_their_session_and_close_as_the_next_opens() {
+    let source = "//@version=6\nindicator(\"T\")\n\
+        plot(time)\nplot(time_close)\nplot(time_close(\"\"))\nplot(time[1])\nplot(time_close[1])\n\
+        plot(last_bar_time)\n\
+        plot(request.security(syminfo.tickerid, timeframe.period, last_bar_time))\n\
+        label.new(time, close, \"\", xloc.bar_time)";
+    let opens = brick_opens();
+    let closes = [
+        Some(opens[1] - 1),
+        Some(opens[2] - 1),
+        Some(opens[3] - 1),
+        None,
+    ];
+    let candles = stock_days();
+    let formed = candles.last().expect("candles").close_time + 1;
+    // The last candle closed, and still forming.
+    for now in [formed, formed - HOUR] {
+        let bricks = build_with(renko(1.0), &candles, now).klines();
+        assert_eq!(bricks.len(), 4);
+        let update = stock_renko(source).update(&bricks, None, now);
+        assert!(update.error.is_none(), "{:?}", update.error);
+        let plot = |index: usize| times(&update.output.plots[index].values);
+        assert_eq!(plot(0), opens.map(Some));
+        assert_eq!(plot(1), closes);
+        assert_eq!(plot(2), closes);
+        assert_eq!(
+            plot(3),
+            [None, Some(opens[0]), Some(opens[1]), Some(opens[2])]
+        );
+        assert_eq!(plot(4), [None, closes[0], closes[1], closes[2]]);
+        // The chart's newest brick, from the chart and from inside a request.
+        assert_eq!(plot(5).last(), Some(&Some(opens[3])));
+        assert_eq!(plot(6).last(), Some(&Some(opens[3])));
+        // Each label is on the brick that drew it.
+        let places: Vec<i64> = update.output.labels.iter().map(|label| label.x).collect();
+        assert_eq!(places, [0, 1, 2, 3]);
+    }
+}
+
+#[test]
+fn the_newest_brick_gets_its_close_when_the_next_one_opens() {
+    let source = "//@version=6\nindicator(\"T\")\nplot(time_close)\nplot(time_close[1])";
+    let candles = stock_days();
+    let now = candles.last().expect("candles").close_time + 1;
+    let bricks = build_with(renko(1.0), &candles, now).klines();
+    let opens = brick_opens();
+    let mut chart = stock_renko(source);
+    let before = chart.update(&bricks[..3], None, now);
+    assert_eq!(times(&before.output.plots[0].values)[2], None);
+    let after = chart.update(&bricks, None, now);
+    assert!(!after.rebuilt, "the brick is added to the run");
+    assert_eq!(times(&after.output.plots[0].values)[3], None);
+    assert_eq!(
+        times(&after.output.plots[1].values)[3],
+        Some(opens[3] - 1),
+        "the brick before closed as this one opened"
+    );
+}
+
+#[test]
+fn a_catch_up_cut_short_gives_the_forming_brick_no_close() {
+    let candles = stock_days();
+    // The last candle, and so the last brick, is still forming.
+    let now = candles.last().expect("candles").close_time + 1 - HOUR;
+    let mut bricks = build_with(renko(1.0), &candles, now).klines();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut chart = cancellable_stock_renko(
+        "//@version=6\nindicator(\"T\")\nplot(time)\nplot(time_close)",
+        Some(Arc::clone(&cancel)),
+    );
+    chart.update(&bricks[..2], None, now);
+    // Cut short on the third brick, which the fourth would have closed.
+    cancel.store(true, Ordering::Release);
+    assert!(chart.update(&bricks, None, now).error.is_some());
+    cancel.store(false, Ordering::Release);
+    bricks[3].volume += 1.0;
+    let update = chart.update(&bricks, None, now);
+    assert!(!update.rebuilt, "a tick of the forming brick");
+    let plot = |index: usize| times(&update.output.plots[index].values);
+    assert_eq!(plot(0).last(), Some(&Some(brick_opens()[3])));
+    assert_eq!(plot(1).last(), Some(&None));
+}
+
+#[test]
+fn a_brick_of_a_market_without_sessions_opens_with_its_candle() {
+    let real = candles(&[10.0, 12.5, 11.0, 9.0]);
+    let bricks = build_with(renko(1.0), &real, i64::MAX / 2).klines();
+    let source = "//@version=6\nindicator(\"T\")\nplot(time)\nplot(time_close)";
+    let output = run(source, &bricks, ChartKind::Renko, None);
+    // Two bricks from the second candle, none from the third and two from the last.
+    assert_eq!(
+        times(&output.plots[0].values),
+        [
+            Some(HOUR),
+            Some(HOUR + 1),
+            Some(3 * HOUR),
+            Some(3 * HOUR + 1)
+        ]
+    );
+    assert_eq!(
+        times(&output.plots[1].values),
+        [Some(HOUR), Some(3 * HOUR - 1), Some(3 * HOUR), None]
+    );
+}
+
+#[test]
+fn a_fill_on_a_brick_is_dated_by_its_time() {
+    let source = "//@version=6\nstrategy(\"S\", overlay = true)\n\
+        if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n\
+        if bar_index == 2\n    strategy.close(\"L\")";
+    let candles = stock_days();
+    let now = candles.last().expect("candles").close_time + 1;
+    let bricks = build_with(renko(1.0), &candles, now).klines();
+    let update = stock_renko(source).update(&bricks, None, now);
+    let report = update.output.strategy.expect("a strategy report");
+    let opens = brick_opens();
+    assert_eq!(report.trades.len(), 1);
+    assert_eq!(report.trades[0].entry_time, opens[1]);
+    assert_eq!(report.trades[0].exit_time, opens[3]);
 }
 
 #[test]

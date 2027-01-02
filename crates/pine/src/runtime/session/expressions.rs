@@ -364,7 +364,10 @@ impl Session {
                 (bar.high + bar.low + 2.0 * bar.close) / 4.0,
             )),
             "time" => Some(RuntimeValue::Int(context.time)),
-            "time_close" => Some(RuntimeValue::Int(self.bar_end(bar))),
+            "time_close" => Some(
+                self.bar_closes(bar)
+                    .map_or(RuntimeValue::Na, RuntimeValue::Int),
+            ),
             "bar_index" => Some(RuntimeValue::Int(self.working.bar_index)),
             "last_bar_index" => Some(RuntimeValue::Int(self.last_bar_index)),
             "last_bar_time" => self
