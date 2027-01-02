@@ -4697,6 +4697,10 @@ msgstr "No se ha podido guardar"
 msgid "Couldn’t Save Open Tabs"
 msgstr "No se han podido guardar las pestañas abiertas"
 
+#: src/app/window.rs
+msgid "Some Tabs Weren’t Opened"
+msgstr "Algunas pestañas no se abrieron"
+
 #: src/workspace/layout/autosave.rs
 msgid "Couldn’t change Autosave: {error}"
 msgstr "No se ha podido cambiar el guardado automático: {error}"
@@ -5197,6 +5201,16 @@ msgstr "DegenView pregunta antes de la primera subida a un host y nunca sube nad
 #: src/ui/settings/storage.rs
 msgid "DegenView could not find a folder to cache in, so nothing is saved between launches."
 msgstr "DegenView no encontró ninguna carpeta para la caché, así que no se guarda nada entre ejecuciones."
+
+#: src/app/window.rs
+msgid "DegenView couldn’t read {count} saved tab and skipped it. What was saved is kept unchanged, in its place among your tabs."
+msgid_plural "DegenView couldn’t read {count} saved tabs and skipped them. What was saved is kept unchanged, in its place among your tabs."
+msgstr[0] "DegenView no pudo leer {count} pestaña guardada y la omitió. Lo guardado se conserva sin cambios, en su lugar entre tus pestañas."
+msgstr[1] "DegenView no pudo leer {count} pestañas guardadas y las omitió. Lo guardado se conserva sin cambios, en su lugar entre tus pestañas."
+
+#: src/app/window.rs
+msgid "DegenView couldn’t read your saved tabs when it started, so it isn’t saving the open ones: that would replace the tabs it hasn’t seen. Restart DegenView to try again."
+msgstr "DegenView no ha podido leer tus pestañas guardadas al iniciarse, así que no guarda las abiertas: eso reemplazaría las pestañas que no ha visto. Reinicia DegenView para intentarlo de nuevo."
 
 #: src/app/window.rs
 msgid "DegenView couldn’t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."

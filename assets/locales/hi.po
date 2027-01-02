@@ -4716,6 +4716,10 @@ msgstr "सहेजा नहीं जा सका"
 msgid "Couldn’t Save Open Tabs"
 msgstr "खुले टैब सहेजे नहीं जा सके"
 
+#: src/app/window.rs
+msgid "Some Tabs Weren’t Opened"
+msgstr "कुछ टैब नहीं खुले"
+
 #: src/workspace/layout/autosave.rs
 msgid "Couldn’t change Autosave: {error}"
 msgstr "ऑटोसेव बदला नहीं जा सका: {error}"
@@ -5269,6 +5273,16 @@ msgstr "किसी होस्ट पर पहली बार अपलो�
 #: src/ui/settings/storage.rs
 msgid "DegenView could not find a folder to cache in, so nothing is saved between launches."
 msgstr "DegenView को कैश के लिए कोई फ़ोल्डर नहीं मिला, इसलिए ऐप दोबारा खोलने पर कुछ भी सहेजा हुआ नहीं रहता।"
+
+#: src/app/window.rs
+msgid "DegenView couldn’t read {count} saved tab and skipped it. What was saved is kept unchanged, in its place among your tabs."
+msgid_plural "DegenView couldn’t read {count} saved tabs and skipped them. What was saved is kept unchanged, in its place among your tabs."
+msgstr[0] "DegenView {count} सहेजा गया टैब नहीं पढ़ सका और उसे छोड़ दिया। सहेजा गया डेटा आपके टैब के बीच अपनी जगह पर बिना बदलाव के रखा है।"
+msgstr[1] "DegenView {count} सहेजे गए टैब नहीं पढ़ सका और उन्हें छोड़ दिया। सहेजा गया डेटा आपके टैब के बीच अपनी जगह पर बिना बदलाव के रखा है।"
+
+#: src/app/window.rs
+msgid "DegenView couldn’t read your saved tabs when it started, so it isn’t saving the open ones: that would replace the tabs it hasn’t seen. Restart DegenView to try again."
+msgstr "DegenView शुरू होते समय आपके सहेजे गए टैब नहीं पढ़ सका, इसलिए वह खुले टैब नहीं सहेज रहा: ऐसा करने से वे टैब बदल जाएँगे जिन्हें वह देख नहीं पाया। फिर से कोशिश करने के लिए DegenView को रीस्टार्ट करें।"
 
 #: src/app/window.rs
 msgid "DegenView couldn’t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."

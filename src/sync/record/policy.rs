@@ -367,6 +367,8 @@ mod tests {
             "alert.rejectedCommands",
             "alerts.lastSeenAt",
             "session.next_id",
+            // Which of this computer's saved tabs could not be read and were spoken of.
+            "session.skippedTabs",
             // Which Setup Assistant steps were shown here. Keys and accounts are per computer, so
             // a step shown on one Mac says nothing about another.
             "setup.seen",

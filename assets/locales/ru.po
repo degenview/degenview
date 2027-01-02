@@ -4996,6 +4996,10 @@ msgstr "Не удалось сохранить"
 msgid "Couldn’t Save Open Tabs"
 msgstr "Не удалось сохранить открытые вкладки"
 
+#: src/app/window.rs
+msgid "Some Tabs Weren’t Opened"
+msgstr "Некоторые вкладки не открыты"
+
 #: src/workspace/layout/autosave.rs
 msgid "Couldn’t change Autosave: {error}"
 msgstr "Не удалось изменить автосохранение: {error}"
@@ -5514,6 +5518,36 @@ msgid ""
 msgstr ""
 "DegenView не удалось найти папку для кэша, поэтому данные между запусками не "
 "сохраняются."
+
+#: src/app/window.rs
+msgid ""
+"DegenView couldn’t read {count} saved tab and skipped it. What was saved is "
+"kept unchanged, in its place among your tabs."
+msgid_plural ""
+"DegenView couldn’t read {count} saved tabs and skipped them. What was saved "
+"is kept unchanged, in its place among your tabs."
+msgstr[0] ""
+"DegenView не смог прочитать {count} сохранённую вкладку и пропустил её. "
+"Сохранённые данные остаются без изменений, на своём месте среди ваших "
+"вкладок."
+msgstr[1] ""
+"DegenView не смог прочитать {count} сохранённые вкладки и пропустил их. "
+"Сохранённые данные остаются без изменений, на своём месте среди ваших "
+"вкладок."
+msgstr[2] ""
+"DegenView не смог прочитать {count} сохранённых вкладок и пропустил их. "
+"Сохранённые данные остаются без изменений, на своём месте среди ваших "
+"вкладок."
+
+#: src/app/window.rs
+msgid ""
+"DegenView couldn’t read your saved tabs when it started, so it isn’t saving "
+"the open ones: that would replace the tabs it hasn’t seen. Restart DegenView "
+"to try again."
+msgstr ""
+"DegenView не смог прочитать сохранённые вкладки при запуске, поэтому не "
+"сохраняет открытые: это заменило бы вкладки, которых он не видел. "
+"Перезапустите DegenView, чтобы попробовать снова."
 
 #: src/app/window.rs
 msgid ""

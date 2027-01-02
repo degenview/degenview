@@ -4666,6 +4666,10 @@ msgstr "无法保存"
 msgid "Couldn’t Save Open Tabs"
 msgstr "无法保存已打开的标签页"
 
+#: src/app/window.rs
+msgid "Some Tabs Weren’t Opened"
+msgstr "部分标签页未打开"
+
 #: src/workspace/layout/autosave.rs
 msgid "Couldn’t change Autosave: {error}"
 msgstr "无法更改自动保存：{error}"
@@ -5165,6 +5169,15 @@ msgstr "首次上传到某个主机之前，DegenView 会先询问，绝不会�
 #: src/ui/settings/storage.rs
 msgid "DegenView could not find a folder to cache in, so nothing is saved between launches."
 msgstr "DegenView 找不到可用于缓存的文件夹，因此两次启动之间不会保存任何内容。"
+
+#: src/app/window.rs
+msgid "DegenView couldn’t read {count} saved tab and skipped it. What was saved is kept unchanged, in its place among your tabs."
+msgid_plural "DegenView couldn’t read {count} saved tabs and skipped them. What was saved is kept unchanged, in its place among your tabs."
+msgstr[0] "DegenView 无法读取 {count} 个已保存的标签页，已将其跳过。保存的内容保持不变，仍在你的标签页中的原位置。"
+
+#: src/app/window.rs
+msgid "DegenView couldn’t read your saved tabs when it started, so it isn’t saving the open ones: that would replace the tabs it hasn’t seen. Restart DegenView to try again."
+msgstr "DegenView 启动时无法读取已保存的标签页，因此不会保存当前打开的标签页：否则会覆盖它未能读取到的标签页。请重新启动 DegenView 再试一次。"
 
 #: src/app/window.rs
 msgid "DegenView couldn’t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."

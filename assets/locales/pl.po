@@ -5228,6 +5228,10 @@ msgstr "Nie można zapisać"
 msgid "Couldn’t Save Open Tabs"
 msgstr "Nie można zapisać otwartych zakładek"
 
+#: src/app/window.rs
+msgid "Some Tabs Weren’t Opened"
+msgstr "Niektóre zakładki nie zostały otwarte"
+
 #: src/workspace/layout/autosave.rs
 msgid "Couldn’t change Autosave: {error}"
 msgstr "Nie można zmienić autozapisu: {error}"
@@ -5856,6 +5860,33 @@ msgid ""
 msgstr ""
 "DegenView nie mógł znaleźć folderu do buforowania, więc nic nie jest "
 "zapisywane między uruchomieniami."
+
+#: src/app/window.rs
+msgid ""
+"DegenView couldn’t read {count} saved tab and skipped it. What was saved is "
+"kept unchanged, in its place among your tabs."
+msgid_plural ""
+"DegenView couldn’t read {count} saved tabs and skipped them. What was saved "
+"is kept unchanged, in its place among your tabs."
+msgstr[0] ""
+"DegenView nie mógł odczytać {count} zapisanej zakładki i ją pominął. "
+"Zapisane dane pozostają bez zmian, na swoim miejscu wśród twoich zakładek."
+msgstr[1] ""
+"DegenView nie mógł odczytać {count} zapisanych zakładek i je pominął. "
+"Zapisane dane pozostają bez zmian, na swoim miejscu wśród twoich zakładek."
+msgstr[2] ""
+"DegenView nie mógł odczytać {count} zapisanych zakładek i je pominął. "
+"Zapisane dane pozostają bez zmian, na swoim miejscu wśród twoich zakładek."
+
+#: src/app/window.rs
+msgid ""
+"DegenView couldn’t read your saved tabs when it started, so it isn’t saving "
+"the open ones: that would replace the tabs it hasn’t seen. Restart DegenView "
+"to try again."
+msgstr ""
+"DegenView nie mógł odczytać zapisanych zakładek przy uruchomieniu, więc nie "
+"zapisuje otwartych: zastąpiłoby to zakładki, których nie widział. Uruchom "
+"DegenView ponownie, aby spróbować jeszcze raz."
 
 #: src/app/window.rs
 msgid ""
