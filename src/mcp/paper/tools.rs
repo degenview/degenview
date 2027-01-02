@@ -449,8 +449,10 @@ impl DegenViewMcp {
         Parameters(params): Parameters<PlaceOrderParams>,
     ) -> Result<Json<PaperOrderResult>, CallToolResult> {
         let account = account_id(&params.account_id)?;
-        let request = order_request(&params, account)?;
         let request_id = clean_request_id(params.request_id.as_deref())?;
+        let request = self
+            .in_published_step(order_request(&params, account)?)
+            .await?;
         match self
             .bridge
             .call(

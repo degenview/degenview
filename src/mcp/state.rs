@@ -20,6 +20,7 @@ use degenview_market::error::ProviderError;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use degenview_market_core::InstrumentId;
+use degenview_market_core::VenueSymbol;
 use degenview_market_core::lock::{lock, read, write};
 use std::collections::HashMap;
 #[cfg(test)]
@@ -47,6 +48,11 @@ pub type CandleFetch = Arc<
         + Send
         + Sync,
 >;
+
+/// The price step a market's exchange publishes, `None` where it publishes none for it.
+/// Replaceable so tests never reach the network.
+pub type PriceStepLoad =
+    Arc<dyn Fn(&VenueSymbol) -> Result<Option<f64>, ProviderError> + Send + Sync>;
 
 /// Reads the Fear & Greed Index: `(with_history)`. Replaceable so tests never reach the network.
 pub type FearGreedFetch = Arc<
@@ -186,6 +192,7 @@ pub struct McpShared {
     fundamentals_jobs: Arc<tokio::sync::Semaphore>,
     candle_jobs: Arc<tokio::sync::Semaphore>,
     candle_fetch: RwLock<CandleFetch>,
+    price_step_load: RwLock<PriceStepLoad>,
     fear_greed_fetch: RwLock<FearGreedFetch>,
     calendar_fetch: RwLock<CalendarFetch>,
     market_search: RwLock<MarketSearch>,
@@ -218,6 +225,7 @@ impl McpShared {
             fundamentals_jobs: Arc::new(tokio::sync::Semaphore::new(FUNDAMENTALS_JOBS)),
             candle_jobs: Arc::new(tokio::sync::Semaphore::new(CANDLE_JOBS)),
             candle_fetch: RwLock::new(Arc::new(crate::service::fetch_klines)),
+            price_step_load: RwLock::new(Arc::new(crate::service::load_price_step)),
             fear_greed_fetch: RwLock::new(Arc::new(crate::service::cmc_fear_greed)),
             calendar_fetch: RwLock::new(Arc::new(crate::service::calendar::fetch_range)),
             market_search: RwLock::new(Arc::new(|source, query| {
@@ -516,6 +524,11 @@ impl McpShared {
         self.search_jobs.clone().try_acquire_owned().ok()
     }
 
+    /// [`Self::try_search_job`], waiting for one to end when too many are running.
+    pub async fn search_job(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        self.search_jobs.clone().acquire_owned().await.ok()
+    }
+
     /// A permit for one quote request, or `None` when too many are already waiting.
     pub fn try_quote_job(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
         self.quote_jobs.clone().try_acquire_owned().ok()
@@ -539,6 +552,16 @@ impl McpShared {
     #[cfg(test)]
     pub fn set_candle_fetch(&self, fetch: CandleFetch) {
         *write(&self.candle_fetch) = fetch;
+    }
+
+    pub fn price_step_load(&self) -> PriceStepLoad {
+        read(&self.price_step_load).clone()
+    }
+
+    /// Points price step lookups somewhere else (tests serve canned steps).
+    #[cfg(test)]
+    pub fn set_price_step_load(&self, load: PriceStepLoad) {
+        *write(&self.price_step_load) = load;
     }
 
     pub fn fear_greed_fetch(&self) -> FearGreedFetch {

@@ -601,6 +601,254 @@ fn a_market_with_no_tradable_price_takes_no_order_over_mcp() {
     assert!(harness.paper().snapshot().orders.is_empty());
 }
 
+/// The step of a market that nothing has loaded: it comes from the exchange's list of markets.
+mod price_step_of_an_unloaded_market {
+    use super::*;
+    use degenview_market::error::ProviderError;
+    use degenview_market_core::market::price_step;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Nothing has loaded the market, so its exchange is asked for the step before a price is checked.
+    #[test]
+    fn an_order_is_held_against_its_exchanges_step_with_no_chart_of_its_market() {
+        let harness = Harness::start(&[("t", "tok", TRADE)]);
+        let url = harness.url();
+        let account = funded(&harness);
+        harness.shared.set_price_step_load(Arc::new(|market| {
+            assert_eq!(market.as_str(), "MCPSTEP-USDT");
+            Ok(Some(0.000_000_001))
+        }));
+        let order = json!({"source": "kucoin", "symbol": "MCPSTEP-USDT", "order_type": "limit",
+            "limit_price": 0.000_000_001});
+        let placed = place(&url, "tok", account, order.clone());
+        assert_eq!(placed["structuredContent"]["status"], "placed", "{placed}");
+        assert_eq!(
+            harness.paper().snapshot().orders[0].instrument.tick_size,
+            0.000_000_001
+        );
+
+        let mut off_step = order;
+        off_step["limit_price"] = json!(0.000_000_001_5);
+        off_step["dry_run"] = json!(true);
+        let refused = place(&url, "tok", account, off_step);
+        assert_eq!(error_code(&refused), "INVALID_ARGUMENT", "{refused}");
+        let message = refused["structuredContent"]["message"].as_str().unwrap();
+        assert!(message.contains("tick size 0.000000001."), "{message}");
+    }
+
+    #[test]
+    fn an_order_with_a_price_is_refused_while_its_exchanges_step_is_not_known() {
+        let harness = Harness::start(&[("t", "tok", TRADE)]);
+        let url = harness.url();
+        let account = funded(&harness);
+        harness.shared.set_price_step_load(Arc::new(|market| {
+            Err(ProviderError::refused(market.source(), "KuCoin is down"))
+        }));
+        let try_order = |extra: Value| {
+            let mut order = json!({"source": "kucoin", "symbol": "NOSTEP-USDT"});
+            order
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            place(&url, "tok", account, order)
+        };
+        for extra in [
+            json!({"order_type": "limit", "limit_price": 5.0}),
+            json!({"order_type": "stop", "stop_price": 5.0, "dry_run": true}),
+            json!({"take_profit": 5.0}),
+            json!({"stop_loss": 5.0}),
+        ] {
+            let refused = try_order(extra);
+            assert_eq!(error_code(&refused), "APP_UNAVAILABLE", "{refused}");
+            let message = refused["structuredContent"]["message"].as_str().unwrap();
+            assert!(message.contains("KuCoin is down"), "{message}");
+        }
+        assert!(harness.paper().snapshot().orders.is_empty());
+        // One that names no price gets as far as the engine, which has none to fill it at.
+        let market = try_order(json!({}));
+        assert_eq!(error_code(&market), "CONFLICT", "{market}");
+    }
+
+    #[test]
+    fn a_step_is_asked_for_only_where_an_order_needs_one() {
+        let harness = Harness::start(&[("t", "tok", TRADE)]);
+        let url = harness.url();
+        let account = funded(&harness);
+        let asked = Arc::new(AtomicUsize::new(0));
+        let counted = asked.clone();
+        harness.shared.set_price_step_load(Arc::new(move |_| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Ok(None)
+        }));
+        price_step::publish(DataSource::KuCoin, "KNOWNSTEP-USDT", 0.5);
+        for (source, symbol) in [
+            // Loaded already, as by a chart.
+            ("kucoin", "KNOWNSTEP-USDT"),
+            // Their steps are in no list: a future's is known, a share's is none.
+            ("yahoo", "ES=F"),
+            ("yahoo", "AAPL"),
+        ] {
+            let checked = place(
+                &url,
+                "tok",
+                account,
+                json!({"source": source, "symbol": symbol, "order_type": "limit", "limit_price": 1.5,
+                    "dry_run": true}),
+            );
+            assert_eq!(
+                checked["structuredContent"]["status"], "would_place",
+                "{checked}"
+            );
+        }
+        // A call that is wrong in itself is refused before anything is asked.
+        for wrong in [
+            json!({"source": "kucoin", "symbol": "WRONGSTEP-USDT", "order_type": "limit"}),
+            json!({"source": "kucoin", "symbol": "WRONGSTEP-USDT", "request_id": "has space"}),
+        ] {
+            let wrong = place(&url, "tok", account, wrong);
+            assert_eq!(error_code(&wrong), "INVALID_ARGUMENT", "{wrong}");
+        }
+        assert_eq!(asked.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn an_order_with_a_price_is_refused_where_the_exchange_lists_no_step() {
+        let harness = Harness::start(&[("t", "tok", TRADE)]);
+        let url = harness.url();
+        let account = funded(&harness);
+        harness.shared.set_price_step_load(Arc::new(|_| Ok(None)));
+        let limit = json!({"source": "kucoin", "symbol": "HALTED-USDT", "order_type": "limit",
+            "limit_price": 5.0});
+        let refused = place(&url, "tok", account, limit);
+        assert_eq!(error_code(&refused), "UNSUPPORTED", "{refused}");
+        assert!(harness.paper().snapshot().orders.is_empty());
+    }
+
+    /// An account whose orders slip by `slippage_ticks`, and a price of `symbol` on Binance: 99 bid,
+    /// 100 asked. Each test has a market of its own, since a published step stays for all of them.
+    fn trading(harness: &Harness, symbol: &str, slippage_ticks: f64) -> u64 {
+        let mut host = harness.paper();
+        let settings = PaperAccountSettings {
+            slippage_ticks,
+            ..PaperAccountSettings::default()
+        };
+        let account = host
+            .create_account("Main", PaperCurrency::Usd, 100_000.0, settings)
+            .unwrap();
+        host.process_quote(PaperQuote {
+            instrument_key: PaperInstrument::chart(symbol, symbol, DataSource::Binance).key,
+            ..quote(99.0, 100.0, now_ms())
+        })
+        .unwrap();
+        account
+    }
+
+    /// The first lookup of a step fails and every later one finds it.
+    fn learned_at_the_second_lookup(harness: &Harness) {
+        let asked = AtomicUsize::new(0);
+        harness.shared.set_price_step_load(Arc::new(move |market| {
+            match asked.fetch_add(1, Ordering::SeqCst) {
+                0 => Err(ProviderError::refused(market.source(), "Binance is down")),
+                _ => Ok(Some(0.01)),
+            }
+        }));
+    }
+
+    #[test]
+    fn a_retry_is_the_same_order_when_the_step_was_learned_in_between() {
+        let harness = Harness::start(&[("t", "tok", TRADE)]);
+        let url = harness.url();
+        let account = trading(&harness, "RETRYSTEPUSDT", 0.0);
+        learned_at_the_second_lookup(&harness);
+        let order = json!({"symbol": "RETRYSTEPUSDT", "request_id": "s-1"});
+        let first = place(&url, "tok", account, order.clone());
+        assert_eq!(first["structuredContent"]["status"], "placed", "{first}");
+        let retry = place(&url, "tok", account, order);
+        assert_eq!(
+            retry["structuredContent"]["status"], "already_placed",
+            "{retry}"
+        );
+        assert_eq!(harness.paper().snapshot().orders.len(), 1);
+    }
+
+    #[test]
+    fn an_approval_holds_when_the_step_was_learned_in_between() {
+        let harness = Harness::start(&[("t", "tok", TRADE)]);
+        let url = harness.url();
+        let account = trading(&harness, "APPROVEDSTEPUSDT", 0.0);
+        harness.require_confirmation(true);
+        learned_at_the_second_lookup(&harness);
+        let order = json!({"symbol": "APPROVEDSTEPUSDT"});
+        let asked = place(&url, "tok", account, order.clone());
+        assert_eq!(error_code(&asked), "CONFIRMATION_REQUIRED", "{asked}");
+        let now = std::time::Instant::now();
+        let id = harness.confirmations().pending(now)[0].id;
+        harness.confirmations().approve(now, id);
+
+        // Another order is not what was approved.
+        let other = json!({"symbol": "APPROVEDSTEPUSDT", "quantity": 2.0});
+        let other = place(&url, "tok", account, other);
+        assert_eq!(error_code(&other), "CONFIRMATION_REQUIRED", "{other}");
+        let placed = place(&url, "tok", account, order);
+        assert_eq!(placed["structuredContent"]["status"], "placed", "{placed}");
+    }
+
+    #[test]
+    fn an_account_with_slippage_takes_no_order_until_the_step_is_known() {
+        let harness = Harness::start(&[("t", "tok", TRADE)]);
+        let url = harness.url();
+        let account = trading(&harness, "SLIPSTEPUSDT", 2.0);
+        harness.shared.set_price_step_load(Arc::new(|market| {
+            Err(ProviderError::refused(market.source(), "Binance is down"))
+        }));
+        let refused = place(&url, "tok", account, json!({"symbol": "SLIPSTEPUSDT"}));
+        assert_eq!(error_code(&refused), "APP_UNAVAILABLE", "{refused}");
+        assert!(harness.paper().snapshot().orders.is_empty());
+
+        price_step::publish(DataSource::Binance, "SLIPSTEPUSDT", 0.5);
+        let placed = place(&url, "tok", account, json!({"symbol": "SLIPSTEPUSDT"}));
+        assert_eq!(
+            placed["structuredContent"]["fills"][0]["price"], 101.0,
+            "{placed}"
+        );
+    }
+
+    #[test]
+    fn an_account_with_slippage_is_told_of_a_market_its_exchange_does_not_list() {
+        let harness = Harness::start(&[("t", "tok", TRADE)]);
+        let url = harness.url();
+        let account = trading(&harness, "DELISTEDSTEPUSDT", 2.0);
+        harness.shared.set_price_step_load(Arc::new(|market| {
+            price_step::note_unlisted(market.source(), market.as_str());
+            Ok(None)
+        }));
+        let order = json!({"symbol": "DELISTEDSTEPUSDT"});
+        let refused = place(&url, "tok", account, order);
+        assert_eq!(error_code(&refused), "UNSUPPORTED", "{refused}");
+        assert!(harness.paper().snapshot().orders.is_empty());
+    }
+
+    /// The tool has given the lookup up when it ends, and the order has not run yet.
+    #[test]
+    fn a_step_learned_before_the_order_runs_is_the_one_it_fills_on() {
+        let harness = Harness::start(&[("t", "tok", TRADE)]);
+        let url = harness.url();
+        let account = trading(&harness, "LATESTEPUSDT", 2.0);
+        harness.shared.set_price_step_load(Arc::new(|market| {
+            price_step::publish(market.source(), market.as_str(), 0.5);
+            Err(ProviderError::refused(market.source(), "too late"))
+        }));
+        let placed = place(&url, "tok", account, json!({"symbol": "LATESTEPUSDT"}));
+        assert_eq!(
+            placed["structuredContent"]["fills"][0]["price"], 101.0,
+            "{placed}"
+        );
+        let host = harness.paper();
+        assert_eq!(host.snapshot().orders[0].instrument.tick_size, 0.5);
+    }
+}
+
 #[test]
 fn an_account_another_mac_runs_is_not_changed_over_mcp() {
     let harness = Harness::start(&[("t", "tok", TRADE), ("r", "r-tok", PAPER)]);

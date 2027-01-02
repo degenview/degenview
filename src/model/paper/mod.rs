@@ -434,6 +434,20 @@ pub struct PaperOrderRequest {
     pub stop_loss: Option<f64>,
 }
 
+impl PaperOrderRequest {
+    /// Whether `other` asks for this same order. The market is compared by its identity: what else
+    /// an instrument holds is looked up, and a price step can be learned between an order and its
+    /// repeat.
+    pub fn is_same_order(&self, other: &Self) -> bool {
+        self.instrument.key == other.instrument.key
+            && *self
+                == Self {
+                    instrument: self.instrument.clone(),
+                    ..other.clone()
+                }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 pub struct PaperOrderChanges {
     #[serde(default)]

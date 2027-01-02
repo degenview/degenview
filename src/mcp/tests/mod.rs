@@ -216,6 +216,8 @@ impl Harness {
         ));
         let locator_root = scripts_root.clone();
         shared.set_script_locator(Box::new(move || Some(script_store_at(&locator_root))));
+        // Every market of an exchange moves in the finest step, unless a test says otherwise.
+        shared.set_price_step_load(Arc::new(|_| Ok(Some(0.000_000_01))));
         let (bridge, inbox) = bridge::channel(shared.clone(), Arc::new(|| {}));
         let server = McpServer::start(shared.clone(), bridge.clone(), 0).expect("server starts");
         let port = match shared.status() {

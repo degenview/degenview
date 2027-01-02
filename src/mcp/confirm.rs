@@ -341,11 +341,13 @@ impl ConfirmationBook {
         entry.expires > now
     }
 
-    /// What to do with `client_id` making `command`. Only the exact same command by the same
-    /// client matches; an expired entry never does.
+    /// What to do with `client_id` making `command`. Only the exact same call by the same client
+    /// matches ([`McpCommand::is_repeated_by`]); an expired entry never does.
     pub fn verdict(&mut self, now: Instant, client_id: &str, command: &McpCommand) -> Verdict {
         let Some(index) = self.entries.iter().position(|entry| {
-            entry.client_id == client_id && entry.command == *command && Self::live(entry, now)
+            entry.client_id == client_id
+                && entry.command.is_repeated_by(command)
+                && Self::live(entry, now)
         }) else {
             return Verdict::Ask;
         };

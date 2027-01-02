@@ -269,6 +269,48 @@ fn a_failed_look_for_a_market_is_an_error_and_leaves_the_list_its_day() {
 }
 
 #[test]
+fn where_there_is_no_list_a_paced_look_leaves_the_provider_alone() {
+    let fixture = Fixture::new();
+    let catalog = fixture.launch();
+    let offline = ProviderError::refused(DataSource::Bybit, "offline");
+    for wanted in ["A", "B", "A"] {
+        let answer = catalog.get_listing_paced(
+            |pair: &Pair| pair.0 == wanted,
+            || {
+                fixture.downloads.fetch_add(1, Ordering::SeqCst);
+                Err(offline.clone())
+            },
+        );
+        assert_eq!(answer.unwrap_err(), offline);
+    }
+    assert_eq!(fixture.downloads(), 1);
+    // A list a search has brought meanwhile is used at once.
+    ask(&catalog, EVERYONE, &["A"]);
+    let answer = catalog.get_listing_paced(|pair| pair.0 == "A", || panic!("not asked"));
+    assert_eq!(*answer.unwrap(), pairs(&["A"]));
+}
+
+#[test]
+fn a_paced_look_that_fails_for_one_market_leaves_the_others_the_list() {
+    let fixture = Fixture::new();
+    let catalog = fixture.launch();
+    ask(&catalog, EVERYONE, &["OLD"]);
+    catalog
+        .memory
+        .lock()
+        .unwrap()
+        .as_mut()
+        .unwrap()
+        .recheck_after = Instant::now();
+    let offline = ProviderError::refused(DataSource::Bybit, "offline");
+    let look = |wanted: &str| {
+        catalog.get_listing_paced(|pair: &Pair| pair.0 == wanted, || Err(offline.clone()))
+    };
+    assert_eq!(look("NEW").unwrap_err(), offline);
+    assert_eq!(*look("OLD").unwrap(), pairs(&["OLD"]));
+}
+
+#[test]
 fn a_stale_list_that_cannot_be_refreshed_does_not_say_a_market_is_unlisted() {
     let fixture = Fixture::new();
     let catalog = fixture.launch();

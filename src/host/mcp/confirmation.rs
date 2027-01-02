@@ -536,6 +536,7 @@ pub fn place_order(host: &PaperHost, request: &PaperOrderRequest) -> Result<Summ
     {
         return Err(McpError::InvalidArgument(error.message()));
     }
+    super::paper::check_slippage_step(host, request)?;
     Ok(Summary::new(
         Operation::PlaceOrder,
         tr!(

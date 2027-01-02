@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Paper orders placed over MCP are checked against the price step of the exchange even when no chart of that market has been opened, so a right price of a very cheap coin is no longer refused.",
+      "de": "Über MCP platzierte Paper-Trading-Orders werden auch dann am Preisschritt der Börse geprüft, wenn noch kein Chart dieses Markts geöffnet wurde; ein richtiger Preis eines sehr billigen Coins wird nicht mehr abgelehnt.",
+      "es": "Las órdenes de trading simulado enviadas por MCP se comprueban con el paso de precio de la bolsa aunque no se haya abierto ningún gráfico de ese mercado, así que ya no se rechaza un precio correcto de una moneda muy barata.",
+      "hi": "MCP से दिए गए पेपर ट्रेडिंग ऑर्डर अब एक्सचेंज के मूल्य चरण से जाँचे जाते हैं, भले ही उस मार्केट का कोई चार्ट न खोला गया हो, इसलिए बहुत सस्ते कॉइन की सही कीमत अब अस्वीकार नहीं होती।",
+      "pl": "Zlecenia w handlu symulowanym składane przez MCP są sprawdzane z krokiem ceny giełdy także wtedy, gdy nie otwarto żadnego wykresu tego rynku, więc prawidłowa cena bardzo taniej monety nie jest już odrzucana.",
+      "ru": "Ордера в демо-торговле, выставленные через MCP, проверяются по шагу цены биржи, даже если график этого рынка ещё не открывали, поэтому правильная цена очень дешёвой монеты больше не отклоняется.",
+      "zh": "通过 MCP 下的模拟交易订单，即使尚未打开该市场的图表，也会按交易所的价格步长检查，因此极低价币种的正确价格不再被拒绝。",
+      "zh-Hant": "透過 MCP 下的模擬交易訂單，即使尚未開啟該市場的圖表，也會依交易所的價格步長檢查，因此極低價幣種的正確價格不再被拒絕。"
+    }
+  }
+]

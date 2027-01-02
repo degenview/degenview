@@ -3,6 +3,7 @@
 //! hand the app thread ([`PaperCommand`]). Free of egui and HTTP; the app-thread glue that reads
 //! and changes the `PaperHost` is in `host::mcp::paper`.
 
+mod price_step;
 pub mod tools;
 
 use crate::mcp::chart::data::iso;
@@ -67,6 +68,28 @@ impl Confirm for PaperCommand {
             Self::PlaceOrder { dry_run: true, .. } => Gate::Free,
             // Reads.
             Self::ListAccounts | Self::GetAccount { .. } | Self::ListHistory { .. } => Gate::Free,
+        }
+    }
+}
+
+impl PaperCommand {
+    /// Whether `other` is the same call made again, whatever was learned of its market in between
+    /// ([`PaperOrderRequest::is_same_order`]).
+    pub fn is_repeated_by(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::PlaceOrder {
+                    request,
+                    dry_run,
+                    request_id,
+                },
+                Self::PlaceOrder {
+                    request: again,
+                    dry_run: dry_again,
+                    request_id: id_again,
+                },
+            ) => request.is_same_order(again) && dry_run == dry_again && request_id == id_again,
+            _ => self == other,
         }
     }
 }
