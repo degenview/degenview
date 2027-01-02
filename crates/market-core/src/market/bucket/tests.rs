@@ -1676,6 +1676,62 @@ fn a_futures_bars_open_where_tradingview_opens_them() {
     );
 }
 
+/// A day, week or month opens with its first session, whether it is stamped at that trading day's
+/// rollover or at the UTC midnight of its date.
+#[test]
+fn a_dated_bar_opens_with_the_session_of_the_evening_before() {
+    for (grid, after_rollover) in [(Grid::Forex, 0), (Grid::Globex, 1), (Grid::Grains, 3)] {
+        // Winter: 17:00 New York is 22:00 UTC, and 21:00 in summer.
+        let winter = at(2026, 12, 14, 22 + after_rollover, 0);
+        let summer = at(2026, 7, 14, 21 + after_rollover, 0);
+        assert_eq!(
+            grid.dated_open_ms(at(2026, 12, 15, 0, 0)),
+            winter,
+            "{grid:?}"
+        );
+        assert_eq!(
+            grid.dated_open_ms(at(2026, 12, 14, 22, 0)),
+            winter,
+            "{grid:?}"
+        );
+        assert_eq!(
+            grid.dated_open_ms(at(2026, 7, 15, 0, 0)),
+            summer,
+            "{grid:?}"
+        );
+        // Monday's, and that of August 2026, which begins on a Saturday.
+        let monday = at(2026, 8, 2, 21 + after_rollover, 0);
+        assert_eq!(grid.dated_open_ms(at(2026, 8, 3, 0, 0)), monday, "{grid:?}");
+        assert_eq!(grid.dated_open_ms(at(2026, 8, 1, 0, 0)), monday, "{grid:?}");
+    }
+}
+
+/// The stamps that hold the day an evening opens reach its midnight, from the session's open on
+/// and never over a weekend.
+#[test]
+fn the_stamps_up_to_an_evening_hold_the_day_it_opens() {
+    let tuesday = at(2026, 12, 15, 0, 0);
+    let evening = |hour, minute| at(2026, 12, 14, hour, minute);
+    // A pair's session opens at 17:00 New York, a future's an hour later.
+    for (grid, hour) in [(Grid::Forex, 22), (Grid::Globex, 23)] {
+        let opens = evening(hour, 0);
+        assert_eq!(grid.dated_end_ms(opens), opens, "{grid:?}");
+        assert_eq!(grid.dated_end_ms(opens + 1), tuesday + 1, "{grid:?}");
+        assert_eq!(grid.dated_end_ms(evening(23, 59)), tuesday + 1, "{grid:?}");
+        let morning = at(2026, 12, 15, 9, 0);
+        assert_eq!(grid.dated_end_ms(morning), morning, "{grid:?}");
+    }
+    // Friday 20:00 New York to Sunday 18:00 opens no day of a future.
+    for shut in [at(2026, 12, 19, 1, 0), at(2026, 12, 20, 23, 0)] {
+        assert!(Grid::Globex.dated_end_ms(shut) < at(2026, 12, 21, 0, 0));
+    }
+    let sunday = at(2026, 12, 20, 23, 30);
+    assert_eq!(
+        Grid::Globex.dated_end_ms(sunday),
+        at(2026, 12, 21, 0, 0) + 1
+    );
+}
+
 /// The bar after a session's last one is the next session's first, past the hours that are shut.
 #[test]
 fn the_bar_after_a_grains_last_one_ends_in_the_next_session() {

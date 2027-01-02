@@ -144,6 +144,22 @@ impl Grid {
         (day, forex::day_open_ms(day) + after)
     }
 
+    /// When the first session of the bar of a day or longer stamped `stamp_ms` opens, on a grid of
+    /// the forex trading day. Such a bar is stamped at its first trading day's rollover, or at the
+    /// UTC midnight of that day's date ([`Self::dated_ms`]), hours after its session opened.
+    pub fn dated_open_ms(self, stamp_ms: i64) -> i64 {
+        let day = first_trading_day(forex::trading_day(stamp_ms));
+        forex::day_open_ms(day) + self.session_open_ms()
+    }
+
+    /// The end of a range of stamps that holds every trading day whose session opens before
+    /// `end_ms`, where the days are stamped at the UTC midnight of their dates: that midnight, and
+    /// so past `end_ms`, from the evening the day's session opens on.
+    pub fn dated_end_ms(self, end_ms: i64) -> i64 {
+        let (newest, _) = self.session_at(end_ms - 1);
+        end_ms.max(newest * DAY_MS + 1)
+    }
+
     /// On how many days of a week a market on this grid trades.
     pub fn open_days(self) -> i64 {
         match self {

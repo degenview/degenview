@@ -49,6 +49,8 @@ struct Step<'a> {
 struct ChartBar {
     /// When the chart bar opens; `i64::MAX` for history before the chart's first bar.
     start: i64,
+    /// The trading date of a chart bar of a day or longer, whose stamp is no moment of trading.
+    date: Option<i64>,
     /// When the chart bar closes (exclusive), where its bucket ends: a bar that does not divide the
     /// day is cut at midnight. `i64::MIN` for history before the chart's first bar.
     end: i64,
@@ -89,6 +91,7 @@ impl ChartBar {
     /// History the chart does not show: the candles before its first bar.
     const BEFORE_CHART: Self = Self {
         start: i64::MAX,
+        date: None,
         end: i64::MIN,
         last_end: i64::MIN,
         history_end: None,
@@ -119,6 +122,7 @@ impl ChartBar {
             .unwrap_or(i64::MIN);
         Self {
             start: bar.open_time,
+            date: (seconds >= 86_400.0).then(|| grid.trading_day(bar.open_time)),
             end,
             last_end,
             history_end: history_end.or(flags.is_last_confirmed_history.then_some(end)),
@@ -226,12 +230,19 @@ impl ChartBar {
         };
         let is_realtime =
             self.realtime && candle_end > self.start.max(self.history_end.unwrap_or(i64::MIN));
+        // By date where neither stamp says when its bar trades, as in `Session::open_at`.
+        let opens_here = match self.date {
+            Some(date) if time::bucket::opens_in_the_evening(self.series_grid, interval) => {
+                self.series_grid.trading_day(candle.open_time) >= date
+            }
+            _ => time::bucket::opens(self.series_grid, candle.open_time, interval) >= self.start,
+        };
         BarFlags {
             is_first,
             is_last,
             is_history: !is_realtime,
             is_realtime,
-            is_new: !is_realtime || (self.new && candle.open_time >= self.start),
+            is_new: !is_realtime || (self.new && opens_here),
             is_confirmed: commit || self.loaded_end.is_some_and(|end| candle_end <= end),
             is_last_confirmed_history,
         }
@@ -284,11 +295,17 @@ struct SecurityRequest {
 }
 
 impl SecurityRequest {
+    /// When `candle` of `foreign` opens, which for a day of the forex trading day can be hours
+    /// before its stamp.
+    fn opens(&self, candle: &Kline) -> i64 {
+        time::bucket::opens(self.grid, candle.open_time, self.interval)
+    }
+
     /// Whether `candle` of `foreign` may be only as far as the chart had come when the series was
     /// asked for, the chart then ending inside it: so it stays until an ask past it succeeds.
     fn may_be_half_formed(&self, candle: &Kline) -> bool {
         self.asked_end.is_some_and(|asked| {
-            candle.open_time < asked
+            self.opens(candle) < asked
                 && asked < time::bucket::end(self.grid, candle.open_time, self.interval)
         })
     }
@@ -916,11 +933,28 @@ impl Session {
 
     /// The index of the first of `candles` that `calc_bars_count` (`recent_bars`) leaves: the
     /// newest that many which open before the chart ends. None without a count.
-    fn first_counted(&self, candles: &[Kline], bar: &Kline, recent_bars: usize) -> Option<usize> {
-        (recent_bars > 0).then(|| {
+    fn first_counted(
+        &self,
+        candles: &[Kline],
+        bar: &Kline,
+        request: &SecurityRequest,
+    ) -> Option<usize> {
+        (request.recent_bars > 0).then(|| {
             let end = self.chart_end(self.last_bar_time.unwrap_or(bar.open_time));
-            newest_first_index(candles, end - 1, recent_bars)
+            // A chart of days ends with a date, not inside the evening that opens the next one.
+            let end = if self.runs_intraday() {
+                time::bucket::stamps_end(request.grid, end, request.interval)
+            } else {
+                end
+            };
+            newest_first_index(candles, end - 1, request.recent_bars)
         })
+    }
+
+    /// Whether the bars of the running series are shorter than a day, so that their stamps are
+    /// moments of trading and not dates.
+    fn runs_intraday(&self) -> bool {
+        self.bar_seconds < 86_400.0
     }
 
     /// Where the newest `count` buckets of `interval` seconds begin among the chart's bars, found by
@@ -1516,7 +1550,7 @@ impl Session {
             self.history_end_for(request.data_delay_ms),
         );
         // `calc_bars_count`: older candles are never evaluated.
-        let first = self.first_counted(candles, &bar, request.recent_bars);
+        let first = self.first_counted(candles, &bar, request);
         // The candles the site has taken in, and those the count leaves out. Found by time: a
         // series asked for again need not begin where the last one did.
         let mut done = state
@@ -1529,10 +1563,12 @@ impl Session {
         // when that one is older and the counted one opens inside the bar.
         // A stock's candle is there for the bar from the session's open. A live tick without
         // `lookahead_on` reads what there is now, so the bar the session opens inside reads the new
-        // candle from that moment (TradingView); every other reading goes by the bar's open.
+        // candle from that moment (TradingView), as does one a future's or currency pair's evening
+        // session opens inside; every other reading goes by the bar's open. A session that opens
+        // where the bar ends is the next bar's, however late the last tick is read.
         let as_of = if context.flags.is_realtime && !request.lookahead_on {
             self.now_ms
-                .map_or(bar.open_time, |now| now.min(self.bar_end(&bar)))
+                .map_or(bar.open_time, |now| now.min(self.bar_end(&bar) - 1))
                 .max(bar.open_time)
         } else {
             bar.open_time
@@ -1541,8 +1577,12 @@ impl Session {
         let held = match first {
             Some(first) => Some(open_at_start.unwrap_or(0).max(first)).filter(|index| {
                 candles.get(*index).is_some_and(|candle| {
-                    candle.open_time < self.bar_end(&bar)
-                        && !self.before_first_session(request, candle, as_of)
+                    let opens = if self.runs_intraday() {
+                        request.opens(candle)
+                    } else {
+                        candle.open_time
+                    };
+                    opens < self.bar_end(&bar) && !self.before_first_session(request, candle, as_of)
                 })
             }),
             None => open_at_start,
@@ -1599,7 +1639,10 @@ impl Session {
     /// day, week or month is dated at a midnight (UTC's from one provider, New York's from
     /// another), which is not when it opens. A chart bar of a day or more reads it by date; an
     /// intraday one only once its first session has opened (TradingView: on a BTC 1h chart the
-    /// closed 14:00 UTC bar reads the day before).
+    /// closed 14:00 UTC bar reads the day before). On the forex trading day it is the same: an
+    /// intraday bar reads a day from when its session opens, the evening before the midnight it may
+    /// be dated at, and a bar of a day or more reads by trading date, as the stamps of both may lie
+    /// on either side of that open.
     fn open_at(
         &self,
         request: &SecurityRequest,
@@ -1608,6 +1651,16 @@ impl Session {
         candles: &[Kline],
     ) -> Option<usize> {
         const DAY_MS: i64 = 86_400_000;
+        if time::bucket::opens_in_the_evening(request.grid, request.interval) {
+            let opened = if self.runs_intraday() {
+                candles.partition_point(|candle| request.opens(candle) <= as_of)
+            } else {
+                let grid = self.request_grid.unwrap_or(self.symbol.grid);
+                let date = grid.trading_day(open_time);
+                candles.partition_point(|candle| request.grid.trading_day(candle.open_time) <= date)
+            };
+            return opened.checked_sub(1);
+        }
         if Self::session_dated(request).is_none() {
             return last_index(open_time, candles);
         }
@@ -1715,7 +1768,7 @@ impl Session {
         let chart = chart.reading(candles, interval, grid, series_end);
         let mut results = Vec::new();
         let counted = (self.security_depth == 0)
-            .then(|| self.first_counted(candles, &bar, request.recent_bars))
+            .then(|| self.first_counted(candles, &bar, request))
             .flatten();
         self.replay_skipped_intrabars(state, candles, &each, counted.unwrap_or(0), bar.open_time)?;
         let mut index = counted.map_or(low, |first| low.max(first));

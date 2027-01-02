@@ -103,6 +103,31 @@ pub fn following_end(grid: Grid, start: i64, seconds: f64) -> i64 {
     }
 }
 
+/// Whether bars of `seconds` are a day or longer on the forex trading day, which opens the evening
+/// before its date and may be stamped hours later, at the UTC midnight of it.
+pub fn opens_in_the_evening(grid: Grid, seconds: f64) -> bool {
+    grid.is_forex_day() && timeframe_of(seconds).is_some_and(|timeframe| !timeframe.is_intraday())
+}
+
+/// When the bar stamped `stamp` opens, for a bar length in seconds: its stamp, unless it
+/// [`opens_in_the_evening`] (`Grid::dated_open_ms`).
+pub fn opens(grid: Grid, stamp: i64, seconds: f64) -> i64 {
+    if opens_in_the_evening(grid, seconds) {
+        grid.dated_open_ms(stamp)
+    } else {
+        stamp
+    }
+}
+
+/// The end of the stamps of the bars of `seconds` that open before `end` (`Grid::dated_end_ms`).
+pub fn stamps_end(grid: Grid, end: i64, seconds: f64) -> i64 {
+    if opens_in_the_evening(grid, seconds) {
+        grid.dated_end_ms(end)
+    } else {
+        end
+    }
+}
+
 /// Where the bar that opens at `open_time` closes (exclusive), for a bar length in seconds: the end of
 /// its bucket. A month, quarter or year is the calendar's, not `seconds` (Pine's nominal 30 days)
 /// long, and a length that does not divide the day is cut at midnight.

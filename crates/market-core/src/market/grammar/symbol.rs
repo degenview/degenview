@@ -82,6 +82,32 @@ impl VenueSymbol {
         let session_cut = self.source.session_cut_natives(&self.id, grid);
         FoldPlan::in_grid_cut(grid, timeframe, natives, session_cut)
     }
+
+    /// The end of the stamps of this market's `timeframe` candles that open before `end_ms`. The
+    /// two differ for the days of a market that opens in the evening and whose venue dates them at
+    /// the UTC midnight after it ([`Grid::dated_end_ms`]): a Yahoo future or currency pair.
+    pub fn stamps_end_ms(&self, timeframe: Timeframe, end_ms: i64) -> i64 {
+        if timeframe.is_intraday() || !self.has_whole_evening_days() {
+            return end_ms;
+        }
+        self.grid().dated_end_ms(end_ms)
+    }
+
+    /// Whether the market's day is the forex trading day and comes whole from its venue, or is made
+    /// of such days by a formula, which dates them all at UTC midnight. A day folded from shorter
+    /// candles (Tiingo's) is stamped at its open, and a later end would put more of them in it.
+    fn has_whole_evening_days(&self) -> bool {
+        let legs = self.source.legs(&self.id);
+        if !legs.is_empty() {
+            return legs
+                .iter()
+                .all(|leg| leg.venue_symbol().has_whole_evening_days());
+        }
+        self.grid().is_forex_day()
+            && self
+                .plan(Timeframe::DAY_1)
+                .is_some_and(|plan| plan.is_native())
+    }
 }
 
 #[cfg(test)]
@@ -99,6 +125,49 @@ mod tests {
         }
         for length in [Timeframe::DAY_1, Timeframe::WEEK_1] {
             assert_eq!(contract.plan(length), share.plan(length), "{length}");
+        }
+    }
+
+    #[test]
+    fn a_day_dated_at_the_midnight_after_its_open_is_within_reach_from_its_open_on() {
+        const HOUR_MS: i64 = 3_600_000;
+        // Tuesday 15 December 2026, 00:00 UTC: Monday 19:00 in New York.
+        let tuesday = crate::calendar::days_from_civil(2026, 12, 15) * 24 * HOUR_MS;
+        let end = |source, id: &str, timeframe, end_ms| {
+            VenueSymbol::new(source, id).stamps_end_ms(timeframe, end_ms)
+        };
+        let (day, week) = (Timeframe::DAY_1, Timeframe::WEEK_1);
+        let dated = [
+            (DataSource::Yahoo, "ES=F", 1),
+            (DataSource::Yahoo, "ZC=F", -1),
+            (DataSource::Yahoo, "EURUSD=X", 2),
+            (DataSource::Formula, "YAHOO:GC=F/YAHOO:EURUSD=X", 1),
+        ];
+        for (source, id, hours_before) in dated {
+            let opens = tuesday - hours_before * HOUR_MS;
+            for timeframe in [day, week] {
+                assert_eq!(
+                    end(source, id, timeframe, opens),
+                    opens,
+                    "{id}, not open yet"
+                );
+                let reached = end(source, id, timeframe, opens + 1);
+                assert_eq!(reached, (opens + 1).max(tuesday + 1), "{id}");
+                // Past the midnight the stamps and the clock agree again.
+                let noon = tuesday + 12 * HOUR_MS;
+                assert_eq!(end(source, id, timeframe, noon), noon, "{id}");
+            }
+            assert_eq!(end(source, id, Timeframe::HOUR_1, opens + 1), opens + 1);
+        }
+        // Stamped when they open, cut at midnight, or folded from candles the end would let in.
+        let evening = tuesday - HOUR_MS / 2;
+        for (source, id) in [
+            (DataSource::Yahoo, "AAPL"),
+            (DataSource::Binance, "BTCUSDT"),
+            (DataSource::Tiingo, "eurusd"),
+            (DataSource::Formula, "YAHOO:GC=F/BINANCE:BTCUSDT"),
+        ] {
+            assert_eq!(end(source, id, day, evening), evening, "{id}");
         }
     }
 

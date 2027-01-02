@@ -130,6 +130,7 @@ impl KlineSecurityDataProvider {
         if market.source().reads_own_data(market.as_str()) {
             self.hold.note_own_data();
         }
+        let chart = chart.map(|span| stamped_span(&market, timeframe, span));
         // Ticker modifiers transform the answer after retrieval. Alternate spellings and
         // constructions should share the venue candles they start with.
         let raw = raw_security_key(key, &market);
@@ -357,12 +358,29 @@ impl KlineSecurityDataProvider {
         let (plain, _) = ticker::split(&key.symbol);
         let timeframe = timeframe_of(key.interval)?;
         let venue_symbol = resolve_symbol(plain)?.for_timeframe(timeframe);
-        let end_ms = chart.map_or_else(|| now_ms() + 1, |chart| chart.end_ms);
+        let end_ms = chart.map_or_else(
+            || venue_symbol.stamps_end_ms(timeframe, now_ms() + 1),
+            |chart| chart.end_ms,
+        );
         let (start_ms, count) = match since {
             Some(since) => (since, candles_between(timeframe, since, end_ms)),
             None => (0, series_count(key.depth, timeframe, chart)),
         };
         newest_before(&venue_symbol, timeframe, start_ms..end_ms, count)
+    }
+}
+
+/// `chart` as far as it reaches into the stamps of `market`'s `timeframe` candles, which a request
+/// and the cache both cut by: an intraday chart keeps the day that opened in the evening though it
+/// is stamped after the chart's end, and not one that has not opened. A chart of days or longer
+/// ends with a date, and the evening that opens the next one is not its to read.
+fn stamped_span(market: &VenueSymbol, timeframe: Timeframe, chart: ChartSpan) -> ChartSpan {
+    if chart.spacing_ms >= Timeframe::DAY_1.nominal_ms() {
+        return chart;
+    }
+    ChartSpan {
+        end_ms: market.stamps_end_ms(timeframe, chart.end_ms),
+        ..chart
     }
 }
 
@@ -1465,6 +1483,131 @@ mod grid_tests {
         assert_eq!(provider.grid("COINBASE:ETH-USD"), Grid::Utc);
         // A symbol that names no market the host knows is not a stock.
         assert_eq!(provider.grid("NOWHERE:XYZ"), Grid::Utc);
+    }
+
+    /// Yahoo dates a future's day at the UTC midnight an hour after its session opens (18:00 New
+    /// York, 23:00 UTC in December): the candle is stamped after the end of the chart reading it.
+    #[test]
+    fn a_future_keeps_the_day_its_evening_session_opened() {
+        const HOUR: i64 = 3_600_000;
+        const DAY: i64 = 24 * HOUR;
+        // Tuesday 15 December 2026, 00:00 UTC.
+        let tuesday = degenview_market_core::calendar::days_from_civil(2026, 12, 15) * DAY;
+        let days: Vec<Kline> = [tuesday - DAY, tuesday]
+            .map(|open_time| Kline {
+                open_time,
+                close_time: open_time + DAY - 1,
+                open: 1.0,
+                high: 1.0,
+                low: 1.0,
+                close: 1.0,
+                volume: 1.0,
+            })
+            .to_vec();
+        let key = SecurityKey {
+            symbol: "YAHOO:ES=F".to_owned(),
+            interval: 86_400.0,
+            depth: SeriesDepth::Chart,
+        };
+        let market = resolve_symbol(&key.symbol).unwrap();
+        // The newest day read by a chart of `spacing_ms` bars that ends at `end_ms`, and the end its
+        // source is asked to.
+        let read_by = |spacing_ms: i64, end_ms: i64| {
+            let chart = ChartSpan {
+                start_ms: tuesday - 9 * DAY,
+                end_ms,
+                spacing_ms,
+            };
+            let span = stamped_span(&market, Timeframe::DAY_1, chart);
+            let hold = SeriesHold::default();
+            let served = SeriesCache::default().held_by(&hold).candles(
+                &key,
+                Some(span),
+                None,
+                end_ms,
+                || Some(days.clone()),
+                |_| panic!("nothing is held"),
+            );
+            (served.unwrap().last().unwrap().open_time, span.end_ms)
+        };
+        let read = |end_ms: i64| read_by(HOUR, end_ms);
+        // The bar before the break, and the one of the break: Tuesday has not opened.
+        for end_ms in [tuesday - 2 * HOUR, tuesday - HOUR] {
+            assert_eq!(read(end_ms), (tuesday - DAY, end_ms));
+        }
+        // The bars of the evening and of the small hours.
+        assert_eq!(read(tuesday), (tuesday, tuesday + 1));
+        assert_eq!(read(tuesday + HOUR), (tuesday, tuesday + HOUR));
+        // A chart of days or weeks that ends at that midnight ends with Monday.
+        for spacing_ms in [DAY, 7 * DAY] {
+            assert_eq!(read_by(spacing_ms, tuesday), (tuesday - DAY, tuesday));
+        }
+        // Hours are stamped when they open.
+        let chart = ChartSpan {
+            start_ms: 0,
+            end_ms: tuesday,
+            spacing_ms: HOUR,
+        };
+        assert_eq!(stamped_span(&market, Timeframe::HOUR_1, chart), chart);
+    }
+
+    /// A daily chart stopped in the past (a bar replay) whose source holds the day after its last:
+    /// that day opened the evening before the chart's end and is not given to the script.
+    #[test]
+    fn a_daily_chart_ending_in_the_past_reads_nothing_of_the_next_day() {
+        const DAY: i64 = 86_400_000;
+        let monday = degenview_market_core::calendar::days_from_civil(2026, 12, 14) * DAY;
+        let day = |open_time: i64, close: f64| Kline {
+            open_time,
+            close_time: open_time + DAY - 1,
+            open: close,
+            high: close,
+            low: close,
+            close,
+            volume: 1.0,
+        };
+        struct Days(Vec<Kline>);
+        impl SecurityDataProvider for Days {
+            fn candles(&self, _: &SecurityKey) -> Option<Vec<Kline>> {
+                panic!("the chart's span is known")
+            }
+            fn candles_over(&self, key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
+                let market = resolve_symbol(&key.symbol)?;
+                let end_ms = stamped_span(&market, timeframe_of(key.interval)?, chart).end_ms;
+                let held = self.0.iter().filter(|day| day.open_time < end_ms);
+                Some(held.cloned().collect())
+            }
+            fn grid(&self, symbol: &str) -> Grid {
+                resolve_symbol(symbol).unwrap().grid()
+            }
+        }
+        let source = "//@version=6\nindicator(\"T\")\n\
+            plot(request.security(\"YAHOO:ES=F\", \"1D\", barstate.islast ? 1.0 : 0.0, lookahead = barmerge.lookahead_on))\n\
+            plot(request.security(\"YAHOO:ES=F\", \"1D\", close, lookahead = barmerge.lookahead_on, calc_bars_count = 1))\n\
+            plot(request.security(\"YAHOO:ES=F\", \"1D\", close, calc_bars_count = 1))\n";
+        let program = compiler::compile(source, Limits::default(), &LibraryRegistry);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            Some(Box::new(Days(vec![
+                day(monday, 14.0),
+                day(monday + DAY, 15.0),
+            ]))),
+            None,
+        );
+        let chart = [day(monday - DAY, 1.0), day(monday, 1.0)];
+        assert!(session.load_history(&chart, None, None).is_ok());
+        let last: Vec<Option<f64>> = session
+            .output()
+            .plots
+            .iter()
+            .map(|plot| plot.values.last().copied().flatten())
+            .collect();
+        assert_eq!(last, [Some(1.0), Some(14.0), Some(14.0)]);
     }
 }
 
