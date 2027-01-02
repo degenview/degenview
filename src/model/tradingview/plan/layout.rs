@@ -155,6 +155,7 @@ pub(super) fn plan(
             log_scale: false,
             scale_mode: Some(PriceScaleMode::Regular),
             scale_inverted: false,
+            price_autoscale: true,
             y_zoom: 1.0,
             indicators: IndicatorConfig::default(),
             appearance,

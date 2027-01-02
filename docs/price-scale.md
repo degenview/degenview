@@ -152,9 +152,12 @@ which resolves through the same `view_with`) follows it too. Pane scales (indica
 have a scale of their own and never see it.
 
 **Auto** is checked while the axis fits the data: no pinned range and no stretch
-(`VerticalViewport::is_default`, `ChartCard::prices_fit_screen`). Unchecking it (`toggle_price_autoscale`)
-pins the range as drawn (`ViewGeometry::minimum`/`maximum`), which is what a vertical pan does, so the
-chart stops following the bars; checking it again is the reset (`reset_price_scale`: autoscale at the
+(`VerticalViewport::is_default`, `ChartCard::prices_fit_screen`). The choice is an explicit, persisted
+setting (`ChartConfig.price_autoscale`, default on; written only when turned off) and part of the
+layout fingerprint, so it survives a restart and is saved with the layout. A market switch clears the
+pinned range and refits once, but keeps the flag. Unchecking it (`toggle_price_autoscale`) pins the
+range as drawn (`ViewGeometry::minimum`/`maximum`), which is what a vertical pan does, so the chart
+stops following the bars; checking it again is the reset (`reset_price_scale`: autoscale at the
 natural stretch, the time window stays). It replaces the old "Reset price scale" row, which was the
 same action. TradingView also unchecks Auto when the axis is dragged to stretch it; here that drag
 keeps following the data (`zoom`), and the row reads unchecked while a stretch is on, so one click puts
@@ -218,12 +221,16 @@ explicit mode; a row with no `scale_mode` (written by v0.4 to v0.6.0-rc.1) takes
 `log_scale` is kept so that an older build, where it is a required key, can still decode a layout a
 newer one saved (and syncs it as before).
 
+`price_autoscale` is saved in the chart's row next to `scale_inverted`: written only when turned off
+(`skip_serializing_if` on `true`), so a row without the key opens autoscale on and an older build
+that re-saves simply drops the key. It is part of `ChartConfig`, the in-memory layout fingerprint,
+so switching it marks the layout unsaved and starts autosave; the fingerprint itself is never stored.
+
 Mixed-version caveat (read from the code, not tried between two real builds): an older build that
 opens and re-saves a layout drops `scale_mode` and keeps the log switch, so a Percent or Indexed
 chart opens as Regular there, and `layout_structure_hash` of that copy differs, which can produce a
 "conflict from" copy of the layout instead of a quiet last-writer-wins. There is no format marker
-for layout fields (`DRAWING_FORMAT` is for drawings only). `ChartConfig`, the in-memory layout
-fingerprint, carries the mode and is never stored.
+for layout fields (`DRAWING_FORMAT` is for drawings only).
 
 MCP: nothing reads or writes the mode; `get_candles` and the drawing tools work in real prices.
 

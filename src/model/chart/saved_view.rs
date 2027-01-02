@@ -55,6 +55,7 @@ mod tests {
                 log_scale: false,
                 scale_mode: None,
                 scale_inverted: false,
+                price_autoscale: true,
                 y_zoom: 1.0,
                 indicators: IndicatorConfig::default(),
                 appearance: crate::model::ChartAppearance::default(),

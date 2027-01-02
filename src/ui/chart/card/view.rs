@@ -691,19 +691,22 @@ impl ChartCard {
     /// Places the price range as a drag of the chart would.
     #[cfg(test)]
     pub(crate) fn place_prices_for_test(&mut self, minimum: f64, maximum: f64) {
+        self.price_autoscale = false;
         self.viewport.vertical.manual = Some(crate::model::chart::viewport::PriceRange::new(
             minimum, maximum,
         ));
     }
 
-    /// Whether the price axis fits the data to the screen: no range placed by dragging and no
-    /// stretch, so the range is the automatic one. TradingView's checked "Auto".
+    /// Whether the price axis fits the data to the screen: autoscale is wanted and the viewport
+    /// is in its default state (no range placed by dragging and no stretch), so the range is the
+    /// automatic one. TradingView's checked "Auto".
     pub fn prices_fit_screen(&self) -> bool {
-        self.viewport.vertical.is_default()
+        self.price_autoscale && self.viewport.vertical.is_default()
     }
 
     /// Price scale back to autoscale at the natural zoom, leaving the time window where it is.
     pub fn reset_price_scale(&mut self) {
+        self.price_autoscale = true;
         self.viewport.vertical.reset();
     }
 
@@ -714,6 +717,7 @@ impl ChartCard {
         if !self.prices_fit_screen() {
             self.reset_price_scale();
         } else if let Some(shown) = self.drawn.as_ref() {
+            self.price_autoscale = false;
             self.viewport.vertical.manual = Some(PriceRange::new(shown.minimum, shown.maximum));
         }
     }

@@ -5,6 +5,16 @@ use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Timeframe};
 use serde::{Deserialize, Serialize};
 
+/// `true` when `value` is `true`: used to serialize `price_autoscale` only when turned off.
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
+/// The default for `price_autoscale`: autoscale is on.
+fn default_true() -> bool {
+    true
+}
+
 /// The per-chart configuration that participates in a layout fingerprint.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ChartConfig {
@@ -19,6 +29,11 @@ pub struct ChartConfig {
     /// Whether the price scale grows downward: a change is a change to the layout.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub scale_inverted: bool,
+    /// Whether the price axis automatically fits the data to the screen (TradingView's "Auto").
+    /// Defaults to `true`; written only when turned off, so an old row without the key opens
+    /// autoscale on. A change is a change to the layout.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub price_autoscale: bool,
     /// The hours the chart shows: a change is a change to the layout.
     #[serde(default, skip_serializing_if = "SessionMode::is_regular")]
     pub session: SessionMode,
@@ -120,6 +135,7 @@ mod tests {
                     timeframe: None,
                     scale_mode: Default::default(),
                     scale_inverted: false,
+                    price_autoscale: true,
                     appearance: crate::model::ChartAppearance::default(),
                     card: None,
                     overlays: Default::default(),
@@ -133,6 +149,7 @@ mod tests {
                     timeframe: None,
                     scale_mode: crate::model::chart::price_scale::PriceScaleMode::Logarithmic,
                     scale_inverted: false,
+                    price_autoscale: true,
                     appearance: crate::model::ChartAppearance::default(),
                     card: None,
                     overlays: Default::default(),
@@ -166,6 +183,7 @@ mod tests {
                 timeframe: None,
                 scale_mode: Default::default(),
                 scale_inverted: false,
+                price_autoscale: true,
                 appearance: crate::model::ChartAppearance::default(),
                 card: None,
                 overlays: Default::default(),
@@ -190,5 +208,43 @@ mod tests {
             serde_json::from_str::<LayoutSnapshot>(&encoded).unwrap(),
             other
         );
+    }
+
+    #[test]
+    fn price_autoscale_is_part_of_the_layout_fingerprint_and_round_trips() {
+        let base = LayoutSnapshot {
+            timeframe: Timeframe::HOUR_1,
+            configs: vec![ChartConfig {
+                session: Default::default(),
+                id: 1,
+                symbol: "BTCUSDT".into(),
+                source: DataSource::Binance,
+                timeframe: None,
+                scale_mode: Default::default(),
+                scale_inverted: false,
+                price_autoscale: true,
+                appearance: crate::model::ChartAppearance::default(),
+                card: None,
+                overlays: Default::default(),
+                studies: None,
+            }],
+            columns: vec![vec![1]],
+            sizes: Vec::new(),
+            sync: Default::default(),
+        };
+        let mut other = base.clone();
+        assert_eq!(base, other);
+        other.configs[0].price_autoscale = false;
+        assert_ne!(
+            base, other,
+            "turning autoscale off is a change to the layout"
+        );
+        let encoded = serde_json::to_string(&other).unwrap();
+        assert!(
+            encoded.contains("price_autoscale"),
+            "autoscale off writes the key"
+        );
+        let decoded: LayoutSnapshot = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, other);
     }
 }

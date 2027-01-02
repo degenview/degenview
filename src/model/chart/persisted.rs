@@ -13,6 +13,16 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::session::SessionMode;
 use serde::{Deserialize, Serialize};
 
+/// `true` when `value` is `true`: used to serialize `price_autoscale` only when turned off.
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
+/// The default for `price_autoscale`: autoscale is on.
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct PersistedChart {
     pub id: u64,
@@ -34,6 +44,11 @@ pub struct PersistedChart {
     /// never inverted its scale saves the row it always did.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub scale_inverted: bool,
+    /// Whether the price axis automatically fits the data to the screen (TradingView's "Auto").
+    /// Defaults to `true`; written only when turned off, so an old row without the key opens
+    /// autoscale on.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub price_autoscale: bool,
     pub y_zoom: f64,
     pub indicators: IndicatorConfig,
     #[serde(default)]
@@ -130,6 +145,7 @@ mod tests {
             log_scale: false,
             scale_mode: None,
             scale_inverted: false,
+            price_autoscale: true,
             y_zoom: 1.0,
             indicators: IndicatorConfig::default(),
             appearance: ChartAppearance::default(),
@@ -176,6 +192,38 @@ mod tests {
         assert!(decoded.scale_inverted);
         let restored: PersistedChart = serde_json::from_value(upright).unwrap();
         assert!(!restored.scale_inverted);
+    }
+
+    #[test]
+    fn price_autoscale_round_trips_and_is_written_only_when_off() {
+        // On (the default) is written out explicitly on a round trip...
+        let mut saved = chart();
+        saved.price_autoscale = true;
+        let encoded = serde_json::to_string(&saved).unwrap();
+        let decoded: PersistedChart = serde_json::from_str(&encoded).unwrap();
+        assert!(decoded.price_autoscale);
+        // ...but the row omits the key only when it matches the default? No: `is_true` skips
+        // serialisation when `true`, so an on chart omits the key, and an off chart keeps it.
+        let row = serde_json::to_value(&saved).unwrap();
+        assert!(
+            row.get("price_autoscale").is_none(),
+            "autoscale on omits the key"
+        );
+
+        let mut off = chart();
+        off.price_autoscale = false;
+        let row = serde_json::to_value(&off).unwrap();
+        assert_eq!(row["price_autoscale"], false);
+        let decoded: PersistedChart = serde_json::from_value(row).unwrap();
+        assert!(!decoded.price_autoscale);
+    }
+
+    #[test]
+    fn a_row_without_price_autoscale_opens_autoscale_on() {
+        let mut row = serde_json::to_value(chart()).unwrap();
+        row.as_object_mut().unwrap().remove("price_autoscale");
+        let restored: PersistedChart = serde_json::from_value(row).unwrap();
+        assert!(restored.price_autoscale);
     }
 
     fn row_with(log_scale: Option<bool>, scale_mode: Option<&str>) -> PersistedChart {
