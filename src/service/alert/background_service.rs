@@ -38,7 +38,8 @@ pub struct BackgroundAlertService {
 }
 
 impl BackgroundAlertService {
-    /// The current status, blocking. Fine once at startup; per frame use `status_probe`.
+    /// The current status, blocking. Fine once at startup; after that use
+    /// `status_probe`, and never by the clock: macOS verifies the whole bundle to answer.
     pub fn status(&self) -> AlertServiceState {
         self.status_probe()()
     }

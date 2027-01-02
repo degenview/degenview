@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "DegenView no longer makes macOS read from the disk all the time while it is running.",
+      "de": "DegenView bringt macOS nicht mehr dazu, ständig von der Festplatte zu lesen, während es läuft.",
+      "es": "DegenView ya no hace que macOS lea del disco todo el tiempo mientras está abierto.",
+      "hi": "DegenView के चलते रहने पर macOS अब लगातार डिस्क से नहीं पढ़ता।",
+      "pl": "Działający DegenView nie zmusza już macOS do ciągłego odczytywania danych z dysku.",
+      "ru": "DegenView больше не заставляет macOS постоянно читать с диска, пока приложение запущено.",
+      "zh": "DegenView 运行时不再让 macOS 不停地读取磁盘。",
+      "zh-Hant": "DegenView 執行時不再讓 macOS 不停地讀取磁碟。"
+    }
+  }
+]

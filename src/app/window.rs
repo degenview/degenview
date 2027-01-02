@@ -21,7 +21,6 @@ use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
 use crate::model::tab::saved_window::WindowState;
 use crate::model::tab::windows::WindowId;
 use crate::native_bridge;
-use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::ui::alert::banner::SharedAlertBanner;
 use crate::ui::icons::Icon;
@@ -689,7 +688,7 @@ impl DegenViewApp {
                             ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
                         }
                         SettingsHostAction::OpenLoginItems => {
-                            BackgroundAlertService::open_login_items();
+                            registration.open_login_items();
                         }
                         SettingsHostAction::OpenNotificationSettings => {
                             crate::platform::open_notification_settings();

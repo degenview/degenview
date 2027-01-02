@@ -16,6 +16,7 @@ use super::tabs::TabContent;
 use crate::host::alert::AlertHost;
 use crate::host::alert::activity::AlertActivity;
 use crate::host::alert::runtime::{AlertRuntimeRunner, GuiRuntimeDecision};
+use crate::host::alert::status_checks::InView;
 
 use crate::model::alert::{AlertCurrency, AlertRuntimeOwner, AlertServiceState, AlertState};
 
@@ -214,8 +215,25 @@ impl AlertCoordinator {
     }
 }
 
+/// Whether the user is working in DegenView, in whichever of its windows.
+fn a_window_has_focus(ctx: &egui::Context) -> bool {
+    ctx.input(|input| {
+        input
+            .raw
+            .viewports
+            .values()
+            .any(|window| window.focused == Some(true))
+    })
+}
+
 impl DegenViewApp {
     pub(super) fn tick_alerts(&mut self, ctx: &egui::Context) {
+        let in_view = InView {
+            app: a_window_has_focus(ctx),
+            alerts_window: self.alerts.window.is_open(),
+            settings_window: lock(&self.settings_host).is_open(),
+        };
+        self.alerts.registration.look(now_ms(), in_view);
         let tabs = &self.tabs;
         self.alerts.tick(
             &self.store,

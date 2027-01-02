@@ -6,6 +6,7 @@ pub mod activity;
 mod pine_delivery;
 pub(crate) mod pine_worker;
 pub mod runtime;
+pub mod status_checks;
 
 use crate::model::alert::engine::AlertEngine;
 use crate::model::alert::feed::UnseenAlerts;

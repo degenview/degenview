@@ -87,6 +87,93 @@ fn a_registration_drops_the_status_query_started_before_it() {
     assert_eq!(control.service_state, AlertServiceState::Enabled);
 }
 
+/// Each query makes macOS verify the whole app's signatures, so an hour of frames must not ask.
+#[test]
+fn the_service_status_is_asked_for_when_it_can_have_changed_and_not_by_the_clock() {
+    let registration = AlertRegistration::new(
+        Arc::new(CountingNotifier::default()),
+        BackgroundAlertService::default(),
+        AlertRuntimeControl::new(AlertServiceState::Enabled, 0),
+    );
+    // Frames from `from` to `to`; returns when they asked. The system's answer is always Enabled,
+    // and the agent of this build is running, so this app takes no lease.
+    let frames = |from: i64, to: i64, app: bool| {
+        let mut asked = Vec::new();
+        for now in (from..to).step_by(250) {
+            let in_view = InView {
+                app,
+                ..InView::default()
+            };
+            registration.look(now, in_view);
+            let turn = registration.decide_for_build(&agent_health("abc", now), now, "abc");
+            assert_eq!(turn.decision, GuiRuntimeDecision::Agent);
+            let mut control = lock(&registration.runtime_control);
+            if control.status_probe.is_some() {
+                asked.push(now);
+                let (sender, receiver) = mpsc::channel();
+                sender.send(AlertServiceState::Enabled).unwrap();
+                control.status_probe = Some(receiver);
+            }
+        }
+        asked
+    };
+    const HOUR_MS: i64 = 3_600_000;
+    assert_eq!(frames(0, HOUR_MS, true), [2_000], "the start, once more");
+    assert_eq!(frames(HOUR_MS, 2 * HOUR_MS, false), [0; 0], "elsewhere");
+    assert_eq!(
+        frames(2 * HOUR_MS, 3 * HOUR_MS, true),
+        [2 * HOUR_MS],
+        "back from where it can have been switched"
+    );
+}
+
+#[test]
+fn a_registration_that_needs_approval_is_followed_until_it_is_given() {
+    let mut control = AlertRuntimeControl::new(AlertServiceState::Disabled, 0);
+    let answer = |control: &mut AlertRuntimeControl, now: i64, state: AlertServiceState| {
+        assert!(control.status_checks.due(now), "at {now}");
+        control.status_checks.asked(now);
+        let (sender, receiver) = mpsc::channel();
+        sender.send(state).unwrap();
+        control.status_probe = Some(receiver);
+        control.poll_service_status();
+        assert_eq!(control.service_state, state);
+    };
+    control.retrying(AlertServiceState::RequiresApproval, 10_000);
+    assert!(!control.status_checks.due(11_000));
+    answer(&mut control, 12_000, AlertServiceState::RequiresApproval);
+    answer(&mut control, 16_000, AlertServiceState::Enabled);
+    assert!(!control.status_checks.due(3_600_000), "nothing to wait for");
+}
+
+#[test]
+fn the_app_is_in_front_while_any_of_its_windows_has_the_focus() {
+    let in_front = |focused: [Option<bool>; 2]| {
+        let ids = [
+            egui::ViewportId::ROOT,
+            egui::ViewportId::from_hash_of("a tab window"),
+        ];
+        let viewports = ids.into_iter().zip(focused).map(|(id, focused)| {
+            let info = egui::ViewportInfo {
+                focused,
+                ..Default::default()
+            };
+            (id, info)
+        });
+        let input = egui::RawInput {
+            viewports: viewports.collect(),
+            ..Default::default()
+        };
+        let ctx = egui::Context::default();
+        let mut found = false;
+        let _ = ctx.run_logic(&input, |ctx| found = a_window_has_focus(ctx));
+        found
+    };
+    assert!(in_front([Some(false), Some(true)]), "the root is hidden");
+    assert!(!in_front([Some(false), Some(false)]));
+    assert!(!in_front([None, None]));
+}
+
 /// The script worker reports to a mirror the window reads, and the app's tick wakes only the root
 /// window: with the pointer still, a new alert would read "Loading market data…" for good.
 #[test]
