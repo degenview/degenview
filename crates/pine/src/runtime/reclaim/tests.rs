@@ -91,6 +91,13 @@ fn a_history_keeps_what_it_can_still_be_read_for() {
          plot(na(three) ? 0 : array.get(three, 0))",
     );
     assert!(live <= 4, "{live}");
+    // A variable named like a builtin is recorded beside it.
+    let live = same_when_freed(
+        "low = array.new_float(1, close)\n\
+         two = low[2]\n\
+         plot(na(two) ? 0 : array.get(two, 0))",
+    );
+    assert!(live <= 3, "{live}");
 }
 
 #[test]

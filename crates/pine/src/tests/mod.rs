@@ -29,6 +29,8 @@ pub(crate) mod request_builtin_history;
 #[cfg(test)]
 pub(crate) mod security;
 #[cfg(test)]
+mod shadowed_series;
+#[cfg(test)]
 mod show_last;
 #[cfg(test)]
 pub(crate) mod stock_session;

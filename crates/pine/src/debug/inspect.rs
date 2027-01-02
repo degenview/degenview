@@ -10,6 +10,7 @@ use crate::builtins::number_format;
 use crate::footprint::call::ROW_BITS;
 use crate::runtime::containers::Object;
 use crate::runtime::fast_hash::FastMap;
+use crate::runtime::rewind::Log;
 use crate::runtime::session::Session;
 use crate::runtime::types::RuntimeContext;
 use crate::runtime::value::{RefKind, RuntimeValue};
@@ -207,15 +208,46 @@ impl Env<'_> {
         })
     }
 
-    fn has_history(&self, name: &str) -> bool {
+    /// Whether `name` in `frame` is the script's variable, not the builtin it is named like: above
+    /// the declaration the name is still the builtin's.
+    fn is_script_variable(&self, frame: usize, name: &str) -> bool {
+        !self.session.shadowed_builtins.contains(name)
+            || self
+                .frames
+                .get(frame)
+                .and_then(|frame| frame.location)
+                .is_some_and(|location| {
+                    let visible = self.map.visible(location.offset);
+                    visible.iter().any(|entry| entry.name == name)
+                })
+    }
+
+    /// What `name` holds in `frame`: the script's variable, else the builtin.
+    fn value(&self, frame: usize, name: &str) -> Option<RuntimeValue> {
+        let own = if self.is_script_variable(frame, name) {
+            self.frame_value(frame, name)
+        } else {
+            None
+        };
+        own.or_else(|| self.builtin(frame, name))
+    }
+
+    /// What `name` held on the earlier bars, the newest last.
+    fn history(&self, frame: usize, name: &str) -> Option<&Log<RuntimeValue>> {
+        let histories = &self.session.working.histories;
+        if self.is_script_variable(frame, name) {
+            histories.get(&*self.session.shadowed_builtins.history_key(name))
+        } else {
+            histories.get(name)
+        }
+    }
+
+    fn has_history(&self, frame: usize, name: &str) -> bool {
         // An input is the same on every bar: there is no series to look back through.
         if self.session.input_variables.contains(name) {
             return false;
         }
-        self.session
-            .working
-            .histories
-            .get(name)
+        self.history(frame, name)
             .is_some_and(|history| !history.is_empty())
     }
 
@@ -335,7 +367,7 @@ fn unassigned(name: &str) -> Variable {
 fn describe(env: &Env<'_>, frame: usize, name: &str, value: &RuntimeValue) -> Variable {
     let (full, type_name) = summarize(env, value);
     let structural = is_compound(value);
-    let series = !structural && env.has_history(name);
+    let series = !structural && env.has_history(frame, name);
     let expand = (structural || series).then(|| ValueRef {
         generation: env.generation,
         frame,
@@ -553,11 +585,9 @@ fn resolve(env: &mut Env<'_>, reference: &ValueRef) -> Result<Node, InspectError
     }
     let mut steps = reference.path.iter();
     let mut node = match steps.next() {
-        Some(Step::Variable(name)) => Node::Value(
-            env.frame_value(reference.frame, name)
-                .or_else(|| env.builtin(reference.frame, name))
-                .ok_or(InspectError::Gone)?,
-        ),
+        Some(Step::Variable(name)) => {
+            Node::Value(env.value(reference.frame, name).ok_or(InspectError::Gone)?)
+        }
         Some(Step::Expression(text)) => {
             let expression = super::expression::parse(text)
                 .map_err(|error| InspectError::Failed(error.message))?;
@@ -665,11 +695,9 @@ fn age_label(back: usize) -> String {
 
 fn series_value(env: &Env<'_>, frame: usize, name: &str, back: usize) -> Option<RuntimeValue> {
     if back == 0 {
-        return env
-            .frame_value(frame, name)
-            .or_else(|| env.builtin(frame, name));
+        return env.value(frame, name);
     }
-    let history = env.session.working.histories.get(name)?;
+    let history = env.history(frame, name)?;
     history
         .len()
         .checked_sub(back)
@@ -699,23 +727,16 @@ pub(crate) fn expand(
     match node {
         Node::Series(name) => {
             let depth = env
-                .session
-                .working
-                .histories
-                .get(&name)
+                .history(reference.frame, &name)
                 .map_or(0, |history| history.len());
             // A series that has held one value on every bar says so once, instead of repeating it.
             let unchanged = depth > 0
                 && series_value(env, reference.frame, &name, 0).is_some_and(|now| {
-                    env.session
-                        .working
-                        .histories
-                        .get(&name)
-                        .is_some_and(|history| {
-                            history[history.len().saturating_sub(UNCHANGED_WINDOW)..]
-                                .iter()
-                                .all(|earlier| *earlier == now)
-                        })
+                    env.history(reference.frame, &name).is_some_and(|history| {
+                        history[history.len().saturating_sub(UNCHANGED_WINDOW)..]
+                            .iter()
+                            .all(|earlier| *earlier == now)
+                    })
                 });
             if unchanged {
                 total = 2;

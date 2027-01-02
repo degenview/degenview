@@ -14,6 +14,7 @@ use super::*;
 type Rows = Vec<(Group, String, String)>;
 type Rows2 = (Vec<String>, Vec<String>);
 type Marks = Vec<(String, bool)>;
+type Expanded = (Group, Vec<String>);
 
 /// What a stop looked like through the view, for every frame, innermost first.
 #[derive(Clone, Debug, Default)]
@@ -470,6 +471,69 @@ plot(gap + close)
     let seen = seen.lock().unwrap();
     assert_eq!(seen[0].0, ["[0]=104", "[1]=103", "[2]=102", "[3]=101"]);
     assert_eq!(seen[0].1, ["[0]=107", "[1]=105", "[2]=103"]);
+}
+
+#[test]
+fn a_variable_named_like_a_builtin_expands_to_its_own_bars_and_the_builtin_to_its() {
+    let body = "close = open * 2
+plot(close)
+";
+    let seen: Arc<Mutex<Vec<Expanded>>> = Arc::default();
+    let sink = Arc::clone(&seen);
+    let probe: Probe = Box::new(move |stop, view| {
+        if stop.bar_index != 2 {
+            return;
+        }
+        let frame = view.stack()[0].index;
+        for group in view.variables(frame) {
+            for variable in group.variables.iter().filter(|v| v.name == "close") {
+                let page = view
+                    .expand(variable.expand.as_ref().unwrap(), 0, 3)
+                    .unwrap();
+                let values = page.items.iter().map(|item| item.value.clone()).collect();
+                sink.lock().unwrap().push((group.group, values));
+            }
+        }
+    });
+    // Above the declaration, then below it.
+    at_lines(body, 3, &[3, 4], probe);
+    let texts = |values: [&str; 3]| values.map(str::to_owned).to_vec();
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [
+            (Group::BuiltIn, texts(["103", "102", "101"])),
+            (Group::Global, texts(["204", "202", "200"])),
+        ]
+    );
+    // A watch reads the same as the panel at either line.
+    let watched = |line| watches(body, 3, line, 0, &["close", "close[1]"]);
+    assert_eq!(
+        watched(3),
+        ["close => 103 (float)", "close[1] => 102 (float)"]
+    );
+    assert_eq!(
+        watched(4),
+        ["close => 204 (float)", "close[1] => 202 (float)"]
+    );
+}
+
+#[test]
+fn a_watch_above_a_variable_named_like_a_builtin_leaves_the_variable_its_value() {
+    let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = Arc::clone(&seen);
+    let expression = parse_expression("close + close[1]").unwrap();
+    let probe: Probe = Box::new(move |_, view| {
+        let frame = view.stack()[0].index;
+        if let Watched::Value(value) = view.watch(frame, &expression) {
+            sink.lock().unwrap().push(value.value);
+        }
+    });
+    let body = "var close = 10.0\nclose += 1.0\nbefore = close[1]\nplot(before)\n";
+    let session = at_lines(body, 3, &[3], probe);
+    assert_eq!(*seen.lock().unwrap(), ["na", "203", "205"]);
+    let value = |name: &str| session.working.variables[name].number();
+    assert_eq!(value("close"), Some(13.0));
+    assert_eq!(value("before"), Some(12.0));
 }
 
 #[test]

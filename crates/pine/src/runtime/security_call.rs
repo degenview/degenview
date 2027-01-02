@@ -1361,7 +1361,7 @@ impl Session {
                 let value = self
                     .working
                     .histories
-                    .get(name)
+                    .get(&*self.shadowed_builtins.history_key(name))
                     .and_then(|history| {
                         history
                             .len()

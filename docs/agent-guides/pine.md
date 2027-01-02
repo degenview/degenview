@@ -906,7 +906,12 @@ workers that fetch candles.
   bounds of a `for ... to` (`for second = 0 to second` compiles). Parameter and function names are
   never refused for it (all TradingView, measured 2026-12-03). So no accepted script reads the
   builtin where the script's own variable is in scope, and the session keeps such a variable like
-  any other. It used to remove it before each bar, which reset a `var second` every time.
+  any other. It used to remove it before each bar, which reset a `var second` every time. Its history
+  is its own (`low = 5.0`, `low[1]`): `ShadowedBuiltins::history_key` gives it a key beside the
+  builtin's. Whatever looks up a script variable in `histories` asks for that key. The bars' own
+  series (`low`, `time`) stay recorded under the plain name for `ta.tr`, `ta.vwap`, drawings placed by
+  time and a library's `low[1]`. Any other builtin (`second`) is not recorded once the script
+  declares its name, so a library's `second[1]` then goes back over the bars its call ran on.
   Neither "always an error" nor the manual's "any read anywhere": the corpus accepts a read below a
   local shadow outside its block (`aVFtPnUh`) and unread shadows of `low`, `hl2`, `second`
   (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). TradingView's

@@ -464,13 +464,12 @@ impl Session {
         }
 
         let mut histories = std::mem::take(&mut self.working.histories);
-        let builtin: HashSet<String> = series.keys().cloned().collect();
+        let shadowed = &self.shadowed_builtins;
         let own = self
             .working
             .variables
             .iter()
-            .filter(|(name, _)| !builtin.contains(*name))
-            .map(|(name, value)| (name.clone(), value.clone()));
+            .map(|(name, value)| (shadowed.history_key(name).into_owned(), value.clone()));
         for (name, value) in series.into_iter().chain(builtins).chain(own) {
             if !name.starts_with(INTERNAL_PREFIX) {
                 self.reclaim.note(&name, &value);

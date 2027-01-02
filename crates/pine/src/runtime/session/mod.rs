@@ -30,6 +30,7 @@ mod expressions;
 mod hooks;
 mod running;
 mod scalar;
+pub(crate) mod shadowed;
 pub(crate) mod slice_claims;
 mod statements;
 
@@ -146,6 +147,8 @@ pub struct Session {
     /// `strategy.closedtrades[1]`) that `commit_histories` does not record on its own. Each is read at
     /// the end of every confirmed bar and kept like a variable. Empty for most scripts.
     history_builtins: Vec<String>,
+    /// The script's variables named like a builtin one, whose histories are kept apart from it.
+    pub(crate) shadowed_builtins: shadowed::ShadowedBuiltins,
     /// The builtin functions' names that a function of the script or a library has: a bare call of
     /// one is the builtin. Empty for most scripts.
     pub(crate) builtin_named: HashSet<String>,

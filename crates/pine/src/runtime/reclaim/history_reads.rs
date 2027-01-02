@@ -4,7 +4,7 @@
 
 use crate::compiler::program::CompiledProgram;
 use crate::runtime::fast_hash::FastMap;
-use crate::runtime::session::INTERNAL_PREFIX;
+use crate::runtime::session::{INTERNAL_PREFIX, shadowed};
 use crate::syntax::ast::{Expression, Statement};
 use crate::syntax::traversal::{children, expressions, nested_blocks};
 
@@ -48,7 +48,7 @@ impl HistoryReads {
         let name = key
             .strip_prefix("fn:")
             .and_then(|rest| rest.split_once(':'))
-            .map_or(key, |(_, local)| local);
+            .map_or_else(|| shadowed::variable_of(key), |(_, local)| local);
         self.names.get(name).copied()
     }
 
