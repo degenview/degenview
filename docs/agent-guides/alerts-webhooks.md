@@ -28,6 +28,13 @@
   (empty = written before the field) it restarts the login item once per run
   (`AlertRegistration::decide`, `host::alert::runtime::agent_is_stale`): unregister + register on
   a worker thread, then the usual start-up grace. A service that is not `Enabled` is never touched.
+- **Never ask for the login item's status by the clock.** Each `SMAppService.status` makes macOS
+  verify the signatures of the whole bundle, tens of megabytes read from disk.
+  `host::alert::status_checks::StatusChecks` says when the answer can have changed: after a
+  registration (backing off over two minutes while it needs approval), when one of the app's windows
+  has the focus again, when Alerts or Settings opens, and for two minutes after the Login Items
+  button. Who runs the alerts follows the agent's heartbeat, so an old status changes only what the
+  two windows show.
 - iCloud Sync: only an alert's definition syncs; remote changes arrive as `alert_command`s, never
   table writes. An alert synced from another Mac is *muted* here (`price_alert_local`,
   `AlertEngine::set_muted`): defined, not polled or evaluated, so one Mac notifies. Keep runtime

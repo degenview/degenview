@@ -5,6 +5,7 @@
 use crate::host::alert::runtime::{
     AlertRuntimeLease, GuiRuntimeDecision, agent_is_stale, gui_runtime_decision,
 };
+use crate::host::alert::status_checks::{InView, StatusChecks};
 use crate::host::mcp::alert::SaveAlert;
 use crate::model::alert::{
     AlertPrecondition, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertRuntimeHealth,
@@ -21,7 +22,7 @@ pub(super) struct AlertRuntimeControl {
     lease: Option<AlertRuntimeLease>,
     registration_attempted_at_ms: i64,
     pub(super) service_state: AlertServiceState,
-    last_status_check_ms: i64,
+    pub(super) status_checks: StatusChecks,
     /// A status query running off the UI thread; its answer replaces `service_state`.
     pub(super) status_probe: Option<mpsc::Receiver<AlertServiceState>>,
     /// A restart of the login item running off the UI thread; its outcome is a registration.
@@ -37,7 +38,7 @@ impl AlertRuntimeControl {
             lease: None,
             registration_attempted_at_ms: now_ms,
             service_state,
-            last_status_check_ms: i64::MIN / 2,
+            status_checks: StatusChecks::new(now_ms),
             status_probe: None,
             restart: None,
             agent_restarted: false,
@@ -48,7 +49,7 @@ impl AlertRuntimeControl {
         self.lease = None;
         self.registration_attempted_at_ms = now_ms;
         self.service_state = service_state;
-        self.last_status_check_ms = now_ms;
+        self.status_checks.registered(now_ms);
         // A query started before this registration would report the state from before it.
         self.status_probe = None;
     }
@@ -76,9 +77,13 @@ impl AlertRuntimeControl {
         match receiver.try_recv() {
             Ok(state) => {
                 self.service_state = state;
+                self.status_checks.answered(state);
                 self.status_probe = None;
             }
-            Err(mpsc::TryRecvError::Disconnected) => self.status_probe = None,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.status_checks.unanswered();
+                self.status_probe = None;
+            }
             Err(mpsc::TryRecvError::Empty) => {}
         }
     }
@@ -186,8 +191,21 @@ impl AlertRegistration {
         }
     }
 
+    /// Settings ▸ Alerts' Login Items: opens them in System Settings and watches for what the
+    /// user switches there.
+    pub(in crate::app) fn open_login_items(&self) {
+        BackgroundAlertService::open_login_items();
+        lock(&self.runtime_control).status_checks.sent_to_settings();
+    }
+
+    /// Takes what the user has in front of them this frame, which says when to ask the system for
+    /// the service's status again.
+    pub(super) fn look(&self, now: i64, in_view: InView) {
+        lock(&self.runtime_control).status_checks.look(now, in_view);
+    }
+
     /// Who runs the alert runtime this frame: takes a finished service status query's answer,
-    /// starts the next query once a second, and takes or gives up the runtime lease.
+    /// starts the next query when one is due, and takes or gives up the runtime lease.
     pub(super) fn decide(&self, health: &AlertRuntimeHealth, now: i64) -> RuntimeTurn {
         self.decide_for_build(health, now, crate::build_info::BUILD_ID)
     }
@@ -201,9 +219,7 @@ impl AlertRegistration {
         let mut control = lock(&self.runtime_control);
         self.poll_restart(&mut control, now);
         control.poll_service_status();
-        if control.status_probe.is_none()
-            && now.saturating_sub(control.last_status_check_ms) >= 1_000
-        {
+        if control.status_probe.is_none() && control.status_checks.due(now) {
             match self.background_service.lock() {
                 Ok(service) => {
                     let probe = service.status_probe();
@@ -217,7 +233,7 @@ impl AlertRegistration {
                 }
                 Err(_) => control.service_state = AlertServiceState::Failed,
             }
-            control.last_status_check_ms = now;
+            control.status_checks.asked(now);
         }
         let decision = gui_runtime_decision(
             control.service_state,
@@ -269,7 +285,10 @@ impl AlertRegistration {
                 control.restart = None;
                 control.retrying(state, now);
             }
-            Err(mpsc::TryRecvError::Disconnected) => control.restart = None,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                control.status_checks.unanswered();
+                control.restart = None;
+            }
             Err(mpsc::TryRecvError::Empty) => {}
         }
     }
