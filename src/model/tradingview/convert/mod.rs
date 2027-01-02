@@ -19,7 +19,7 @@ use style::{has_percent_bands, style, words};
 /// Why a drawing is left out.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum Unsupported {
-    /// DegenView has no such tool.
+    /// DegenView has no such tool, or none for an indicator's pane.
     Tool,
     /// The picture lives on TradingView's servers.
     Picture,
@@ -175,6 +175,9 @@ pub fn convert(raw: &RawDrawing, id: u64, tick: Option<f64>) -> Result<Converted
         return Err(Unsupported::Picture);
     }
     let tool = variant(raw, tool_of(&raw.tool).ok_or(Unsupported::Tool)?);
+    if raw.owner.is_some() && tool.reads_candles() {
+        return Err(Unsupported::Tool);
+    }
     // A pinned drawing's points are not where it is.
     if raw.flag("anchored") == Some(true) {
         return Err(Unsupported::Pinned);

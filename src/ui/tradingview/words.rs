@@ -206,6 +206,11 @@ pub fn left_out(entry: &LeftOut) -> String {
             "{count} drawing pinned to the screen can\u{2019}t be brought over",
             "{count} drawings pinned to the screen can\u{2019}t be brought over"
         ),
+        LeftOut::WithoutPane(count) => tr_n!(
+            *count,
+            "{count} drawing on an indicator\u{2019}s pane that isn\u{2019}t brought over",
+            "{count} drawings on indicator panes that aren\u{2019}t brought over"
+        ),
         LeftOut::PostsEstimated(count) => tr_n!(
             *count,
             "{count} post is placed at an estimated height",

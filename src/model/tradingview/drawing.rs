@@ -4,9 +4,17 @@ use super::{TvSymbol, interval};
 use crate::model::drawings::synced::Reach;
 use serde_json::{Map, Value};
 
+/// The owner of a drawing on the price chart; on an indicator's pane it is the indicator's id.
+pub(super) const PRICE_SERIES: &str = "_seriesId";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RawDrawing {
     pub id: String,
+    /// The indicator whose pane it is on ([`Study::source`]): its points' prices are that pane's
+    /// values. `None` on the price chart.
+    ///
+    /// [`Study::source`]: super::library::Study::source
+    pub owner: Option<String>,
     pub symbol: TvSymbol,
     /// TradingView's tool class: `LineToolTrendLine`.
     pub tool: String,
@@ -135,8 +143,13 @@ impl RawDrawing {
             Some(2) => Some(Reach::Global),
             _ => None,
         };
+        // TradingView syncs only what is drawn on the price chart.
+        let owner = named_owner(source)
+            .filter(|owner| reach.is_none() && !owner.is_empty() && *owner != PRICE_SERIES)
+            .map(str::to_owned);
         Some(Self {
             id: id.to_owned(),
+            owner,
             reach,
             symbol,
             tool: tool.to_owned(),

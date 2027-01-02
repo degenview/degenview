@@ -22859,6 +22859,12 @@ msgid_plural "{count} drawings pinned to the screen can’t be brought over"
 msgstr[0] "{count} dibujo fijado a la pantalla no se puede traer"
 msgstr[1] "{count} dibujos fijados a la pantalla no se pueden traer"
 
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing on an indicator’s pane that isn’t brought over"
+msgid_plural "{count} drawings on indicator panes that aren’t brought over"
+msgstr[0] "{count} dibujo en el panel de un indicador que no se trae"
+msgstr[1] "{count} dibujos en paneles de indicadores que no se traen"
+
 msgid "{count} post is placed at an estimated height"
 msgid_plural "{count} posts are placed at an estimated height"
 msgstr[0] "{count} publicación se coloca a una altura estimada"

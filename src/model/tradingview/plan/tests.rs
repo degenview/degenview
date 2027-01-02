@@ -371,6 +371,135 @@ fn a_drawing_goes_to_the_chart_that_shows_the_market_it_became() {
     );
 }
 
+/// [`library`] with these drawings, in TradingView's form, added to its layout.
+fn with_drawings(drawings: &[serde_json::Value]) -> Library {
+    let mut library = library();
+    library.layouts[0]
+        .drawings
+        .extend(drawings.iter().map(|source| {
+            let id = source["id"].as_str().unwrap();
+            RawDrawing::read(id, source).unwrap()
+        }));
+    library
+}
+
+/// Adds the indicator `id` to a chart of the layout, as `source` there.
+fn add_study(library: &mut Library, chart: usize, id: &str, source: &str) {
+    let mut study = library.layouts[0].charts[0].studies[0].clone();
+    study.id = id.into();
+    study.source = source.into();
+    library.layouts[0].charts[chart].studies.push(study);
+}
+
+/// The panes of a chart's drawings on `market`, by what their anchors say: `(pane, price)`.
+fn panes_on(chart: &PersistedChart, market: &str) -> Vec<(Option<u64>, f64)> {
+    chart
+        .drawings
+        .get(market)
+        .iter()
+        .map(|drawing| (drawing.pane(), drawing.anchors()[0].price))
+        .collect()
+}
+
+#[test]
+fn a_drawing_on_an_indicators_pane_goes_with_the_indicator() {
+    let level = |id: &str, value| {
+        fixtures::drawing(
+            id,
+            "LineToolHorzLine",
+            "BINANCE:BTCUSDT",
+            serde_json::json!({}),
+            &[(0, value)],
+        )
+    };
+    let mut library = with_drawings(&[
+        fixtures::on_pane(level("on-rsi", 70.0), "rsi1"),
+        fixtures::on_pane(level("on-own", -5.0), "own1"),
+    ]);
+    add_study(&mut library, 0, "Script$USER;abc@tv-scripting-101", "own1");
+    let layout = first_layout(&library, &mapped());
+    let chart = &layout.charts[0];
+    let instance = |name: &str| {
+        let found = chart.pine_instances.iter().find(|i| i.name == name);
+        found.map(|instance| instance.id)
+    };
+    let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+    let mut panes = panes_on(chart, &key);
+    panes.retain(|(pane, _)| pane.is_some());
+    panes.sort_by(|a, b| a.1.total_cmp(&b.1));
+    assert!(instance("My bands").is_some());
+    assert_eq!(
+        panes,
+        [
+            (instance("My bands"), -5.0),
+            (Some(chart.pine_instances[0].id), 70.0),
+        ]
+    );
+    assert_eq!(layout.drawings, 4, "with the two on the price chart");
+}
+
+#[test]
+fn a_pane_drawing_goes_to_the_chart_with_its_pane() {
+    let on_second = fixtures::on_pane(fixtures::trend_line("second"), "rsi2");
+    let mut library = with_drawings(&[on_second]);
+    add_study(&mut library, 1, "RSI@tv-basicstudies", "rsi2");
+    let layout = first_layout(&library, &mapped());
+    // The first chart shows the drawing's market, the second has the pane it was drawn on.
+    let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+    assert_eq!(panes_on(&layout.charts[0], &key).len(), 2);
+    let pane = layout.charts[1].pine_instances[0].id;
+    assert_eq!(panes_on(&layout.charts[1], &key), [(Some(pane), 100.0)]);
+}
+
+#[test]
+fn a_drawing_whose_pane_does_not_come_over_is_left_out() {
+    // Its indicator has no counterpart, is not in the layout, or draws over the price here.
+    let drawings = ["unknown1", "gone1", "sar1", "own1"]
+        .map(|owner| fixtures::on_pane(fixtures::trend_line(owner), owner));
+    let mut library = with_drawings(&drawings);
+    add_study(&mut library, 0, "Nothing@tv-basicstudies", "unknown1");
+    add_study(&mut library, 0, "PSAR@tv-basicstudies", "sar1");
+    add_study(&mut library, 0, "Script$USER;abc@tv-scripting-101", "own1");
+    library.scripts[0].overlay = true;
+    let layout = first_layout(&library, &mapped());
+    assert_eq!(layout.charts[0].pine_instances.len(), 3);
+    assert_eq!(layout.drawings, 2, "only those on the price chart");
+    assert!(
+        layout.left_out.contains(&LeftOut::WithoutPane(4)),
+        "{:?}",
+        layout.left_out
+    );
+}
+
+#[test]
+fn what_needs_candles_is_not_put_on_a_pane() {
+    let on_rsi = |id: &str, tool: &str, props| {
+        let drawing = fixtures::drawing(id, tool, "BINANCE:BTCUSDT", props, &[(0, 50.0)]);
+        fixtures::on_pane(drawing, "rsi1")
+    };
+    let library = with_drawings(&[
+        on_rsi("vwap", "LineToolAnchoredVWAP", serde_json::json!({})),
+        on_rsi("post", "LineToolTweet", serde_json::json!({"position": 10})),
+    ]);
+    let layout = first_layout(&library, &mapped());
+    assert_eq!(layout.drawings, 2);
+    assert!(
+        layout
+            .left_out
+            .iter()
+            .any(|entry| matches!(entry, LeftOut::DrawingsOfTool { count: 1, .. })),
+        "{:?}",
+        layout.left_out
+    );
+    assert!(layout.left_out.contains(&LeftOut::PostsUnplaced(1)));
+    assert!(
+        Selection::all(&library)
+            .spots(&library, &mapped())
+            .is_empty(),
+        "no candles are asked for"
+    );
+}
+
 #[test]
 fn charts_on_one_interval_import_linked() {
     let mut library = library();

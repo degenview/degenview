@@ -1,7 +1,8 @@
 //! One TradingView layout as a DegenView layout: its charts in their grid, each with its market,
 //! look, comparisons, indicators and drawings. A drawing synced in the layout stays so. One that
 //! is not synced goes to the first chart that shows its market, and of a market no chart shows to
-//! the first chart, where switching to that market finds it.
+//! the first chart, where switching to that market finds it. One on an indicator's pane goes with
+//! the indicator.
 
 use super::drawings::{Converter, Groups, PlannedShared, level};
 use super::{Fallback, LeftOut, Mappings, Market, Placements, PlannedLayout};
@@ -77,6 +78,8 @@ struct Building {
     /// The chart's TradingView interval; `None` is one with no timeframe here.
     interval: Option<Timeframe>,
     symbol: TvSymbol,
+    /// The script instances with a pane, by TradingView's id of the indicator ([`Study::source`]).
+    panes: BTreeMap<String, u64>,
     drawings: BTreeMap<String, Vec<Drawing>>,
     next_drawing: u64,
 }
@@ -182,12 +185,21 @@ pub(super) fn plan(
                 None => left_out.push(LeftOut::Comparison(overlay.clone())),
             }
         }
-        indicators(source, &mut chart, library, &mut own_scripts, &mut left_out);
+        let mut panes = BTreeMap::new();
+        indicators(
+            source,
+            &mut chart,
+            library,
+            &mut own_scripts,
+            &mut panes,
+            &mut left_out,
+        );
         places.insert(place, id);
         building.push(Building {
             interval,
             chart,
             symbol: symbol.clone(),
+            panes,
             drawings: BTreeMap::new(),
             next_drawing: 1,
         });
@@ -311,11 +323,14 @@ fn stand_in<'a>(found: &'a Layout, mappings: &'a Mappings) -> Option<(&'a TvSymb
         .map(|(_, symbol, market)| (symbol, market))
 }
 
+/// Puts a chart's indicators on it. `panes` gets the script instances with a pane of their own, by
+/// TradingView's id of the indicator.
 fn indicators(
     source: &LayoutChart,
     chart: &mut PersistedChart,
     library: &Library,
     own_scripts: &mut Vec<(u64, u64, String)>,
+    panes: &mut BTreeMap<String, u64>,
     left_out: &mut Vec<LeftOut>,
 ) {
     if !chart.source.takes_indicators() {
@@ -358,6 +373,9 @@ fn indicators(
                 indicator.name.text(),
                 indicator.source,
             ));
+            if !indicator.overlay {
+                panes.insert(study.source.clone(), instance_id);
+            }
             left_out.push(LeftOut::IndicatorSettings(study.name.clone()));
         } else if let Some(script) = own_script(study, library) {
             chart.pine_instances.push(PineInstance::new(
@@ -366,6 +384,9 @@ fn indicators(
                 &script.name,
                 &script.source,
             ));
+            if !script.overlay {
+                panes.insert(study.source.clone(), instance_id);
+            }
             own_scripts.push((chart.id, instance_id, script.id.clone()));
             left_out.push(LeftOut::IndicatorSettings(script.name.clone()));
         } else {
@@ -436,6 +457,19 @@ fn file_drawings(
                 .filter(|index| opens_on(&building[*index]))
                 .collect();
         }
+        // One on an indicator's pane goes where that pane is, whatever the chart opens on.
+        if let Some(owner) = &raw.owner {
+            let has_it = |index: &usize| building[*index].panes.contains_key(owner);
+            if candidates.iter().any(has_it) {
+                candidates.retain(has_it);
+            } else {
+                candidates = (0..building.len()).filter(has_it).collect();
+            }
+            if candidates.is_empty() {
+                converter.without_pane += 1;
+                continue;
+            }
+        }
         // Charts of one symbol keep their own intervals: a drawing limited to some of them goes
         // to the first chart whose interval shows it.
         let shows_it = (candidates.len() > 1)
@@ -485,6 +519,9 @@ fn file_drawings(
             filing.z = Some(level(raw));
         }
         let target = &mut building[index];
+        if let Some(owner) = &raw.owner {
+            drawing.set_pane(target.panes.get(owner).copied());
+        }
         target.drawings.entry(key).or_default().push(drawing);
         target.next_drawing += 1;
     }

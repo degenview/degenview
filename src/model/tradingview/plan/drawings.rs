@@ -121,6 +121,8 @@ pub(super) struct Converter<'a> {
     placing: usize,
     /// Brought over, but hidden.
     hidden: usize,
+    /// On the pane of an indicator that has none here.
+    pub(super) without_pane: usize,
 }
 
 impl<'a> Converter<'a> {
@@ -146,6 +148,7 @@ impl<'a> Converter<'a> {
             percent_bands: 0,
             placing: 0,
             hidden: 0,
+            without_pane: 0,
         }
     }
 
@@ -238,6 +241,7 @@ impl<'a> Converter<'a> {
                 LeftOut::PositionsWithoutPriceStep(self.positions),
             ),
             (self.broken, LeftOut::BrokenDrawings(self.broken)),
+            (self.without_pane, LeftOut::WithoutPane(self.without_pane)),
             (self.cut, LeftOut::CutText(self.cut)),
             (
                 self.default_levels,

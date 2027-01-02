@@ -48,10 +48,12 @@ fn a_drawings_address_says_what_its_answer_lists_all_of() {
             ),
         })
     };
-    let indicators = |sets: &[&str]| {
+    let indicators = |sets: &[&str], besides: &[&str]| {
         Some(Scope {
             sets: sets.iter().map(|set| (*set).to_owned()).collect(),
-            of: Covered::Indicators,
+            of: Covered::Indicators {
+                besides: besides.iter().map(|series| (*series).to_owned()).collect(),
+            },
         })
     };
     assert_eq!(
@@ -68,11 +70,18 @@ fn a_drawings_address_says_what_its_answer_lists_all_of() {
     );
     assert_eq!(
         of("layout/Ab/sources?chart_id=1&excludeOwnerSource=_seriesId"),
-        indicators(&["1"])
+        indicators(&["1"], &["_seriesId"])
     );
     assert_eq!(
         of("layout/Ab/sources/batch/base?ownerSourceCharts=%7B%221%22%3A%22_seriesId%22%7D"),
-        indicators(&["1"])
+        indicators(&["1"], &["_seriesId"])
+    );
+    // An old layout's price series have ids of their own.
+    assert_eq!(
+        of(
+            "layout/Ab/sources/batch/base?ownerSourceCharts=%7B%221%22%3A%22id6k4X%22%2C%222%22%3A%22Vb2%22%7D"
+        ),
+        indicators(&["1", "2"], &["id6k4X", "Vb2"])
     );
     for unknown in [
         "layout/Ab/sources?chart_id=1&symbol=",

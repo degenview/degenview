@@ -142,6 +142,9 @@ pub struct Study {
     pub name: String,
     /// Its `length` input, when it has one.
     pub length: Option<u32>,
+    /// Its id on the chart, which the drawings on its pane name as their owner; empty when the
+    /// layout gives none.
+    pub source: String,
 }
 
 /// A watchlist: its markets under their section titles, in order.
@@ -175,4 +178,6 @@ pub struct Script {
     pub source: String,
     /// TradingView's version of the newest copy found (`25.0`).
     pub version: String,
+    /// It draws over the price, rather than in a pane of its own.
+    pub overlay: bool,
 }

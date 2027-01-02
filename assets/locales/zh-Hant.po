@@ -22775,6 +22775,11 @@ msgid_plural "{count} drawings pinned to the screen can’t be brought over"
 msgstr[0] "{count} 個固定在螢幕上的繪圖無法匯入"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} drawing on an indicator’s pane that isn’t brought over"
+msgid_plural "{count} drawings on indicator panes that aren’t brought over"
+msgstr[0] "{count} 個繪圖位於未匯入的指標窗格中"
+
+#: src/ui/tradingview/words.rs
 msgid "{count} drawing that couldn’t be read"
 msgid_plural "{count} drawings that couldn’t be read"
 msgstr[0] "{count} 個無法讀取的繪圖"

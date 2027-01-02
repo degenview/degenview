@@ -310,6 +310,9 @@ pub enum LeftOut {
     DefaultLevels(usize),
     /// Drawings pinned to a place on the screen.
     Pinned(usize),
+    /// Drawings on the pane of an indicator that is not brought over, or draws over the price
+    /// here.
+    WithoutPane(usize),
     /// Posts brought over at a height worked out from the candles around them.
     PostsEstimated(usize),
     /// Posts whose height is still being worked out.
@@ -369,6 +372,7 @@ impl LeftOut {
             | Self::NoMarket
             | Self::ListFull(_)
             | Self::Pinned(_)
+            | Self::WithoutPane(_)
             | Self::PostsUnplaced(_) => false,
         }
     }
