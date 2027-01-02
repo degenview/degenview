@@ -79,6 +79,8 @@ pub struct TerminalMarket {
     pub digits: u8,
     /// The smallest price step, where the terminal says one.
     pub tick_size: Option<f64>,
+    /// The terminal's point unit, which can differ from the price step.
+    pub point: Option<f64>,
 }
 
 #[derive(Default)]

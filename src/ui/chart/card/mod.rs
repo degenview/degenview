@@ -1281,6 +1281,7 @@ mod snapshot_select;
 mod source_order;
 #[cfg(test)]
 mod source_order_tests;
+mod trade_strip;
 use source_order::{Click, Raising, Source, Stack};
 mod sync;
 mod table;

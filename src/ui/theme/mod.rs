@@ -379,6 +379,11 @@ pub fn profiler_heat(heat: f32) -> Color32 {
 /// A caution in the profiler's words (a stale or partial profile): amber on dark, a darker amber on
 /// light, where yellow text cannot be read.
 pub fn profiler_caution() -> Color32 {
+    caution()
+}
+
+/// Amber with enough contrast on both app appearances.
+pub fn caution() -> Color32 {
     pick(YELLOW, Color32::from_rgb(166, 104, 0))
 }
 pub fn profiler_track() -> Color32 {

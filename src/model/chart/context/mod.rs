@@ -185,6 +185,7 @@ pub struct Facts {
     pub paper: PaperAccess,
     /// Live trading at a broker, when one is the active venue (then paper entries are not offered).
     pub live: Option<LiveFacts>,
+    pub mt5_pending: Option<Result<degenview_brokers::Decimal, &'static str>>,
     /// The ticket's default quantity text, empty when it has none (never assumed to be 1).
     pub quantity: String,
     /// The chart's market is a stock with financials to show.
@@ -236,6 +237,7 @@ impl Default for Facts {
             alerts_supported: true,
             paper: PaperAccess::Available,
             live: None,
+            mt5_pending: None,
             quantity: String::new(),
             financials: false,
             drawings: 0,
@@ -292,6 +294,10 @@ pub enum Command {
     AddOrder,
     /// Open the live order ticket at a broker, filled in from the click.
     LiveOrder(LiveOrderRequest),
+    MetaTraderPending {
+        kind: crate::model::metatrader::PendingKind,
+        price: Option<degenview_brokers::Decimal>,
+    },
     ToggleTimeLock,
     ToggleTable,
     ToggleObjectTree,
@@ -999,7 +1005,30 @@ fn order_items(context: &ChartContext, facts: &Facts) -> Vec<Item> {
     let shown = |price: f64| facts.price_format.format(price);
     let symbol = &context.title;
     let mut trading = Vec::new();
-    if let Some(live) = &facts.live {
+    if let Some(access) = facts.mt5_pending {
+        let level = access.and_then(|step| {
+            price
+                .and_then(|price| degenview_brokers::validate::snap_to_increment(price, step))
+                .filter(|price| *price > degenview_brokers::Decimal::ZERO)
+                .ok_or_else(no_price)
+        });
+        for kind in crate::model::metatrader::PendingKind::ALL {
+            let label = level.map_or_else(
+                |_| kind.label().to_owned(),
+                |price| format!("{} · {price}", kind.label()),
+            );
+            trading.push(
+                Item::new(
+                    Command::MetaTraderPending {
+                        kind,
+                        price: level.ok(),
+                    },
+                    label,
+                )
+                .disabled_unless(level.is_ok(), level.err().unwrap_or_default()),
+            );
+        }
+    } else if let Some(live) = &facts.live {
         trading.extend(live_items(context, facts, live));
     } else if facts.paper != PaperAccess::Unsupported {
         let reason = facts.replay.then_some(in_replay());

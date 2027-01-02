@@ -63,6 +63,7 @@ pub(in crate::workspace) struct OpenMenu {
 pub(in crate::workspace) struct Notice {
     pub(in crate::workspace) text: String,
     pub(in crate::workspace) error: bool,
+    amount: Option<ui::chart::notice::SignedAmount>,
     at: Instant,
 }
 
@@ -316,9 +317,24 @@ impl ChartWorkspace {
     }
 
     pub(in crate::workspace) fn say(&mut self, text: impl Into<String>, error: bool) {
+        self.set_notice(text.into(), error, None);
+    }
+
+    pub(in crate::workspace) fn say_pnl(&mut self, text: String, amount: &str) {
+        let amount = ui::chart::notice::SignedAmount::in_text(&text, amount);
+        self.set_notice(text, false, amount);
+    }
+
+    fn set_notice(
+        &mut self,
+        text: String,
+        error: bool,
+        amount: Option<ui::chart::notice::SignedAmount>,
+    ) {
         self.context.notice = Some(Notice {
-            text: text.into(),
+            text,
             error,
+            amount,
             at: Instant::now(),
         });
     }
@@ -340,6 +356,7 @@ impl ChartWorkspace {
             Id::unique(("chart-notice", self.id)),
             &notice.text,
             notice.error,
+            notice.amount.as_ref(),
         );
     }
 
@@ -401,6 +418,7 @@ impl ChartWorkspace {
             alerts_supported: chart.is_market() && ui::supports_alerts(chart.source),
             paper,
             live,
+            mt5_pending: self.mt5_pending_access(chart),
             quantity,
             drawings: chart.drawings.iter().filter(|d| is_lockable(d)).count(),
             // The compared markets count as indicators here, and go with them.
@@ -817,6 +835,11 @@ impl ChartWorkspace {
             }
             Command::DeleteAlert(id) => actions.push(WorkspaceAction::DeleteAlert(id)),
             Command::LiveOrder(request) => self.open_live_ticket(index, request),
+            Command::MetaTraderPending { kind, price } => {
+                if let Some(price) = price {
+                    self.open_mt5_pending(index, kind, price);
+                }
+            }
             Command::CancelOrder(id) => {
                 let failures = Self::apply_paper_overlay_actions(
                     host,

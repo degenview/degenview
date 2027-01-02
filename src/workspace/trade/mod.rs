@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 
 pub(in crate::workspace) mod broker;
 mod metatrader;
+mod mt5_pending;
 pub(in crate::workspace) mod paper;
 pub(in crate::workspace) mod sheet;
 

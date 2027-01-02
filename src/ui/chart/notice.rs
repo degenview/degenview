@@ -11,10 +11,31 @@ use eframe::egui::{
     self, Align, Align2, Context, Id, Margin, Order, Role, Sense, Ui, epaint::text::LayoutJob,
     pos2, vec2,
 };
+use std::ops::Range;
+
+pub struct SignedAmount {
+    range: Range<usize>,
+    positive: bool,
+}
+
+impl SignedAmount {
+    pub fn in_text(text: &str, amount: &str) -> Option<Self> {
+        let positive = match amount.chars().next()? {
+            '+' => true,
+            '−' | '-' => false,
+            _ => return None,
+        };
+        let start = text.find(amount)?;
+        Some(Self {
+            range: start..start + amount.len(),
+            positive,
+        })
+    }
+}
 
 /// What leads the message.
-enum Lead {
-    Icon(Icon, egui::Color32),
+enum Lead<'a> {
+    Icon(Icon, egui::Color32, Option<&'a SignedAmount>),
     /// The candle indicator over the message: work is in progress.
     Progress,
 }
@@ -27,11 +48,11 @@ const INDICATOR_GAP: f32 = 10.0;
 const PROGRESS_TEXT_WIDTH: f32 = 280.0;
 
 /// A notice for what a chart command did (a check) or why it did not (a warning).
-pub fn show(ctx: &Context, id: Id, text: &str, error: bool) {
+pub fn show(ctx: &Context, id: Id, text: &str, error: bool, amount: Option<&SignedAmount>) {
     let lead = if error {
-        Lead::Icon(Icon::TriangleFill, kit::ORANGE)
+        Lead::Icon(Icon::TriangleFill, kit::ORANGE, None)
     } else {
-        Lead::Icon(Icon::Check, theme::text_secondary())
+        Lead::Icon(Icon::Check, theme::text_secondary(), amount)
     };
     area(ctx, id, text, lead, 0.0);
 }
@@ -51,7 +72,7 @@ pub fn show_progress(ctx: &Context, id: Id, text: &str, above_a_notice: bool) {
     ctx.request_repaint();
 }
 
-fn area(ctx: &Context, id: Id, text: &str, lead: Lead, lift: f32) {
+fn area(ctx: &Context, id: Id, text: &str, lead: Lead<'_>, lift: f32) {
     // Above sheets as well as the chart: the Studio's "Saved …" must not be hidden by its own
     // window, and a notice takes no pointer, so it hides nothing a sheet needs.
     egui::Area::new(id)
@@ -66,17 +87,49 @@ fn area(ctx: &Context, id: Id, text: &str, lead: Lead, lift: f32) {
             kit::menu_frame()
                 .inner_margin(margin)
                 .show(ui, |ui| match lead {
-                    Lead::Icon(icon, color) => result(ui, text, icon, color),
+                    Lead::Icon(icon, color, amount) => result(ui, text, icon, color, amount),
                     Lead::Progress => progress(ui, text),
                 });
         });
 }
 
 /// One line: an icon, then what happened.
-fn result(ui: &mut Ui, text: &str, icon: Icon, color: egui::Color32) {
+fn result(
+    ui: &mut Ui,
+    text: &str,
+    icon: Icon,
+    color: egui::Color32,
+    amount: Option<&SignedAmount>,
+) {
     ui.horizontal(|ui| {
         icons::inline(ui, icon, 12.0, color);
-        let response = ui.label(kit::text(text, size::BODY, REGULAR, theme::text_primary()));
+        let response = if let Some(amount) = amount {
+            let normal = egui::TextFormat {
+                font_id: egui::FontId::proportional(size::BODY),
+                color: theme::text_primary(),
+                coords: egui::epaint::text::VariationCoords::new([("wght", REGULAR)]),
+                ..Default::default()
+            };
+            let ink = if amount.positive {
+                theme::up()
+            } else {
+                theme::down()
+            };
+            let mut job = LayoutJob::default();
+            job.append(&text[..amount.range.start], 0.0, normal.clone());
+            job.append(
+                &text[amount.range.clone()],
+                0.0,
+                egui::TextFormat {
+                    color: ink,
+                    ..normal.clone()
+                },
+            );
+            job.append(&text[amount.range.end..], 0.0, normal);
+            ui.label(job)
+        } else {
+            ui.label(kit::text(text, size::BODY, REGULAR, theme::text_primary()))
+        };
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
     });
 }
@@ -171,7 +224,7 @@ mod tests {
 
     #[test]
     fn a_result_notice_does_not_keep_the_window_repainting() {
-        let delay = settled_repaint(|ctx| show(ctx, id(), "Link copied", false));
+        let delay = settled_repaint(|ctx| show(ctx, id(), "Link copied", false, None));
         assert!(
             delay >= std::time::Duration::from_millis(100),
             "a message that is finished needs no animation: {delay:?}"
@@ -206,7 +259,7 @@ mod tests {
         }
         let _restore = theme::RestoreDefaultTheme;
         type Notice = fn(&Context);
-        let cases: [(&str, Notice); 4] = [
+        let cases: [(&str, Notice); 6] = [
             ("notice-progress", |ctx| {
                 show_progress(ctx, Id::unique("n"), "Uploading to ImgBB…", false);
             }),
@@ -219,7 +272,7 @@ mod tests {
                 );
             }),
             ("notice-result", |ctx| {
-                show(ctx, Id::unique("n"), "Link copied", false);
+                show(ctx, Id::unique("n"), "Link copied", false, None);
             }),
             ("notice-error", |ctx| {
                 show(
@@ -227,7 +280,18 @@ mod tests {
                     Id::unique("n"),
                     "Could not reach ImgBB. Check your connection.",
                     true,
+                    None,
                 );
+            }),
+            ("notice-profit", |ctx| {
+                let text = "Position closed: +5,000 IDR";
+                let amount = SignedAmount::in_text(text, "+5,000 IDR");
+                show(ctx, Id::unique("n"), text, false, amount.as_ref());
+            }),
+            ("notice-loss", |ctx| {
+                let text = "Position closed: −5,000 IDR";
+                let amount = SignedAmount::in_text(text, "−5,000 IDR");
+                show(ctx, Id::unique("n"), text, false, amount.as_ref());
             }),
         ];
         for (suffix, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {

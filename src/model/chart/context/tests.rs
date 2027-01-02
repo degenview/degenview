@@ -711,6 +711,76 @@ fn live_items(entries: &[Entry]) -> Vec<&Item> {
 }
 
 #[test]
+fn metatrader_context_offers_four_pending_orders_at_the_snapped_price() {
+    use crate::model::metatrader::PendingKind;
+    use degenview_brokers::Decimal;
+    let mut facts = Facts {
+        mt5_pending: Some(Ok(Decimal::new(1, 2))),
+        ..facts()
+    };
+    let context = context(Some(90_000.004));
+    let entries = menu(&context, &facts);
+    let commands: Vec<_> = items(&entries)
+        .into_iter()
+        .filter_map(|item| match item.command {
+            Some(Command::MetaTraderPending { kind, price }) => {
+                assert!(item.is_enabled());
+                assert_eq!(price, Some(Decimal::from(90_000)));
+                Some(kind)
+            }
+            Some(Command::QuickOrder(_) | Command::AddOrder) => panic!("paper order in MT5 menu"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(commands, PendingKind::ALL);
+    facts.mt5_pending = Some(Err("stale"));
+    let entries = menu(&context, &facts);
+    assert_eq!(
+        items(&entries)
+            .into_iter()
+            .filter(|item| !item.is_enabled()
+                && matches!(item.command, Some(Command::MetaTraderPending { .. })))
+            .count(),
+        4
+    );
+}
+
+#[test]
+#[ignore = "writes a picture for manual review"]
+fn gallery_of_metatrader_pending_context_menu() {
+    use crate::ui::{chart::context_menu, render_tests::Screen};
+    use degenview_brokers::Decimal;
+    use eframe::egui;
+
+    let mut chart = context(Some(3530.128));
+    chart.symbol = "XAUUSD.a".into();
+    chart.title = chart.symbol.clone();
+    let facts = Facts {
+        mt5_pending: Some(Ok(Decimal::new(1, 3))),
+        ..facts()
+    };
+    let entries = menu(&chart, &facts);
+    let mut screen = Screen::new(egui::vec2(560.0, 680.0));
+    let mut state = context_menu::MenuState::default();
+    let mut show = |ui: &mut egui::Ui| {
+        context_menu::show(
+            ui.ctx(),
+            egui::Id::unique("mt5-pending-gallery"),
+            egui::pos2(90.0, 50.0),
+            &entries,
+            &mut state,
+            ui.ctx().content_rect(),
+            None,
+        );
+    };
+    for _ in 0..3 {
+        screen.run(Vec::new(), &mut show);
+    }
+    let output = screen.run(Vec::new(), &mut show);
+    screen.save("metatrader-pending-context", output);
+}
+
+#[test]
 fn a_live_venue_offers_live_orders_in_place_of_paper_ones_and_each_opens_the_ticket() {
     let facts = Facts {
         live: Some(live_facts()),

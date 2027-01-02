@@ -344,6 +344,11 @@ msgid ""
 "bands widen when price is volatile and narrow when it is quiet."
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+msgid ""
+"A Buy or Sell can reduce or reverse an existing position on a netting account."
+msgstr ""
+
 #: src/ui/chart/settings/events.rs
 msgid "A D on each day the shares first trade without a dividend."
 msgstr ""
@@ -430,6 +435,10 @@ msgid ""
 "closed. Settings ▸ Storage removes them."
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+msgid "A close order is already working for this position."
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr ""
@@ -447,12 +456,14 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
-"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
-"York time."
+"A day is a UTC date: India's National Stock Exchange trades from 09:15 to "
+"15:30 in Mumbai."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
-msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -1736,6 +1747,11 @@ msgstr ""
 msgid "Allow an unencrypted connection"
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+msgid ""
+"Allow external trading in MetaTrader 5 and sign in with trading permission."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain connections"
 msgstr ""
@@ -2260,6 +2276,8 @@ msgstr ""
 #: src/ui/pine/setup/dialog.rs
 #: src/ui/settings/mcp/security.rs
 #: src/ui/settings/mcp/server.rs
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Apply"
 msgstr ""
 
@@ -2812,6 +2830,10 @@ msgstr ""
 msgid "Backtest"
 msgstr ""
 
+#: src/ui/chart/card/header.rs
+msgid "Bal."
+msgstr ""
+
 #: src/trading/paper/stats.rs
 msgid "Balance"
 msgstr ""
@@ -3135,6 +3157,12 @@ msgstr ""
 msgid "Borders"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Both are kept in the system's password storage. Leave empty to keep the saved "
+"ones."
+msgstr ""
+
 #: src/model/drawings/style.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Bottom"
@@ -3380,6 +3408,14 @@ msgstr ""
 msgid "Buy BTC"
 msgstr ""
 
+#: src/model/metatrader.rs
+msgid "Buy Limit"
+msgstr ""
+
+#: src/model/metatrader.rs
+msgid "Buy Stop"
+msgstr ""
+
 #: src/ui/portfolio/empty.rs
 msgid "Buy an asset, or import a ledger."
 msgstr ""
@@ -3618,7 +3654,10 @@ msgid "Cancel live sell order at {price}"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
+#: src/ui/broker/protection.rs
 #: src/ui/trade/tables.rs
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Cancel order"
 msgstr ""
 
@@ -4127,6 +4166,12 @@ msgid ""
 "Interactive Brokers."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer."
+msgstr ""
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Charts that already use it keep their look."
 msgstr ""
@@ -4170,6 +4215,10 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Check the key, then try again"
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+msgid "Check the pending order price, stop levels and broker rules."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -4238,6 +4287,8 @@ msgstr ""
 #: src/ui/settings/about.rs
 #: src/ui/settings/ai.rs
 #: src/ui/settings/provider_card.rs
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Checking…"
 msgstr ""
 
@@ -4676,6 +4727,10 @@ msgstr ""
 msgid "Client name, e.g. Claude Desktop"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "Client: {name} ({id})"
 msgstr ""
@@ -4790,6 +4845,8 @@ msgid "Close paper short position, {size}"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
+#: src/ui/broker/protection.rs
+#: src/workspace/trade/metatrader.rs
 msgid "Close position"
 msgstr ""
 
@@ -4903,14 +4960,6 @@ msgstr ""
 
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
-msgstr ""
-
-#: src/model/session_stats/mod.rs
-msgid "Indian exchange days"
-msgstr ""
-
-#: src/ui/chart/symbol_picker/mod.rs
-msgid "Indian indices"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -5951,6 +6000,12 @@ msgstr ""
 msgid "Could not unpack the download: {error}"
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+msgid ""
+"Could not update the MetaTrader 5 order record. Check MetaTrader 5 before "
+"sending again."
+msgstr ""
+
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Could not upload the snapshot"
 msgstr ""
@@ -6228,6 +6283,13 @@ msgstr ""
 msgid ""
 "Create an API key. Tick Query Funds, Query open orders & trades and Query "
 "closed orders & trades: DegenView reads balances, orders and fills with them."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid ""
+"Create an OAuth application with the read scope at tastytrade (Manage ▸ My "
+"Profile ▸ API), then a grant for it. DegenView fetches the daily quote token"
+" itself."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -6668,6 +6730,10 @@ msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Day of week on labels"
+msgstr ""
+
+#: src/workspace/trade/mt5_pending.rs
+msgid "Day order"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/sidebar.rs
@@ -7114,6 +7180,11 @@ msgstr ""
 
 #: src/model/forecast/style.rs
 msgid "Delta"
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
+msgid "Demo"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -8050,6 +8121,8 @@ msgid "Edit it; problems are flagged as you type."
 msgstr ""
 
 #: src/ui/broker/panel.rs
+#: src/ui/broker/protection.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Edit order"
 msgstr ""
 
@@ -8423,6 +8496,7 @@ msgid "Entire layout"
 msgstr ""
 
 #: src/ui/broker/positions.rs
+#: src/ui/broker/protection.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/paper/tables.rs
 msgid "Entry"
@@ -8466,6 +8540,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "Escape sequences"
+msgstr ""
+
+#: src/ui/broker/protection.rs
+msgid "Estimated P&L at this price, excluding fees, swap and slippage."
 msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
@@ -9373,6 +9451,11 @@ msgstr ""
 msgid "Flipped"
 msgstr ""
 
+#: src/ui/broker/protection.rs
+#: src/ui/chart/card/header.rs
+msgid "Floating P&L"
+msgstr ""
+
 #: src/ui/doji/body.rs
 msgid "Floating window"
 msgstr ""
@@ -9833,6 +9916,10 @@ msgid ""
 "braces."
 msgstr ""
 
+#: src/workspace/trade/mt5_pending.rs
+msgid "Good till cancelled"
+msgstr ""
+
 #: src/ui/doji/transcript.rs
 msgid "Got it"
 msgstr ""
@@ -10065,10 +10152,6 @@ msgstr ""
 msgid "Hide Others"
 msgstr ""
 
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide trading panel"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
 msgstr ""
@@ -10147,6 +10230,10 @@ msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Hide trading on charts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide trading panel"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -10526,6 +10613,10 @@ msgstr ""
 msgid "H{part} '{year}"
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+msgid "I checked MetaTrader 5"
+msgstr ""
+
 #: src/ui/chart/object_tree/mod.rs
 msgid "INDICATORS"
 msgstr ""
@@ -10841,6 +10932,14 @@ msgstr ""
 msgid "Indexed to 100"
 msgstr ""
 
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr ""
+
 #: src/model/pine/script.rs
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/chart/object_tree/mod.rs
@@ -10966,6 +11065,10 @@ msgstr ""
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -11752,6 +11855,14 @@ msgstr ""
 msgid "Limit"
 msgstr ""
 
+#: src/ui/broker/protection.rs
+msgid "Limit SL"
+msgstr ""
+
+#: src/ui/broker/protection.rs
+msgid "Limit TP"
+msgstr ""
+
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/trade/order_sheet/form.rs
@@ -12109,6 +12220,9 @@ msgid "Live quotes and candles, searched with DXFEED: before a symbol"
 msgstr ""
 
 #: src/ui/broker/panel.rs
+#: src/ui/setup/words.rs
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Live trading"
 msgstr ""
 
@@ -12565,6 +12679,10 @@ msgstr ""
 msgid "Mark"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Mark MetaTrader 5 entries and exits from the last 30 days on charts."
+msgstr ""
+
 #: src/ui/chart/settings/events.rs
 msgid "Mark events along the bottom of the chart. Prices are not changed."
 msgstr ""
@@ -12619,6 +12737,11 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Market open"
+msgstr ""
+
+#: src/ui/setup/words.rs
+#: src/workspace/trade/metatrader.rs
+msgid "Market order · MetaTrader 5"
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -12832,6 +12955,7 @@ msgid "MetaTrader 5"
 msgstr ""
 
 #: src/ui/settings/metatrader.rs
+#: src/workspace/trade/metatrader.rs
 msgid "MetaTrader 5 did not answer: {error}"
 msgstr ""
 
@@ -12846,8 +12970,18 @@ msgstr ""
 msgid "MetaTrader 5 is busy downloading history"
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+msgid "MetaTrader 5 is busy. Try again."
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it."
 msgstr ""
 
 #: src/ui/settings/metatrader.rs
@@ -15116,6 +15250,10 @@ msgstr ""
 msgid "Open positions"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Open the API Keys section of the dashboard and generate a key."
 msgstr ""
@@ -15236,6 +15374,7 @@ msgid "Order"
 msgstr ""
 
 #: src/model/broker/ticket.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Order cancelled"
 msgstr ""
 
@@ -15248,6 +15387,7 @@ msgid "Order expired"
 msgstr ""
 
 #: src/model/broker/ticket.rs
+#: src/workspace/trade/metatrader.rs
 msgid "Order filled"
 msgstr ""
 
@@ -15259,11 +15399,17 @@ msgstr ""
 msgid "Order not placed"
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+msgid "Order partially filled"
+msgstr ""
+
 #: src/model/broker/ticket.rs
 msgid "Order partly filled"
 msgstr ""
 
 #: src/model/broker/ticket.rs
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Order placed"
 msgstr ""
 
@@ -15272,6 +15418,7 @@ msgid "Order placed."
 msgstr ""
 
 #: src/model/broker/ticket.rs
+#: src/workspace/trade/metatrader.rs
 msgid "Order rejected"
 msgstr ""
 
@@ -15279,6 +15426,14 @@ msgstr ""
 msgid ""
 "Order rejected: insufficient available funds. Required margin: {required}; "
 "available funds: {available}."
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+msgid "Order status is unknown. Check MetaTrader 5 before sending again."
+msgstr ""
+
+#: src/workspace/trade/mt5_pending.rs
+msgid "Order updated"
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -15403,6 +15558,10 @@ msgstr ""
 
 #: src/ui/portfolio/statistics/pnl.rs
 msgid "P&L by Asset"
+msgstr ""
+
+#: src/ui/broker/protection.rs
+msgid "P&L estimate unavailable."
 msgstr ""
 
 #: src/ui/portfolio/overview/hero.rs
@@ -15804,6 +15963,16 @@ msgstr ""
 msgid "Pending"
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
+msgid "Pending order"
+msgstr ""
+
+#: src/ui/broker/protection.rs
+#: src/workspace/trade/mt5_pending.rs
+msgid "Pending order data is unavailable or out of date."
+msgstr ""
+
 #: src/ui/paper/account_sheet.rs
 msgid "Per contract"
 msgstr ""
@@ -15983,6 +16152,11 @@ msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Pivot names"
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
+msgid "Place Order"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -16236,12 +16410,40 @@ msgstr ""
 msgid "Position"
 msgstr ""
 
+#: src/ui/broker/protection.rs
+msgid "Position #{identifier}"
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position closed."
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position closed: {amount}"
+msgstr ""
+
+#: src/ui/broker/protection.rs
+msgid "Position data is out of date."
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Position forecast"
 msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Position on screen"
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position partially closed."
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position partially closed: {amount}"
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position protection updated."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -16430,6 +16632,7 @@ msgstr ""
 #: src/ui/portfolio/import_preview.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/trade/tables.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Price"
 msgstr ""
 
@@ -17275,12 +17478,20 @@ msgstr ""
 msgid "Reduce only"
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+msgid "Reference price"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
 msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Refresh"
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
 msgstr ""
 
 #: src/ui/settings/data_sources/detail.rs
@@ -17475,6 +17686,10 @@ msgstr ""
 msgid "Remove charts"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 msgid "Remove drawings"
 msgstr ""
@@ -17550,6 +17765,14 @@ msgstr ""
 
 #: src/ui/chart/buttons.rs
 msgid "Remove script from the chart"
+msgstr ""
+
+#: src/ui/broker/protection.rs
+msgid "Remove stop loss"
+msgstr ""
+
+#: src/ui/broker/protection.rs
+msgid "Remove take profit"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
@@ -18249,6 +18472,11 @@ msgstr ""
 msgid "Reverting replaces the current lines with the saved ones."
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
+msgid "Review"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Review change"
 msgstr ""
@@ -18256,6 +18484,10 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/pine_studio/ai/review_view.rs
 msgid "Review changes"
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+msgid "Review expired. Open a new order."
 msgstr ""
 
 #: src/ui/alert/script_list.rs
@@ -19192,6 +19424,14 @@ msgstr ""
 msgid "Sell"
 msgstr ""
 
+#: src/model/metatrader.rs
+msgid "Sell Limit"
+msgstr ""
+
+#: src/model/metatrader.rs
+msgid "Sell Stop"
+msgstr ""
+
 #: src/ui/trade/order_sheet/form.rs
 msgid "Sell {asset}"
 msgstr ""
@@ -19291,6 +19531,11 @@ msgstr ""
 
 #: src/ui/webhook/picker.rs
 msgid "Send to webhooks"
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
+msgid "Sending…"
 msgstr ""
 
 #: src/ui/settings/provider_card.rs
@@ -19630,14 +19875,6 @@ msgstr ""
 msgid "Show Next Tab"
 msgstr ""
 
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Show trading panel"
-msgstr ""
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Trading panel"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
 msgstr ""
@@ -19808,8 +20045,16 @@ msgstr ""
 msgid "Show this line"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Show trade history"
+msgstr ""
+
 #: src/ui/trade/panel_header.rs
 msgid "Show trading on charts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Show trading panel"
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -20044,6 +20289,10 @@ msgstr ""
 msgid "Signed in"
 msgstr ""
 
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr ""
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in with Alpaca."
 msgstr ""
@@ -20054,6 +20303,10 @@ msgstr ""
 
 #: src/service/alpaca_sign_in/loopback.rs
 msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -20183,6 +20436,7 @@ msgid "Small sample"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Smallest price step"
 msgstr ""
 
@@ -20664,7 +20918,10 @@ msgstr ""
 msgid "Stop here"
 msgstr ""
 
+#: src/ui/broker/protection.rs
 #: src/ui/trade/order_sheet/form.rs
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Stop loss"
 msgstr ""
 
@@ -21101,7 +21358,10 @@ msgstr ""
 msgid "Take chart pictures"
 msgstr ""
 
+#: src/ui/broker/protection.rs
 #: src/ui/trade/order_sheet/form.rs
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
 msgid "Take profit"
 msgstr ""
 
@@ -21704,6 +21964,7 @@ msgstr ""
 
 #: src/model/broker/chart.rs
 #: src/trading/broker/backend.rs
+#: src/workspace/trade/metatrader.rs
 msgid "The broker is not connected."
 msgstr ""
 
@@ -21859,6 +22120,14 @@ msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "The corner the arc is centred on"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr ""
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -22234,10 +22503,6 @@ msgid "The name is also the tab title."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
-msgid "Intraday bars of this session may be 15 minutes late."
-msgstr ""
-
-#: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr ""
 
@@ -22359,6 +22624,10 @@ msgstr ""
 
 #: src/host/portfolio/card.rs
 msgid "The portfolio database is unavailable."
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+msgid "The position or account changed. Start the edit again."
 msgstr ""
 
 #: src/pine_studio/drawer/logs/mod.rs
@@ -22525,6 +22794,10 @@ msgstr ""
 msgid ""
 "The saved MCP credentials do not match the seal kept in the Keychain, so they "
 "were changed outside DegenView. The server stays off."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -23245,6 +23518,10 @@ msgstr ""
 msgid "This perpetual or future isn’t available"
 msgstr ""
 
+#: src/workspace/trade/metatrader.rs
+msgid "This price is outside the broker’s stop or freeze limits."
+msgstr ""
+
 #: src/pine_studio/profiler/ui.rs
 msgid ""
 "This profile is of earlier inputs or data. Its lines still match the editor."
@@ -23784,6 +24061,11 @@ msgstr ""
 msgid "Tracking Since"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+#: src/ui/setup/words.rs
+msgid "Trade from MetaTrader 5 charts"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Trade id column"
 msgstr ""
@@ -23839,6 +24121,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Trading hours"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -24460,6 +24746,7 @@ msgstr ""
 msgid "Update…"
 msgstr ""
 
+#: src/model/broker/chart.rs
 #: src/model/broker/ticket.rs
 msgid "Updating"
 msgstr ""
@@ -24632,6 +24919,12 @@ msgstr ""
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Use the editor's own size"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Use your signed-in MetaTrader 5 account to place market orders. The terminal "
+"must allow external trading. DegenView charges no fee."
 msgstr ""
 
 #: src/ui/settings/provider_card.rs
@@ -24978,6 +25271,15 @@ msgstr ""
 
 #: src/model/labels.rs
 msgid "Volume Candles"
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+#: src/workspace/trade/mt5_pending.rs
+msgid "Volume in lots"
+msgstr ""
+
+#: src/workspace/trade/metatrader.rs
+msgid "Volume must match the symbol’s lot size rules."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -26449,6 +26751,18 @@ msgstr[1] ""
 
 #: src/model/editor_theme/roles.rs
 msgid "ta.sma, plot, input.int and the other functions Pine provides."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr ""
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -28267,6 +28581,14 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "{prefix} isn't supported. Searched: {searched}."
+msgstr ""
+
+#: src/ui/broker/protection.rs
+msgid "{price} · {points} pt"
+msgstr ""
+
+#: src/ui/broker/protection.rs
+msgid "{price} · {points} pt · R:R 1:{ratio}"
 msgstr ""
 
 #: src/ui/fundamentals/message.rs
@@ -30205,138 +30527,54 @@ msgctxt "window button"
 msgid "Minimize"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+#: src/ui/settings/metatrader.rs
+msgid "Confirm trade actions"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "Open tastytrade"
+#: src/ui/settings/metatrader.rs
+msgid "When off, market and pending orders, position closes, and changes to a position's stop loss or take profit are sent after validation without a final confirmation."
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "Client secret"
+#: src/ui/broker/account_report.rs src/ui/chart/card/trade_strip.rs
+msgid "MetaTrader 5 account report"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "Refresh token"
+#: src/ui/broker/account_report.rs
+msgid "Out of date"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+#: src/ui/broker/account_report.rs
+msgid "Closing executions"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "Signing in…"
+#: src/ui/broker/account_report.rs
+msgid "Cumulative realized P&L"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "Signed in to tastytrade."
+#: src/workspace/trade/metatrader.rs
+msgid "Closed {done} of {total} positions."
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "Remove credentials"
+#: src/ui/broker/account_report.rs
+msgid "All symbols"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade did not accept the client secret or refresh token."
+#: src/ui/broker/account_report.rs
+msgid "Position ID"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade could not be reached. It will be tried again."
+#: src/ui/broker/account_report.rs
+msgid "First entry"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "tastytrade did not give a quote token."
+#: src/ui/broker/account_report.rs
+msgid "Last exit"
 msgstr ""
 
-#: src/ui/settings/dxfeed.rs
-msgid "The saved credentials could not be read. Enter them again."
+#: src/ui/broker/account_report.rs src/workspace/trade/metatrader.rs
+msgid "Export CSV…"
 msgstr ""
 
-#: src/host/settings/forms.rs
-msgid "The credentials could not be removed: {error}"
-msgstr ""
-
-#: src/host/settings/forms.rs
-msgid "The credentials could not be saved: {error}"
-msgstr ""
-
-#: src/ui/settings/metatrader.rs:117
-msgid "Charts and prices of your broker's symbols, from the terminal running on this computer."
-msgstr ""
-
-#: src/ui/setup/words.rs:70
-msgid "Trade from MetaTrader 5 charts"
-msgstr ""
-
-#: src/ui/settings/metatrader.rs:142
-msgid "Use your signed-in MetaTrader 5 account to place market orders. The terminal must allow external trading. DegenView charges no fee."
-msgstr ""
-
-#: src/ui/setup/words.rs:128
-msgid "MetaTrader 5 is running on this computer. DegenView can chart your broker's symbols from it."
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:108
-msgid "Market order · MetaTrader 5"
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:108
-msgid "Review"
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:190
-msgid "Volume in lots"
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:152
-msgid "Demo"
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:157
-msgid "Place Order"
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:160
-msgid "Reference price"
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:161
-msgid "A Buy or Sell can reduce or reverse an existing position on a netting account."
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:165
-msgid "Sending…"
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:222
-msgid "Order status is unknown. Check MetaTrader 5 before sending again."
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:187
-msgid "I checked MetaTrader 5"
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:213
-msgid "MetaTrader 5 is busy. Try again."
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:215
-msgid "Allow external trading in MetaTrader 5 and sign in with trading permission."
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:218
-msgid "Review expired. Open a new order."
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:219
-msgid "Volume must match the symbol’s lot size rules."
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:224
-msgid "Could not update the MetaTrader 5 order record. Check MetaTrader 5 before sending again."
-msgstr ""
-
-#: src/workspace/trade/metatrader.rs:237
-msgid "Order partially filled"
+#: src/workspace/trade/metatrader.rs
+msgid "CSV export failed."
 msgstr ""

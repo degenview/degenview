@@ -72,8 +72,9 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), ExportError> {
     partial_name.push(name);
     partial_name.push(format!(".{}.part", std::process::id()));
     let partial = path.with_file_name(partial_name);
+    let mut file = std::fs::File::create_new(&partial)
+        .map_err(|error| ExportError::Write(describe(&error, path)))?;
     let result = (|| {
-        let mut file = std::fs::File::create_new(&partial)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);

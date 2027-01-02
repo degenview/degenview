@@ -103,13 +103,21 @@ pub const MENU_ROW_HEIGHT: f32 = 24.0;
 /// Paints one menu row and returns its response. A disabled row still reports hovers (for its
 /// tooltip) but never clicks, and is announced to screen readers as disabled.
 pub fn menu_row(ui: &mut Ui, row: MenuRow) -> egui::Response {
+    menu_row_at_height(ui, row, MENU_ROW_HEIGHT)
+}
+
+pub(crate) fn compact_menu_row(ui: &mut Ui, row: MenuRow) -> egui::Response {
+    menu_row_at_height(ui, row, MENU_ROW_HEIGHT - 2.0)
+}
+
+fn menu_row_at_height(ui: &mut Ui, row: MenuRow, height: f32) -> egui::Response {
     let width = ui.available_width();
     let sense = if row.enabled {
         Sense::click()
     } else {
         Sense::hover()
     };
-    let (rect, response) = ui.allocate_exact_size(vec2(width, MENU_ROW_HEIGHT), sense);
+    let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
     let highlighted = row.enabled && (response.hovered() || row.focused);
     let painter = ui.painter();
     if row.filled {

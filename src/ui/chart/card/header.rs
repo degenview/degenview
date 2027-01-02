@@ -9,7 +9,6 @@ use crate::ui::paper::chart_trading::QUICK_TRADE_HEIGHT;
 const TITLE_ROW: f32 = 2.0 * header_buttons::TITLE_LINE;
 /// How far the star's own margins eat into the row's gaps, on each side of it.
 const STAR_TUCK: f32 = 3.0;
-
 impl ChartCard {
     /// How high the header stands: a second row only where the last one drawn needed it.
     pub fn header_height(&self) -> f32 {
@@ -51,7 +50,8 @@ impl ChartCard {
         } else {
             None
         };
-        let live_pills = self.live.pills_visible();
+        let metatrader_bar = source == DataSource::MetaTrader;
+        let live_pills = self.live.pills_visible() && !metatrader_bar;
         let reserved = 108.0
             + paper_price.as_deref().map_or(0.0, |price_text| {
                 chart_trading::quick_trade_width(ui, price_text) + 8.0
@@ -385,7 +385,8 @@ impl ChartCard {
                     {
                         action.quick_trade = Some(side);
                     }
-                    if let Some(entry) = self.live.order_entry
+                    if !metatrader_bar
+                        && let Some(entry) = self.live.order_entry
                         // Live pills: the broker's own bid and ask, never the chart's last price.
                         && let Some(side) = pills_on_title_line(
                             ui,
@@ -411,6 +412,150 @@ impl ChartCard {
                 });
             },
         );
+    }
+}
+
+pub(super) fn account_job(
+    summary: &crate::ui::broker::chart_trading::MetaTraderAccountSummary,
+) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    let money = |value: Option<degenview_brokers::Decimal>, signed| {
+        value
+            .and_then(|value| summary.currency.money(value, signed))
+            .unwrap_or_else(|| "—".to_owned())
+    };
+    let format = |color| egui::TextFormat {
+        font_id: egui::FontId::proportional(11.5),
+        color,
+        ..Default::default()
+    };
+    let secondary = theme::text_secondary();
+    job.append(tr!("Bal."), 0.0, format(secondary));
+    job.append(
+        &format!(" {}", money(summary.totals.balance, false)),
+        0.0,
+        format(if summary.fresh {
+            theme::text_primary()
+        } else {
+            secondary
+        }),
+    );
+    job.append(&format!("  {}", tr!("P&L")), 0.0, format(secondary));
+    let floating = summary
+        .totals
+        .floating
+        .map(|value| value.round_dp(summary.currency.digits.min(12)));
+    let tint = if summary.fresh {
+        match floating.map(|value| value.cmp(&degenview_brokers::Decimal::ZERO)) {
+            Some(std::cmp::Ordering::Greater) => theme::up(),
+            Some(std::cmp::Ordering::Less) => theme::down(),
+            _ => secondary,
+        }
+    } else {
+        secondary
+    };
+    job.append(&format!(" {}", money(floating, true)), 0.0, format(tint));
+    if !summary.fresh {
+        job.append(
+            &format!("   {}", tr!("Stale")),
+            0.0,
+            format(theme::caution()),
+        );
+    }
+    job
+}
+
+#[cfg(test)]
+#[test]
+fn metatrader_account_summary_shows_the_broker_total_in_account_currency() {
+    use crate::model::metatrader::{AccountCurrency, AccountTotals};
+    use crate::ui::broker::chart_trading::MetaTraderAccountSummary;
+    use degenview_brokers::Decimal;
+
+    let currency = AccountCurrency {
+        code: "IDC".into(),
+        digits: 2,
+    };
+    for (floating, fresh, value, color) in [
+        (Decimal::new(423, 2), true, "+4.23 IDC", theme::up()),
+        (Decimal::new(-423, 2), true, "−4.23 IDC", theme::down()),
+        (Decimal::ZERO, true, "0.00 IDC", theme::text_secondary()),
+        (
+            Decimal::new(-423, 2),
+            false,
+            "−4.23 IDC",
+            theme::text_secondary(),
+        ),
+    ] {
+        let job = account_job(&MetaTraderAccountSummary {
+            currency: currency.clone(),
+            totals: AccountTotals {
+                balance: Some(Decimal::from(1200)),
+                floating: Some(floating),
+                ..Default::default()
+            },
+            fresh,
+        });
+        assert!(job.text.contains("Bal. 1,200.00 IDC"));
+        assert!(job.text.contains(&format!("P&L {value}")));
+        assert_eq!(job.text.ends_with("Stale"), !fresh);
+        let start = job.text.rfind(value).unwrap();
+        let amount = job
+            .sections
+            .iter()
+            .find(|section| section.byte_range.start.0 <= start && start < section.byte_range.end.0)
+            .unwrap();
+        assert_eq!(amount.format.color, color);
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "writes pictures"]
+fn gallery_of_metatrader_account_header() {
+    use crate::model::metatrader::{AccountCurrency, AccountTotals};
+    use crate::ui::{broker::chart_trading::MetaTraderAccountSummary, render_tests::Screen};
+    use degenview_brokers::Decimal;
+
+    let _restore = theme::RestoreDefaultTheme;
+    for (width, fresh, name) in [
+        (890.0, true, "metatrader-account-wide"),
+        (330.0, false, "metatrader-account-narrow"),
+    ] {
+        let mut card = ChartCard::default();
+        card.live.order_entry = Some(Ok(()));
+        card.live.broker_name = "MetaTrader 5".to_owned();
+        card.live.bid = Some("3565.793".into());
+        card.live.ask = Some("3565.993".into());
+        card.live.metatrader_account = Some(MetaTraderAccountSummary {
+            currency: AccountCurrency {
+                code: "IDC".into(),
+                digits: 2,
+            },
+            totals: AccountTotals {
+                balance: Some(Decimal::new(2_512_783_308, 2)),
+                floating: Some(Decimal::new(-547_650, 2)),
+                ..Default::default()
+            },
+            fresh,
+        });
+        let mut screen = Screen::new(egui::vec2(width, 115.0));
+        let mut draw = |ui: &mut egui::Ui| {
+            card.header(
+                ui,
+                "XAUUSD.a",
+                DataSource::MetaTrader,
+                &[],
+                false,
+                false,
+                &[],
+                &mut ChartCardAction::default(),
+                1,
+            );
+        };
+        screen.run(Vec::new(), &mut draw);
+        let output = screen.run(Vec::new(), &mut draw);
+        screen.save(name, output);
     }
 }
 

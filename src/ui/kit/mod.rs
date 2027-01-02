@@ -77,6 +77,7 @@ pub use form::{
     STEPPER_SIZE, Segment, StepDirection, color_well, paint_switch, segmented, segmented_filling,
     segments, segments_filling, segments_width, stepper, stepper_arrows, switch, switch_row,
 };
+pub(crate) use menu::compact_menu_row;
 pub use menu::{
     HEADING_INSET, MenuRow, ModelMenuEvent, context_popup, fitted_context_menu,
     fitted_context_menu_min, fitted_menu, fitted_menu_rows, fitted_picker_width, menu_fill,

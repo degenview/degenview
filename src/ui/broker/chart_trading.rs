@@ -119,9 +119,33 @@ pub enum BrokerOverlayAction {
     /// ✕: ask to cancel the order.
     Cancel(String),
     /// A line was dropped on a new price: propose the change (nothing is sent yet).
-    ProposeEdit { id: String, price: Decimal },
+    ProposeEdit {
+        id: String,
+        price: Decimal,
+    },
     /// A line was clicked: show the order.
     Open(String),
+    Protection(super::protection::Action),
+    MetaTraderPending {
+        scope: egui::Id,
+        action: crate::model::metatrader::PendingAction,
+    },
+    MetaTraderPendingEdit {
+        scope: egui::Id,
+        order: crate::model::metatrader::WorkingOrder,
+    },
+    /// The floating MetaTrader trade bar requested a market order with its selected volume.
+    MetaTraderMarket {
+        side: Side,
+        lots: Decimal,
+    },
+    MetaTraderAccountReport,
+    /// A protection label was clicked; show its details without changing the order.
+    MetaTraderLevelInfo {
+        title: String,
+        message: String,
+        rows: Vec<(String, String)>,
+    },
 }
 
 /// Everything a chart card needs for live trading, and what the user did to it. The workspace
@@ -138,10 +162,19 @@ pub struct BrokerCardState {
     pub lines: Vec<OrderLine>,
     /// In: the open positions' prices, drawn with the order lines.
     pub positions: Vec<PositionLine>,
+    pub protection: Option<super::protection::Overlay>,
+    pub metatrader_account: Option<MetaTraderAccountSummary>,
+    pub metatrader_history: Option<std::sync::Arc<crate::model::metatrader::TradeMarkers>>,
     /// In: the market's price step, to put a dropped line on it.
     pub price_increment: Option<Decimal>,
     /// Out: what the user did to the lines.
     pub actions: Vec<BrokerOverlayAction>,
+}
+
+pub struct MetaTraderAccountSummary {
+    pub currency: crate::model::metatrader::AccountCurrency,
+    pub totals: crate::model::metatrader::AccountTotals,
+    pub fresh: bool,
 }
 
 impl BrokerCardState {
@@ -156,8 +189,9 @@ impl BrokerCardState {
         plot: Rect,
         scale: &PriceScale,
     ) -> Vec<BrokerOverlayAction> {
+        let mut actions = Vec::new();
         if !self.show_lines {
-            return Vec::new();
+            return actions;
         }
         // Positions lie under the order lines, so an order at the same price can still be reached.
         self.paint_positions(
@@ -166,7 +200,6 @@ impl BrokerCardState {
             scale,
             ui.visuals().text_color(),
         );
-        let mut actions = Vec::new();
         let esc = ui.input(|input| input.key_pressed(egui::Key::Escape));
         for line in &self.lines {
             let id = egui::Id::unique(("broker-order", line.id.as_str()));
@@ -361,6 +394,27 @@ pub fn quick_trade_buttons(
     ask: Option<&str>,
     entry: Result<(), Unavailable>,
 ) -> Option<Side> {
+    trade_buttons(ui, broker, bid, ask, entry, true)
+}
+
+pub(crate) fn market_trade_buttons(
+    ui: &mut egui::Ui,
+    broker: &str,
+    bid: Option<&str>,
+    ask: Option<&str>,
+    entry: Result<(), Unavailable>,
+) -> Option<Side> {
+    trade_buttons(ui, broker, bid, ask, entry, false)
+}
+
+fn trade_buttons(
+    ui: &mut egui::Ui,
+    broker: &str,
+    bid: Option<&str>,
+    ask: Option<&str>,
+    entry: Result<(), Unavailable>,
+    opens_ticket: bool,
+) -> Option<Side> {
     let size = Vec2::new(quick_trade_width(ui, bid, ask), QUICK_TRADE_HEIGHT);
     ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Min), |ui| {
         let mut pressed = None;
@@ -399,8 +453,9 @@ pub fn quick_trade_buttons(
                     tint.gamma_multiply(0.45)
                 },
             );
+            let label = tr!("Live {side} at {broker}", side = word, broker = broker);
             let help = match entry {
-                Ok(()) => match side {
+                Ok(()) if opens_ticket => match side {
                     Side::Sell => tr!(
                         "Live: sell at {broker}. Opens the order ticket; nothing is sent from here.",
                         broker = broker
@@ -410,6 +465,7 @@ pub fn quick_trade_buttons(
                         broker = broker
                     ),
                 },
+                Ok(()) => label.clone(),
                 Err(reason) => reason.text().to_owned(),
             };
             // The header is drawn over the plot, whose crosshair cursor would show here.
@@ -418,10 +474,7 @@ pub fn quick_trade_buttons(
             } else {
                 egui::CursorIcon::NotAllowed
             };
-            let response = accessibility::label(
-                response,
-                tr!("Live {side} at {broker}", side = word, broker = broker),
-            )
+            let response = accessibility::label(response, label)
                 .on_hover_text(help)
                 .on_hover_cursor(cursor);
             if enabled && response.clicked() {

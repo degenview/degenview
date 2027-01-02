@@ -250,6 +250,12 @@ impl ChartWorkspace {
                     self.begin_broker_edit(&*backend, &order, Some(price));
                 }
                 BrokerOverlayAction::Open(order) => self.begin_broker_edit(&*backend, &order, None),
+                BrokerOverlayAction::Protection(_)
+                | BrokerOverlayAction::MetaTraderPending { .. }
+                | BrokerOverlayAction::MetaTraderPendingEdit { .. }
+                | BrokerOverlayAction::MetaTraderMarket { .. }
+                | BrokerOverlayAction::MetaTraderAccountReport
+                | BrokerOverlayAction::MetaTraderLevelInfo { .. } => {}
             }
         }
     }

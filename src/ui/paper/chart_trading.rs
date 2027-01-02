@@ -359,25 +359,45 @@ fn layout_pill(
     y: f32,
     pill: &Pill,
     text_color: Color32,
+    wrap: bool,
 ) -> PillLayout {
-    let y = clamped_marker_y(plot, y);
     let tag = painter.layout_no_wrap(pill.tag.clone(), FontId::proportional(10.0), pill.tint);
-    let text = painter.layout_no_wrap(pill.text.clone(), FontId::monospace(10.5), text_color);
+    let tag_width = tag.size().x + 12.0;
+    let body_padding = 16.0;
+    let wrap_width = if wrap {
+        (plot.width() - PILL_MARGIN - tag_width - body_padding).max(1.0)
+    } else {
+        f32::INFINITY
+    };
+    let text = painter.layout(
+        pill.text.clone(),
+        FontId::monospace(10.5),
+        text_color,
+        wrap_width,
+    );
+    let height = if wrap {
+        PILL_HEIGHT.max(text.size().y + 6.0)
+    } else {
+        PILL_HEIGHT
+    };
+    let y = crate::ui::kit::fit::keep_within(
+        y,
+        plot.top() + height / 2.0,
+        plot.bottom() - height / 2.0,
+    );
     let pnl = pill
         .pnl
         .as_ref()
         .map(|(text, color)| painter.layout_no_wrap(text.clone(), FontId::monospace(10.5), *color));
-    let tag_width = tag.size().x + 12.0;
     let closable = !pill.close_label.is_empty();
     let body_width = text.size().x
         + pnl.as_ref().map_or(0.0, |pnl| pnl.size().x + 6.0)
-        + 6.0
-        + 10.0
+        + body_padding
         + if closable { 14.0 } else { 0.0 };
     let width = tag_width + body_width;
     let rect = Rect::from_min_size(
-        Pos2::new(plot.right() - PILL_MARGIN - width, y - PILL_HEIGHT / 2.0),
-        Vec2::new(width, PILL_HEIGHT),
+        Pos2::new(plot.right() - PILL_MARGIN - width, y - height / 2.0),
+        Vec2::new(width, height),
     );
     let close_rect = Rect::from_center_size(
         Pos2::new(rect.right() - 11.0, rect.center().y),
@@ -422,7 +442,7 @@ fn paint_pill(painter: &egui::Painter, layout: PillLayout, pill: &Pill, hot: boo
         ..
     } = layout;
     painter.rect_filled(rect, 6.0, theme::chrome().gamma_multiply(0.94));
-    let tag_rect = Rect::from_min_size(rect.min, Vec2::new(tag_width, PILL_HEIGHT));
+    let tag_rect = Rect::from_min_size(rect.min, Vec2::new(tag_width, rect.height()));
     painter.rect_filled(tag_rect, 6.0, pill.tint.gamma_multiply(0.18));
     painter.rect_stroke(
         rect,
@@ -473,7 +493,7 @@ pub(in crate::ui) fn marker(
     draggable: bool,
 ) -> MarkerResult {
     let painter = ui.painter().with_clip_rect(plot);
-    let layout = layout_pill(&painter, plot, y, pill, ui.visuals().text_color());
+    let layout = layout_pill(&painter, plot, y, pill, ui.visuals().text_color(), false);
     let (y, rect, close_rect) = (layout.y, layout.rect, layout.close_rect);
     paint_rule(&painter, plot, &layout, pill);
 
@@ -539,9 +559,55 @@ pub(in crate::ui) fn paint_resting_marker(
     pill: &Pill,
     text_color: Color32,
 ) {
-    let layout = layout_pill(painter, plot, y, pill, text_color);
+    let layout = layout_pill(painter, plot, y, pill, text_color, false);
     paint_rule(painter, plot, &layout, pill);
     paint_pill(painter, layout, pill, false);
+}
+
+/// Paints the label alone so several positions can share a price without sharing a hit target.
+pub(in crate::ui) fn paint_marker_label(
+    ui: &egui::Ui,
+    plot: Rect,
+    y: f32,
+    pill: &Pill,
+) -> (Rect, Option<Rect>) {
+    let marker = marker_label(ui, plot, y, pill);
+    let bounds = marker.bounds(pill);
+    marker.paint(ui, pill);
+    bounds
+}
+
+/// The label's hit targets are available before choosing how to display it.
+pub(in crate::ui) struct MarkerLabel {
+    painter: egui::Painter,
+    layout: PillLayout,
+}
+
+pub(in crate::ui) fn marker_label(ui: &egui::Ui, plot: Rect, y: f32, pill: &Pill) -> MarkerLabel {
+    let painter = ui.painter().with_clip_rect(plot);
+    let layout = layout_pill(&painter, plot, y, pill, ui.visuals().text_color(), false);
+    MarkerLabel { painter, layout }
+}
+
+impl MarkerLabel {
+    pub(in crate::ui) fn bounds(&self, pill: &Pill) -> (Rect, Option<Rect>) {
+        (
+            self.layout.rect,
+            (!pill.close_label.is_empty()).then_some(self.layout.close_rect),
+        )
+    }
+
+    pub(in crate::ui) fn paint(self, ui: &egui::Ui, pill: &Pill) {
+        let hovered =
+            ui.rect_contains_pointer(self.layout.rect.intersect(self.painter.clip_rect()));
+        paint_pill(&self.painter, self.layout, pill, hovered);
+    }
+}
+
+pub(in crate::ui) fn paint_marker_preview(ui: &egui::Ui, plot: Rect, y: f32, pill: &Pill) {
+    let painter = ui.painter().with_clip_rect(plot);
+    let layout = layout_pill(&painter, plot, y, pill, ui.visuals().text_color(), true);
+    paint_pill(&painter, layout, pill, false);
 }
 
 /// Draws the markers as they rest, with nothing to point at: what a snapshot shows, and the

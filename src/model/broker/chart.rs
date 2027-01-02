@@ -24,6 +24,7 @@ pub enum Unavailable {
     JournalUnreadable,
     ViewOnly,
     RulesNotRead,
+    RefreshingAccount,
     /// The broker's market list is loaded and this market is not on it.
     MarketNotOffered,
     /// The broker's own words for why this market cannot be traded with this account.
@@ -56,6 +57,7 @@ impl Unavailable {
             }
             Self::ViewOnly => tr!("This key can view but not trade."),
             Self::RulesNotRead => tr!("Reading the market's rules…"),
+            Self::RefreshingAccount => tr!("Updating"),
             Self::MarketNotOffered => {
                 tr!("This broker does not offer this market, so it cannot be traded here.")
             }

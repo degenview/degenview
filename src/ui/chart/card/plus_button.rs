@@ -163,7 +163,7 @@ impl ChartCard {
                 (y, spot)
             }
         };
-        let side = style.tag_half_height() * 2.0;
+        let side = plus_width(style);
         let rect = Rect::from_center_size(
             Pos2::new(plot.right() - side / 2.0 - 1.0, y),
             Vec2::splat(side),
@@ -184,4 +184,8 @@ impl ChartCard {
         }
         self.plus = Some(PlusButton { rect, spot });
     }
+}
+
+pub(super) fn plus_width(style: &CanvasStyle) -> f32 {
+    style.tag_half_height() * 2.0
 }

@@ -228,6 +228,17 @@ impl Overlays for LiveOverlays<'_> {
         written: Written,
     ) {
         let (plot, scale) = (layout.plot, &view.scale);
+        if let Some(history) = &self.card.live.metatrader_history {
+            crate::ui::broker::trade_history::paint(
+                self.ui.painter(),
+                self.card.below_header(plot),
+                scale,
+                &view.slots(plot),
+                data.bars,
+                view.start..view.end,
+                history,
+            );
+        }
         // While a drawing waits for its next point, the lines and their tags only show: a click
         // on one is the drawing's, not a cancel or a delete.
         if self.placing {
@@ -269,6 +280,36 @@ impl Overlays for LiveOverlays<'_> {
                 .card
                 .live
                 .show_markers(self.ui, self.card.below_header(plot), scale);
+        }
+        if let Some(overlay) = &self.card.live.protection {
+            self.live.extend(overlay.draw(
+                self.ui,
+                self.card.below_header(plot),
+                scale,
+                !self.placing,
+                super::plus_button::plus_width(&layout.style) + 6.0,
+            ));
+        }
+        if !self.placing
+            && let (Some(summary), Some(entry), Some(overlay)) = (
+                self.card.live.metatrader_account.as_ref(),
+                self.card.live.order_entry,
+                self.card.live.protection.as_ref(),
+            )
+        {
+            let (response, action) = super::trade_strip::show(
+                self.ui,
+                self.chart_id,
+                plot,
+                summary,
+                overlay.scope,
+                &self.card.live,
+                entry,
+            );
+            self.controls.push(response.rect);
+            if let Some(action) = action {
+                self.live.push(action);
+            }
         }
         // The foot of the lowest pane, as the DegenView mark's. Event markers never lift it.
         let foot = layout.foot(0.0);

@@ -14,6 +14,30 @@ pub struct PendingOrder {
     pub buy: bool,
     pub lots: String,
     pub submitted_ms: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protection: Option<PendingProtection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close_ticket: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_entry: Option<PendingEntry>,
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub struct PendingEntry {
+    pub ticket: Option<u64>,
+    pub price: String,
+    pub cancel: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sl: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tp: Option<String>,
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub struct PendingProtection {
+    pub ticket: u64,
+    pub stop_loss: bool,
+    pub price: Option<String>,
 }
 
 impl Store {

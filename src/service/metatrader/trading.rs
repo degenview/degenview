@@ -1,6 +1,6 @@
 //! Manually reviewed market orders through the existing terminal connection.
 
-use super::{Bridge, Raw};
+use super::{Bridge, Raw, positions::Account};
 use crate::store::{SharedStore, metatrader::PendingOrder};
 use degenview_brokers::{Decimal, Side};
 use degenview_market_core::lock::lock;
@@ -34,6 +34,13 @@ pub enum Failure {
     #[cfg_attr(not(windows), allow(dead_code))]
     Permission,
     Expired,
+    PositionChanged,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    CloseWorking,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    InvalidProtection,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    InvalidPending,
     #[cfg_attr(not(windows), allow(dead_code))]
     Volume,
     #[cfg_attr(not(windows), allow(dead_code))]
@@ -112,6 +119,8 @@ impl Bridge {
     pub fn preview_market_order(
         &self,
         order: Order,
+        account: &Account,
+        expected_generation: u64,
         store: &SharedStore,
     ) -> Result<Preview, Failure> {
         if let Some(pending) = lock(store)
@@ -121,7 +130,13 @@ impl Bridge {
             return Err(Failure::Pending(pending));
         }
         self.with_trade_wire(|wire, generation| {
+            if generation != expected_generation {
+                return Err(Failure::Expired);
+            }
             let mut preview = wire.check_trade(&order)?;
+            if preview.account() != (account.server.as_str(), account.login, account.mode == 0) {
+                return Err(Failure::Expired);
+            }
             preview.generation = generation;
             Ok(preview)
         })
@@ -138,6 +153,7 @@ impl Bridge {
                 review.fresh()
                     && review.generation == generation
                     && generation == state.trading_generation
+                    && !state.positions.awaiting_refresh
             };
             if !still_valid() {
                 return Err(Failure::Expired);
@@ -149,26 +165,12 @@ impl Bridge {
                 buy: review.order.side == Side::Buy,
                 lots: review.order.lots.to_string(),
                 submitted_ms: crate::clock::now_ms(),
+                protection: None,
+                close_ticket: None,
+                pending_entry: None,
             };
-            {
-                let store = lock(store);
-                let existing = store
-                    .in_transaction(|| {
-                        let existing = store.metatrader_pending()?;
-                        if existing.is_none() {
-                            store.set_metatrader_pending(Some(&pending))?;
-                        }
-                        Ok::<_, rusqlite::Error>(existing)
-                    })
-                    .map_err(|_| Failure::Journal)?;
-                if let Some(existing) = existing {
-                    return Err(Failure::Pending(existing));
-                }
-            }
-            let result = wire.send_trade(&review, &still_valid);
-            if !matches!(result, Err(Failure::Unknown)) {
-                clear_pending(store, &pending)?;
-            }
+            let result = recorded(store, pending, || wire.send_trade(&review, &still_valid));
+            self.refresh_trading_after_send();
             result
         })
     }
@@ -183,7 +185,7 @@ impl Bridge {
     }
 
     // A write never goes through the market-data retry loop. A busy terminal takes no queued order.
-    fn with_trade_wire<T>(
+    pub(super) fn with_trade_wire<T>(
         &self,
         operation: impl FnOnce(&mut dyn Raw, u64) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
@@ -202,6 +204,40 @@ impl Bridge {
         }
         result
     }
+
+    pub(super) fn refresh_trading_after_send(&self) {
+        let mut state = lock(&self.state);
+        state.history.next = None;
+        state.positions.next_read = None;
+        state.positions.awaiting_refresh = true;
+    }
+}
+
+pub(super) fn recorded<T>(
+    store: &SharedStore,
+    pending: PendingOrder,
+    send: impl FnOnce() -> Result<T, Failure>,
+) -> Result<T, Failure> {
+    {
+        let store = lock(store);
+        let existing = store
+            .in_transaction(|| {
+                let existing = store.metatrader_pending()?;
+                if existing.is_none() {
+                    store.set_metatrader_pending(Some(&pending))?;
+                }
+                Ok::<_, rusqlite::Error>(existing)
+            })
+            .map_err(|_| Failure::Journal)?;
+        if let Some(existing) = existing {
+            return Err(Failure::Pending(existing));
+        }
+    }
+    let result = send();
+    if !matches!(result, Err(Failure::Unknown)) {
+        clear_pending(store, &pending)?;
+    }
+    result
 }
 
 fn clear_pending(store: &SharedStore, pending: &PendingOrder) -> Result<(), Failure> {

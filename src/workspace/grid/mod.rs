@@ -18,8 +18,8 @@ use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::grid::{card, drop, splitter};
 use crate::ui::{self, ChartCardAction, CrosshairInfo, DrawingFrame, PickKind, ReplayChartFrame};
 use degenview_chart_core::grid;
+use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
-use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 
@@ -178,7 +178,13 @@ impl ChartWorkspace {
         let mut paper_actions = Vec::new();
         let mut quick_trade = None;
         let mut live_actions = Vec::new();
+        let mut protection_actions = Vec::new();
+        let mut pending_actions = Vec::new();
+        let mut pending_edits = Vec::new();
+        let mut level_info = None;
         let mut live_trade = None;
+        let mut metatrader_trade = None;
+        let mut metatrader_report = None;
         let mut context_request: Option<(u64, ui::ContextRequest)> = None;
         let (favorites, watchlist_memberships): (HashSet<String>, Vec<_>) = {
             let store = lock(&self.watchlist);
@@ -625,7 +631,31 @@ impl ChartWorkspace {
                     quick_trade = Some((chart_id, side, reference_price));
                 }
                 paper_actions.append(&mut self.charts[index].chart.paper.actions);
-                live_actions.append(&mut self.charts[index].chart.live.actions);
+                for action in self.charts[index].chart.live.actions.drain(..) {
+                    match action {
+                        crate::ui::broker::chart_trading::BrokerOverlayAction::Protection(
+                            proposal,
+                        ) => {
+                            protection_actions.push((chart_id, proposal));
+                        }
+                        crate::ui::broker::chart_trading::BrokerOverlayAction::MetaTraderPending { scope, action } => {
+                            pending_actions.push((chart_id, scope, action));
+                        }
+                        crate::ui::broker::chart_trading::BrokerOverlayAction::MetaTraderPendingEdit { scope, order } => {
+                            pending_edits.push((chart_id, scope, order));
+                        }
+                        crate::ui::broker::chart_trading::BrokerOverlayAction::MetaTraderMarket { side, lots } => {
+                            metatrader_trade = Some((chart_id, side, lots));
+                        }
+                        crate::ui::broker::chart_trading::BrokerOverlayAction::MetaTraderAccountReport => {
+                            metatrader_report = Some(chart_id);
+                        }
+                        crate::ui::broker::chart_trading::BrokerOverlayAction::MetaTraderLevelInfo { title, message, rows } => {
+                            level_info = Some((title, message, rows));
+                        }
+                        action => live_actions.push(action),
+                    }
+                }
                 if let Some(side) = drawn.live_trade {
                     live_trade = Some((chart_id, side));
                 }
@@ -766,21 +796,37 @@ impl ChartWorkspace {
             self.apply_point_moves(chart_id);
         }
         self.apply_broker_overlay_actions(live_actions);
+        if let Some((title, message, rows)) = level_info {
+            self.open_metatrader_level_info(title, message, rows);
+        }
+        for (chart, proposal) in protection_actions {
+            self.propose_mt5_protection(&ctx, chart, proposal);
+        }
+        for (chart, scope, action) in pending_actions {
+            self.propose_mt5_pending(&ctx, chart, scope, action);
+        }
+        for (chart, scope, order) in pending_edits {
+            self.edit_mt5_pending(chart, scope, order);
+        }
+        if let Some(index) = metatrader_report.and_then(|chart| self.chart_index(chart)) {
+            self.open_metatrader_report(index);
+        }
+        if let Some((chart_id, side, lots)) = metatrader_trade
+            && let Some(index) = self.chart_index(chart_id)
+        {
+            self.check_metatrader_market_order(&ctx, index, side, lots);
+        }
         if let Some((chart_id, side)) = live_trade
             && let Some(index) = self.chart_index(chart_id)
         {
-            if self.charts[index].source == DataSource::MetaTrader {
-                self.open_metatrader_ticket(index, side);
-            } else {
-                self.open_live_ticket(
-                    index,
-                    crate::model::chart::context::LiveOrderRequest {
-                        side,
-                        kind: degenview_brokers::model::ticket::TicketKind::Market,
-                        price: None,
-                    },
-                );
-            }
+            self.open_live_ticket(
+                index,
+                crate::model::chart::context::LiveOrderRequest {
+                    side,
+                    kind: degenview_brokers::model::ticket::TicketKind::Market,
+                    price: None,
+                },
+            );
         }
         let paper_failures = Self::apply_paper_overlay_actions(paper_host, paper_actions);
         self.trade.report_paper_messages(&paper_failures);

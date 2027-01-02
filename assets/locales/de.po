@@ -2349,6 +2349,10 @@ msgstr "Backslash-Sequenzen in einem String, etwa \\n."
 msgid "Backtest"
 msgstr "Backtest"
 
+#: src/ui/chart/card/header.rs
+msgid "Bal."
+msgstr "Kont."
+
 #: src/trading/paper/stats.rs
 msgid "Balance"
 msgstr "Kontostand"
@@ -27993,3 +27997,161 @@ msgstr "Der Orderdatensatz konnte nicht aktualisiert werden. Prüfe MetaTrader 5
 #: src/workspace/trade/metatrader.rs:237
 msgid "Order partially filled"
 msgstr "Order teilweise ausgeführt"
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position protection updated."
+msgstr "Positionsschutz aktualisiert."
+
+#: src/workspace/trade/metatrader.rs
+msgid "The position or account changed. Start the edit again."
+msgstr "Die Position oder das Konto hat sich geändert. Starte die Änderung erneut."
+
+#: src/workspace/trade/metatrader.rs
+msgid "This price is outside the broker’s stop or freeze limits."
+msgstr "Der Preis liegt außerhalb der Stop- oder Sperrgrenzen des Brokers."
+
+#: src/ui/broker/protection.rs
+msgid "Position data is out of date."
+msgstr "Die Positionsdaten sind veraltet."
+
+#: src/ui/broker/protection.rs
+msgid "Remove stop loss"
+msgstr "Stop Loss entfernen"
+
+#: src/ui/broker/protection.rs
+msgid "Remove take profit"
+msgstr "Take Profit entfernen"
+
+#: src/ui/broker/protection.rs
+msgid "Position #{identifier}"
+msgstr "Position #{identifier}"
+
+#: src/ui/broker/protection.rs
+msgid "Floating P&L"
+msgstr "Laufender Gewinn/Verlust"
+
+#: src/ui/broker/protection.rs
+msgid "Estimated P&L at this price, excluding fees, swap and slippage."
+msgstr "Geschätzter Gewinn oder Verlust bei diesem Preis ohne Gebühren, Swap und Slippage."
+
+#: src/ui/broker/protection.rs
+msgid "P&L estimate unavailable."
+msgstr "Gewinn- oder Verlustschätzung nicht verfügbar."
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position closed."
+msgstr "Position geschlossen."
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position partially closed."
+msgstr "Position teilweise geschlossen."
+
+#: src/workspace/trade/metatrader.rs
+msgid "A close order is already working for this position."
+msgstr "Für diese Position ist bereits eine Schließungsorder aktiv."
+
+msgid "Buy Limit"
+msgstr "Kauf-Limit"
+
+msgid "Sell Limit"
+msgstr "Verkauf-Limit"
+
+msgid "Buy Stop"
+msgstr "Kauf-Stop"
+
+msgid "Sell Stop"
+msgstr "Verkauf-Stop"
+
+msgid "Pending order"
+msgstr "Ausstehende Order"
+
+msgid "Pending order data is unavailable or out of date."
+msgstr "Daten zu ausstehenden Orders fehlen oder sind veraltet."
+
+msgid "Check the pending order price, stop levels and broker rules."
+msgstr "Prüfe den Preis der ausstehenden Order, die Stop-Kurse und die Vorgaben des Brokers."
+
+msgid "Order updated"
+msgstr "Order aktualisiert"
+
+msgid "Good till cancelled"
+msgstr "Gültig bis Widerruf"
+
+msgid "Day order"
+msgstr "Tagesorder"
+
+msgid "{price} · {points} pt"
+msgstr "{price} · {points} Pkt."
+
+msgid "{price} · {points} pt · R:R 1:{ratio}"
+msgstr "{price} · {points} Pkt. · CRV 1:{ratio}"
+
+msgid "Limit SL"
+msgstr "Limit-SL"
+
+msgid "Limit TP"
+msgstr "Limit-TP"
+
+msgid "Position closed: {amount}"
+msgstr "Position geschlossen: {amount}"
+
+msgid "Position partially closed: {amount}"
+msgstr "Position teilweise geschlossen: {amount}"
+
+msgid "Show trade history"
+msgstr "Handelsverlauf anzeigen"
+
+msgid "Mark MetaTrader 5 entries and exits from the last 30 days on charts."
+msgstr "Markiert Einstiege und Ausstiege der letzten 30 Tage aus MetaTrader 5 in den Charts."
+
+#: src/ui/settings/metatrader.rs
+msgid "Confirm trade actions"
+msgstr "Handelsaktionen bestätigen"
+
+#: src/ui/settings/metatrader.rs
+msgid "When off, market and pending orders, position closes, and changes to a position's stop loss or take profit are sent after validation without a final confirmation."
+msgstr "Wenn ausgeschaltet, werden Markt- und Pending-Orders, Positionsschließungen und Änderungen an Stop Loss oder Take Profit nach der Prüfung ohne abschließende Bestätigung gesendet."
+
+#: src/ui/broker/account_report.rs src/ui/chart/card/trade_strip.rs
+msgid "MetaTrader 5 account report"
+msgstr "MetaTrader-5-Kontobericht"
+
+#: src/ui/broker/account_report.rs
+msgid "Out of date"
+msgstr "Nicht aktuell"
+
+#: src/ui/broker/account_report.rs
+msgid "Closing executions"
+msgstr "Schließende Ausführungen"
+
+#: src/ui/broker/account_report.rs
+msgid "Cumulative realized P&L"
+msgstr "Kumulierter realisierter Gewinn/Verlust"
+
+#: src/workspace/trade/metatrader.rs
+msgid "Closed {done} of {total} positions."
+msgstr "{done} von {total} Positionen geschlossen."
+
+#: src/ui/broker/account_report.rs
+msgid "All symbols"
+msgstr "Alle Symbole"
+
+#: src/ui/broker/account_report.rs
+msgid "Position ID"
+msgstr "Positions-ID"
+
+#: src/ui/broker/account_report.rs
+msgid "First entry"
+msgstr "Erster Einstieg"
+
+#: src/ui/broker/account_report.rs
+msgid "Last exit"
+msgstr "Letzter Ausstieg"
+
+#: src/ui/broker/account_report.rs src/workspace/trade/metatrader.rs
+msgid "Export CSV…"
+msgstr "CSV exportieren…"
+
+#: src/workspace/trade/metatrader.rs
+msgid "CSV export failed."
+msgstr "CSV-Export fehlgeschlagen."

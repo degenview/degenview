@@ -2,6 +2,9 @@
 //! engine's [`Terminal`]: its symbol list, its broker's server clock, and its bars moved to UTC.
 //! Nothing here trades, signs in or starts a program. docs/metatrader.md.
 
+pub mod history;
+pub mod pending;
+pub mod positions;
 mod shelf;
 #[cfg(windows)]
 mod terminal;
@@ -74,6 +77,8 @@ pub struct RawSymbol {
     pub currency: String,
     pub digits: u32,
     pub tick_size: f64,
+    #[serde(default)]
+    pub point: f64,
     /// In Market Watch.
     pub visible: bool,
 }
@@ -101,6 +106,49 @@ pub struct RawTick {
 
 /// What is read from a terminal. Times are the broker's server seconds.
 pub trait Raw: Send {
+    fn check_pending(&mut self, _: &pending::Change) -> Result<pending::Terms, trading::Failure> {
+        Err(trading::Failure::Unavailable)
+    }
+
+    fn send_pending(
+        &mut self,
+        _: &pending::Change,
+        _: pending::Terms,
+        _: &dyn Fn() -> bool,
+    ) -> Result<(), trading::Failure> {
+        Err(trading::Failure::Unavailable)
+    }
+    fn positions(&mut self) -> Result<positions::Positions, trading::Failure> {
+        Err(trading::Failure::Unavailable)
+    }
+
+    fn estimate_position_profit(
+        &mut self,
+        _: &positions::Account,
+        _: &crate::model::metatrader::Position,
+        _: degenview_brokers::Decimal,
+    ) -> Result<Option<degenview_brokers::Decimal>, trading::Failure> {
+        Ok(None)
+    }
+
+    fn check_position_change(
+        &mut self,
+        _: &positions::PositionChange,
+    ) -> Result<positions::Checked, trading::Failure> {
+        Err(trading::Failure::Unavailable)
+    }
+
+    fn send_position_change(
+        &mut self,
+        _: &positions::PositionChange,
+        _: positions::Checked,
+        _: &dyn Fn() -> bool,
+    ) -> Result<positions::Execution, trading::Failure> {
+        Err(trading::Failure::Unavailable)
+    }
+    fn deals(&mut self, _: i64, _: i64) -> Result<history::DealBook, trading::Failure> {
+        Err(trading::Failure::Unavailable)
+    }
     fn check_trade(&mut self, _: &trading::Order) -> Result<trading::Preview, trading::Failure> {
         Err(trading::Failure::Unavailable)
     }
@@ -208,6 +256,8 @@ struct State {
     /// Each symbol's last tick time, to tell a ticking market from a shut one.
     ticked: HashMap<String, i64>,
     trade_quotes: HashMap<String, (Instant, f64, f64)>,
+    positions: positions::Cache,
+    history: history::Cache,
     status: Status,
     /// When the terminal was last found connected to its broker.
     online_at: Option<Instant>,
@@ -285,6 +335,9 @@ impl Bridge {
             let mut state = lock(&self.state);
             let reconnect = state.settings.terminal != settings.terminal
                 || state.settings.enabled != settings.enabled;
+            if reconnect {
+                state.history.reset();
+            }
             if reconnect || state.settings.trading != settings.trading {
                 state.trading_generation = state.trading_generation.wrapping_add(1);
             }
@@ -404,6 +457,9 @@ impl Bridge {
 
     fn publish_clock(&self, state: &mut State) {
         let clock = state.clock();
+        if state.status.clock != Some(clock) {
+            state.history.reset();
+        }
         state.status.clock = Some(clock);
         state.status.checked = state.settings.clock.is_some() || state.found.is_some();
         if metatrader::publish_clock(clock.rules()) {
@@ -500,6 +556,7 @@ impl Bridge {
             let mut state = lock(&self.state);
             state.trading_generation = state.trading_generation.wrapping_add(1);
             state.trade_quotes.clear();
+            state.history.reset();
             // Another broker: its clock and what it trades are its own.
             if state.server != server {
                 state.server = server;
@@ -716,6 +773,7 @@ fn list(state: &mut State, symbols: Vec<RawSymbol>) {
             currency: symbol.currency.clone(),
             digits: u8::try_from(symbol.digits.min(12)).unwrap_or_default(),
             tick_size: Some(symbol.tick_size).filter(|tick| tick.is_finite() && *tick > 0.0),
+            point: Some(symbol.point).filter(|point| point.is_finite() && *point > 0.0),
         };
         (symbol.name.clone(), market)
     }));

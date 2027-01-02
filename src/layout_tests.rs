@@ -1703,6 +1703,23 @@ fn metatrader_trades_only_through_reviewed_chart_tickets() {
             {
                 assert!(!code.contains("submit_reviewed_market_order"), "{file}");
             }
+            if ![
+                "service/metatrader/positions.rs",
+                "workspace/trade/metatrader.rs",
+            ]
+            .contains(&file.as_str())
+            {
+                assert!(!code.contains("submit_chart_position_change"), "{file}");
+                assert!(!code.contains("submit_reviewed_close_all"), "{file}");
+            }
+            if ![
+                "service/metatrader/pending.rs",
+                "workspace/trade/mt5_pending.rs",
+            ]
+            .contains(&file.as_str())
+            {
+                assert!(!code.contains("submit_chart_pending"), "{file}");
+            }
         }
     }
 }

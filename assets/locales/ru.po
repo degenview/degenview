@@ -2502,6 +2502,10 @@ msgstr ""
 msgid "Backtest"
 msgstr "Бэктест"
 
+#: src/ui/chart/card/header.rs
+msgid "Bal."
+msgstr "Бал."
+
 #: src/trading/paper/stats.rs
 msgid "Balance"
 msgstr "Баланс"
@@ -29625,3 +29629,161 @@ msgstr "Не удалось обновить запись о заявке. Пр�
 #: src/workspace/trade/metatrader.rs:237
 msgid "Order partially filled"
 msgstr "Заявка исполнена частично"
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position protection updated."
+msgstr "Защита позиции обновлена."
+
+#: src/workspace/trade/metatrader.rs
+msgid "The position or account changed. Start the edit again."
+msgstr "Позиция или счёт изменились. Начните редактирование заново."
+
+#: src/workspace/trade/metatrader.rs
+msgid "This price is outside the broker’s stop or freeze limits."
+msgstr "Цена выходит за допустимые пределы стопов или заморозки брокера."
+
+#: src/ui/broker/protection.rs
+msgid "Position data is out of date."
+msgstr "Данные о позиции устарели."
+
+#: src/ui/broker/protection.rs
+msgid "Remove stop loss"
+msgstr "Удалить стоп-лосс"
+
+#: src/ui/broker/protection.rs
+msgid "Remove take profit"
+msgstr "Удалить тейк-профит"
+
+#: src/ui/broker/protection.rs
+msgid "Position #{identifier}"
+msgstr "Позиция № {identifier}"
+
+#: src/ui/broker/protection.rs
+msgid "Floating P&L"
+msgstr "Плавающая прибыль и убыток"
+
+#: src/ui/broker/protection.rs
+msgid "Estimated P&L at this price, excluding fees, swap and slippage."
+msgstr "Оценка прибыли или убытка по этой цене без учёта комиссий, свопа и проскальзывания."
+
+#: src/ui/broker/protection.rs
+msgid "P&L estimate unavailable."
+msgstr "Оценка прибыли или убытка недоступна."
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position closed."
+msgstr "Позиция закрыта."
+
+#: src/workspace/trade/metatrader.rs
+msgid "Position partially closed."
+msgstr "Позиция закрыта частично."
+
+#: src/workspace/trade/metatrader.rs
+msgid "A close order is already working for this position."
+msgstr "Для этой позиции уже действует заявка на закрытие."
+
+msgid "Buy Limit"
+msgstr "Лимитная покупка"
+
+msgid "Sell Limit"
+msgstr "Лимитная продажа"
+
+msgid "Buy Stop"
+msgstr "Стоп-покупка"
+
+msgid "Sell Stop"
+msgstr "Стоп-продажа"
+
+msgid "Pending order"
+msgstr "Отложенный ордер"
+
+msgid "Pending order data is unavailable or out of date."
+msgstr "Данные отложенных ордеров недоступны или устарели."
+
+msgid "Check the pending order price, stop levels and broker rules."
+msgstr "Проверьте цену отложенного ордера, уровни стопов и правила брокера."
+
+msgid "Order updated"
+msgstr "Ордер обновлён"
+
+msgid "Good till cancelled"
+msgstr "Действует до отмены"
+
+msgid "Day order"
+msgstr "Ордер до конца торгового дня"
+
+msgid "{price} · {points} pt"
+msgstr "{price} · {points} п."
+
+msgid "{price} · {points} pt · R:R 1:{ratio}"
+msgstr "{price} · {points} п. · Риск:прибыль 1:{ratio}"
+
+msgid "Limit SL"
+msgstr "SL лимитного"
+
+msgid "Limit TP"
+msgstr "TP лимитного"
+
+msgid "Position closed: {amount}"
+msgstr "Позиция закрыта: {amount}"
+
+msgid "Position partially closed: {amount}"
+msgstr "Позиция частично закрыта: {amount}"
+
+msgid "Show trade history"
+msgstr "Показывать историю сделок"
+
+msgid "Mark MetaTrader 5 entries and exits from the last 30 days on charts."
+msgstr "Отмечает на графиках входы и выходы из MetaTrader 5 за последние 30 дней."
+
+#: src/ui/settings/metatrader.rs
+msgid "Confirm trade actions"
+msgstr "Подтверждать торговые действия"
+
+#: src/ui/settings/metatrader.rs
+msgid "When off, market and pending orders, position closes, and changes to a position's stop loss or take profit are sent after validation without a final confirmation."
+msgstr "Если выключено, рыночные и отложенные ордера, закрытие позиций и изменения стоп-лосса или тейк-профита отправляются после проверки без окончательного подтверждения."
+
+#: src/ui/broker/account_report.rs src/ui/chart/card/trade_strip.rs
+msgid "MetaTrader 5 account report"
+msgstr "Отчёт по счёту MetaTrader 5"
+
+#: src/ui/broker/account_report.rs
+msgid "Out of date"
+msgstr "Данные устарели"
+
+#: src/ui/broker/account_report.rs
+msgid "Closing executions"
+msgstr "Закрывающие сделки"
+
+#: src/ui/broker/account_report.rs
+msgid "Cumulative realized P&L"
+msgstr "Накопленная реализованная прибыль и убыток"
+
+#: src/workspace/trade/metatrader.rs
+msgid "Closed {done} of {total} positions."
+msgstr "Закрыто {done} из {total} позиций."
+
+#: src/ui/broker/account_report.rs
+msgid "All symbols"
+msgstr "Все символы"
+
+#: src/ui/broker/account_report.rs
+msgid "Position ID"
+msgstr "ID позиции"
+
+#: src/ui/broker/account_report.rs
+msgid "First entry"
+msgstr "Первый вход"
+
+#: src/ui/broker/account_report.rs
+msgid "Last exit"
+msgstr "Последний выход"
+
+#: src/ui/broker/account_report.rs src/workspace/trade/metatrader.rs
+msgid "Export CSV…"
+msgstr "Экспорт CSV…"
+
+#: src/workspace/trade/metatrader.rs
+msgid "CSV export failed."
+msgstr "Не удалось экспортировать CSV."

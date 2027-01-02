@@ -205,6 +205,25 @@ pub fn body(ui: &mut egui::Ui, input: &MetaTraderInput, actions: &mut Vec<MetaTr
         }
     });
 
+    if cfg!(windows) {
+        ui.add_space(22.0);
+        section(ui, tr!("Trading"), None, |ui| {
+            card::card(
+                ui,
+                Icon::Shield,
+                tr!("Confirm trade actions"),
+                Some(tr!(
+                    "When off, market and pending orders, position closes, and changes to a position's stop loss or take profit are sent after validation without a final confirmation."
+                )),
+                |ui| {
+                    ui.add_enabled_ui(wanted.trading, |ui| {
+                        card::switch(ui, &mut wanted.confirm_position_actions);
+                    });
+                },
+            );
+        });
+    }
+
     ui.add_space(22.0);
     section(ui, tr!("Data"), None, |ui| {
         let automatic = match status.clock {
@@ -253,6 +272,20 @@ pub fn body(ui: &mut egui::Ui, input: &MetaTraderInput, actions: &mut Vec<MetaTr
             )),
             |ui| {
                 card::switch(ui, &mut wanted.real_volume);
+            },
+        );
+        ui.add_space(12.0);
+        card::card(
+            ui,
+            Icon::BarChart,
+            tr!("Show trade history"),
+            Some(tr!(
+                "Mark MetaTrader 5 entries and exits from the last 30 days on charts."
+            )),
+            |ui| {
+                ui.add_enabled_ui(cfg!(windows) && wanted.enabled, |ui| {
+                    card::switch(ui, &mut wanted.show_trade_history);
+                });
             },
         );
     });
