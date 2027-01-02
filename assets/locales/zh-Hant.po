@@ -4964,6 +4964,10 @@ msgstr "無法儲存"
 msgid "Couldn’t Save Open Tabs"
 msgstr "無法儲存已開啟的分頁"
 
+#: src/app/window.rs
+msgid "Some Tabs Weren’t Opened"
+msgstr "部分分頁未開啟"
+
 #: src/workspace/layout/autosave.rs
 msgid "Couldn’t change Autosave: {error}"
 msgstr "無法變更自動儲存：{error}"
@@ -5585,6 +5589,15 @@ msgstr "DegenView 找不到可用於快取的資料夾，因此兩次啟動之�
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "DegenView could not start the sign-in on this computer."
 msgstr "DegenView 無法在此電腦上開始登入。"
+
+#: src/app/window.rs
+msgid "DegenView couldn’t read {count} saved tab and skipped it. What was saved is kept unchanged, in its place among your tabs."
+msgid_plural "DegenView couldn’t read {count} saved tabs and skipped them. What was saved is kept unchanged, in its place among your tabs."
+msgstr[0] "DegenView 無法讀取 {count} 個已儲存的分頁，已將其略過。儲存的內容維持不變，仍在你的分頁中的原位置。"
+
+#: src/app/window.rs
+msgid "DegenView couldn’t read your saved tabs when it started, so it isn’t saving the open ones: that would replace the tabs it hasn’t seen. Restart DegenView to try again."
+msgstr "DegenView 啟動時無法讀取已儲存的分頁，因此不會儲存目前開啟的分頁：否則會覆蓋它未能讀取到的分頁。請重新啟動 DegenView 再試一次。"
 
 #: src/app/window.rs
 msgid "DegenView couldn’t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."

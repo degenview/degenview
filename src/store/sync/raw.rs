@@ -83,7 +83,7 @@ impl Store {
             return Ok(self.replace_raw_transactions(rows)?);
         }
         let docs: Vec<RawDoc> = rows.iter().cloned().map(RawDoc).collect();
-        Ok(self.replace_written_by(table, &docs, crate::store::Writer::Elsewhere)?)
+        Ok(self.replace_written_by(table, &docs, &[], crate::store::Writer::Elsewhere)?)
     }
 
     pub fn raw_setting(&self, key: &str) -> Result<Option<Value>, RawDataError> {

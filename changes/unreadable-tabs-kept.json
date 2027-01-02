@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "A saved tab DegenView can't read no longer stops all your tabs from being saved. The others open and save as usual, a notice says how many were skipped, and what was saved for them is kept.",
+      "de": "Ein gespeicherter Tab, den DegenView nicht lesen kann, verhindert nicht mehr, dass alle Tabs gespeichert werden. Die anderen öffnen und speichern wie gewohnt, ein Hinweis nennt die Zahl der übersprungenen, und deren gespeicherte Daten bleiben erhalten.",
+      "es": "Una pestaña guardada que DegenView no puede leer ya no impide guardar todas las demás. Las otras se abren y se guardan como siempre, un aviso dice cuántas se omitieron y lo guardado en ellas se conserva.",
+      "hi": "जिस सहेजे गए टैब को DegenView नहीं पढ़ सकता, वह अब बाकी सभी टैब को सहेजने से नहीं रोकता। बाकी टैब हमेशा की तरह खुलते और सहेजे जाते हैं, एक सूचना बताती है कि कितने छोड़े गए, और उनका सहेजा गया डेटा बना रहता है।",
+      "pl": "Zapisana zakładka, której DegenView nie może odczytać, nie blokuje już zapisywania wszystkich zakładek. Pozostałe otwierają się i zapisują jak zwykle, komunikat podaje, ile pominięto, a ich zapisane dane są zachowane.",
+      "ru": "Сохранённая вкладка, которую DegenView не может прочитать, больше не мешает сохранять все остальные. Они открываются и сохраняются как обычно, уведомление говорит, сколько вкладок пропущено, а их сохранённые данные остаются.",
+      "zh": "如果有 DegenView 无法读取的已保存标签页，不再导致所有标签页都无法保存。其他标签页照常打开和保存，会有提示说明跳过了几个，其保存的内容也会保留。",
+      "zh-Hant": "若有 DegenView 無法讀取的已儲存分頁，不再導致所有分頁都無法儲存。其他分頁照常開啟和儲存，會有提示說明略過了幾個，其儲存的內容也會保留。"
+    }
+  }
+]

@@ -168,10 +168,17 @@
 
 - Window grouping is not persisted: restore puts all tabs in one window, sorted by old window and
   strip position. `PersistedTab` is untagged so old chart rows stay compatible; special tabs need
-  `kind`. A row with a numeric `id` that this version cannot read (a kind a newer build added, e.g.
-  after an rc → stable downgrade) decodes as `PersistedTab::Unknown`, is not restored, and is
-  written back verbatim after the open tabs (`SessionState::kept`); new tab ids start above it.
-  Without this, `replace_documents`' strict read failed every save forever.
+  `kind`. A row this version cannot read (a kind a newer build added, e.g. after an rc → stable
+  downgrade, or one something outside the app damaged) is not restored: `SavedTabs::load` names it
+  and its fault on stderr, never its content, and one notice says how many were skipped
+  (`SkippedTabs`), again only once there is another (`session.skippedTabs`). Saving leaves the row in
+  the table, byte for byte and in its place (`Store::replace_documents_around`), so that version or a
+  repair finds it; new tab ids start above its key. `replace_documents`' strict read alone would fail
+  every save for good. A tab stored without a key opens, and the first save gives it its own; one
+  that names another row's id stays unread, so no two tabs share one. Close the app
+  before editing these rows by hand: a save rewrites every tab that is open. When the table itself
+  cannot be read at launch, nothing is saved in that run, which the failed-save notice says: a save
+  would erase the tabs that were not seen.
 - A failed session save shows one dismissible notice in the focused window (raw error as
   selectable detail); the 10 s save keeps retrying silently, and only a different error, or one
   after a successful save, shows again.

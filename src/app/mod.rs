@@ -16,8 +16,8 @@ use crate::app::mcp::McpState;
 use crate::app::session::PersistedSpecialTab;
 use crate::app::session::PersistedSpecialTabKind;
 use crate::app::session::PersistedTab;
+use crate::app::session::SavedTabs;
 use crate::app::session::SessionState;
-use crate::app::session::next_tab_id;
 use crate::app::tabs::TabContent;
 use crate::app::tabs::TabSlot;
 use crate::app::tabs::TabState;
@@ -371,26 +371,10 @@ impl DegenViewApp {
             Some(pine_host.clone()),
         );
 
-        let (saved_tabs, saved_next_id) = {
-            let store = lock(&store);
-            (
-                store.documents::<PersistedTab>("tab"),
-                store.setting::<u64>("session.next_id").unwrap_or(2),
-            )
-        };
-
-        // Rows a newer version wrote stay in the table untouched; see `UnknownTab`.
-        let (kept, saved_tabs): (Vec<_>, Vec<_>) = saved_tabs
-            .into_iter()
-            .partition(|tab| matches!(tab, PersistedTab::Unknown(_)));
-        let next_id = next_tab_id(saved_next_id, &kept);
-
-        let (slots, next_id) = if saved_tabs.is_empty() {
-            let (first_id, next_id) = if kept.iter().any(|tab| tab.id() == 1) {
-                (next_id, next_id + 1)
-            } else {
-                (1, next_id)
-            };
+        let saved = SavedTabs::load(&lock(&store));
+        let session = SessionState::new(&saved);
+        let (slots, next_id) = if saved.tabs.is_empty() {
+            let (first_id, next_id) = saved.first_tab();
             (
                 vec![TabSlot::new(TabContent::Chart(Box::new(
                     ChartWorkspace::empty(
@@ -407,7 +391,8 @@ impl DegenViewApp {
         } else {
             let mut has_portfolio = false;
             let mut has_pine = false;
-            let tabs = saved_tabs
+            let tabs = saved
+                .tabs
                 .into_iter()
                 .filter_map(|saved| match saved {
                     PersistedTab::Chart(workspace) => Some(TabSlot::new(TabContent::Chart(
@@ -440,10 +425,10 @@ impl DegenViewApp {
                             editor_themes.clone(),
                         )))))
                     }
-                    PersistedTab::Special(_) | PersistedTab::Unknown(_) => None,
+                    PersistedTab::Special(_) => None,
                 })
                 .collect();
-            (tabs, next_id)
+            (tabs, saved.next_id)
         };
 
         let work_area = native_bridge::main_work_area().map(|[x, y, width, height]| {
@@ -506,7 +491,7 @@ impl DegenViewApp {
             script_signature: 0,
             notifier,
             actions,
-            session: SessionState::new(kept),
+            session,
             graphics_prefs,
         }
     }

@@ -6068,6 +6068,10 @@ msgstr ""
 msgid "Couldn’t Save Open Tabs"
 msgstr ""
 
+#: src/app/window.rs
+msgid "Some Tabs Weren’t Opened"
+msgstr ""
+
 #: src/workspace/layout/autosave.rs
 msgid "Couldn’t change Autosave: {error}"
 msgstr ""
@@ -6848,6 +6852,23 @@ msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "DegenView could not start the sign-in on this computer."
+msgstr ""
+
+#: src/app/window.rs
+msgid ""
+"DegenView couldn’t read {count} saved tab and skipped it. What was saved is "
+"kept unchanged, in its place among your tabs."
+msgid_plural ""
+"DegenView couldn’t read {count} saved tabs and skipped them. What was saved "
+"is kept unchanged, in its place among your tabs."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/app/window.rs
+msgid ""
+"DegenView couldn’t read your saved tabs when it started, so it isn’t saving "
+"the open ones: that would replace the tabs it hasn’t seen. Restart DegenView "
+"to try again."
 msgstr ""
 
 #: src/app/window.rs

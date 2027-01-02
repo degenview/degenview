@@ -3,7 +3,7 @@ use super::DegenViewApp;
 use super::alert::SharedFxRates;
 use super::mcp::McpQuestions;
 use super::now_ms;
-use super::session::SessionSaveError;
+use super::session::{SessionSaveError, SkippedTabs};
 use super::tabs::SharedTabs;
 use super::tabs::TabContent;
 use super::tabs::show_tab;
@@ -16,7 +16,7 @@ use crate::host::setup::{Outcome, SetupAssistant};
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::window::TabWindowHost;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_n};
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
 use crate::model::tab::saved_window::WindowState;
 use crate::model::tab::windows::WindowId;
@@ -87,6 +87,7 @@ pub(super) struct WindowEnv {
     pub(super) alert_fx: SharedFxRates,
     pub(super) app_actions: Arc<Mutex<Vec<AppAction>>>,
     pub(super) session_save_error: SessionSaveError,
+    pub(super) skipped_tabs: SkippedTabs,
     pub(super) updates: UpdateHost,
     pub(super) setup: SetupAssistant,
     pub(super) snapshots: SnapshotHost,
@@ -274,6 +275,7 @@ fn show_window(
         }
         show_restart_prompt(&ctx, env, &update);
         show_session_save_error(&ctx, &env.session_save_error);
+        show_skipped_tabs(&ctx, &env.skipped_tabs);
         env.mcp_questions.show(&ctx, doji_open);
         let mut toggle_doji = false;
         let cycle = ui.input_mut(|input| {
@@ -335,7 +337,8 @@ fn show_window(
 }
 
 /// Says the open tabs could not be saved, with the raw error to copy into a bug report. Only the
-/// focused window asks; any dismissal hides it until a different failure comes. Saving goes on.
+/// focused window asks; any dismissal hides it until a different failure comes. Saving goes on,
+/// unless the saved tabs could not be read at launch.
 fn show_session_save_error(ctx: &egui::Context, error: &SessionSaveError) {
     let Some(message) = error.visible_message() else {
         return;
@@ -344,9 +347,15 @@ fn show_session_save_error(ctx: &egui::Context, error: &SessionSaveError) {
         icon: Icon::Triangle,
         tint: kit::ORANGE,
         title: tr!("Couldn\u{2019}t Save Open Tabs"),
-        message: tr!(
-            "DegenView couldn\u{2019}t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."
-        ),
+        message: if error.given_up() {
+            tr!(
+                "DegenView couldn\u{2019}t read your saved tabs when it started, so it isn\u{2019}t saving the open ones: that would replace the tabs it hasn\u{2019}t seen. Restart DegenView to try again."
+            )
+        } else {
+            tr!(
+                "DegenView couldn\u{2019}t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."
+            )
+        },
     };
     let dismissed = kit::notice_with(ctx, egui::Id::unique("session-save-error"), &spec, |ui| {
         ui.add_space(10.0);
@@ -363,6 +372,28 @@ fn show_session_save_error(ctx: &egui::Context, error: &SessionSaveError) {
     });
     if dismissed {
         error.dismiss();
+    }
+}
+
+/// Says that saved tabs were passed over at launch, and that they are not lost. Only the focused
+/// window says it, and not again at the next launch.
+fn show_skipped_tabs(ctx: &egui::Context, skipped: &SkippedTabs) {
+    let Some(count) = skipped.to_show() else {
+        return;
+    };
+    let message = tr_n!(
+        count,
+        "DegenView couldn\u{2019}t read {count} saved tab and skipped it. What was saved is kept unchanged, in its place among your tabs.",
+        "DegenView couldn\u{2019}t read {count} saved tabs and skipped them. What was saved is kept unchanged, in its place among your tabs."
+    );
+    let spec = kit::Notice {
+        icon: Icon::Triangle,
+        tint: kit::ORANGE,
+        title: tr!("Some Tabs Weren\u{2019}t Opened"),
+        message: &message,
+    };
+    if kit::notice(ctx, egui::Id::unique("skipped-tabs"), &spec) {
+        skipped.dismiss();
     }
 }
 
@@ -438,6 +469,7 @@ impl DegenViewApp {
             alert_fx: self.alerts.fx_shared().clone(),
             app_actions: Arc::clone(&self.actions),
             session_save_error: self.session.error().clone(),
+            skipped_tabs: self.session.skipped().clone(),
             updates: self.updates.clone(),
             setup: self.setup.clone(),
             snapshots: self.snapshots.clone(),

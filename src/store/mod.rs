@@ -10,6 +10,7 @@ use serde::de::DeserializeOwned;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use unread::UnreadRow;
 
 pub mod alert;
 pub mod app_theme;
@@ -45,6 +46,7 @@ pub mod sync;
 pub mod synced_drawing;
 pub mod timeframe_picker;
 pub mod timezone;
+pub mod unread;
 pub mod watchlist;
 pub mod webhook;
 
@@ -375,16 +377,23 @@ impl Store {
         }
     }
 
-    /// Records what an older build would drop from the rows of `table` as they are written.
+    /// Records what an older build would drop from the rows of `table` as they are written. Those
+    /// of `unread` are not written, and keep what is recorded.
     fn keep_timeframes(
         &self,
         table: &str,
         encoded: &[(String, i64, String)],
+        unread: &[UnreadRow],
         writer: Writer,
     ) -> rusqlite::Result<()> {
         use chart::kept_timeframes::{KEY, Says, says};
         let previous = self.kept_of(table);
-        let mut records = Records::new();
+        let mut records: Records = previous
+            .iter()
+            .flatten()
+            .filter(|(id, _)| unread::is_among(unread, id))
+            .map(|(id, record)| (id.clone(), record.clone()))
+            .collect();
         for (id, _, payload) in encoded {
             // Most rows say nothing, and with nothing to carry over need no parsing.
             if previous.is_none() && !payload.contains("\"timeframe\":false") {
@@ -421,45 +430,49 @@ impl Store {
         table: &str,
         items: &[T],
     ) -> rusqlite::Result<()> {
-        self.replace_written_by(table, items, Writer::App)
+        self.replace_written_by(table, items, &[], Writer::App)
     }
 
-    /// [`Self::replace_documents`], saying whose rows these are.
+    /// [`Self::replace_documents_around`], saying whose rows these are.
     pub(in crate::store) fn replace_written_by<T: Serialize + DeserializeOwned + Document>(
         &self,
         table: &str,
         items: &[T],
+        unread: &[UnreadRow],
         writer: Writer,
     ) -> rusqlite::Result<()> {
+        let (positions, unread_positions) = unread::positions(items.len(), unread);
         let encoded: Vec<_> = items
             .iter()
-            .enumerate()
-            .map(|(position, item)| {
+            .zip(positions)
+            .map(|(item, position)| {
                 let payload = serde_json::to_string(item)
                     .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
-                Ok((item.document_id(), position as i64, payload))
+                Ok((item.document_id(), position, payload))
             })
             .collect::<rusqlite::Result<_>>()?;
         self.in_transaction(|| {
-            // Refuse to rewrite a collection containing rows this version cannot decode.
+            // Refuse to rewrite a collection containing rows this version cannot decode, but for
+            // those the caller knows of.
             // This also protects callers still using the lossy `documents` read. Asked with
             // the write lock held, so these are the rows that get replaced.
-            self.documents_strict::<T>(table)?;
+            self.refuse_unread::<T>(table, unread)?;
             // With sync on, the upload intent commits with the rows or not at all.
             let tracked = self.tracked_old_rows(table)?;
-            self.connection
-                .execute(&format!("DELETE FROM {table}"), [])?;
+            self.clear_around(table, unread, &unread_positions)?;
             let mut statement = self.connection.prepare(&format!(
                 "INSERT INTO {table} (id, position, payload) VALUES (?1, ?2, ?3)"
             ))?;
             for (id, position, payload) in &encoded {
                 statement.execute(rusqlite::params![id, position, payload])?;
             }
-            if let Some(old) = tracked {
+            if let Some(mut old) = tracked {
+                // An unread row was not replaced, so it is not a deleted one either.
+                old.retain(|(id, _)| !unread::is_among(unread, id));
                 self.track_documents(table, &old, &encoded)?;
             }
             if chart::kept_timeframes::keeps(table) {
-                self.keep_timeframes(table, &encoded, writer)?;
+                self.keep_timeframes(table, &encoded, unread, writer)?;
             }
             Ok(())
         })
